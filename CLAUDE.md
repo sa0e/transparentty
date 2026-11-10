@@ -1,0 +1,37 @@
+# harness
+
+A hand-built LLM agent harness (terminal coding agent), written as a learning exercise. The goal is understanding, not speed. The roadmap and design live in `docs/`.
+
+## Working agreement
+
+Work in small increments. For each one:
+
+1. **Concept brief** — explain what the piece is, what is on the wire, the alternatives, and why this design, before writing code.
+2. **One small diff** — roughly 150 lines of source or less, plus its tests.
+3. **Proof** — run `bun run check` and show the real output.
+4. **Stop** — wait for review and questions. Do not start the next increment unprompted.
+
+Commit only when asked, one commit per increment. Significant decisions get an ADR in `docs/adr/`.
+
+## Commands
+
+- `bun run check` — typecheck, lint, and tests (run before calling anything done)
+- `bun run typecheck` / `bun run lint` / `bun test` — the individual steps
+- `bun run format` — apply Biome formatting and safe fixes
+- `bun run start` — run the CLI entry point
+
+## Architecture rules
+
+- Ports and adapters. `src/core/` is pure: no HTTP, filesystem, terminal, or `process` access. Everything else depends on core; core depends on nothing.
+- All wiring happens in `src/main.ts` by constructor injection. No DI container, no module-level singletons.
+- Conversation history is append-only. Never mutate or reorder past messages.
+- Tool failures are returned to the model as error results, not thrown.
+- Model-produced tool input is validated against its schema before execution.
+
+## Conventions
+
+- Use web-standard and `node:` APIs only; avoid `Bun.*` APIs outside tests and scripts so the code stays portable.
+- Dependencies are added only when first needed, and each one needs a stated reason. SSE parsing, HTTP retry, and JSON-RPC are hand-written on purpose.
+- Unit tests sit next to their source as `*.test.ts`; shared fixtures live in `test/fixtures/`.
+- Tests must not hit the network. Live smoke tests are opt-in behind an environment variable.
+- Never read, print, or commit `.env`.

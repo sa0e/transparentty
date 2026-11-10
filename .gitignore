@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Secrets: real keys live in .env, only the template is tracked
+.env
+.env.*
+!.env.example
+
+# Build and tool output
+dist/
+coverage/
+*.tsbuildinfo
+
+# OS / editor noise
+.DS_Store
