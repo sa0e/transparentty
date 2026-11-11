@@ -1,0 +1,145 @@
+import { describe, expect, test } from "bun:test";
+import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
+import type { StreamEvent } from "../../src/core/stream-event.ts";
+import {
+  applyAgentEvent,
+  blocksOf,
+  type Conversation,
+  count,
+  EMPTY_CONVERSATION,
+  EMPTY_TALLY,
+} from "./conversation.ts";
+
+/** Folds bodies into a conversation, numbering them as a log would. */
+function after(...bodies: EventBody[]): Conversation {
+  return bodies
+    .map((body, index): AgentEvent => ({ ...body, id: index + 1, time: 0 }))
+    .reduce(applyAgentEvent, EMPTY_CONVERSATION);
+}
+
+const prompt = (text: string): EventBody => ({ kind: "prompt_submitted", text, source: "client" });
+const reply = (event: StreamEvent): EventBody => ({ kind: "reply", event });
+const START = reply({ type: "message_start", id: "msg_1", model: "m", usage: {} });
+const THINKING = reply({ type: "block_start", index: 0, block: { type: "thinking", text: "" } });
+const TEXT = reply({ type: "block_start", index: 1, block: { type: "text", text: "" } });
+const COMPLETED: EventBody = {
+  kind: "reply_completed",
+  stopReason: "end_turn",
+  usage: { inputTokens: 3, outputTokens: 5 },
+};
+
+describe("applyAgentEvent", () => {
+  test("opens a turn for each prompt, identified by the prompt's event", () => {
+    const { turns } = after(prompt("first"), COMPLETED, prompt("second"));
+
+    expect(turns.map((turn) => [turn.id, turn.prompt, turn.outcome.status])).toEqual([
+      [1, "first", "completed"],
+      [3, "second", "arriving"],
+    ]);
+  });
+
+  test("builds the reply up from its events, block by block", () => {
+    const { turns } = after(
+      prompt("hi"),
+      START,
+      THINKING,
+      reply({ type: "thinking_delta", index: 0, text: "Keep it " }),
+      reply({ type: "thinking_delta", index: 0, text: "short." }),
+      reply({ type: "block_stop", index: 0 }),
+      TEXT,
+      reply({ type: "text_delta", index: 1, text: "Hel" }),
+      reply({ type: "text_delta", index: 1, text: "lo" }),
+    );
+
+    expect(turns).toHaveLength(1);
+    expect(turns[0] && blocksOf(turns[0])).toEqual([
+      { type: "thinking", text: "Keep it short." },
+      { type: "text", text: "Hello" },
+    ]);
+  });
+
+  test("returns blocks in index order, whatever order they started in", () => {
+    const { turns } = after(prompt("hi"), START, TEXT, THINKING);
+
+    expect(turns[0] && blocksOf(turns[0]).map((block) => block.type)).toEqual(["thinking", "text"]);
+  });
+
+  test("records how a reply ended: its stop reason and token counts, or its error", () => {
+    const completed = after(prompt("a"), COMPLETED).turns[0];
+    const error = { name: "NetworkError", message: "The stream broke off" };
+    const failed = after(prompt("b"), START, { kind: "reply_failed", error }).turns[0];
+
+    expect(completed?.outcome).toEqual({
+      status: "completed",
+      stopReason: "end_turn",
+      usage: { inputTokens: 3, outputTokens: 5 },
+    });
+    expect(failed?.outcome).toEqual({ status: "failed", error });
+  });
+
+  test("keeps what arrived of a reply that failed", () => {
+    const error = { name: "NetworkError", message: "broke" };
+    const { turns } = after(
+      prompt("hi"),
+      START,
+      TEXT,
+      reply({ type: "text_delta", index: 1, text: "Hel" }),
+      { kind: "reply_failed", error },
+    );
+
+    expect(turns[0] && blocksOf(turns[0])).toEqual([{ type: "text", text: "Hel" }]);
+  });
+
+  test("leaves the reply as it was when an event cannot follow what has arrived", () => {
+    const { turns } = after(
+      prompt("hi"),
+      START,
+      reply({ type: "text_delta", index: 9, text: "to a block that never started" }),
+    );
+
+    expect(turns[0]?.draft.id).toBe("msg_1");
+    expect(turns[0] && blocksOf(turns[0])).toEqual([]);
+  });
+
+  test("counts stream events the harness did not recognize", () => {
+    const unknown = reply({ type: "unrecognized", providerType: "new_thing", raw: {} });
+
+    expect(after(prompt("hi"), START, unknown, unknown).turns[0]?.unrecognizedEvents).toBe(2);
+  });
+
+  test("opens a turn without a prompt for a reply the log has no prompt for", () => {
+    const { turns } = after(START, COMPLETED);
+
+    expect(turns.map((turn) => [turn.id, turn.prompt, turn.outcome.status])).toEqual([
+      [1, undefined, "completed"],
+    ]);
+  });
+
+  test("returns the same conversation for events this panel does not show", () => {
+    const before = after(prompt("hi"));
+    const wire: AgentEvent = { id: 9, time: 0, kind: "wire_response_chunk", text: "data: {}" };
+    const server: AgentEvent = { id: 10, time: 0, kind: "server_started", host: "h", port: 1 };
+
+    expect(applyAgentEvent(before, wire)).toBe(before);
+    expect(applyAgentEvent(before, server)).toBe(before);
+  });
+});
+
+describe("count", () => {
+  test("counts every event, and refused requests apart", () => {
+    const refused: AgentEvent = {
+      id: 2,
+      time: 0,
+      kind: "server_request_refused",
+      reason: "token",
+      method: "GET",
+      path: "/events",
+    };
+    const started: AgentEvent = { id: 1, time: 0, kind: "server_started", host: "h", port: 1 };
+
+    expect([started, refused, refused].reduce(count, EMPTY_TALLY)).toEqual({
+      events: 3,
+      refused: 2,
+    });
+  });
+});

@@ -1,6 +1,6 @@
 # transparentty
 
-A hand-built LLM agent harness (terminal coding agent), written as a learning exercise. The name is the goal: transparency, in a TTY. The goal is understanding, not speed. The roadmap and design live in `docs/`.
+A hand-built LLM agent harness (a coding agent with a plain terminal interface and a graphical one in the browser), written as a learning exercise. The name is the goal: transparency, in a TTY. The goal is understanding, not speed. The roadmap and design live in `docs/`.
 
 Before starting work, read `docs/agents/next-session.md`: it holds the handoff notes from the previous session (current state, environment gotchas, open design questions). Rewrite it when ending a session, following the steps under "Ending a session" below.
 
@@ -32,6 +32,7 @@ When the owner says they are stopping, rewrite `docs/agents/next-session.md`:
 - `bun run typecheck` / `bun run lint` / `bun test` — the individual steps
 - `bun run format` — apply Biome formatting and safe fixes
 - `bun run start` — run the CLI entry point
+- `bun run gui:build` — build the graphical interface into `gui/dist/`; `bun run start --serve` then serves it
 
 ## Architecture rules
 
@@ -45,8 +46,8 @@ When the owner says they are stopping, rewrite `docs/agents/next-session.md`:
 ## Conventions
 
 - Use web-standard and `node:` APIs only; avoid `Bun.*` APIs outside tests and scripts so the code stays portable.
-- Presentation lives only in `src/ui/`. No ANSI codes, colours, or display formatting elsewhere, and UI code styles through semantic tokens, never hard-coded colours. A polished, themeable UI is a later goal; do not build it early, but do not block it.
-- Dependencies are added only when first needed, and each one needs a stated reason. SSE parsing, HTTP retry, and JSON-RPC are hand-written on purpose.
+- Presentation lives only in `src/ui/` (the terminal) and `gui/` (the graphical interface). No ANSI codes, colours, or display formatting elsewhere, and UI code styles through semantic tokens, never hard-coded colours. A polished, themeable UI is a later goal; do not build it early, but do not block it.
+- Dependencies are added only when first needed, and each one needs a stated reason. `src/` has no run-time dependency; the GUI has its own in `gui/package.json`, each recorded in an ADR. SSE parsing, HTTP retry, and JSON-RPC are hand-written on purpose.
 - Unit tests sit next to their source as `*.test.ts`; shared fixtures live in `test/fixtures/`.
 - Tests must not hit the network. Live smoke tests are opt-in behind an environment variable.
 - Never read, print, or commit `.env`.

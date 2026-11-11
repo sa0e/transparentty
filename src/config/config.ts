@@ -24,6 +24,11 @@ export type Config = {
   thinkingDisplay: ThinkingDisplay;
   /** Overrides the provider's public endpoint, e.g. to point at a proxy. */
   baseUrl?: string;
+  /**
+   * The token a client of the local protocol server must present. When it is
+   * not set, a new one is made for every run and shown on the terminal.
+   */
+  serverToken?: string;
 };
 
 export type Environment = Readonly<Record<string, string | undefined>>;
@@ -41,6 +46,7 @@ export function loadConfig(env: Environment): Config {
     );
   }
   const baseUrl = read(env, "ANTHROPIC_BASE_URL");
+  const serverToken = readServerToken(env);
 
   return {
     apiKey,
@@ -48,7 +54,20 @@ export function loadConfig(env: Environment): Config {
     maxTokens: DEFAULT_MAX_TOKENS,
     thinkingDisplay: readThinkingDisplay(env),
     ...(baseUrl === undefined ? {} : { baseUrl }),
+    ...(serverToken === undefined ? {} : { serverToken }),
   };
+}
+
+/** A fixed token outlives every run, so one that is short enough to guess is refused. */
+function readServerToken(env: Environment): string | undefined {
+  const token = read(env, "TRANSPARENTTY_SERVER_TOKEN");
+  // Printable ASCII without spaces: what an HTTP header can carry unchanged.
+  if (token !== undefined && !/^[\x21-\x7e]{32,}$/.test(token)) {
+    throw new ConfigError(
+      "TRANSPARENTTY_SERVER_TOKEN must be at least 32 characters, without spaces or non-ASCII characters.",
+    );
+  }
+  return token;
 }
 
 /** Summaries are on unless switched off: showing the model's reasoning is the default. */

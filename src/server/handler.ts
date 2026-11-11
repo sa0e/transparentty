@@ -1,17 +1,19 @@
 /**
  * The local protocol, as a function from a request to a response: events out
- * on `GET /events`, commands in on `POST /commands`.
+ * on `GET /events`, commands in on `POST /commands`, and the graphical
+ * interface's own pages on any other `GET`.
  *
  * This is a security boundary. A web page in the user's browser and any other
  * user of the machine can both open a connection to loopback, so every
- * request passes three checks on its headers before anything else is done,
- * and before a byte of its body is read. See ADR-0009.
+ * request passes checks on its headers before anything else is done, and
+ * before a byte of its body is read. See ADR-0009 and ADR-0010.
  */
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { AgentEvent, RefusalReason } from "../core/agent-event.ts";
 import { type CommandHandler, parseCommand } from "../core/command.ts";
 import type { EventLog } from "../core/event-log.ts";
+import type { Pages } from "./pages.ts";
 
 export type ProtocolHandlerOptions = {
   log: EventLog;
@@ -21,6 +23,8 @@ export type ProtocolHandlerOptions = {
   port: number;
   /** Takes a command that passed validation. Its result arrives as events. */
   submit: CommandHandler;
+  /** The graphical interface's built files by path, or `undefined` when it has not been built. */
+  pages?: Pages;
 };
 
 export type ProtocolHandler = (request: Request) => Promise<Response>;
@@ -33,21 +37,39 @@ export const MAX_RECORDED_REFUSALS = 100;
 
 const MAX_COMMAND_CHARS = 1_000_000;
 
+/**
+ * Sent with every page. A page may load scripts and styles from this server
+ * and connect to it, and nothing else: no inline script, no other host. If
+ * text from a model ever reached the page as markup, it could not run.
+ */
+const PAGE_HEADERS = {
+  "content-security-policy":
+    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "cache-control": "no-store",
+};
+
 export function createProtocolHandler(options: ProtocolHandlerOptions): ProtocolHandler {
-  const { log, port, submit } = options;
+  const { log, port, submit, pages } = options;
   const hosts = [`${LOOPBACK}:${port}`, `localhost:${port}`];
   const expected = digest(`Bearer ${options.token}`);
   let recorded = 0;
 
-  /** The first check the request fails, in the order host, origin, token. */
-  function failedCheck(request: Request): RefusalReason | undefined {
+  /** Which of the two checks every request must pass it fails, if any: host first, then origin. */
+  function failedAddressCheck(request: Request): RefusalReason | undefined {
     // A site that points its own name at 127.0.0.1 (DNS rebinding) still sends its own name here.
-    if (!hosts.includes((request.headers.get("host") ?? "").toLowerCase())) return "host";
-    // Browsers add Origin to every request a page makes to another site. No page is allowed yet.
-    if (request.headers.has("origin")) return "origin";
+    const host = (request.headers.get("host") ?? "").toLowerCase();
+    if (!hosts.includes(host)) return "host";
+    // Browsers add Origin to every request a page makes to another site, and to
+    // every POST. The only page allowed is one this server served itself.
+    const origin = request.headers.get("origin");
+    return origin === null || origin === `http://${host}` ? undefined : "origin";
+  }
+
+  function presentsToken(request: Request): boolean {
     // Digests have equal length, and comparing them takes the same time wherever they differ.
-    const presented = digest(request.headers.get("authorization") ?? "");
-    return timingSafeEqual(presented, expected) ? undefined : "token";
+    return timingSafeEqual(digest(request.headers.get("authorization") ?? ""), expected);
   }
 
   /** Answers without saying which check failed; the reason goes to the log, for the user. */
@@ -70,16 +92,32 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
   }
 
   return async (request) => {
-    const failed = failedCheck(request);
+    const failed = failedAddressCheck(request);
     if (failed !== undefined) return refuse(failed, request);
 
     const { pathname } = new URL(request.url);
+    const isProtocol = pathname === "/events" || pathname === "/commands";
+    // A page is this program's own code and holds no secret. It is served
+    // without the token, because a browser cannot send one when an address is opened.
+    if (!isProtocol && request.method === "GET") return servePage(pages, pathname);
+
+    if (!presentsToken(request)) return refuse("token", request);
     if (request.method === "GET" && pathname === "/events") return streamEvents(log, request);
     if (request.method === "POST" && pathname === "/commands") {
       return receiveCommand(request, submit);
     }
     return problem(404, "Nothing is served at this path");
   };
+}
+
+/** Answers with a built file, looked up by its exact path. No file is read while serving. */
+function servePage(pages: Pages | undefined, pathname: string): Response {
+  if (pages === undefined) {
+    return problem(404, "The graphical interface is not built. Run: bun run gui:build");
+  }
+  const page = pages.get(pathname === "/" ? "/index.html" : pathname);
+  if (page === undefined) return problem(404, "Nothing is served at this path");
+  return new Response(page.body, { headers: { ...PAGE_HEADERS, "content-type": page.type } });
 }
 
 function digest(text: string): Buffer {

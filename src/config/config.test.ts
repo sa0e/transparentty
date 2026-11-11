@@ -54,6 +54,25 @@ describe("loadConfig", () => {
     expect(Object.keys(config)).not.toContain("baseUrl");
   });
 
+  test("takes a fixed server token when it is long enough", () => {
+    const token = "a".repeat(32);
+
+    const config = loadConfig({ ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_SERVER_TOKEN: token });
+
+    expect(config.serverToken).toBe(token);
+  });
+
+  test.each([
+    ["short", "a".repeat(31)],
+    ["spaced", `${"a".repeat(20)} ${"b".repeat(20)}`],
+    ["non-ASCII", "é".repeat(40)],
+  ])("rejects a %s server token without repeating it", (_label, token) => {
+    const env = { ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_SERVER_TOKEN: token };
+
+    expect(() => loadConfig(env)).toThrow(ConfigError);
+    expect(() => loadConfig(env)).not.toThrow(token);
+  });
+
   test.each([
     ["missing", {}],
     ["empty", { ANTHROPIC_API_KEY: "" }],

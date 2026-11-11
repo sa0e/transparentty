@@ -3,13 +3,20 @@ import type { EventBody } from "../core/agent-event.ts";
 import type { Command, CommandOutcome } from "../core/command.ts";
 import { createEventLog, type EventLog } from "../core/event-log.ts";
 import { createProtocolHandler, MAX_RECORDED_REFUSALS } from "./handler.ts";
+import type { Pages } from "./pages.ts";
 
 const TOKEN = "the-test-token";
 const PORT = 4100;
 
 const chunk = (text: string): EventBody => ({ kind: "wire_response_chunk", text });
 
-function setup(outcome: CommandOutcome = { accepted: 7 }) {
+const PAGES: Pages = new Map([
+  ["/index.html", { type: "text/html; charset=utf-8", body: new TextEncoder().encode("<p>page") }],
+  ["/app.js", { type: "text/javascript; charset=utf-8", body: new TextEncoder().encode("go()") }],
+  ["/events", { type: "text/html; charset=utf-8", body: new TextEncoder().encode("a trap") }],
+]);
+
+function setup(outcome: CommandOutcome = { accepted: 7 }, pages: Pages | "not built" = PAGES) {
   const log = createEventLog(() => 0);
   const commands: Command[] = [];
   let listeners = 0;
@@ -32,6 +39,7 @@ function setup(outcome: CommandOutcome = { accepted: 7 }) {
       commands.push(command);
       return outcome;
     },
+    ...(pages === "not built" ? {} : { pages }),
   });
   return { log, handle, commands, listeners: () => listeners };
 }
@@ -247,6 +255,120 @@ describe("the three checks", () => {
   });
 });
 
+describe("the server's own pages", () => {
+  const own = `http://127.0.0.1:${PORT}`;
+
+  test("lets a page this server served send a command, since its Origin is the server's own", async () => {
+    const { handle, commands } = setup();
+
+    const response = await handle(command('{"kind":"prompt","text":"hi"}', { origin: own }));
+
+    expect(response.status).toBe(202);
+    expect(commands).toHaveLength(1);
+  });
+
+  test("accepts the localhost form of its own Origin when the Host says localhost too", async () => {
+    const { handle } = setup();
+    const host = `localhost:${PORT}`;
+
+    const response = await handle(
+      command('{"kind":"prompt","text":"hi"}', { host, origin: `http://${host}` }),
+    );
+
+    expect(response.status).toBe(202);
+  });
+
+  test.each([
+    `https://127.0.0.1:${PORT}`,
+    `http://127.0.0.1:${PORT}/`,
+    `http://localhost:${PORT}`,
+    "http://127.0.0.1:9999",
+    `http://127.0.0.1:${PORT}.evil.example`,
+    "null",
+  ])(
+    "refuses Origin %p, which is not exactly the address the request was sent to",
+    async (origin) => {
+      const { handle, log } = setup();
+
+      const response = await handle(command('{"kind":"prompt","text":"hi"}', { origin }));
+
+      expect(response.status).toBe(403);
+      expect(log.since()).toMatchObject([{ reason: "origin", origin }]);
+    },
+  );
+
+  test("serves a page without the token, with a policy that lets it load from this server only", async () => {
+    const { handle, log } = setup();
+
+    const response = await handle(request("/", { without: ["authorization"] }));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("content-security-policy")).toContain("script-src 'self'");
+    expect(response.headers.get("content-security-policy")).not.toContain("unsafe");
+    expect(await response.text()).toBe("<p>page");
+    expect(log.since()).toEqual([]);
+  });
+
+  test("serves a built file by its exact path", async () => {
+    const { handle } = setup();
+
+    const response = await handle(request("/app.js", { without: ["authorization"] }));
+
+    expect(response.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
+    expect(await response.text()).toBe("go()");
+  });
+
+  test.each(["/missing.js", "/../handler.ts", "/app.js/", "/APP.JS"])(
+    "answers 404 to %p, which is not a built file",
+    async (path) => {
+      const { handle } = setup();
+
+      const response = await handle(request(path, { without: ["authorization"] }));
+
+      expect(response.status).toBe(404);
+    },
+  );
+
+  test("says how to build the interface when it has not been built", async () => {
+    const { handle } = setup({ accepted: 7 }, "not built");
+
+    const response = await handle(request("/", { without: ["authorization"] }));
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({
+      problem: "The graphical interface is not built. Run: bun run gui:build",
+    });
+  });
+
+  test("still checks the Host and the Origin of a request for a page", async () => {
+    const { handle } = setup();
+
+    const rebound = await handle(request("/", { headers: { host: "evil.example" } }));
+    const embedded = await handle(
+      request("/app.js", { headers: { origin: "http://evil.example" } }),
+    );
+
+    expect([rebound.status, embedded.status]).toEqual([403, 403]);
+  });
+
+  test("never lets a built file stand in for the protocol, which keeps asking for the token", async () => {
+    const { handle } = setup();
+
+    const response = await handle(request("/events", { without: ["authorization"] }));
+
+    expect(response.status).toBe(401);
+  });
+
+  test("asks for the token on anything but a GET, whatever the path", async () => {
+    const { handle } = setup();
+
+    const response = await handle(request("/", { method: "POST", without: ["authorization"] }));
+
+    expect(response.status).toBe(401);
+  });
+});
+
 describe("GET /events", () => {
   test("sends what is already in the log, one record per event, as server-sent events", async () => {
     const { handle, log } = setup();
@@ -366,7 +488,7 @@ describe("POST /commands", () => {
 
 describe("anything else", () => {
   test.each([
-    ["GET", "/"],
+    ["GET", "/nothing-here"],
     ["GET", "/commands"],
     ["POST", "/events"],
     ["DELETE", "/events"],

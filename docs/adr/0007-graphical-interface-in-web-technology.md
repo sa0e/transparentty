@@ -81,7 +81,7 @@ Building the GUI before Milestone 3 delays history, retry and tools by one miles
 
 ## Revisit when
 
-- The first panel is built: choose the framework and the docking layout, in an ADR.
+- The first panel is built: choose the framework and the docking layout, in an ADR. _The framework is chosen in ADR-0010: React. The docking layout is still open._
 - The local protocol is built: choose its transport (server-sent events with POST, or a WebSocket). _Done in ADR-0009: server-sent events with POST._
 - The GUI is usable day to day: decide packaging, and with it true separate operating-system windows.
 - The owner starts working mostly over SSH: reconsider a fuller terminal UI.

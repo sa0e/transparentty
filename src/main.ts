@@ -2,6 +2,7 @@
 // and the only file that touches `process`.
 
 import { randomBytes } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { ConfigError, type Environment, loadConfig } from "./config/config.ts";
 import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "./core/accumulator.ts";
@@ -12,8 +13,10 @@ import { createEventLog } from "./core/event-log.ts";
 import { createWireRecorder } from "./core/wire-recorder.ts";
 import { AnthropicClient } from "./providers/anthropic/client.ts";
 import { buildMessagesRequest, MalformedResponseError } from "./providers/anthropic/wire.ts";
+import { LOOPBACK } from "./server/handler.ts";
 import { startProtocolServer } from "./server/listener.ts";
-import { formatToken } from "./ui/server-notes.ts";
+import { loadPages } from "./server/pages.ts";
+import { formatOpenAddress } from "./ui/server-notes.ts";
 import { createTerminalView } from "./ui/terminal-view.ts";
 
 const USAGE = `Usage: bun run start [--wire] <prompt>
@@ -21,14 +24,17 @@ const USAGE = `Usage: bun run start [--wire] <prompt>
 
   --wire   print the raw HTTP request and response to stderr as they happen;
            the reply is then shown once the response has ended
-  --serve  also listen on a loopback port for one client program: events out,
-           prompts in. The address and the token a client needs are printed to
-           stderr. Runs until interrupted
+  --serve  also listen on a loopback port and serve the graphical interface
+           there. The address to open is printed to stderr. Runs until
+           interrupted
 `;
 
 /** Exit codes: 0 success, 1 the request failed, 2 the invocation or configuration was wrong. */
 const EXIT_FAILED = 1;
 const EXIT_USAGE = 2;
+
+/** Where `bun run gui:build` puts the graphical interface's files. */
+const GUI_DIRECTORY = fileURLToPath(new URL("../gui/dist/", import.meta.url));
 
 /** A stopgap so a blocked connection cannot hang forever. It bounds the whole stream; replaced in Milestone 3. */
 const REQUEST_TIMEOUT_MS = 120_000;
@@ -111,10 +117,18 @@ async function main(argv: string[], env: Environment): Promise<number> {
     return { accepted: id };
   }
 
-  // The token exists only in this process and on the user's terminal. It is never appended to the log.
-  const token = randomBytes(32).toString("base64url");
-  await startProtocolServer({ log, token, submit: (command) => take(command.text, "client") });
-  stderr(formatToken(token));
+  // A token made here exists only in this process and on the user's terminal. No token is ever appended to the log.
+  const token = config.serverToken ?? randomBytes(32).toString("base64url");
+  const pages = await loadPages(GUI_DIRECTORY);
+  const server = await startProtocolServer({
+    log,
+    token,
+    submit: (command) => take(command.text, "client"),
+    ...(pages === undefined ? {} : { pages }),
+  });
+  stderr(
+    formatOpenAddress(LOOPBACK, server.port, config.serverToken === undefined ? token : undefined),
+  );
   if (prompt !== "") take(prompt, "command_line");
   return new Promise<never>(() => {}); // the listener keeps the process alive until it is interrupted
 }

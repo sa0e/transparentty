@@ -9,7 +9,7 @@ type Refusal = Extract<AgentEvent, { readonly kind: "server_request_refused" }>;
 
 const REASONS: Record<Refusal["reason"], string> = {
   host: "its Host header names another server",
-  origin: "requests from web pages are not allowed",
+  origin: "requests from other sites' pages are not allowed",
   token: "wrong or missing token",
 };
 
@@ -18,11 +18,16 @@ export function formatServerStarted(host: string, port: number): string {
 }
 
 /**
- * The secret a client needs. It is shown once, here, and is in no event.
- * Anyone who can read this terminal can drive the agent while it runs.
+ * How to open the graphical interface. A token made for this run is shown
+ * once, here, and is in no event: anyone who can read this terminal can drive
+ * the agent while it runs. It rides after the `#`, the part of an address a
+ * browser never sends to a server. A token from configuration is not shown.
  */
-export function formatToken(token: string): string {
-  return `[token: ${token}]\n`;
+export function formatOpenAddress(host: string, port: number, token: string | undefined): string {
+  const address = `http://${host}:${port}/`;
+  return token === undefined
+    ? `[open ${address} and enter the token set in TRANSPARENTTY_SERVER_TOKEN]\n`
+    : `[open ${address}#token=${token}]\n`;
 }
 
 /** One line for a refused request. Its path and origin were chosen by whoever sent it. */

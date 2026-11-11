@@ -4,13 +4,18 @@
   "description": "A hand-built LLM agent harness that shows you everything it does. Transparency, in a TTY.",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "gui"
+  ],
   "scripts": {
     "start": "bun run src/main.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p gui",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "check": "bun run typecheck && bun run lint && bun run test"
+    "check": "bun run typecheck && bun run lint && bun run test",
+    "gui:build": "rm -rf gui/dist && bun build gui/index.html --outdir gui/dist --production --sourcemap=linked",
+    "gui:watch": "bun build gui/index.html --outdir gui/dist --sourcemap=linked --watch"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",

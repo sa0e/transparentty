@@ -1,6 +1,6 @@
 # ADR-0009: The local protocol and its security boundary
 
-**Status:** Accepted
+**Status:** Accepted, amended by [ADR-0010](0010-gui-in-react-served-by-the-agent.md) (the Origin rule, pages served without the token, a token from configuration)
 **Date:** 2026-11-11
 **Deciders:** Project owner
 

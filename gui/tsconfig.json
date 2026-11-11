@@ -1,0 +1,10 @@
+{
+  // The graphical interface runs in a browser, so it is checked against the
+  // browser's API. Everything else is inherited from the repository's settings.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx"
+  },
+  "include": ["src"]
+}

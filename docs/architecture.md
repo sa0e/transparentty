@@ -61,7 +61,7 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
 ## Components
 
 ```
-   gui (web technology, its own process)          ui/ (plain terminal)
+   gui/ (React, in the user's browser)            ui/ (plain terminal)
       ▲ events            │ commands                 ▲ events    │ commands
       │                   ▼                          │           ▼
    local protocol server (loopback, token)       in-process calls
@@ -74,20 +74,20 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
    │  events        StreamEvent (provider → core), AgentEvent (core → UIs)       │
    │  event-log     append-only record of AgentEvents; every UI reads from it    │
    │  accumulator   folds StreamEvents into one assistant message                │
+   │  sse           parser for server-sent events; providers and the GUI use it  │
    │  agent-loop    async generator: model → tools → model … until done          │
    │  ports         Provider, Tool, PermissionPolicy, SessionStore               │
    └───────┬───────────────────┬──────────────────┬─────────────────┬────────────┘
            ▼                   ▼                  ▼                 ▼
    providers/            tools/             permissions/       session/
-   ├ sse (shared)        read, glob, grep   rule engine        JSONL append-only log
-   ├ http (retry)        write, edit, bash  + settings file
-   ├ anthropic/          registry
-   └ openai-compat/
+   ├ http (retry)        read, glob, grep   rule engine        JSONL append-only log
+   ├ anthropic/          write, edit, bash  + settings file
+   └ openai-compat/      registry
 ```
 
-The graphical interface is planned, not built. The local protocol server is built (`src/server/`, started only with `--serve`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)): it sends the event log to a client and takes a prompt command, and it refuses every web page until the GUI's origin is decided. The event log is in use: `main.ts` appends the wire reports (through a recorder), every reply event and the reply's outcome to it, and the terminal interface (`ui/terminal-view.ts`) prints from the log alone. There is no agent loop yet, so `main.ts` stands in for it: it appends the events the loop will later append, and it runs a prompt whether it came from the command line or from a client.
+The graphical interface has its first panel (`gui/`, built with `bun run gui:build`; [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md)): a conversation that streams, and a box to send a prompt. The local protocol server (`src/server/`, started only with `--serve`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) serves that page, sends the event log to it and takes a prompt command. The only web page it accepts requests from is one it served itself. The SSE parser lives in core (`core/sse.ts`), because the provider adapter and the page both use it. The event log is in use: `main.ts` appends the wire reports (through a recorder), every reply event and the reply's outcome to it, and the terminal interface (`ui/terminal-view.ts`) prints from the log alone. There is no agent loop yet, so `main.ts` stands in for it: it appends the events the loop will later append, and it runs a prompt whether it came from the command line or from a client.
 
-**Dependency rule.** `core/` imports nothing outside itself. Every other directory may import `core/`, and none of them import each other. `main.ts` is the only file that knows all the concrete classes; it builds them and hands them to the core by constructor injection ([ADR-0002](adr/0002-ports-and-adapters-with-canonical-messages.md)). The graphical interface lives outside `src/` and shares only the event and command types with it.
+**Dependency rule.** `core/` imports nothing outside itself. Every other directory may import `core/`, and none of them import each other. `main.ts` is the only file that knows all the concrete classes; it builds them and hands them to the core by constructor injection ([ADR-0002](adr/0002-ports-and-adapters-with-canonical-messages.md)). The graphical interface lives in `gui/`, outside `src/`, with its own dependencies. Like every other directory it may import `src/core/`, and it imports nothing else from `src/`: the event and command types, the accumulator and the SSE parser.
 
 ## One turn, end to end
 
@@ -118,7 +118,7 @@ What holds for both:
 - **Styling goes through semantic tokens** (`muted`, `error`, `toolName`), resolved in one place per interface. A theme is a different set of values.
 - **User-facing choices go through configuration** (layout, verbosity, key bindings) rather than constants, as each one comes up.
 
-Not decided: the component framework and docking layout, where the GUI's pages are served from, how the GUI is packaged as a desktop window, and the theme format. Each gets its own design discussion and ADR.
+Decided in [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md): the GUI is built in React and the agent serves its pages. Each panel has a view model, a pure fold over the event log that is tested without a browser, and a component that only draws it. Not decided: the docking layout, how model output is rendered as markdown without becoming script, how the GUI is packaged as a desktop window, and the theme format. Each gets its own design discussion and ADR.
 
 ## Core types
 
@@ -270,7 +270,7 @@ The graphical interface has its own milestones, lettered so the numbered ones ke
 1. The `AgentEvent` envelope (id, time, kind, links) and the in-memory event log in core, fed by both the wire reports and the stream events. The log keeps each request as it was sent, so a request can later be rebuilt and sent again, not only shown.
 2. The terminal interface rendered from the event log.
 3. The local protocol: events out, a prompt command in. The server starts only when the user asks for it, binds to loopback, checks a token before the first message, and validates the Origin and Host of every connection. Built; the transport is server-sent events and POST ([ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)).
-4. A GUI shell with a conversation panel. The framework is chosen here.
+4. A GUI shell with a conversation panel. The framework is chosen here. Built, in React ([ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md)).
 5. The panel workspace (open, close, resize, arrange) and the inspector panel.
 6. The context panel and the history panel. The context panel is the first layer of full control of the context (see the direction section below): every item of the request as it was sent, with its size, read-only.
 

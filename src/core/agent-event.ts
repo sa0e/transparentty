@@ -81,8 +81,8 @@ export type PromptSource = "command_line" | "client";
 
 /**
  * Which check a refused request failed: its `Host` header named another
- * server, it carried an `Origin` header (a web page sent it), or it did not
- * present the token.
+ * server, its `Origin` header named a page this server did not serve, or it
+ * did not present the token.
  */
 export type RefusalReason = "host" | "origin" | "token";
 

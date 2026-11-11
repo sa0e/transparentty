@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   formatClientPrompt,
+  formatOpenAddress,
   formatRefusal,
   formatServerStarted,
-  formatToken,
 } from "./server-notes.ts";
 
 const REFUSAL = {
@@ -20,9 +20,17 @@ describe("formatServerStarted", () => {
   });
 });
 
-describe("formatToken", () => {
-  test("shows the token on a line of its own", () => {
-    expect(formatToken("abc123")).toBe("[token: abc123]\n");
+describe("formatOpenAddress", () => {
+  test("puts a token made for this run after the #, where a browser keeps it to itself", () => {
+    expect(formatOpenAddress("127.0.0.1", 4100, "abc123")).toBe(
+      "[open http://127.0.0.1:4100/#token=abc123]\n",
+    );
+  });
+
+  test("shows no token when it comes from configuration", () => {
+    expect(formatOpenAddress("127.0.0.1", 4100, undefined)).toBe(
+      "[open http://127.0.0.1:4100/ and enter the token set in TRANSPARENTTY_SERVER_TOKEN]\n",
+    );
   });
 });
 
@@ -38,7 +46,7 @@ describe("formatRefusal", () => {
     const line = formatRefusal({ ...REFUSAL, reason: "origin", origin: "http://evil.example" });
 
     expect(line).toBe(
-      "[refused GET /events from http://evil.example: requests from web pages are not allowed]\n",
+      "[refused GET /events from http://evil.example: requests from other sites' pages are not allowed]\n",
     );
   });
 
@@ -57,7 +65,7 @@ describe("formatRefusal", () => {
     });
 
     expect(line).toBe(
-      "[refused GET /a\\u000ab from x\\u001b[31mred\\u009b\\u007f: requests from web pages are not allowed]\n",
+      "[refused GET /a\\u000ab from x\\u001b[31mred\\u009b\\u007f: requests from other sites' pages are not allowed]\n",
     );
   });
 });

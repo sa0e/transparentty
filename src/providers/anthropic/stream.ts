@@ -9,9 +9,9 @@
 
 import { ApiError } from "../../core/errors.ts";
 import type { AssistantBlock } from "../../core/reply.ts";
+import type { SseRecord } from "../../core/sse.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import { isRecord, type JsonObject } from "../json.ts";
-import type { SseRecord } from "../sse.ts";
 import {
   MalformedResponseError,
   parseBlock,

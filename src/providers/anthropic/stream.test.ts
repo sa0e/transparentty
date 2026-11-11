@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "../../core/accumulator.ts";
 import { ApiError } from "../../core/errors.ts";
+import { createSseParser } from "../../core/sse.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
-import { createSseParser } from "../sse.ts";
 import { toStreamEvents } from "./stream.ts";
 import { MalformedResponseError } from "./wire.ts";
 

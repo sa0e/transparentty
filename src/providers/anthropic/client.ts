@@ -1,4 +1,5 @@
 import { ApiError, NetworkError } from "../../core/errors.ts";
+import { createSseParser } from "../../core/sse.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import {
   redactHeaders,
@@ -6,7 +7,6 @@ import {
   type WireObserver,
   type WireRequest,
 } from "../../core/wire-observer.ts";
-import { createSseParser } from "../sse.ts";
 import { toStreamEvents } from "./stream.ts";
 import { type MessagesRequest, readErrorEnvelope } from "./wire.ts";
 

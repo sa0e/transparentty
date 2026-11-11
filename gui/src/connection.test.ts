@@ -1,0 +1,175 @@
+import { describe, expect, test } from "bun:test";
+import type { AgentEvent } from "../../src/core/agent-event.ts";
+import { type ConnectionStatus, followEvents, sendCommand } from "./connection.ts";
+
+const chunk = (id: number): AgentEvent => ({ id, time: 0, kind: "wire_response_chunk", text: "x" });
+const record = (event: AgentEvent): string => `id: ${event.id}\ndata: ${JSON.stringify(event)}\n\n`;
+
+/** A response whose body delivers `pieces` and then ends, as a dropped connection would. */
+function stream(...pieces: string[]): Response {
+  const encoder = new TextEncoder();
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const piece of pieces) controller.enqueue(encoder.encode(piece));
+        controller.close();
+      },
+    }),
+    { headers: { "content-type": "text/event-stream" } },
+  );
+}
+
+/**
+ * Follows the stream against a list of answers, one per attempt, and stops
+ * after the last one. An answer may be a response or an error to throw.
+ */
+async function follow(answers: Array<Response | Error>, after = 0) {
+  const leaving = new AbortController();
+  const requests: Array<Record<string, string>> = [];
+  const events: number[] = [];
+  const statuses: ConnectionStatus[] = [];
+  const waits: number[] = [];
+
+  await followEvents({
+    token: "the-token",
+    after,
+    onEvent: (event) => events.push(event.id),
+    onStatus: (status) => statuses.push(status),
+    signal: leaving.signal,
+    fetch: (async (_url: string, init: RequestInit) => {
+      requests.push(init.headers as Record<string, string>);
+      const answer = answers[requests.length - 1];
+      if (answer === undefined || answer instanceof Error) throw answer ?? new Error("no answer");
+      return answer;
+    }) as unknown as typeof fetch,
+    wait: async (milliseconds) => {
+      waits.push(milliseconds);
+      if (requests.length >= answers.length) leaving.abort();
+    },
+  });
+  return { requests, events, statuses, waits };
+}
+
+describe("followEvents", () => {
+  test("presents the token and hands on each event of the stream", async () => {
+    const { requests, events, statuses } = await follow([
+      stream(record(chunk(1)), record(chunk(2))),
+    ]);
+
+    expect(requests[0]).toEqual({ authorization: "Bearer the-token" });
+    expect(events).toEqual([1, 2]);
+    expect(statuses.slice(0, 2)).toEqual(["connecting", "connected"]);
+  });
+
+  test("puts an event together from pieces cut anywhere", async () => {
+    const whole = record(chunk(1)) + record(chunk(2));
+
+    const { events } = await follow([
+      stream(whole.slice(0, 30), whole.slice(30, 31), whole.slice(31)),
+    ]);
+
+    expect(events).toEqual([1, 2]);
+  });
+
+  test("connects again when the stream ends, asking only for what it has not seen", async () => {
+    const { requests, events, statuses } = await follow([
+      stream(record(chunk(1)), record(chunk(2))),
+      stream(record(chunk(3))),
+    ]);
+
+    expect(requests[1]).toEqual({ authorization: "Bearer the-token", "last-event-id": "2" });
+    expect(events).toEqual([1, 2, 3]);
+    expect(statuses).toEqual(["connecting", "connected", "reconnecting", "connected"]);
+  });
+
+  test("starts after the events the page already holds", async () => {
+    const { requests } = await follow([stream()], 41);
+
+    expect(requests[0]?.["last-event-id"]).toBe("41");
+  });
+
+  test("drops an event it was sent a second time", async () => {
+    const { events } = await follow([stream(record(chunk(1)), record(chunk(1)), record(chunk(2)))]);
+
+    expect(events).toEqual([1, 2]);
+  });
+
+  test("waits longer after each failure in a row, up to a limit", async () => {
+    const down = new TypeError("connection refused");
+
+    const { waits, statuses } = await follow([down, down, down, down, down, down]);
+
+    expect(waits).toEqual([500, 1000, 2000, 5000, 5000, 5000]);
+    expect(statuses).toEqual(["connecting", ...Array(5).fill("reconnecting")]);
+  });
+
+  test("starts the waits over once a connection has worked", async () => {
+    const down = new TypeError("connection refused");
+
+    const { waits } = await follow([down, down, stream(record(chunk(1))), down]);
+
+    expect(waits).toEqual([500, 1000, 500, 1000]);
+  });
+
+  test("stops for good when the agent refuses the token", async () => {
+    const { requests, statuses, waits } = await follow([
+      new Response(null, { status: 401 }),
+      stream(record(chunk(1))),
+    ]);
+
+    expect(requests).toHaveLength(1);
+    expect(statuses).toEqual(["connecting", "refused"]);
+    expect(waits).toEqual([]);
+  });
+
+  test("treats any other error status as a failed attempt and tries again", async () => {
+    const { events, statuses } = await follow([
+      new Response("{}", { status: 404 }),
+      stream(record(chunk(1))),
+    ]);
+
+    expect(events).toEqual([1]);
+    expect(statuses).toEqual(["connecting", "reconnecting", "connected"]);
+  });
+});
+
+describe("sendCommand", () => {
+  function answering(response: Response | Error) {
+    const sent: RequestInit[] = [];
+    const fetcher = (async (_url: string, init: RequestInit) => {
+      sent.push(init);
+      if (response instanceof Error) throw response;
+      return response;
+    }) as unknown as typeof fetch;
+    return { sent, fetcher };
+  }
+
+  test("posts the command as JSON with the token, and returns the event that recorded it", async () => {
+    const { sent, fetcher } = answering(Response.json({ event: 8 }, { status: 202 }));
+
+    const result = await sendCommand("the-token", { kind: "prompt", text: "hi" }, fetcher);
+
+    expect(result).toEqual({ ok: true, event: 8 });
+    expect(sent[0]).toEqual({
+      method: "POST",
+      headers: { authorization: "Bearer the-token", "content-type": "application/json" },
+      body: '{"kind":"prompt","text":"hi"}',
+    });
+  });
+
+  test.each([
+    [
+      Response.json({ problem: "A prompt is already being answered" }, { status: 409 }),
+      "A prompt is already being answered",
+    ],
+    [new Response(null, { status: 401 }), "The agent refused the token"],
+    [new Response("not json", { status: 500 }), "HTTP 500"],
+    [new TypeError("connection refused"), "The agent could not be reached"],
+  ])("says why a command was not taken", async (response, problem) => {
+    const { fetcher } = answering(response);
+
+    const result = await sendCommand("the-token", { kind: "prompt", text: "hi" }, fetcher);
+
+    expect(result).toEqual({ ok: false, problem });
+  });
+});
