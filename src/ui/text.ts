@@ -19,3 +19,37 @@ export function indentPiece(text: string, atLineStart: boolean): string {
   const rest = text.replace(/\n(?=[^\r\n])/g, `\n${INDENT}`);
   return atLineStart && /^[^\r\n]/.test(text) ? `${INDENT}${rest}` : rest;
 }
+
+/** A `write` that remembers where its output stands, for text that arrives in pieces. */
+export type LineWriter = {
+  /** Writes text exactly as given. */
+  write(text: string): void;
+  /** Writes text indented by one level, continuing a line an earlier piece left open. */
+  writeIndented(text: string): void;
+  /** Ends the current line, if one is open. */
+  endLine(): void;
+  /** Ends what was written with exactly one blank line. */
+  endBlock(): void;
+};
+
+/** @param write where the text goes. Output is assumed to start at the beginning of a line. */
+export function createLineWriter(write: (text: string) => void): LineWriter {
+  /** The last two characters written: enough to tell an open line from a finished or blank one. */
+  let tail = "\n";
+
+  function emit(text: string): void {
+    write(text);
+    tail = (tail + text).slice(-2);
+  }
+
+  return {
+    write: emit,
+    writeIndented: (text) => emit(indentPiece(text, tail.endsWith("\n"))),
+    endLine() {
+      if (!tail.endsWith("\n")) emit("\n");
+    },
+    endBlock() {
+      if (tail !== "\n\n") emit(tail.endsWith("\n") ? "\n" : "\n\n");
+    },
+  };
+}

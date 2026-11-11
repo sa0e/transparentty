@@ -32,3 +32,9 @@ export function formatThinking(summary: string): string {
 export function formatUnrecognizedBlock(wireType: string): string {
   return `[unrecognized content block "${wireType}": run with --wire to see it]\n`;
 }
+
+/** Flags stream events of a type the harness does not know, and how many of them arrived. */
+export function formatUnrecognizedEvents(providerType: string, count: number): string {
+  const times = count === 1 ? "" : ` ×${count}`;
+  return `[unrecognized stream event "${providerType}"${times}: run with --wire to see it]\n`;
+}

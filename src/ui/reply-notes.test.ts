@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { Usage } from "../core/usage.ts";
-import { formatThinking, formatUnrecognizedBlock, formatUsage } from "./reply-notes.ts";
+import {
+  formatThinking,
+  formatUnrecognizedBlock,
+  formatUnrecognizedEvents,
+  formatUsage,
+} from "./reply-notes.ts";
 
 const FULL_USAGE: Usage = {
   inputTokens: 15,
@@ -55,6 +60,17 @@ describe("formatUnrecognizedBlock", () => {
   test("names the block type and points at the wire view", () => {
     expect(formatUnrecognizedBlock("server_tool_use")).toBe(
       '[unrecognized content block "server_tool_use": run with --wire to see it]\n',
+    );
+  });
+});
+
+describe("formatUnrecognizedEvents", () => {
+  test("names the event type, and the count when there was more than one", () => {
+    expect(formatUnrecognizedEvents("citations_delta", 1)).toBe(
+      '[unrecognized stream event "citations_delta": run with --wire to see it]\n',
+    );
+    expect(formatUnrecognizedEvents("citations_delta", 3)).toBe(
+      '[unrecognized stream event "citations_delta" ×3: run with --wire to see it]\n',
     );
   });
 });
