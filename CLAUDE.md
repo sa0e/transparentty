@@ -2,6 +2,8 @@
 
 A hand-built LLM agent harness (terminal coding agent), written as a learning exercise. The name is the goal: transparency, in a TTY. The goal is understanding, not speed. The roadmap and design live in `docs/`.
 
+Before starting work, read `docs/agents/next-session.md`: it holds the handoff notes from the previous session (current state, environment gotchas, open design questions). Update it when ending a session.
+
 ## Working agreement
 
 Work in small increments. For each one:
