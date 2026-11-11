@@ -1,12 +1,13 @@
 # Handoff notes for the next session
 
-Written 2026-11-11 at the end of the third working session, after Milestone 2 was closed and merged and the interface direction was changed. Read this before starting milestone G1. It records what is not obvious from the code, the ADRs or the git history. When a note here stops being true, fix or delete it.
+Written 2026-11-11 at the end of the third working session, after Milestone 2 was closed and merged, the interface direction was changed, and a landscape check set the longer-term goals. Read this before starting milestone G1. It records what is not obvious from the code, the ADRs or the git history. When a note here stops being true, fix or delete it.
 
 ## Where things stand
 
 - **Milestones 0, 1 and 2 are complete.** 156 tests pass with `bun run check`.
 - **All of it is on `main` and pushed.** On 2026-11-11 the owner asked for the work to be pushed and brought to `main`. `main` was fast-forwarded, with no merge commit, in the primary checkout (`/home/sa0e/Projects/transparentty`) and pushed to the private repo `sa0e/transparentty`.
 - **The direction changed after Milestone 2, and the next milestone is G1, not Milestone 3.** The owner decided on a graphical interface with panels, built in web technology, beside a plain terminal one. It is recorded in [ADR-0007](../adr/0007-graphical-interface-in-web-technology.md) and `architecture.md` (commit `3cbbc70`, documents only). No code for it exists.
+- **A landscape check set the longer-term goals without changing the order of the roadmap.** Six candidate features were compared with what current harnesses ship. The report and its notes are in [`../research/`](../research/), and what the owner agreed from it is the section "Direction after the landscape check" in `architecture.md` (commit `d33fe46`, documents only). Read that section before briefing any G1 increment: it tightened increments 1 and 3.
 - **Two session branches are left over on origin**, both fully contained in `main`: `claude/milestone-2-start-bf429e` and `claude/milestone-5-continuation-f28fa8`. Deleting them is the owner's call; nothing depends on them.
 - **The second branch name is misleading.** It says "milestone-5" because the third session opened with "start Milestone 5". That turned out to mean the next step of Milestone 2 (my guess: increment 5 was meant). Roadmap Milestone 5, tools and the agent loop, is not started, and Milestones 3 and 4 come before it.
 - **What the user sees now:** `bun run start "Say hi in five words"` prints the thinking summary and then the answer while they arrive. With `--wire` the raw event stream prints live and the reply follows once the stream has ended. With `2>/dev/null` only the answer is printed.
@@ -22,6 +23,7 @@ The session-three commits:
 | `9430d34` | `src/ui/stream-renderer.ts` and `createLineWriter`; `main.ts` streams                                        |
 | `2c482c0` | The non-streaming path and its two JSON fixtures removed; `architecture.md` brought up to date               |
 | `3cbbc70` | ADR-0007 and the revised `architecture.md`: the GUI decision and milestone G1                                |
+| `d33fe46` | The landscape report under `docs/research/` and the direction section in `architecture.md`                   |
 
 The path a reply takes today: `fetch` body → `TextDecoder` → `createSseParser().push` → `toStreamEvents` → in `main.ts`, `applyStreamEvent` and then `renderer.render` → `completeReply` for the stop reason and token counts.
 
@@ -41,6 +43,8 @@ The working agreement is in `CLAUDE.md` and was followed all session. Observatio
 - **Their background is C# and enterprise software, not web development.** They said so when the GUI came up, and their first instinct was that web applications are slow and second-rate. Explaining the trade-offs plainly, with a mapping to what they know (XAML to HTML, `ResourceDictionary` themes to CSS variables, MVVM to component frameworks), settled it. Do not assume web vocabulary.
 - **They think visually, and a picture changed the plan.** Three terminal layouts drawn as mockups made them say what they actually wanted, which was none of the three. Show something to look at early when the subject is the interface. The mockups were drawn in the conversation and are not in the repository; ADR-0007 lists the panel set they established.
 - **They push back on a recommendation when it does not sit right**, and want the honest downsides, not reassurance. They challenged the web approach once and accepted it after the costs (memory, startup, long lists) were stated next to the benefits.
+- **They use a coding agent for nearly everything on their PC and their Mac**, and still want this project on the coding-harness side, not the always-on personal-agent side. They said so when asking how the harness could differ from mainline ones.
+- **They ask for an opinion, not only a summary.** After the landscape report they asked what I thought the takeaways were, and added that they liked where the project was already heading. Say first whether a finding confirms or changes the plan, then give a ranked view.
 - **The hand-off notes are rewritten when a milestone closes**, as a step of their own after the last increment is reviewed, not only at the end of a session. They chose this in the third session.
 
 ## Decisions made in conversation that are not in an ADR
@@ -86,6 +90,12 @@ Still on offer, unanswered: an ADR for the stream event model. Its decisions are
 
 The interface decisions of 2026-11-11 are in ADR-0007 and are not repeated here. Read its "Decision" section with care: it separates what the owner chose (GUI over a full terminal UI, a plain terminal UI kept, web technology, G1 before Milestone 3) from what I proposed and they did not object to (a separate GUI process, Electron as the eventual wrapper, one event log behind every panel, dependencies allowed in the GUI only, loopback and a token). Confirm each proposal when its increment is briefed.
 
+The direction of 2026-11-11 is in `architecture.md` under "Direction after the landscape check" and is not repeated here. The owner agreed to the takeaways as I listed them in conversation; the wording in the document is mine. Around it:
+
+- **The order to build toward** was said in conversation and is not in the document. First fork, replay and compare together with edit-and-resend; next the audit half of permissions; later editable context; named scopes alongside. The owner did not object. Treat it as my proposal.
+- **"Schedules" in the not-goals list is my addition.** The document says "runs started by inbound messages or schedules". The owner agreed to staying session-bound and user-started; scheduled runs were not named. I flagged it and got no answer.
+- **ADR-0007 item 8 still says "loopback only and requires a token".** `architecture.md` now asks for more (no listener unless asked, the token checked before the first message, Origin and Host validated). I left the ADR alone because item 8 is confirmed when its increment is briefed. Update or supersede it then.
+
 ## Environment facts that cost time
 
 - **A worktree has no `.env`.** The file is gitignored, so it stays in the main checkout. Run anything that needs the key with `bun --env-file=/home/sa0e/Projects/transparentty/.env run <script>`. Bun loads the file; never read or print it. Checking only whether it exists is fine.
@@ -94,6 +104,7 @@ The interface decisions of 2026-11-11 are in ADR-0007 and are not repeated here.
 - **OpenSnitch runs on this machine** and filters outbound connections per binary. `/usr/bin/bun` is allowed. Symptom of a blocked binary: connections time out while `curl` and Node work. Evidence is in `/var/log/opensnitchd.log`. Never change firewall rules; tell the owner and wait. Any new binary that needs the network will hit this.
 - **Toolchain:** Bun 1.4.4, TypeScript 7.0.2, Biome 2.6.6.
 - **Biome formats Markdown and reflows TypeScript.** Run `bun run format` after writing any file and before `bun run check`, or lint fails. It rewrites files on disk, so re-read a file before editing it by exact match.
+- **The `deep-research` skill writes to `reports/` and `research_notes/` at the repository root**, with spaces in the file names. Biome then fails lint on them until `bun run format` is run. The one report so far was moved to `docs/research/` under a dated name.
 - **`tsconfig.json` includes `scripts/`**, so scripts are typechecked. `Bun.*` and `process` are allowed there.
 - **Strict compiler settings that shape the code:**
   - `noPropertyAccessFromIndexSignature`: read fields of a `Record<string, unknown>` by destructuring, not dot access.
@@ -148,30 +159,39 @@ Taken from the API reference and not yet verified by us:
 - Current models reject a forced `tool_choice` (`any` or a named tool). Relevant in Milestone 5.
 - A response can stop with `refusal` or `pause_turn`; neither is handled beyond printing the stop reason.
 
+Taken from the landscape report of 2026-11-11. Its sources were read through a summarizing tool and not checked again, so verify each claim against its source before a design relies on it:
+
+- Anthropic's compaction summary can be read but is signed, and a changed one is rejected with a 400. OpenAI's is encrypted. An editable summary therefore needs our own summarizer.
+- Server-side clearing of tool results selects by age and tool name, not by item, and invalidates the cached prefix.
+- A web page in the user's browser can reach a server on loopback, and WebSocket connections are not covered by CORS. The report lists five vulnerabilities of this kind in agent products.
+- "Not found" in the report means not found in one pass, not that a feature does not exist.
+
 ## Known debts
 
-| Debt                                                                                                               | Planned fix                                                   |
-| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `main.ts` hard-codes a 120 second timeout, which bounds the whole stream                                           | Milestone 3: cancellation and retries                         |
-| `ApiError` has no notion of "retryable", `retry-after` is not read, and nothing reads `ApiError.status`            | Milestone 3: retry classification                             |
-| The client takes and sends Anthropic wire types; there is no `Provider` port in core yet                           | Milestone 3 or 4, when canonical messages exist               |
-| `completeReply` throws when no input or output token count was ever reported                                       | Milestone 4: some OpenAI-compatible endpoints report none     |
-| A token count that is not a number is treated as not reported, without a word                                      | Milestone 4, with the point above                             |
-| `stopReason` in core is the provider's own string                                                                  | Milestone 4: normalize once the second provider is known      |
-| No contract suite asserts that every adapter reports its exchanges and redacts credentials (promised in ADR-0005)  | Milestone 4                                                   |
-| Content streamed into an `unrecognized` block is not kept in the reply                                             | Milestone 5, when tool calls are modelled                     |
-| `stop_sequence`, `stop_details`, `container` and other unmodelled fields are dropped, visible only under `--wire`  | Later: an ignored-fields report; `stop_details` with refusals |
-| A reply that fails mid-stream prints no tokens line, because usage is taken only from a completed reply            | Milestone 3 or 10: show what the draft holds                  |
-| A caller that stops reading at `message_end` is reported to the observer as having stopped early                   | Revisit if a consumer ever does that                          |
-| A success response that is not an event stream, or has no body, gets no check of its own; it fails as a truncation | Revisit with the second provider                              |
-| The wire printer prints live only for `text/event-stream`                                                          | Milestone 4, if a provider streams another format             |
-| Wire reports carry no timing, pair by object identity and pass raw error objects; none of that crosses a process   | G1, first increment: the event envelope                       |
-| The wire view prints and forgets; nothing can be inspected after the fact                                          | G1: the in-memory event log; Milestone 8 makes it persistent  |
-| `main.ts` has no unit tests and now holds the event loop and the `--wire` hold-back; it was verified by running it | G1: it changes shape when the event log arrives               |
-| `CLAUDE.md` still says "terminal coding agent" and "presentation lives only in `src/ui/`"                          | G1, when the GUI gets its own directory (ADR-0007)            |
-| The project's name means "transparency, in a TTY" and the project is no longer terminal-only                       | The owner's call; undecided                                   |
-| `scripts/record-stream.ts` does its own `fetch` instead of using the client                                        | When a second recording is needed                             |
-| ADR-0005's other "revisit" items: traces that outlive the session, more than one observer at a time                | Milestone 8                                                   |
+| Debt                                                                                                                   | Planned fix                                                   |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `main.ts` hard-codes a 120 second timeout, which bounds the whole stream                                               | Milestone 3: cancellation and retries                         |
+| `ApiError` has no notion of "retryable", `retry-after` is not read, and nothing reads `ApiError.status`                | Milestone 3: retry classification                             |
+| The client takes and sends Anthropic wire types; there is no `Provider` port in core yet                               | Milestone 3 or 4, when canonical messages exist               |
+| `completeReply` throws when no input or output token count was ever reported                                           | Milestone 4: some OpenAI-compatible endpoints report none     |
+| A token count that is not a number is treated as not reported, without a word                                          | Milestone 4, with the point above                             |
+| `stopReason` in core is the provider's own string                                                                      | Milestone 4: normalize once the second provider is known      |
+| No contract suite asserts that every adapter reports its exchanges and redacts credentials (promised in ADR-0005)      | Milestone 4                                                   |
+| Content streamed into an `unrecognized` block is not kept in the reply                                                 | Milestone 5, when tool calls are modelled                     |
+| `stop_sequence`, `stop_details`, `container` and other unmodelled fields are dropped, visible only under `--wire`      | Later: an ignored-fields report; `stop_details` with refusals |
+| A reply that fails mid-stream prints no tokens line, because usage is taken only from a completed reply                | Milestone 3 or 10: show what the draft holds                  |
+| A caller that stops reading at `message_end` is reported to the observer as having stopped early                       | Revisit if a consumer ever does that                          |
+| A success response that is not an event stream, or has no body, gets no check of its own; it fails as a truncation     | Revisit with the second provider                              |
+| The wire printer prints live only for `text/event-stream`                                                              | Milestone 4, if a provider streams another format             |
+| Wire reports carry no timing, pair by object identity and pass raw error objects; none of that crosses a process       | G1, first increment: the event envelope                       |
+| The wire view prints and forgets; nothing can be inspected after the fact                                              | G1: the in-memory event log; Milestone 8 makes it persistent  |
+| `main.ts` has no unit tests and now holds the event loop and the `--wire` hold-back; it was verified by running it     | G1: it changes shape when the event log arrives               |
+| `CLAUDE.md` still says "terminal coding agent" and "presentation lives only in `src/ui/`"                              | G1, when the GUI gets its own directory (ADR-0007)            |
+| ADR-0007 item 8 asks less of the local server than `architecture.md` now does                                          | G1, third increment: update or supersede the ADR              |
+| Evicting an item from the sent context may conflict with the rule that replayed thinking blocks need unaltered history | Milestones 10 and 11; test against the live API first         |
+| The project's name means "transparency, in a TTY" and the project is no longer terminal-only                           | The owner's call; undecided                                   |
+| `scripts/record-stream.ts` does its own `fetch` instead of using the client                                            | When a second recording is needed                             |
+| ADR-0005's other "revisit" items: traces that outlive the session, more than one observer at a time                    | Milestone 8                                                   |
 
 ## What is left
 
@@ -182,9 +202,11 @@ Open with the owner:
 1. The ADR for the stream event model, yes or no.
 2. Whether to delete the two leftover session branches on origin.
 3. Whether the project keeps its name.
+4. Whether scheduled runs are really a non-goal (see the decisions section).
 
 **Next: milestone G1, event log and first panels.** Its six proposed increments are listed under "Roadmap" in `architecture.md`; the owner has seen the list but each increment still gets its own brief. Nothing of it exists. What follows is my suggestion for the opening design discussion of the first increment (the `AgentEvent` envelope and the event log), not a plan the owner has seen:
 
+- **What "complete enough to resend" means.** `architecture.md` now says the log keeps each request as it was sent, so it can be rebuilt and sent again. Credentials are redacted in every view and log, so a resend has to add them back from configuration. Decide what is stored (the body in full, headers redacted) and say what that costs in memory.
 - **Where time comes from.** Core is pure and may not read the clock. Timestamps on events need an injected clock, which is a new port.
 - **Whether the one-line summary is data or presentation.** ADR-0007 says every event has a summary and a detail; `architecture.md` says events carry meaning, not presentation. My leaning: the event carries structured facts and each interface writes its own line from them. Raise it; the two documents pull in different directions.
 - **What happens to `WireObserver`.** It can stay as the adapter-facing port with one observer that writes wire events into the log, or the log can replace it. The first keeps ADR-0005 and ADR-0006 intact.
@@ -192,7 +214,7 @@ Open with the owner:
 - **Errors as data.** `requestFailed` passes an `unknown` today. An event needs a serializable description that still says enough.
 - **The log's interface.** Append, read from a position, and subscribe. It becomes the persistent session log in Milestone 8, so its shape should not fight that.
 
-Things to check rather than remember before the later G1 increments: the current state of component frameworks and docking-layout libraries, and what a loopback server needs to be safe against a web page in the user's browser calling it.
+Things to check rather than remember before the later G1 increments: the current state of component frameworks and docking-layout libraries, and what a loopback server needs to be safe against a web page in the user's browser calling it. The landscape report has a section on the second, with the advisories it draws on; start there, and check the sources.
 
 **Then Milestone 3: conversation.** History, cancellation, retry and backoff, with prompts and cancellation arriving as commands from an interface rather than from a terminal REPL. My earlier suggestions for it still stand:
 
