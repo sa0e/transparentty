@@ -1,5 +1,11 @@
 import { ApiError, NetworkError } from "../../core/errors.ts";
 import {
+  redactHeaders,
+  silentWireObserver,
+  type WireObserver,
+  type WireRequest,
+} from "../../core/wire-observer.ts";
+import {
   MalformedResponseError,
   type MessagesRequest,
   type MessagesResponse,
@@ -19,6 +25,8 @@ export type AnthropicClientOptions = {
   /** Scheme and host, without a path. Defaults to the public API. */
   baseUrl?: string;
   fetch?: FetchLike;
+  /** Told about every HTTP exchange. Defaults to an observer that does nothing. */
+  observer?: WireObserver;
 };
 
 /** A hand-written client for the non-streaming Anthropic Messages API. */
@@ -26,11 +34,13 @@ export class AnthropicClient {
   readonly #apiKey: string;
   readonly #baseUrl: string;
   readonly #fetch: FetchLike;
+  readonly #observer: WireObserver;
 
   constructor(options: AnthropicClientOptions) {
     this.#apiKey = options.apiKey;
     this.#baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.#fetch = options.fetch ?? fetch;
+    this.#observer = options.observer ?? silentWireObserver;
   }
 
   /**
@@ -42,25 +52,36 @@ export class AnthropicClient {
    */
   async createMessage(request: MessagesRequest, signal?: AbortSignal): Promise<MessagesResponse> {
     const url = `${this.#baseUrl}/v1/messages`;
+    const headers = {
+      "content-type": "application/json",
+      "x-api-key": this.#apiKey,
+      "anthropic-version": ANTHROPIC_VERSION,
+    };
+    const body = JSON.stringify(request);
+
+    const sent: WireRequest = {
+      method: "POST",
+      url,
+      headers: redactHeaders(Object.entries(headers)),
+      body,
+    };
+    this.#observer.requestSent(sent);
 
     let response: Response;
     let bodyText: string;
     try {
-      response = await this.#fetch(url, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-api-key": this.#apiKey,
-          "anthropic-version": ANTHROPIC_VERSION,
-        },
-        body: JSON.stringify(request),
-        signal: signal ?? null,
-      });
+      response = await this.#fetch(url, { method: "POST", headers, body, signal: signal ?? null });
       bodyText = await response.text();
     } catch (error) {
+      this.#observer.requestFailed(sent, error);
       if (isAbortError(error)) throw error;
       throw new NetworkError(`Request to ${url} failed before a response was received`, error);
     }
+    this.#observer.responseReceived(sent, {
+      status: response.status,
+      headers: redactHeaders(response.headers),
+      body: bodyText,
+    });
 
     if (!response.ok) {
       throw toApiError(response, bodyText);

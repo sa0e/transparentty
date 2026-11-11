@@ -3,6 +3,12 @@ import basicMessage from "../../../test/fixtures/anthropic/message-basic.json" w
   type: "json",
 };
 import { ApiError, NetworkError } from "../../core/errors.ts";
+import {
+  REDACTED,
+  type WireObserver,
+  type WireRequest,
+  type WireResponse,
+} from "../../core/wire-observer.ts";
 import { ANTHROPIC_VERSION, AnthropicClient, type FetchLike } from "./client.ts";
 import { MalformedResponseError, type MessagesRequest } from "./wire.ts";
 
@@ -170,5 +176,113 @@ describe("AnthropicClient.createMessage: outcomes", () => {
     const error = await rejection(clientWith(fetch).createMessage(REQUEST));
 
     expect(String(error)).not.toContain("test-key");
+  });
+});
+
+describe("AnthropicClient.createMessage: reporting to the wire observer", () => {
+  type Report =
+    | { event: "sent"; request: WireRequest }
+    | { event: "received"; request: WireRequest; response: WireResponse }
+    | { event: "failed"; request: WireRequest; error: unknown };
+
+  function recordingObserver() {
+    const reports: Report[] = [];
+    const observer: WireObserver = {
+      requestSent: (request) => reports.push({ event: "sent", request }),
+      responseReceived: (request, response) =>
+        reports.push({ event: "received", request, response }),
+      requestFailed: (request, error) => reports.push({ event: "failed", request, error }),
+    };
+    return { observer, reports };
+  }
+
+  function observedClient(fetch: FetchLike, observer: WireObserver): AnthropicClient {
+    return new AnthropicClient({ apiKey: "test-key", fetch, observer });
+  }
+
+  test("reports the request as sent, with the API key redacted, then the response", async () => {
+    const { fetch } = fakeFetch(() => jsonResponse(basicMessage, { status: 200 }));
+    const { observer, reports } = recordingObserver();
+
+    await observedClient(fetch, observer).createMessage(REQUEST);
+
+    expect(reports.map((report) => report.event)).toEqual(["sent", "received"]);
+    expect(reports[0]?.request).toEqual({
+      method: "POST",
+      url: "https://api.anthropic.com/v1/messages",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": REDACTED,
+        "anthropic-version": ANTHROPIC_VERSION,
+      },
+      body: JSON.stringify(REQUEST),
+    });
+    expect(reports[1]).toMatchObject({
+      response: {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(basicMessage),
+      },
+    });
+  });
+
+  test("pairs the response with its request by passing the same object", async () => {
+    const { fetch } = fakeFetch(() => jsonResponse(basicMessage));
+    const { observer, reports } = recordingObserver();
+
+    await observedClient(fetch, observer).createMessage(REQUEST);
+
+    expect(reports[1]?.request).toBe(reports[0]?.request);
+  });
+
+  test("still sends the real API key to the server", async () => {
+    const { fetch, calls } = fakeFetch(() => jsonResponse(basicMessage));
+    const { observer } = recordingObserver();
+
+    await observedClient(fetch, observer).createMessage(REQUEST);
+
+    expect(calls[0]?.init.headers).toMatchObject({ "x-api-key": "test-key" });
+  });
+
+  test("reports an error response in full before the call throws", async () => {
+    const { fetch } = fakeFetch(() => new Response("<html>Bad Gateway</html>", { status: 502 }));
+    const { observer, reports } = recordingObserver();
+
+    await rejection(observedClient(fetch, observer).createMessage(REQUEST));
+
+    expect(reports[1]).toMatchObject({
+      event: "received",
+      response: { status: 502, body: "<html>Bad Gateway</html>" },
+    });
+  });
+
+  test("reports a failed connection", async () => {
+    const cause = new TypeError("fetch failed");
+    const { fetch } = fakeFetch(() => Promise.reject(cause));
+    const { observer, reports } = recordingObserver();
+
+    await rejection(observedClient(fetch, observer).createMessage(REQUEST));
+
+    expect(reports.map((report) => report.event)).toEqual(["sent", "failed"]);
+    expect(reports[1]).toMatchObject({ error: cause });
+  });
+
+  test("reports a cancelled call, so nothing ends off the record", async () => {
+    const abort = new DOMException("The operation was aborted.", "AbortError");
+    const { fetch } = fakeFetch(() => Promise.reject(abort));
+    const { observer, reports } = recordingObserver();
+
+    await rejection(observedClient(fetch, observer).createMessage(REQUEST));
+
+    expect(reports[1]).toMatchObject({ event: "failed", error: abort });
+  });
+
+  test("never lets the API key reach the observer", async () => {
+    const { fetch } = fakeFetch(() => jsonResponse(basicMessage));
+    const { observer, reports } = recordingObserver();
+
+    await observedClient(fetch, observer).createMessage(REQUEST);
+
+    expect(JSON.stringify(reports)).not.toContain("test-key");
   });
 });
