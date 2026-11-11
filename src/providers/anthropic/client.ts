@@ -68,26 +68,42 @@ export class AnthropicClient {
     };
     this.#observer.requestSent(sent);
 
-    let response: Response;
-    let bodyText: string;
-    try {
-      response = await this.#fetch(url, { method: "POST", headers, body, signal: signal ?? null });
-      bodyText = await response.text();
-    } catch (error) {
-      this.#observer.requestFailed(sent, error);
-      if (isAbortError(error)) throw error;
-      throw new NetworkError(`Request to ${url} failed before a response was received`, error);
-    }
-    this.#observer.responseReceived(sent, {
+    const response = await this.#attempt(sent, () =>
+      this.#fetch(url, { method: "POST", headers, body, signal: signal ?? null }),
+    );
+    this.#observer.responseStarted(sent, {
       status: response.status,
       headers: redactHeaders(response.headers),
-      body: bodyText,
     });
+
+    // The body is read whole here, so it is reported as a single chunk.
+    const bodyText = await this.#attempt(sent, () => response.text());
+    if (bodyText !== "") this.#observer.responseChunk(sent, bodyText);
+    this.#observer.responseEnded(sent);
 
     if (!response.ok) {
       throw toApiError(response, bodyText);
     }
     return parseMessagesResponse(decodeJson(bodyText));
+  }
+
+  /**
+   * Runs one step of an exchange that waits on the network. If the step fails,
+   * the failure is reported to the observer before it reaches the caller, so
+   * the exchange never ends off the record. Cancellation is rethrown untouched;
+   * anything else becomes a `NetworkError`.
+   */
+  async #attempt<T>(sent: WireRequest, step: () => Promise<T>): Promise<T> {
+    try {
+      return await step();
+    } catch (error) {
+      this.#observer.requestFailed(sent, error);
+      if (isAbortError(error)) throw error;
+      throw new NetworkError(
+        `Request to ${sent.url} failed before a complete response was received`,
+        error,
+      );
+    }
   }
 }
 

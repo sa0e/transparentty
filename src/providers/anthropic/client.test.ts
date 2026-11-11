@@ -7,7 +7,7 @@ import {
   REDACTED,
   type WireObserver,
   type WireRequest,
-  type WireResponse,
+  type WireResponseStart,
 } from "../../core/wire-observer.ts";
 import { ANTHROPIC_VERSION, AnthropicClient, type FetchLike } from "./client.ts";
 import { MalformedResponseError, type MessagesRequest } from "./wire.ts";
@@ -182,15 +182,18 @@ describe("AnthropicClient.createMessage: outcomes", () => {
 describe("AnthropicClient.createMessage: reporting to the wire observer", () => {
   type Report =
     | { event: "sent"; request: WireRequest }
-    | { event: "received"; request: WireRequest; response: WireResponse }
+    | { event: "started"; request: WireRequest; response: WireResponseStart }
+    | { event: "chunk"; request: WireRequest; text: string }
+    | { event: "ended"; request: WireRequest }
     | { event: "failed"; request: WireRequest; error: unknown };
 
   function recordingObserver() {
     const reports: Report[] = [];
     const observer: WireObserver = {
       requestSent: (request) => reports.push({ event: "sent", request }),
-      responseReceived: (request, response) =>
-        reports.push({ event: "received", request, response }),
+      responseStarted: (request, response) => reports.push({ event: "started", request, response }),
+      responseChunk: (request, text) => reports.push({ event: "chunk", request, text }),
+      responseEnded: (request) => reports.push({ event: "ended", request }),
       requestFailed: (request, error) => reports.push({ event: "failed", request, error }),
     };
     return { observer, reports };
@@ -200,13 +203,13 @@ describe("AnthropicClient.createMessage: reporting to the wire observer", () => 
     return new AnthropicClient({ apiKey: "test-key", fetch, observer });
   }
 
-  test("reports the request as sent, with the API key redacted, then the response", async () => {
+  test("reports the request with the API key redacted, then the response from start to end", async () => {
     const { fetch } = fakeFetch(() => jsonResponse(basicMessage, { status: 200 }));
     const { observer, reports } = recordingObserver();
 
     await observedClient(fetch, observer).createMessage(REQUEST);
 
-    expect(reports.map((report) => report.event)).toEqual(["sent", "received"]);
+    expect(reports.map((report) => report.event)).toEqual(["sent", "started", "chunk", "ended"]);
     expect(reports[0]?.request).toEqual({
       method: "POST",
       url: "https://api.anthropic.com/v1/messages",
@@ -218,21 +221,21 @@ describe("AnthropicClient.createMessage: reporting to the wire observer", () => 
       body: JSON.stringify(REQUEST),
     });
     expect(reports[1]).toMatchObject({
-      response: {
-        status: 200,
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(basicMessage),
-      },
+      response: { status: 200, headers: { "content-type": "application/json" } },
     });
+    expect(reports[2]).toMatchObject({ text: JSON.stringify(basicMessage) });
   });
 
-  test("pairs the response with its request by passing the same object", async () => {
+  test("pairs every report with its request by passing the same object", async () => {
     const { fetch } = fakeFetch(() => jsonResponse(basicMessage));
     const { observer, reports } = recordingObserver();
 
     await observedClient(fetch, observer).createMessage(REQUEST);
 
-    expect(reports[1]?.request).toBe(reports[0]?.request);
+    expect(reports).toHaveLength(4);
+    for (const report of reports) {
+      expect(report.request).toBe(reports[0]?.request as WireRequest);
+    }
   });
 
   test("still sends the real API key to the server", async () => {
@@ -244,16 +247,24 @@ describe("AnthropicClient.createMessage: reporting to the wire observer", () => 
     expect(calls[0]?.init.headers).toMatchObject({ "x-api-key": "test-key" });
   });
 
-  test("reports an error response in full before the call throws", async () => {
+  test("reports an error response in full, to its end, before the call throws", async () => {
     const { fetch } = fakeFetch(() => new Response("<html>Bad Gateway</html>", { status: 502 }));
     const { observer, reports } = recordingObserver();
 
     await rejection(observedClient(fetch, observer).createMessage(REQUEST));
 
-    expect(reports[1]).toMatchObject({
-      event: "received",
-      response: { status: 502, body: "<html>Bad Gateway</html>" },
-    });
+    expect(reports.map((report) => report.event)).toEqual(["sent", "started", "chunk", "ended"]);
+    expect(reports[1]).toMatchObject({ response: { status: 502 } });
+    expect(reports[2]).toMatchObject({ text: "<html>Bad Gateway</html>" });
+  });
+
+  test("reports no chunk for a response without a body", async () => {
+    const { fetch } = fakeFetch(() => new Response(null, { status: 500 }));
+    const { observer, reports } = recordingObserver();
+
+    await rejection(observedClient(fetch, observer).createMessage(REQUEST));
+
+    expect(reports.map((report) => report.event)).toEqual(["sent", "started", "ended"]);
   });
 
   test("reports a failed connection", async () => {
@@ -265,6 +276,25 @@ describe("AnthropicClient.createMessage: reporting to the wire observer", () => 
 
     expect(reports.map((report) => report.event)).toEqual(["sent", "failed"]);
     expect(reports[1]).toMatchObject({ error: cause });
+  });
+
+  test("reports a body that breaks off as a failure after the response started", async () => {
+    const cause = new TypeError("terminated");
+    const brokenBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"id":'));
+        controller.error(cause);
+      },
+    });
+    const { fetch } = fakeFetch(() => new Response(brokenBody, { status: 200 }));
+    const { observer, reports } = recordingObserver();
+
+    const error = await rejection(observedClient(fetch, observer).createMessage(REQUEST));
+
+    expect(reports.map((report) => report.event)).toEqual(["sent", "started", "failed"]);
+    expect(reports[2]).toMatchObject({ error: cause });
+    expect(error).toBeInstanceOf(NetworkError);
+    expect((error as NetworkError).cause).toBe(cause);
   });
 
   test("reports a cancelled call, so nothing ends off the record", async () => {

@@ -43,11 +43,9 @@ describe("createWirePrinter", () => {
   test("prints a response as its status, headers, then the body", () => {
     const { printer, read } = capturingPrinter();
 
-    printer.responseReceived(REQUEST, {
-      status: 200,
-      headers: { "request-id": "req_1" },
-      body: '{"ok":true}',
-    });
+    printer.responseStarted(REQUEST, { status: 200, headers: { "request-id": "req_1" } });
+    printer.responseChunk(REQUEST, '{"ok":true}');
+    printer.responseEnded(REQUEST);
 
     expect(read()).toBe(
       ["◀── 200", "    request-id: req_1", "", "    {", '      "ok": true', "    }", "", ""].join(
@@ -56,14 +54,32 @@ describe("createWirePrinter", () => {
     );
   });
 
+  test("prints the status and headers as soon as the response starts", () => {
+    const { printer, read } = capturingPrinter();
+
+    printer.responseStarted(REQUEST, { status: 200, headers: { "request-id": "req_1" } });
+
+    expect(read()).toBe(["◀── 200", "    request-id: req_1", "", ""].join("\n"));
+  });
+
+  test("keeps a body that is not an event stream until it ends, then re-indents it whole", () => {
+    const { printer, read } = capturingPrinter();
+    printer.responseStarted(REQUEST, { status: 400, headers: {} });
+
+    printer.responseChunk(REQUEST, '{"type":"err');
+    printer.responseChunk(REQUEST, 'or"}');
+    expect(read()).toBe("◀── 400\n");
+
+    printer.responseEnded(REQUEST);
+    expect(read()).toBe(["◀── 400", "    {", '      "type": "error"', "    }", "", ""].join("\n"));
+  });
+
   test("prints a body that is not JSON exactly as received", () => {
     const { printer, read } = capturingPrinter();
 
-    printer.responseReceived(REQUEST, {
-      status: 502,
-      headers: {},
-      body: "<html>\nBad Gateway\n</html>",
-    });
+    printer.responseStarted(REQUEST, { status: 502, headers: {} });
+    printer.responseChunk(REQUEST, "<html>\nBad Gateway\n</html>");
+    printer.responseEnded(REQUEST);
 
     expect(read()).toBe(
       ["◀── 502", "    <html>", "    Bad Gateway", "    </html>", "", ""].join("\n"),
@@ -73,11 +89,8 @@ describe("createWirePrinter", () => {
   test("leaves out the body section when there is no body", () => {
     const { printer, read } = capturingPrinter();
 
-    printer.responseReceived(REQUEST, {
-      status: 204,
-      headers: { "request-id": "req_1" },
-      body: "",
-    });
+    printer.responseStarted(REQUEST, { status: 204, headers: { "request-id": "req_1" } });
+    printer.responseEnded(REQUEST);
 
     expect(read()).toBe(["◀── 204", "    request-id: req_1", "", ""].join("\n"));
   });
@@ -88,5 +101,88 @@ describe("createWirePrinter", () => {
     printer.requestFailed(REQUEST, new TypeError("fetch failed"));
 
     expect(read()).toBe("✖── no response: TypeError: fetch failed\n\n");
+  });
+
+  test("prints what arrived of a body that broke off, then says it was cut off", () => {
+    const { printer, read } = capturingPrinter();
+
+    printer.responseStarted(REQUEST, { status: 200, headers: {} });
+    printer.responseChunk(REQUEST, '{"partial":');
+    printer.requestFailed(REQUEST, new TypeError("terminated"));
+
+    expect(read()).toBe(
+      [
+        "◀── 200",
+        '    {"partial":',
+        "",
+        "✖── response cut off: TypeError: terminated",
+        "",
+        "",
+      ].join("\n"),
+    );
+  });
+});
+
+describe("createWirePrinter: an event stream", () => {
+  const STREAM = { status: 200, headers: { "Content-Type": "text/event-stream; charset=utf-8" } };
+  const HEAD = ["◀── 200", "    Content-Type: text/event-stream; charset=utf-8", "", ""].join("\n");
+
+  test("prints each chunk as it arrives, exactly as received", () => {
+    const { printer, read } = capturingPrinter();
+    printer.responseStarted(REQUEST, STREAM);
+
+    printer.responseChunk(REQUEST, 'event: ping\ndata: {"type": "ping"}\n\n');
+    expect(read()).toBe(`${HEAD}    event: ping\n    data: {"type": "ping"}\n\n`);
+
+    printer.responseChunk(REQUEST, "event: message_stop\n");
+    expect(read()).toBe(
+      `${HEAD}    event: ping\n    data: {"type": "ping"}\n\n    event: message_stop\n`,
+    );
+  });
+
+  test("indents each line once when chunks split in the middle of a line", () => {
+    const { printer, read } = capturingPrinter();
+    printer.responseStarted(REQUEST, STREAM);
+
+    printer.responseChunk(REQUEST, "event: pi");
+    printer.responseChunk(REQUEST, "ng\nda");
+    printer.responseChunk(REQUEST, "ta: {}\n");
+    printer.responseChunk(REQUEST, "\nevent: x\n\n");
+
+    expect(read()).toBe(`${HEAD}    event: ping\n    data: {}\n\n    event: x\n\n`);
+  });
+
+  test("ends with exactly one blank line, wherever the stream stopped", () => {
+    const afterBlankLine = capturingPrinter();
+    afterBlankLine.printer.responseStarted(REQUEST, STREAM);
+    afterBlankLine.printer.responseChunk(REQUEST, "data: 1\n\n");
+    afterBlankLine.printer.responseEnded(REQUEST);
+    expect(afterBlankLine.read()).toBe(`${HEAD}    data: 1\n\n`);
+
+    const midLine = capturingPrinter();
+    midLine.printer.responseStarted(REQUEST, STREAM);
+    midLine.printer.responseChunk(REQUEST, "data: 1");
+    midLine.printer.responseEnded(REQUEST);
+    expect(midLine.read()).toBe(`${HEAD}    data: 1\n\n`);
+  });
+
+  test("says a stream was cut off after the part that arrived", () => {
+    const { printer, read } = capturingPrinter();
+    printer.responseStarted(REQUEST, STREAM);
+
+    printer.responseChunk(REQUEST, "event: content_block_delta\ndata: {");
+    printer.requestFailed(REQUEST, new TypeError("terminated"));
+
+    expect(read()).toBe(
+      `${HEAD}    event: content_block_delta\n    data: {\n\n✖── response cut off: TypeError: terminated\n\n`,
+    );
+  });
+
+  test("prints a chunk that no response start announced rather than dropping it", () => {
+    const { printer, read } = capturingPrinter();
+
+    printer.responseChunk(REQUEST, "data: 1\n");
+
+    expect(read()).toBe("    data: 1\n");
   });
 });

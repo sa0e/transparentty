@@ -1,6 +1,6 @@
 # ADR-0005: Wire observer for HTTP transparency
 
-**Status:** Accepted
+**Status:** Accepted, amended by [ADR-0006](0006-wire-observer-streaming.md) (how a response is reported)
 **Date:** 2026-11-10
 **Deciders:** Project owner
 
@@ -40,6 +40,6 @@ The observer-in-adapter design gives up automatic coverage in exchange for riche
 
 ## Revisit when
 
-- Streaming arrives in Milestone 2: a response body will arrive in pieces over time, so the port needs a way to report chunks or events.
+- ~~Streaming arrives in Milestone 2: a response body will arrive in pieces over time, so the port needs a way to report chunks or events.~~ Done in [ADR-0006](0006-wire-observer-streaming.md).
 - Traces need to outlive the terminal session (a trace file, retention, size limits).
 - A second observer is needed at the same time as the printer; the adapter currently takes exactly one.

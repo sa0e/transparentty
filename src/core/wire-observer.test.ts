@@ -42,7 +42,9 @@ describe("silentWireObserver", () => {
 
     expect(() => {
       silentWireObserver.requestSent(request);
-      silentWireObserver.responseReceived(request, { status: 200, headers: {}, body: "" });
+      silentWireObserver.responseStarted(request, { status: 200, headers: {} });
+      silentWireObserver.responseChunk(request, "body");
+      silentWireObserver.responseEnded(request);
       silentWireObserver.requestFailed(request, new Error("boom"));
     }).not.toThrow();
   });
