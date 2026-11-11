@@ -27,10 +27,12 @@ Commit only when asked, one commit per increment. Significant decisions get an A
 - Conversation history is append-only. Never mutate or reorder past messages.
 - Tool failures are returned to the model as error results, not thrown.
 - Model-produced tool input is validated against its schema before execution.
+- Transparency is the guiding principle: anything the harness does (requests, responses, tool calls, permission decisions, retries, context changes) must be observable as an event. Do not add behaviour the user cannot inspect. Always redact credentials.
 
 ## Conventions
 
 - Use web-standard and `node:` APIs only; avoid `Bun.*` APIs outside tests and scripts so the code stays portable.
+- Presentation lives only in `src/ui/`. No ANSI codes, colours, or display formatting elsewhere, and UI code styles through semantic tokens, never hard-coded colours. A polished, themeable UI is a later goal; do not build it early, but do not block it.
 - Dependencies are added only when first needed, and each one needs a stated reason. SSE parsing, HTTP retry, and JSON-RPC are hand-written on purpose.
 - Unit tests sit next to their source as `*.test.ts`; shared fixtures live in `test/fixtures/`.
 - Tests must not hit the network. Live smoke tests are opt-in behind an environment variable.
