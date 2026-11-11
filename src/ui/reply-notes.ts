@@ -1,5 +1,4 @@
 import type { Usage } from "../core/usage.ts";
-import { indent } from "./text.ts";
 
 /**
  * Notes printed around a model's reply: the things that are part of the
@@ -17,15 +16,6 @@ export function formatUsage(usage: Usage): string {
     parts.push(`cache: ${read} read, ${written} written`);
   }
   return `[tokens] ${parts.join(" · ")}\n`;
-}
-
-/** The model's reasoning summary, or an explicit note that the provider sent none. */
-export function formatThinking(summary: string): string {
-  const text = summary.trim();
-  if (text === "") {
-    return "[thinking] not returned by the provider\n";
-  }
-  return `[thinking]\n${indent(text)}\n\n`;
 }
 
 /** Flags a content block the harness received but does not know how to show. */

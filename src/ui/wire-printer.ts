@@ -1,5 +1,5 @@
 import type { WireHeaders, WireObserver, WireRequest } from "../core/wire-observer.ts";
-import { indent, indentPiece } from "./text.ts";
+import { createLineWriter, indent, type LineWriter } from "./text.ts";
 
 /** How far the printing of one response has got. */
 type Progress = {
@@ -7,8 +7,8 @@ type Progress = {
   readonly live: boolean;
   /** Body text kept back to print at the end. Stays empty when `live`. */
   held: string;
-  /** The last two characters written, which say whether a line or a blank line just ended. */
-  tail: string;
+  /** Where this response's text goes; it tracks whether a line or a blank line just ended. */
+  readonly out: LineWriter;
 };
 
 /**
@@ -29,17 +29,6 @@ type Progress = {
 export function createWirePrinter(write: (text: string) => void): WireObserver {
   const responses = new WeakMap<WireRequest, Progress>();
 
-  function emit(progress: Progress, text: string): void {
-    write(text);
-    progress.tail = (progress.tail + text).slice(-2);
-  }
-
-  /** Ends a response's text with exactly one blank line, wherever the body stopped. */
-  function close(progress: Progress): void {
-    if (progress.tail === "\n\n") return;
-    emit(progress, progress.tail.endsWith("\n") ? "\n" : "\n\n");
-  }
-
   return {
     requestSent(request) {
       write(`──▶ ${request.method} ${request.url}\n`);
@@ -54,23 +43,27 @@ export function createWirePrinter(write: (text: string) => void): WireObserver {
 
     responseStarted(request, response) {
       write(`◀── ${response.status}\n`);
-      const progress: Progress = { live: isEventStream(response.headers), held: "", tail: "\n" };
+      const progress: Progress = {
+        live: isEventStream(response.headers),
+        held: "",
+        out: createLineWriter(write),
+      };
       responses.set(request, progress);
 
       const headers = headerLines(response.headers);
-      if (headers !== "") emit(progress, `${indent(headers)}\n\n`);
+      if (headers !== "") progress.out.write(`${indent(headers)}\n\n`);
     },
 
     responseChunk(request, text) {
       let progress = responses.get(request);
       if (progress === undefined) {
         // A chunk nobody announced breaks the protocol; print it rather than lose it.
-        progress = { live: true, held: "", tail: "\n" };
+        progress = { live: true, held: "", out: createLineWriter(write) };
         responses.set(request, progress);
       }
 
       if (progress.live) {
-        emit(progress, indentPiece(text, progress.tail.endsWith("\n")));
+        progress.out.writeIndented(text);
       } else {
         progress.held += text;
       }
@@ -81,8 +74,8 @@ export function createWirePrinter(write: (text: string) => void): WireObserver {
       if (progress === undefined) return;
       responses.delete(request);
 
-      if (progress.held !== "") emit(progress, indent(readable(progress.held)));
-      close(progress);
+      if (progress.held !== "") progress.out.write(indent(readable(progress.held)));
+      progress.out.endBlock();
     },
 
     requestFailed(request, error) {
@@ -94,8 +87,8 @@ export function createWirePrinter(write: (text: string) => void): WireObserver {
       responses.delete(request);
 
       // A body that broke off is shown as far as it got, untouched.
-      if (progress.held !== "") emit(progress, indent(progress.held));
-      close(progress);
+      if (progress.held !== "") progress.out.write(indent(progress.held));
+      progress.out.endBlock();
       write(`✖── response cut off: ${describeError(error)}\n\n`);
     },
   };

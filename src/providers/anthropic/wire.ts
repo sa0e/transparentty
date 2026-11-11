@@ -1,5 +1,6 @@
 /**
- * The Anthropic Messages API as it appears on the wire (non-streaming).
+ * The Anthropic Messages API as it appears on the wire: the request body, and
+ * the pieces of a response that streamed events are made of.
  *
  * Request types mirror the JSON we send, snake_case included. Response types
  * are the validated view of the JSON we receive. Both are deliberately separate
@@ -7,7 +8,7 @@
  * adapter's job is to translate between the two.
  */
 
-import type { Usage, UsageUpdate } from "../../core/usage.ts";
+import type { UsageUpdate } from "../../core/usage.ts";
 import { isRecord, type JsonObject } from "../json.ts";
 
 // ── Request ────────────────────────────────────────────────────────────────
@@ -58,7 +59,7 @@ export function buildMessagesRequest(options: RequestOptions): MessagesRequest {
 // ── Response ───────────────────────────────────────────────────────────────
 
 /**
- * A content block from the response. Block types this code does not model yet
+ * A content block of a reply, as a stream announces it. Block types this code does not model yet
  * are kept whole as `unrecognized` rather than dropped: the API adds block
  * types over time, and silently losing one would hide part of the response.
  */
@@ -72,17 +73,7 @@ export type WireResponseBlock =
   | { type: "thinking"; thinking: string; signature: string | undefined }
   | { type: "unrecognized"; wireType: string; raw: JsonObject };
 
-export type MessagesResponse = {
-  id: string;
-  model: string;
-  content: WireResponseBlock[];
-  /** Why the model stopped. An open set on the server side, so kept as a string here. */
-  stop_reason: string | null;
-  /** Token counts, already translated to the harness's provider-neutral shape. */
-  usage: Usage;
-};
-
-/** The response body was valid JSON but not the shape the Messages API documents. */
+/** Something the API sent was valid JSON but not the shape the Messages API documents. */
 export class MalformedResponseError extends Error {
   override readonly name = "MalformedResponseError";
   readonly body: unknown;
@@ -91,48 +82,6 @@ export class MalformedResponseError extends Error {
     super(`Malformed Messages API response: ${detail}`);
     this.body = body;
   }
-}
-
-/**
- * Validates an already-JSON-decoded response body.
- *
- * The body is untrusted input, so nothing is assumed: every field the rest of
- * the program relies on is checked here, once, at the boundary.
- */
-export function parseMessagesResponse(body: unknown): MessagesResponse {
-  if (!isRecord(body)) {
-    throw new MalformedResponseError("expected a JSON object", body);
-  }
-  const { type, id, model, content, stop_reason: stopReason, usage } = body;
-
-  if (type !== "message") {
-    throw new MalformedResponseError(`expected type "message", got ${JSON.stringify(type)}`, body);
-  }
-  if (typeof id !== "string") {
-    throw new MalformedResponseError('"id" is not a string', body);
-  }
-  if (typeof model !== "string") {
-    throw new MalformedResponseError('"model" is not a string', body);
-  }
-  if (!Array.isArray(content)) {
-    throw new MalformedResponseError('"content" is not an array', body);
-  }
-  if (stopReason !== null && typeof stopReason !== "string") {
-    throw new MalformedResponseError('"stop_reason" is neither a string nor null', body);
-  }
-
-  return {
-    id,
-    model,
-    content: content.map((block, index) => parseBlock(block, index, body)),
-    stop_reason: stopReason,
-    usage: parseUsage(usage, body),
-  };
-}
-
-/** Concatenates the text blocks of a response, ignoring every other block type. */
-export function extractText(response: MessagesResponse): string {
-  return response.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
 }
 
 /** Validates one content block. `index` and `body` only serve the error message. */
@@ -187,22 +136,6 @@ export function parseUsageUpdate(usage: unknown, body: unknown): UsageUpdate {
     thinkingTokens: optionalNumber(thinkingTokens),
     cacheReadTokens: optionalNumber(cacheRead),
     cacheWriteTokens: optionalNumber(cacheWrite),
-  };
-}
-
-/** The usage of a complete response, where the two headline counts are required. */
-function parseUsage(usage: unknown, body: unknown): Usage {
-  const counts = parseUsageUpdate(usage, body);
-  const { inputTokens, outputTokens } = counts;
-  if (inputTokens === undefined || outputTokens === undefined) {
-    throw new MalformedResponseError('"usage" is missing numeric token counts', body);
-  }
-  return {
-    inputTokens,
-    outputTokens,
-    thinkingTokens: counts.thinkingTokens,
-    cacheReadTokens: counts.cacheReadTokens,
-    cacheWriteTokens: counts.cacheWriteTokens,
   };
 }
 

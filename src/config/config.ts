@@ -8,7 +8,7 @@
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 
-/** Room for a full answer without risking an HTTP timeout on a non-streaming request. */
+/** The most a single reply may generate, thinking included. Room for a full answer. */
 const DEFAULT_MAX_TOKENS = 16_000;
 
 /**

@@ -30,7 +30,7 @@ Limits:
 - **Credentials are redacted.** API keys and auth headers never appear in any view or log.
 - **We can only show what the provider returns.** Some models return their reasoning summarized or not at all. The harness asks for reasoning summaries by default, reports thinking token counts with every reply, and says so when reasoning was withheld rather than hiding the gap.
 
-The mechanism is built up incrementally. Its first piece, reporting raw HTTP traffic to a `WireObserver` and printing it behind `--wire`, is recorded in [ADR-0005](adr/0005-wire-observer.md). Verbosity levels, persistent traces and inspection commands are not designed yet.
+The mechanism is built up incrementally. Its first piece, reporting raw HTTP traffic to a `WireObserver` and printing it behind `--wire`, is recorded in [ADR-0005](adr/0005-wire-observer.md); how a response is reported while it streams is in [ADR-0006](adr/0006-wire-observer-streaming.md). Verbosity levels, persistent traces and inspection commands are not designed yet.
 
 ## Requirements
 
@@ -106,24 +106,51 @@ It comes late on purpose. The early milestones use a plain line-based REPL so at
 
 Not decided: how the full-screen UI is rendered (a framework or hand-written), its layout, and the theme format. That gets its own design discussion and ADR.
 
-## Core types (provisional)
+## Core types
+
+### Built
+
+These exist in `src/core/` (`reply.ts`, `stream-event.ts`, `usage.ts`); the code is the source of truth and this is a summary.
+
+```ts
+type AssistantBlock =
+  | { type: "text"; text: string }
+  | { type: "thinking"; text: string; providerMetadata?: unknown }
+  | { type: "unrecognized"; providerType: string; raw: unknown };
+
+type AssistantReply = {
+  id: string;
+  model: string;
+  blocks: AssistantBlock[];
+  stopReason: string; // the provider's own word until Milestone 4 normalizes it
+  usage: Usage;
+};
+
+type StreamEvent =
+  | { type: "message_start"; id: string; model: string; usage: UsageUpdate }
+  | { type: "block_start"; index: number; block: AssistantBlock }
+  | { type: "text_delta"; index: number; text: string }
+  | { type: "thinking_delta"; index: number; text: string }
+  | { type: "block_metadata"; index: number; providerMetadata: unknown }
+  | { type: "block_stop"; index: number }
+  | { type: "message_delta"; stopReason?: string; usage: UsageUpdate }
+  | { type: "message_end" }
+  | { type: "unrecognized"; providerType: string; raw: unknown };
+```
+
+Blocks are addressed by `index`. Usage arrives in pieces as running totals and is merged in core. The adapter maps each wire record on its own and keeps no memory between records; anything that needs combining is combined by the accumulator (`applyStreamEvent`, then `completeReply`).
+
+### Still provisional
+
+Roles and history arrive in Milestone 3, tool calls in Milestone 5. Tool calls are expected to become a block type with a delta for its input, in the same index-addressed scheme, rather than the separate `tool_call_*` events sketched earlier.
 
 ```ts
 type ContentBlock =
-  | { type: "text"; text: string }
-  | { type: "thinking"; text: string; providerMetadata?: unknown }
+  | AssistantBlock
   | { type: "tool_use"; id: string; name: string; input: unknown }
   | { type: "tool_result"; toolUseId: string; content: string; isError: boolean };
 
 type Message = { role: "user" | "assistant"; content: ContentBlock[] };
-
-type StreamEvent =
-  | { type: "text_delta"; text: string }
-  | { type: "thinking_delta"; text: string }
-  | { type: "tool_call_start"; id: string; name: string }
-  | { type: "tool_call_delta"; id: string; partialJson: string }
-  | { type: "tool_call_end"; id: string }
-  | { type: "message_end"; stopReason: StopReason; usage: Usage };
 
 interface Provider {
   stream(request: ModelRequest, signal: AbortSignal): AsyncIterable<StreamEvent>;
@@ -149,14 +176,14 @@ interface Tool<Input> {
 
 ## Testing strategy
 
-| Layer                      | How it is tested                                                                        |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| SSE parser, stream mapping | Recorded fixtures in `test/fixtures/sse/`, including chunks split mid-line and mid-JSON |
-| Agent loop                 | A scripted `FakeProvider` and fake tools; no network                                    |
-| Provider adapters          | One shared contract suite every `Provider` must pass                                    |
-| Tools                      | Real filesystem in temp directories                                                     |
-| Permissions                | Table-driven rule evaluation                                                            |
-| End to end                 | Opt-in live smoke tests behind an environment variable                                  |
+| Layer                      | How it is tested                                                                                                           |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| SSE parser, stream mapping | A recorded stream in `test/fixtures/anthropic/`, which the tests cut into pieces of every size, mid-line and mid-character |
+| Agent loop                 | A scripted `FakeProvider` and fake tools; no network                                                                       |
+| Provider adapters          | One shared contract suite every `Provider` must pass                                                                       |
+| Tools                      | Real filesystem in temp directories                                                                                        |
+| Permissions                | Table-driven rule evaluation                                                                                               |
+| End to end                 | Opt-in live smoke tests behind an environment variable                                                                     |
 
 Unit tests sit next to their source as `*.test.ts`. Tests never touch the network by default.
 
@@ -179,7 +206,7 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | 12    | SDK swap                                                | Testing the abstraction                       |
 | 13–16 | Slash commands and skills, hooks, MCP client, subagents | Extension points                              |
 
-Each milestone begins with a short design discussion and may add ADRs.
+Milestones 0 to 2 are complete. Each milestone begins with a short design discussion and may add ADRs.
 
 A full-screen, customizable UI follows the core milestones; where exactly it lands is decided once the event stream has settled. Themes come last.
 

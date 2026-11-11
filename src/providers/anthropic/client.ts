@@ -8,13 +8,7 @@ import {
 } from "../../core/wire-observer.ts";
 import { createSseParser } from "../sse.ts";
 import { toStreamEvents } from "./stream.ts";
-import {
-  MalformedResponseError,
-  type MessagesRequest,
-  type MessagesResponse,
-  parseMessagesResponse,
-  readErrorEnvelope,
-} from "./wire.ts";
+import { type MessagesRequest, readErrorEnvelope } from "./wire.ts";
 
 const DEFAULT_BASE_URL = "https://api.anthropic.com";
 
@@ -48,25 +42,8 @@ export class AnthropicClient {
   }
 
   /**
-   * Sends one request and returns the validated response.
-   *
-   * @throws {NetworkError} if no complete HTTP response was received.
-   * @throws {ApiError} if the API answered with an error status.
-   * @throws {MalformedResponseError} if a success response had an unexpected shape.
-   */
-  async createMessage(request: MessagesRequest, signal?: AbortSignal): Promise<MessagesResponse> {
-    const { sent, response } = await this.#open(request, signal);
-    const bodyText = await this.#readWhole(sent, response);
-
-    if (!response.ok) {
-      throw toApiError(response, bodyText);
-    }
-    return parseMessagesResponse(decodeJson(bodyText));
-  }
-
-  /**
-   * Sends one request with `stream: true` and yields the reply's events as
-   * they arrive. Nothing is sent until the first event is asked for, and every
+   * Sends one request, with `stream: true` added, and yields the reply's events
+   * as they arrive. Nothing is sent until the first event is asked for, and every
    * failure is thrown from the iteration.
    *
    * A reply cut off between two events is not detected here: the events simply
@@ -192,14 +169,6 @@ function toNetworkFailure(url: string, error: unknown): unknown {
     `Request to ${url} failed before a complete response was received`,
     error,
   );
-}
-
-function decodeJson(bodyText: string): unknown {
-  try {
-    return JSON.parse(bodyText);
-  } catch {
-    throw new MalformedResponseError("body is not valid JSON", bodyText);
-  }
 }
 
 /** Builds an `ApiError` from an error response, whose body may or may not be the API's JSON envelope. */

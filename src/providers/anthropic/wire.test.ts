@@ -1,15 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import basicMessage from "../../../test/fixtures/anthropic/message-basic.json" with {
-  type: "json",
-};
-import summarizedMessage from "../../../test/fixtures/anthropic/message-thinking-summarized.json" with {
-  type: "json",
-};
 import {
   buildMessagesRequest,
-  extractText,
   MalformedResponseError,
-  parseMessagesResponse,
+  parseBlock,
+  parseUsageUpdate,
+  readErrorEnvelope,
 } from "./wire.ts";
 
 describe("buildMessagesRequest", () => {
@@ -56,19 +51,81 @@ describe("buildMessagesRequest", () => {
   });
 });
 
-describe("parseMessagesResponse", () => {
-  test("accepts a documented response and keeps the fields we rely on", () => {
-    const response = parseMessagesResponse(basicMessage);
-
-    expect(response.id).toBe("msg_01RecordedFixture");
-    expect(response.model).toBe("claude-opus-5-5");
-    expect(response.stop_reason).toBe("end_turn");
+describe("parseBlock", () => {
+  test("models a text block", () => {
+    expect(parseBlock({ type: "text", text: "Hello" }, 0, {})).toEqual({
+      type: "text",
+      text: "Hello",
+    });
   });
 
-  test("translates usage, including the thinking and cache breakdown", () => {
-    const response = parseMessagesResponse(basicMessage);
+  test("models a thinking block, keeping an empty summary and the signature", () => {
+    const block = { type: "thinking", thinking: "", signature: "cGxhY2Vob2xkZXI=" };
 
-    expect(response.usage).toEqual({
+    expect(parseBlock(block, 0, {})).toEqual({
+      type: "thinking",
+      thinking: "",
+      signature: "cGxhY2Vob2xkZXI=",
+    });
+  });
+
+  test("reports a thinking block's missing signature as undefined", () => {
+    expect(parseBlock({ type: "thinking", thinking: "Plan." }, 0, {})).toEqual({
+      type: "thinking",
+      thinking: "Plan.",
+      signature: undefined,
+    });
+  });
+
+  test("keeps a block type it does not model, whole, instead of dropping it", () => {
+    const block = { type: "server_tool_use", id: "srvtoolu_1", name: "web_search" };
+
+    expect(parseBlock(block, 0, {})).toEqual({
+      type: "unrecognized",
+      wireType: "server_tool_use",
+      raw: block,
+    });
+  });
+
+  test.each([
+    ["something that is not an object", "text", "content[2] is not an object"],
+    ["a block with no type", {}, "content[2] has no string"],
+    [
+      "a thinking block with no thinking field",
+      { type: "thinking", signature: "x" },
+      "content[2] is a thinking block without",
+    ],
+    ["a text block with no text", { type: "text" }, "content[2] is a text block without"],
+  ])("rejects %s, naming the block's position", (_label, block, expectedDetail) => {
+    expect(() => parseBlock(block, 2, {})).toThrow(MalformedResponseError);
+    expect(() => parseBlock(block, 2, {})).toThrow(expectedDetail);
+  });
+
+  test("attaches the enclosing body to the error for inspection", () => {
+    const body = { type: "content_block_start", index: 0, content_block: {} };
+
+    try {
+      parseBlock({}, 0, body);
+      throw new Error("expected parseBlock to throw");
+    } catch (error) {
+      expect(error).toBeInstanceOf(MalformedResponseError);
+      expect((error as MalformedResponseError).body).toBe(body);
+    }
+  });
+});
+
+describe("parseUsageUpdate", () => {
+  test("translates the counts, including the thinking and cache breakdown", () => {
+    const usage = {
+      input_tokens: 15,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
+      output_tokens: 26,
+      output_tokens_details: { thinking_tokens: 13 },
+      service_tier: "standard",
+    };
+
+    expect(parseUsageUpdate(usage, {})).toEqual({
       inputTokens: 15,
       outputTokens: 26,
       thinkingTokens: 13,
@@ -77,115 +134,44 @@ describe("parseMessagesResponse", () => {
     });
   });
 
-  test("reports breakdown counts the provider left out as undefined, not zero", () => {
-    const response = parseMessagesResponse({
-      ...basicMessage,
-      usage: { input_tokens: 15, output_tokens: 26 },
-    });
-
-    expect(response.usage).toEqual({
-      inputTokens: 15,
-      outputTokens: 26,
+  test("reports counts the provider left out as undefined, not zero", () => {
+    expect(parseUsageUpdate({ output_tokens: 24 }, {})).toEqual({
+      inputTokens: undefined,
+      outputTokens: 24,
       thinkingTokens: undefined,
       cacheReadTokens: undefined,
       cacheWriteTokens: undefined,
     });
   });
 
-  test("models thinking blocks, keeping an empty summary and the signature", () => {
-    const response = parseMessagesResponse(basicMessage);
-
-    expect(response.content).toEqual([
-      { type: "thinking", thinking: "", signature: "cGxhY2Vob2xkZXItc2lnbmF0dXJl" },
-      { type: "text", text: "Hello there, nice to meet!" },
-    ]);
+  test("treats a count that is not a number as not reported", () => {
+    expect(parseUsageUpdate({ input_tokens: "14" }, {}).inputTokens).toBeUndefined();
   });
 
-  test("carries the reasoning summary and thinking token count of a summarized response", () => {
-    const response = parseMessagesResponse(summarizedMessage);
-    const [thinking] = response.content;
-
-    expect(thinking).toMatchObject({ type: "thinking" });
-    expect(thinking?.type === "thinking" && thinking.thinking).toStartWith(
-      "I need a greeting of exactly five words",
-    );
-    expect(response.usage).toMatchObject({ outputTokens: 63, thinkingTokens: 52 });
-    expect(extractText(response)).toBe("Hi there, how are you?");
-  });
-
-  test("keeps block types it does not model, whole, instead of dropping them", () => {
-    const block = { type: "server_tool_use", id: "srvtoolu_1", name: "web_search" };
-    const response = parseMessagesResponse({ ...basicMessage, content: [block] });
-
-    expect(response.content).toEqual([
-      { type: "unrecognized", wireType: "server_tool_use", raw: block },
-    ]);
-  });
-
-  test("accepts a null stop_reason", () => {
-    const response = parseMessagesResponse({ ...basicMessage, stop_reason: null });
-
-    expect(response.stop_reason).toBeNull();
-  });
-
-  test.each([
-    ["a non-object body", "not json object", "expected a JSON object"],
-    ["an error envelope", { type: "error", error: { type: "overloaded_error" } }, 'got "error"'],
-    ["a missing id", { ...basicMessage, id: undefined }, '"id" is not a string'],
-    ["non-array content", { ...basicMessage, content: "hi" }, '"content" is not an array'],
-    ["a block with no type", { ...basicMessage, content: [{}] }, "content[0] has no string"],
-    [
-      "a thinking block with no thinking field",
-      { ...basicMessage, content: [{ type: "thinking", signature: "x" }] },
-      "content[0] is a thinking block without",
-    ],
-    [
-      "a text block with no text",
-      { ...basicMessage, content: [{ type: "text" }] },
-      "content[0] is a text block without",
-    ],
-    ["a numeric stop_reason", { ...basicMessage, stop_reason: 7 }, '"stop_reason" is neither'],
-    ["missing usage", { ...basicMessage, usage: undefined }, '"usage" is not an object'],
-    [
-      "non-numeric token counts",
-      { ...basicMessage, usage: { input_tokens: "14" } },
-      "missing numeric token counts",
-    ],
-  ])("rejects %s", (_label, body, expectedDetail) => {
-    expect(() => parseMessagesResponse(body)).toThrow(MalformedResponseError);
-    expect(() => parseMessagesResponse(body)).toThrow(expectedDetail);
-  });
-
-  test("attaches the offending body to the error for inspection", () => {
-    const body = { type: "error" };
-
-    try {
-      parseMessagesResponse(body);
-      throw new Error("expected parseMessagesResponse to throw");
-    } catch (error) {
-      expect(error).toBeInstanceOf(MalformedResponseError);
-      expect((error as MalformedResponseError).body).toBe(body);
-    }
+  test("rejects usage that is not an object", () => {
+    expect(() => parseUsageUpdate(undefined, {})).toThrow('"usage" is not an object');
   });
 });
 
-describe("extractText", () => {
-  test("joins text blocks in order and ignores other block types", () => {
-    const response = parseMessagesResponse({
-      ...basicMessage,
-      content: [
-        { type: "text", text: "Hello" },
-        { type: "thinking", thinking: "", signature: "x" },
-        { type: "text", text: ", world" },
-      ],
-    });
+describe("readErrorEnvelope", () => {
+  test("reads the documented envelope", () => {
+    const envelope = {
+      type: "error",
+      error: { type: "overloaded_error", message: "Overloaded" },
+      request_id: "req_1",
+    };
 
-    expect(extractText(response)).toBe("Hello, world");
+    expect(readErrorEnvelope(envelope)).toEqual({
+      errorType: "overloaded_error",
+      message: "Overloaded",
+      requestId: "req_1",
+    });
   });
 
-  test("returns an empty string when there are no text blocks", () => {
-    const response = parseMessagesResponse({ ...basicMessage, content: [] });
+  test("reports every field as undefined for anything else", () => {
+    const nothing = { errorType: undefined, message: undefined, requestId: undefined };
 
-    expect(extractText(response)).toBe("");
+    expect(readErrorEnvelope(undefined)).toEqual(nothing);
+    expect(readErrorEnvelope({ error: "boom" })).toEqual(nothing);
   });
 });

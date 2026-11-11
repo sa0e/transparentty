@@ -1,11 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Usage } from "../core/usage.ts";
-import {
-  formatThinking,
-  formatUnrecognizedBlock,
-  formatUnrecognizedEvents,
-  formatUsage,
-} from "./reply-notes.ts";
+import { formatUnrecognizedBlock, formatUnrecognizedEvents, formatUsage } from "./reply-notes.ts";
 
 const FULL_USAGE: Usage = {
   inputTokens: 15,
@@ -38,21 +33,6 @@ describe("formatUsage", () => {
     const usage: Usage = { ...FULL_USAGE, cacheReadTokens: 120, cacheWriteTokens: undefined };
 
     expect(formatUsage(usage)).toContain("cache: 120 read, n/a written");
-  });
-});
-
-describe("formatThinking", () => {
-  test("prints a summary as a labelled, indented block", () => {
-    expect(formatThinking("First line.\nSecond line.\n")).toBe(
-      "[thinking]\n    First line.\n    Second line.\n\n",
-    );
-  });
-
-  test.each([
-    ["empty", ""],
-    ["whitespace only", "  \n"],
-  ])("says so when the summary is %s, instead of printing nothing", (_label, summary) => {
-    expect(formatThinking(summary)).toBe("[thinking] not returned by the provider\n");
   });
 });
 
