@@ -96,7 +96,7 @@ describe("AnthropicClient.createMessage: outcomes", () => {
 
     const response = await clientWith(fetch).createMessage(REQUEST);
 
-    expect(response.id).toBe("msg_01HandWrittenFixture");
+    expect(response.id).toBe("msg_01RecordedFixture");
     expect(response.stop_reason).toBe("end_turn");
   });
 

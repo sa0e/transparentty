@@ -28,9 +28,9 @@ How the design supports it:
 Limits:
 
 - **Credentials are redacted.** API keys and auth headers never appear in any view or log.
-- **We can only show what the provider returns.** Some models return their reasoning summarized or not at all. The harness shows that something was withheld rather than hiding the gap.
+- **We can only show what the provider returns.** Some models return their reasoning summarized or not at all. The harness asks for reasoning summaries by default, reports thinking token counts with every reply, and says so when reasoning was withheld rather than hiding the gap.
 
-The mechanism (a trace port, verbosity levels, inspection commands) is not designed yet. It is built up incrementally from the first model call in Milestone 1 and will get its own ADR.
+The mechanism is built up incrementally. Its first piece, reporting raw HTTP traffic to a `WireObserver` and printing it behind `--wire`, is recorded in [ADR-0005](adr/0005-wire-observer.md). Verbosity levels, persistent traces and inspection commands are not designed yet.
 
 ## Requirements
 
@@ -188,4 +188,4 @@ A full-screen, customizable UI follows the core milestones; where exactly it lan
 - The canonical model is Anthropic-shaped; a third provider with a different structure (for example a stateful responses-style API) would test it hard.
 - Shell commands are opaque strings to the permission layer; rule matching on them is inherently approximate ([ADR-0004](adr/0004-permission-model.md)).
 - A plain REPL cannot render concurrent tool output well; the full-screen UI may need to arrive earlier than planned once parallel tools and subagents exist.
-- Transparency has a principle but no mechanism yet. Full wire traces are large, so what is kept, where, and for how long needs a deliberate design.
+- Transparency so far covers HTTP traffic only, printed on demand. Full wire traces are large, so what is kept, where, and for how long needs a deliberate design.
