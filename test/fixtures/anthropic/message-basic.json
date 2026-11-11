@@ -1,0 +1,13 @@
+{
+  "id": "msg_01HandWrittenFixture",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    { "type": "thinking", "thinking": "", "signature": "cGxhY2Vob2xkZXItc2lnbmF0dXJl" },
+    { "type": "text", "text": "Hello there, nice to meet you." }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": { "input_tokens": 14, "output_tokens": 21 }
+}

@@ -9,6 +9,10 @@
     "moduleDetection": "force",
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
+    // Only syntax a runtime can strip without transforming (no enums, no
+    // constructor parameter properties). Keeps the source runnable on Node too.
+    "erasableSyntaxOnly": true,
+    "resolveJsonModule": true,
     "types": ["bun"],
     "skipLibCheck": true,
 
