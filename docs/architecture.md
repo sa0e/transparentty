@@ -8,7 +8,7 @@ Status: living document. Type sketches here are provisional; the code is the sou
 
 The name comes from the original terminal-only plan (transparency, in a TTY). Whether it stays is undecided.
 
-Out of scope: IDE integration, chat-gateway or multi-user operation, hosted execution.
+Out of scope: IDE integration, chat-gateway or multi-user operation, hosted execution, an always-on daemon, and runs started by anything other than the user (see [Direction after the landscape check](#direction-after-the-landscape-check)).
 
 ## Guiding principle: transparency
 
@@ -225,20 +225,52 @@ Milestones 0 to 2 are complete. Each milestone begins with a short design discus
 
 The graphical interface has its own milestones, lettered so the numbered ones keep their numbers. G1 comes before Milestone 3 so that prompts and cancellation are built once, as commands from the GUI. Its increments, proposed and to be confirmed in its design discussion:
 
-1. The `AgentEvent` envelope (id, time, kind, links) and the in-memory event log in core, fed by both the wire reports and the stream events.
+1. The `AgentEvent` envelope (id, time, kind, links) and the in-memory event log in core, fed by both the wire reports and the stream events. The log keeps each request as it was sent, so a request can later be rebuilt and sent again, not only shown.
 2. The terminal interface rendered from the event log.
-3. The local protocol: events out, a prompt command in, loopback and a token.
+3. The local protocol: events out, a prompt command in. The server starts only when the user asks for it, binds to loopback, checks a token before the first message, and validates the Origin and Host of every connection.
 4. A GUI shell with a conversation panel. The framework is chosen here.
 5. The panel workspace (open, close, resize, arrange) and the inspector panel.
 6. The context panel and the history panel.
 
 From then on each numbered milestone adds its panel or its part of one: tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8. Packaging as a desktop window and themes are later G milestones; themes come last.
 
+## Direction after the landscape check
+
+A [landscape check](research/2026-11-11-agent-harness-landscape.md) from 2026-11-11 compared six candidate features with what current harnesses ship; the notes behind it are in the folder beside it. It did not change the order of the roadmap. What follows was agreed with the owner the same day. These are goals, not designs: each one is designed and confirmed in the milestone that builds it. "Open" means not found in any vendor product in one research pass, not that it does not exist.
+
+**Where the project aims to differ.** Every row reads from the event log, which is why the log is built first.
+
+| Goal                  | What the user can do                                                                                                                                                  | Depends on                                                                            |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Fork, replay, compare | Start again from any past event with another model or a different permission decision, and compare the runs by tokens, cost and time                                  | A log that stores the input and output of every external call; sessions (Milestone 8) |
+| Edit and resend       | From the inspector, change one raw request and send it again without touching the conversation                                                                        | A log that keeps each request as sent; the inspector panel (G1)                       |
+| Auditable permissions | See which rule produced each decision, and try a proposed rule against past sessions before adopting it                                                               | Rules with ids (Milestone 7); sessions (Milestone 8)                                  |
+| Editable context      | Evict or pin a single item, see an estimate of what the change costs in cache misses, and edit a compaction summary before it takes effect                            | Milestones 10 and 11, and the split between stored history and sent context below     |
+| Named scopes          | Work in a named scope that joins a directory, a tool set, permission rules and instructions; the active scope is always shown, and widening it is an explicit request | Milestones 7 and 9                                                                    |
+
+The first four have open parts. Named scopes recombine parts that exist elsewhere, and are this project's answer to using a coding agent for everything on a machine.
+
+**Design rules that follow.**
+
+- **The event log is complete enough to rebuild and resend a request**, not only to display it.
+- **Stored history and sent context are two things.** History stays append-only. Evicting or pinning an item is a recorded event that changes what is built into the next request. Not yet tested: current Anthropic models reject replayed thinking blocks whose surrounding history was altered, which may limit what can be evicted.
+- **Permission rules are deterministic and each has an id.** A classifier or a second model is not the default approver, because it leaves no rule to name.
+- **An editable compaction summary needs our own summarizer.** Provider-side summaries cannot be edited: Anthropic's is signed and OpenAI's is encrypted.
+- **The cache cost of a context change is an estimate.** The harness can compute it because caching is a prefix match, but the real cost is known only after the request.
+- **The local server is a security boundary.** A web page in the user's browser can reach a server on loopback, so the server starts only when asked, checks a token before the first message, and validates Origin and Host on every connection.
+
+**Expected of any harness, so built but not counted as a difference:** file undo, conversation forking, a context meter and a read-only request inspector.
+
+**Not goals.**
+
+- One GUI attached to agents on several machines. It ships widely, and it is the feature where a mistake is a security hole.
+- The posture of always-on personal agents: a daemon, runs started by inbound messages or schedules, the whole user account in scope, and actions authorized in advance.
+
 ## Known weak spots to revisit
 
 - The canonical model is Anthropic-shaped; a third provider with a different structure (for example a stateful responses-style API) would test it hard.
 - Shell commands are opaque strings to the permission layer; rule matching on them is inherently approximate ([ADR-0004](adr/0004-permission-model.md)).
 - Two interfaces mean every new kind of event is presented twice. The terminal one is kept plain to hold that cost down; if it grows, the cost returns.
-- The local protocol server can cause shell commands to run. Loopback and a token are the minimum, and it needs a deliberate review before anything else is exposed through it.
+- The local protocol server can cause shell commands to run. Loopback and a token are not enough on their own (see the design rules above), and it needs a deliberate review before anything else is exposed through it.
 - A long conversation or event log must render only the rows on screen, or the GUI will stutter.
 - Transparency so far covers HTTP traffic only, printed on demand. Full wire traces are large, so what is kept, where, and for how long needs a deliberate design.
