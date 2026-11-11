@@ -5,9 +5,10 @@
  *
  *   message_start
  *   ( block_start  ( text_delta | thinking_delta | block_metadata )*  block_stop )*
+ *   message_delta+
  *   message_end
  *
- * `unrecognized` may appear anywhere. Blocks are addressed by `index`, which
+ * `unrecognized` may appear anywhere, and `message_delta` may also arrive earlier. Blocks are addressed by `index`, which
  * also decides their order in the finished reply.
  */
 
@@ -28,7 +29,14 @@ export type StreamEvent =
   /** Opaque provider data for a block (see `AssistantBlock`). Sent at most once per block. */
   | { readonly type: "block_metadata"; readonly index: number; readonly providerMetadata: unknown }
   | { readonly type: "block_stop"; readonly index: number }
-  | { readonly type: "message_end"; readonly stopReason: string; readonly usage: UsageUpdate }
+  /**
+   * News about the reply as a whole: why it stopped, if this event says, and
+   * the usage counts it reports. Providers may send several (the stop reason
+   * in one, usage in another), so each is merged into what is already known.
+   */
+  | { readonly type: "message_delta"; readonly stopReason?: string; readonly usage: UsageUpdate }
+  /** The provider declared the reply finished. Always last; a stream without it was cut off. */
+  | { readonly type: "message_end" }
   /**
    * Something the adapter received and could not translate, passed on whole so
    * it can be shown. It does not become part of the accumulated reply.

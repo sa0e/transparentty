@@ -7,9 +7,8 @@
  * adapter's job is to translate between the two.
  */
 
-import type { Usage } from "../../core/usage.ts";
-
-type JsonObject = Record<string, unknown>;
+import type { Usage, UsageUpdate } from "../../core/usage.ts";
+import { isRecord, type JsonObject } from "../json.ts";
 
 // ── Request ────────────────────────────────────────────────────────────────
 
@@ -134,7 +133,8 @@ export function extractText(response: MessagesResponse): string {
   return response.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
 }
 
-function parseBlock(block: unknown, index: number, body: unknown): WireResponseBlock {
+/** Validates one content block. `index` and `body` only serve the error message. */
+export function parseBlock(block: unknown, index: number, body: unknown): WireResponseBlock {
   if (!isRecord(block)) {
     throw new MalformedResponseError(`content[${index}] is not an object`, body);
   }
@@ -162,11 +162,11 @@ function parseBlock(block: unknown, index: number, body: unknown): WireResponseB
 }
 
 /**
- * Translates Anthropic's usage object. The two headline counts are required;
- * the breakdown fields are optional because proxies and older API versions
- * may leave them out.
+ * Translates whichever counts an Anthropic usage object carries. Every count
+ * is optional here: a stream reports usage in pieces, and proxies and older
+ * API versions leave fields out.
  */
-function parseUsage(usage: unknown, body: unknown): Usage {
+export function parseUsageUpdate(usage: unknown, body: unknown): UsageUpdate {
   if (!isRecord(usage)) {
     throw new MalformedResponseError('"usage" is not an object', body);
   }
@@ -177,17 +177,52 @@ function parseUsage(usage: unknown, body: unknown): Usage {
     cache_read_input_tokens: cacheRead,
     cache_creation_input_tokens: cacheWrite,
   } = usage;
-  if (typeof inputTokens !== "number" || typeof outputTokens !== "number") {
-    throw new MalformedResponseError('"usage" is missing numeric token counts', body);
-  }
   const { thinking_tokens: thinkingTokens } = isRecord(outputDetails) ? outputDetails : {};
 
   return {
-    inputTokens,
-    outputTokens,
+    inputTokens: optionalNumber(inputTokens),
+    outputTokens: optionalNumber(outputTokens),
     thinkingTokens: optionalNumber(thinkingTokens),
     cacheReadTokens: optionalNumber(cacheRead),
     cacheWriteTokens: optionalNumber(cacheWrite),
+  };
+}
+
+/** The usage of a complete response, where the two headline counts are required. */
+function parseUsage(usage: unknown, body: unknown): Usage {
+  const counts = parseUsageUpdate(usage, body);
+  const { inputTokens, outputTokens } = counts;
+  if (inputTokens === undefined || outputTokens === undefined) {
+    throw new MalformedResponseError('"usage" is missing numeric token counts', body);
+  }
+  return {
+    inputTokens,
+    outputTokens,
+    thinkingTokens: counts.thinkingTokens,
+    cacheReadTokens: counts.cacheReadTokens,
+    cacheWriteTokens: counts.cacheWriteTokens,
+  };
+}
+
+export type ErrorEnvelope = {
+  errorType: string | undefined;
+  message: string | undefined;
+  requestId: string | undefined;
+};
+
+/**
+ * Reads the API's error envelope from already-decoded JSON. The documented
+ * shape is `{"type":"error","error":{"type","message"},"request_id"}`, but a
+ * proxy or gateway in between can answer with anything, so every field is optional.
+ */
+export function readErrorEnvelope(parsed: unknown): ErrorEnvelope {
+  const { error, request_id: requestId } = isRecord(parsed) ? parsed : {};
+  const { type, message } = isRecord(error) ? error : {};
+
+  return {
+    errorType: optionalString(type),
+    message: optionalString(message),
+    requestId: optionalString(requestId),
   };
 }
 
@@ -197,8 +232,4 @@ function optionalNumber(value: unknown): number | undefined {
 
 function optionalString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
-}
-
-function isRecord(value: unknown): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

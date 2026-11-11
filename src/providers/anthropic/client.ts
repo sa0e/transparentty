@@ -10,6 +10,7 @@ import {
   type MessagesRequest,
   type MessagesResponse,
   parseMessagesResponse,
+  readErrorEnvelope,
 } from "./wire.ts";
 
 const DEFAULT_BASE_URL = "https://api.anthropic.com";
@@ -98,13 +99,9 @@ function decodeJson(bodyText: string): unknown {
   }
 }
 
-/**
- * Builds an `ApiError` from an error response. The API documents a JSON
- * envelope, `{"type":"error","error":{"type","message"},"request_id"}`, but a
- * proxy or gateway in between can answer with anything, so every field is optional.
- */
+/** Builds an `ApiError` from an error response, whose body may or may not be the API's JSON envelope. */
 function toApiError(response: Response, bodyText: string): ApiError {
-  const envelope = readErrorEnvelope(bodyText);
+  const envelope = readErrorEnvelope(jsonOrUndefined(bodyText));
   const detail = envelope.message ?? (response.statusText || "no error details in response");
 
   return new ApiError({
@@ -116,33 +113,14 @@ function toApiError(response: Response, bodyText: string): ApiError {
   });
 }
 
-type ErrorEnvelope = {
-  errorType: string | undefined;
-  message: string | undefined;
-  requestId: string | undefined;
-};
-
-function readErrorEnvelope(bodyText: string): ErrorEnvelope {
-  let parsed: unknown;
+function jsonOrUndefined(text: string): unknown {
   try {
-    parsed = JSON.parse(bodyText);
+    return JSON.parse(text);
   } catch {
-    parsed = undefined;
+    return undefined;
   }
-  const { error, request_id: requestId } = isRecord(parsed) ? parsed : {};
-  const { type, message } = isRecord(error) ? error : {};
-
-  return {
-    errorType: typeof type === "string" ? type : undefined,
-    message: typeof message === "string" ? message : undefined,
-    requestId: typeof requestId === "string" ? requestId : undefined,
-  };
 }
 
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

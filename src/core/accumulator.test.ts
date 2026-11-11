@@ -9,11 +9,12 @@ const START: StreamEvent = {
   model: "test-model",
   usage: { inputTokens: 15, outputTokens: 6 },
 };
-const END: StreamEvent = {
-  type: "message_end",
+const DELTA: StreamEvent = {
+  type: "message_delta",
   stopReason: "end_turn",
   usage: { outputTokens: 24, thinkingTokens: 13 },
 };
+const END: StreamEvent = { type: "message_end" };
 const TEXT_BLOCK = { type: "text", text: "" } as const;
 const THINKING_BLOCK = { type: "thinking", text: "" } as const;
 
@@ -46,6 +47,7 @@ describe("accumulating a reply", () => {
         { type: "text_delta", index: 1, text: "H" },
         { type: "text_delta", index: 1, text: "ello there" },
         { type: "block_stop", index: 1 },
+        DELTA,
         END,
       ]),
     );
@@ -82,6 +84,7 @@ describe("accumulating a reply", () => {
         { type: "block_stop", index: 0 },
         { type: "block_start", index: 1, block: unrecognized },
         { type: "block_stop", index: 1 },
+        DELTA,
         END,
       ]),
     );
@@ -97,6 +100,7 @@ describe("accumulating a reply", () => {
         { type: "block_start", index: 0, block: { type: "text", text: "first" } },
         { type: "block_stop", index: 0 },
         { type: "block_stop", index: 1 },
+        DELTA,
         END,
       ]),
     );
@@ -113,6 +117,7 @@ describe("accumulating a reply", () => {
         START,
         { type: "block_start", index: 0, block: THINKING_BLOCK },
         { type: "block_stop", index: 0 },
+        DELTA,
         END,
       ]),
     );
@@ -225,17 +230,57 @@ describe("protocol violations", () => {
   });
 });
 
+describe("message_delta", () => {
+  test("may arrive several times, each merged into what is already known", () => {
+    const reply = completeReply(
+      fold([
+        START,
+        { type: "message_delta", stopReason: "end_turn", usage: {} },
+        { type: "message_delta", usage: { outputTokens: 24 } },
+        { type: "message_delta", usage: { outputTokens: 30, thinkingTokens: 13 } },
+        END,
+      ]),
+    );
+
+    expect(reply.stopReason).toBe("end_turn");
+    expect(reply.usage).toMatchObject({ inputTokens: 15, outputTokens: 30, thinkingTokens: 13 });
+  });
+
+  test("a later stop reason replaces an earlier one", () => {
+    const draft = fold([
+      START,
+      { type: "message_delta", stopReason: "pause_turn", usage: {} },
+      { type: "message_delta", stopReason: "end_turn", usage: {} },
+    ]);
+
+    expect(draft.stopReason).toBe("end_turn");
+  });
+
+  test("does not end the reply", () => {
+    const draft = fold([START, DELTA]);
+
+    expect(draft.ended).toBe(false);
+    expect(() => completeReply(draft)).toThrow("the stream stopped before message_end");
+  });
+});
+
 describe("completeReply", () => {
   test("rejects a draft that never reached message_end", () => {
     expect(() => completeReply(EMPTY_DRAFT)).toThrow(StreamProtocolError);
     expect(() => completeReply(fold([START]))).toThrow("the stream stopped before message_end");
   });
 
+  test("rejects a reply that ended without a stop reason", () => {
+    expect(() => completeReply(fold([START, END]))).toThrow(
+      "the reply ended without a stop reason",
+    );
+  });
+
   test("rejects a reply whose token counts were never reported", () => {
     const start: StreamEvent = { type: "message_start", id: "msg_1", model: "m", usage: {} };
-    const end: StreamEvent = { type: "message_end", stopReason: "end_turn", usage: {} };
+    const delta: StreamEvent = { type: "message_delta", stopReason: "end_turn", usage: {} };
 
-    expect(() => completeReply(fold([start, end]))).toThrow(
+    expect(() => completeReply(fold([start, delta, END]))).toThrow(
       "the reply ended without input and output token counts",
     );
   });

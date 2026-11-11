@@ -4,7 +4,7 @@
  * The distinction that matters to callers is *where* the call failed:
  *
  *  - `NetworkError`: no HTTP response was obtained at all.
- *  - `ApiError`:     the provider answered with an error status.
+ *  - `ApiError`:     the provider answered, and the answer was an error.
  *
  * A response that arrives with a success status but the wrong shape is the
  * adapter's own error (see each adapter's `MalformedResponseError`). A stream
@@ -14,10 +14,15 @@
  * the runtime's own `AbortError`, untouched.
  */
 
-/** The provider answered, and the answer was an HTTP error. */
+/** The provider answered, and the answer was an error. */
 export class ApiError extends Error {
   override readonly name = "ApiError";
-  readonly status: number;
+  /**
+   * The HTTP status of the error response. `undefined` when the provider
+   * reported the error inside a stream that had already started with a success
+   * status; `errorType` then says what went wrong.
+   */
+  readonly status: number | undefined;
   /** The provider's machine-readable error type, e.g. `rate_limit_error`, when it sent one. */
   readonly errorType: string | undefined;
   /** The provider's ID for this request, for support and log correlation. */
@@ -26,7 +31,7 @@ export class ApiError extends Error {
   readonly body: string;
 
   constructor(init: {
-    status: number;
+    status: number | undefined;
     message: string;
     errorType: string | undefined;
     requestId: string | undefined;

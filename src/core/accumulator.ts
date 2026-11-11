@@ -23,6 +23,8 @@ export type ReplyDraft = {
   readonly openBlocks: ReadonlySet<number>;
   readonly usage: UsageUpdate;
   readonly stopReason: string | undefined;
+  /** Whether `message_end` has arrived. Nothing may follow it. */
+  readonly ended: boolean;
 };
 
 export const EMPTY_DRAFT: ReplyDraft = {
@@ -32,6 +34,7 @@ export const EMPTY_DRAFT: ReplyDraft = {
   openBlocks: new Set(),
   usage: {},
   stopReason: undefined,
+  ended: false,
 };
 
 /** @throws {StreamProtocolError} if the event cannot follow what the draft already holds. */
@@ -46,7 +49,7 @@ export function applyStreamEvent(draft: ReplyDraft, event: StreamEvent): ReplyDr
   if (draft.id === undefined) {
     throw new StreamProtocolError(`${event.type} arrived before message_start`);
   }
-  if (draft.stopReason !== undefined) {
+  if (draft.ended) {
     throw new StreamProtocolError(`${event.type} arrived after message_end`);
   }
 
@@ -82,13 +85,16 @@ export function applyStreamEvent(draft: ReplyDraft, event: StreamEvent): ReplyDr
       openBlocks.delete(event.index);
       return { ...draft, openBlocks };
     }
+    case "message_delta": {
+      const usage = mergeUsage(draft.usage, event.usage);
+      return { ...draft, stopReason: event.stopReason ?? draft.stopReason, usage };
+    }
     case "message_end": {
       const [stillOpen] = draft.openBlocks;
       if (stillOpen !== undefined) {
         throw new StreamProtocolError(`message_end arrived while block ${stillOpen} was open`);
       }
-      const usage = mergeUsage(draft.usage, event.usage);
-      return { ...draft, stopReason: event.stopReason, usage };
+      return { ...draft, ended: true };
     }
   }
 }
@@ -97,12 +103,16 @@ export function applyStreamEvent(draft: ReplyDraft, event: StreamEvent): ReplyDr
  * Turns a draft that has seen `message_end` into the finished reply, with its
  * blocks in index order.
  *
- * @throws {StreamProtocolError} if the reply never ended or never reported its token counts.
+ * @throws {StreamProtocolError} if the reply never ended, or ended without a
+ *   stop reason or its token counts.
  */
 export function completeReply(draft: ReplyDraft): AssistantReply {
   const { id, model, stopReason, usage } = draft;
-  if (id === undefined || model === undefined || stopReason === undefined) {
+  if (id === undefined || model === undefined || !draft.ended) {
     throw new StreamProtocolError("the stream stopped before message_end");
+  }
+  if (stopReason === undefined) {
+    throw new StreamProtocolError("the reply ended without a stop reason");
   }
   const { inputTokens, outputTokens } = usage;
   if (inputTokens === undefined || outputTokens === undefined) {
