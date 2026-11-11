@@ -1,16 +1,16 @@
 # Handoff notes for the next session
 
-Written 2026-11-11 during the third working session, right after Milestone 2 was closed. Read this before starting Milestone 3. It records what is not obvious from the code, the ADRs or the git history. When a note here stops being true, fix or delete it.
+Written 2026-11-11 at the end of the third working session, after Milestone 2 was closed and merged. Read this before starting Milestone 3. It records what is not obvious from the code, the ADRs or the git history. When a note here stops being true, fix or delete it.
 
 ## Where things stand
 
 - **Milestones 0, 1 and 2 are complete.** 156 tests pass with `bun run check`.
-- **Milestone 2 is not on `main`.** `main` still ends at Milestone 1. The streaming work is on the branch `claude/milestone-5-continuation-f28fa8`, nine commits ahead of `main` plus the commit that carries these notes.
-- **That branch is not pushed.** It has no upstream. Its first five commits are on origin under another name, `claude/milestone-2-start-bf429e`; the four Milestone 2 commits from the third session and these notes exist only locally. The owner was told after every commit and had not asked for a push when this was written.
-- **The branch name is misleading.** It says "milestone-5" because the third session opened with "start Milestone 5". That turned out to mean the next step of Milestone 2 (my guess: increment 5 was meant). Roadmap Milestone 5, tools and the agent loop, is not started, and Milestones 3 and 4 come before it.
+- **All of it is on `main` and pushed.** On 2026-11-11 the owner asked for the work to be pushed and brought to `main`. `main` was fast-forwarded, with no merge commit, in the primary checkout (`/home/sa0e/Projects/transparentty`) and pushed to the private repo `sa0e/transparentty`.
+- **Two session branches are left over on origin**, both fully contained in `main`: `claude/milestone-2-start-bf429e` and `claude/milestone-5-continuation-f28fa8`. Deleting them is the owner's call; nothing depends on them.
+- **The second branch name is misleading.** It says "milestone-5" because the third session opened with "start Milestone 5". That turned out to mean the next step of Milestone 2 (my guess: increment 5 was meant). Roadmap Milestone 5, tools and the agent loop, is not started, and Milestones 3 and 4 come before it.
 - **What the user sees now:** `bun run start "Say hi in five words"` prints the thinking summary and then the answer while they arrive. With `--wire` the raw event stream prints live and the reply follows once the stream has ended. With `2>/dev/null` only the answer is printed.
 
-**Before anything else next session:** run `git branch -a` and `git log --oneline main..<branch>`. A new session gets a fresh branch cut from `main`, in the same worktree folder (`.claude/worktrees/milestone-2-start-bf429e`, named after an older session). Until the work is merged into `main`, every new session starts without it and reads the old notes. That happened at the start of the third session and cost a round of confusion. Ask the owner whether to merge into `main`; `main` is checked out in their primary folder, so the merge is theirs to do or to ask for.
+**Before anything else next session:** run `git branch -a` and `git log --oneline -3`, and compare with the list of commits below. A new session gets a fresh branch cut from `main`, in the same worktree folder (`.claude/worktrees/milestone-2-start-bf429e`, named after an older session). Work that is not merged into `main` is therefore invisible to the next session, which then also reads old notes. That happened at the start of the third session, when Milestone 2 was half done on an unmerged branch, and it cost a round of confusion. If `main` does not end with a commit that carries these notes, say so before doing anything else.
 
 The session-three commits:
 
@@ -31,7 +31,7 @@ The working agreement is in `CLAUDE.md` and was followed all session. Observatio
 
 - **They want to take part in design decisions.** Each increment's brief raised its open points as questions with two or three concrete options, a sketch for each, and a recommendation. In the third session they chose the recommended option all eleven times, as in the second. That is still not a reason to stop asking: in the first session they answered with their own variant.
 - **When the request does not match the repository, say so in plain text first.** The third session opened with a request that contradicted these notes. I answered with a question dialog and they dismissed it; what they wanted was the facts (what git shows, what is and is not done), and then the questions.
-- **They commit after every increment**, by asking for it, as a single commit. Never commit or push unasked. Commit messages have a subject, a short paragraph on why, a body with bullets, and the co-author line.
+- **They commit after every increment**, by asking for it, as a single commit. Never commit or push unasked. When Milestone 2 closed they asked for the branch to be pushed and then brought to `main`; offer both when a milestone closes, since unmerged work is lost on the next session (see above). `main` is checked out in their primary folder, so the fast-forward has to be run there, and only when that folder is clean. Commit messages have a subject, a short paragraph on why, a body with bullets, and the co-author line.
 - **They ask "where does X go?" about anything that might be silently lost.** Every brief and every report had an explicit list of what is dropped or not covered. Keep doing that.
 - **Increments are meant to stay near 150 lines of source.** Session three: 168 added, 103, 180, then 24 added with 139 removed. Both overruns were reported at the top of the summary and committed without comment. My reading, unchanged: an honest report matters more to them than the number. My estimates ran low twice; add a margin for doc comments.
 - **Live API calls cost them money.** One was made in the third session, after they approved it in a question that named the prompt and the cost. Prefer the recorded fixture and the offline stub (see "Environment facts").
@@ -170,8 +170,8 @@ Milestone 2 has nothing left. The plan approved at the start of the third sessio
 
 Open with the owner before Milestone 3:
 
-1. Push `claude/milestone-5-continuation-f28fa8`, and merge it into `main`? Until it is merged, each new session starts from Milestone 1.
-2. The ADR for the stream event model, yes or no.
+1. The ADR for the stream event model, yes or no.
+2. Whether to delete the two leftover session branches on origin.
 
 **Milestone 3: conversation and REPL.** Main concepts in the roadmap: history, cancellation, retry and backoff. Nothing of it exists. What follows is my suggestion for the opening design discussion, not a plan the owner has seen:
 
