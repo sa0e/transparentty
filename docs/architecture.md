@@ -4,7 +4,9 @@ Status: living document. Type sketches here are provisional; the code is the sou
 
 ## Purpose and scope
 
-**transparentty** (transparency, in a TTY) is a terminal coding agent: started in a project directory, it holds a conversation with an LLM and lets the model read, search, edit files and run commands there, under the user's control. It is a learning project, so clarity of the mechanism beats feature count and performance.
+**transparentty** is a coding agent: started in a project directory, it holds a conversation with an LLM and lets the model read, search, edit files and run commands there, under the user's control. It has two interfaces: a graphical one with panels the user arranges, and a plain terminal one ([ADR-0007](adr/0007-graphical-interface-in-web-technology.md)). It is a learning project, so clarity of the mechanism beats feature count and performance.
+
+The name comes from the original terminal-only plan (transparency, in a TTY). Whether it stays is undecided.
 
 Out of scope: IDE integration, chat-gateway or multi-user operation, hosted execution.
 
@@ -45,28 +47,32 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
 **Non-functional**
 
 - Transparent: every action the harness takes is observable on demand (see the guiding principle above).
-- Pleasant to use: an elegant, easy, customizable terminal UI is a goal in its own right, with theming as a late, optional layer (see User interface below).
+- Pleasant to use: an elegant, smooth, customizable graphical interface is a goal in its own right, with theming as a late layer (see User interface below).
 - Understandable: each layer small enough to read in one sitting, and testable without a network.
 - Safe by default: nothing writes or executes without passing the permission policy.
-- Cancellable: Ctrl-C stops the model stream and any running tool promptly.
+- Cancellable: a cancel command (Ctrl-C in the terminal) stops the model stream and any running tool promptly.
 - Few dependencies: each one justified in writing.
 
 **Constraints**
 
 - One developer, no deadline, single machine (Linux).
-- TypeScript on Bun, using only web-standard and `node:` APIs in `src/` ([ADR-0001](adr/0001-typescript-on-bun.md)).
+- TypeScript on Bun, using only web-standard and `node:` APIs in `src/` ([ADR-0001](adr/0001-typescript-on-bun.md)). The graphical interface is a separate program with its own dependencies.
 
 ## Components
 
 ```
-            ┌──────────── ui/repl (renders AgentEvents, asks permission) ────────────┐
-            │                                                                        │
- user ──▶ main.ts (composition root)                                                 │
-            │                                                                        ▼
-            ▼                                                               PermissionPrompter port
+   gui (web technology, its own process)          ui/ (plain terminal)
+      ▲ events            │ commands                 ▲ events    │ commands
+      │                   ▼                          │           ▼
+   local protocol server (loopback, token)       in-process calls
+      └───────────────────┬──────────────────────────┘
+                          ▼
+ user ──▶ main.ts (composition root)
+                          ▼
    ┌──────────────────────────── core (pure, no I/O) ────────────────────────────┐
    │  messages      canonical Message / ContentBlock unions                      │
-   │  events        StreamEvent (provider → core), AgentEvent (core → UI)        │
+   │  events        StreamEvent (provider → core), AgentEvent (core → UIs)       │
+   │  event-log     append-only record of AgentEvents; every UI reads from it    │
    │  accumulator   folds StreamEvents into one assistant message                │
    │  agent-loop    async generator: model → tools → model … until done          │
    │  ports         Provider, Tool, PermissionPolicy, SessionStore               │
@@ -79,14 +85,16 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
    └ openai-compat/
 ```
 
-**Dependency rule.** `core/` imports nothing outside itself. Every other directory may import `core/`, and none of them import each other. `main.ts` is the only file that knows all the concrete classes; it builds them and hands them to the core by constructor injection ([ADR-0002](adr/0002-ports-and-adapters-with-canonical-messages.md)).
+The top two rows and the event log are planned, not built; today `main.ts` feeds stream events straight to the terminal renderer, and wire traffic goes to a separate observer.
+
+**Dependency rule.** `core/` imports nothing outside itself. Every other directory may import `core/`, and none of them import each other. `main.ts` is the only file that knows all the concrete classes; it builds them and hands them to the core by constructor injection ([ADR-0002](adr/0002-ports-and-adapters-with-canonical-messages.md)). The graphical interface lives outside `src/` and shares only the event and command types with it.
 
 ## One turn, end to end
 
-1. The REPL reads a line and appends a user message to the history.
+1. A UI sends a prompt (the GUI as a command over the local protocol, the terminal from a line of input), and a user message is appended to the history.
 2. The agent loop asks the `Provider` to stream a response to the full history plus tool definitions.
 3. The provider adapter makes the HTTP request, parses SSE bytes into records, and maps the vendor's events to normalized `StreamEvent`s.
-4. The loop forwards deltas to the UI as `AgentEvent`s while the accumulator folds them into one assistant message.
+4. The loop records deltas in the event log as `AgentEvent`s, where every UI sees them, while the accumulator folds them into one assistant message.
 5. At `message_end` the loop inspects the stop reason:
    - `end_turn`: append the assistant message; the turn is over.
    - `tool_use`: validate each requested input against its schema, ask the `PermissionPolicy`, execute what is allowed, and append **one** user message carrying every tool result. Go to step 2.
@@ -95,16 +103,22 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
 
 ## User interface
 
-A polished terminal UI is a goal of the project, not an afterthought: easy to use, good-looking, customizable, and eventually themeable. It is also where the transparency principle becomes usable, since requests, tool calls and decisions need somewhere to be inspected.
+There are two interfaces, and they are deliberately unequal ([ADR-0007](adr/0007-graphical-interface-in-web-technology.md)).
 
-It comes late on purpose. The early milestones use a plain line-based REPL so attention stays on the protocol and the loop. What we do from the start is keep the door open:
+**The graphical interface** is the main one. It is a workspace of panels that the user opens, closes, resizes and arranges: a conversation, an inspector for whatever is selected (the wire, the exact request, the events), the context and its token budget, tool calls with their permission decisions, and a history of everything the harness did. It is where the transparency principle becomes usable, since requests, tool calls and decisions need somewhere to be inspected side by side with the reply. It is built in web technology, runs as its own process, and is meant to end up as a desktop window.
 
-- **The UI is an adapter.** It consumes `AgentEvent`s and answers prompts through ports. The core never formats text, picks a colour or knows a terminal exists, so replacing the REPL with a full-screen UI must not touch `core/`.
+**The terminal interface** stays plain: one stream of lines, each harness action a line, the answer alone on stdout. It exists for piping, scripts, tests and machines without a display, and as a second consumer that keeps the event design honest.
+
+What holds for both:
+
+- **A UI is an adapter.** It reads `AgentEvent`s and sends commands. The core never formats text, picks a colour or knows what is displaying it.
 - **Events carry meaning, not presentation.** An event says "tool call denied by rule X", never "print this line in red".
-- **Styling goes through semantic tokens.** Even the first REPL names what it is styling (`muted`, `error`, `toolName`) and resolves those names in one place. A theme later is a different token table, not a rewrite.
-- **User-facing choices go through configuration** (verbosity, key bindings, layout) rather than constants, as each one comes up.
+- **Events are the whole contract.** Each has an id, a kind, a time, a one-line summary, a detail shown on demand, and links to the events that caused it. They are serializable, because the GUI is another process.
+- **Panels are views over one event log.** A panel opened late shows what already happened.
+- **Styling goes through semantic tokens** (`muted`, `error`, `toolName`), resolved in one place per interface. A theme is a different set of values.
+- **User-facing choices go through configuration** (layout, verbosity, key bindings) rather than constants, as each one comes up.
 
-Not decided: how the full-screen UI is rendered (a framework or hand-written), its layout, and the theme format. That gets its own design discussion and ADR.
+Not decided: the component framework and docking layout, the protocol's transport, how the GUI is packaged as a desktop window, and the theme format. Each gets its own design discussion and ADR.
 
 ## Core types
 
@@ -194,7 +208,8 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | 0     | Scaffold and decisions                                  | Toolchain, ADRs                               |
 | 1     | Hello, model                                            | Messages API request shape                    |
 | 2     | Streaming                                               | SSE framing, assembly as a fold               |
-| 3     | Conversation and REPL                                   | History, cancellation, retry and backoff      |
+| G1    | Event log and first panels                              | One event stream, a process boundary          |
+| 3     | Conversation                                            | History, cancellation, retry and backoff      |
 | 4     | Second provider                                         | What the abstraction must hide                |
 | 5     | Tools and the agent loop                                | Tool-use protocol, the loop                   |
 | 6     | Core toolset                                            | Edit staleness, shell control, parallel reads |
@@ -208,11 +223,22 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 
 Milestones 0 to 2 are complete. Each milestone begins with a short design discussion and may add ADRs.
 
-A full-screen, customizable UI follows the core milestones; where exactly it lands is decided once the event stream has settled. Themes come last.
+The graphical interface has its own milestones, lettered so the numbered ones keep their numbers. G1 comes before Milestone 3 so that prompts and cancellation are built once, as commands from the GUI. Its increments, proposed and to be confirmed in its design discussion:
+
+1. The `AgentEvent` envelope (id, time, kind, links) and the in-memory event log in core, fed by both the wire reports and the stream events.
+2. The terminal interface rendered from the event log.
+3. The local protocol: events out, a prompt command in, loopback and a token.
+4. A GUI shell with a conversation panel. The framework is chosen here.
+5. The panel workspace (open, close, resize, arrange) and the inspector panel.
+6. The context panel and the history panel.
+
+From then on each numbered milestone adds its panel or its part of one: tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8. Packaging as a desktop window and themes are later G milestones; themes come last.
 
 ## Known weak spots to revisit
 
 - The canonical model is Anthropic-shaped; a third provider with a different structure (for example a stateful responses-style API) would test it hard.
 - Shell commands are opaque strings to the permission layer; rule matching on them is inherently approximate ([ADR-0004](adr/0004-permission-model.md)).
-- A plain REPL cannot render concurrent tool output well; the full-screen UI may need to arrive earlier than planned once parallel tools and subagents exist.
+- Two interfaces mean every new kind of event is presented twice. The terminal one is kept plain to hold that cost down; if it grows, the cost returns.
+- The local protocol server can cause shell commands to run. Loopback and a token are the minimum, and it needs a deliberate review before anything else is exposed through it.
+- A long conversation or event log must render only the rows on screen, or the GUI will stutter.
 - Transparency so far covers HTTP traffic only, printed on demand. Full wire traces are large, so what is kept, where, and for how long needs a deliberate design.
