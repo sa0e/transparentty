@@ -91,5 +91,5 @@ One event per chunk and per delta makes the log long: a real reply is hundreds t
 
 - Retries arrive (Milestone 3): give the observer per call, link reply events and exchanges to the model call they serve, and add the relation from a retry to what it retries.
 - Sessions are persisted (Milestone 8): decide what bounds the log, whether repeated request bodies are stored once, and how an id is qualified across sessions.
-- The local protocol is built: confirm that `since` and `subscribe` are enough for a client that reconnects.
+- The local protocol is built: confirm that `since` and `subscribe` are enough for a client that reconnects. _Confirmed in [ADR-0009](0009-local-protocol-and-its-security-boundary.md) for one run of the agent; a client that reconnects after a restart needs the log to have an identity._
 - A listener needs to append: replace the refusal with queued delivery.

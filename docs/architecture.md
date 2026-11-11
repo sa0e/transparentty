@@ -85,7 +85,7 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
    └ openai-compat/
 ```
 
-The top two rows are planned, not built. The event log is in use: `main.ts` appends the wire reports (through a recorder), every reply event and the reply's outcome to it, and the terminal interface (`ui/terminal-view.ts`) prints from the log alone. There is no agent loop yet, so `main.ts` stands in for it and appends the events the loop will later append.
+The graphical interface is planned, not built. The local protocol server is built (`src/server/`, started only with `--serve`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)): it sends the event log to a client and takes a prompt command, and it refuses every web page until the GUI's origin is decided. The event log is in use: `main.ts` appends the wire reports (through a recorder), every reply event and the reply's outcome to it, and the terminal interface (`ui/terminal-view.ts`) prints from the log alone. There is no agent loop yet, so `main.ts` stands in for it: it appends the events the loop will later append, and it runs a prompt whether it came from the command line or from a client.
 
 **Dependency rule.** `core/` imports nothing outside itself. Every other directory may import `core/`, and none of them import each other. `main.ts` is the only file that knows all the concrete classes; it builds them and hands them to the core by constructor injection ([ADR-0002](adr/0002-ports-and-adapters-with-canonical-messages.md)). The graphical interface lives outside `src/` and shares only the event and command types with it.
 
@@ -118,7 +118,7 @@ What holds for both:
 - **Styling goes through semantic tokens** (`muted`, `error`, `toolName`), resolved in one place per interface. A theme is a different set of values.
 - **User-facing choices go through configuration** (layout, verbosity, key bindings) rather than constants, as each one comes up.
 
-Not decided: the component framework and docking layout, the protocol's transport, how the GUI is packaged as a desktop window, and the theme format. Each gets its own design discussion and ADR.
+Not decided: the component framework and docking layout, where the GUI's pages are served from, how the GUI is packaged as a desktop window, and the theme format. Each gets its own design discussion and ADR.
 
 ## Core types
 
@@ -167,7 +167,17 @@ type EventBody =
   | { kind: "wire_request_failed"; error: ErrorDescription }
   | { kind: "reply"; event: StreamEvent }
   | { kind: "reply_completed"; stopReason: string; usage: UsageReport }
-  | { kind: "reply_failed"; error: ErrorDescription };
+  | { kind: "reply_failed"; error: ErrorDescription }
+  | { kind: "prompt_submitted"; text: string; source: "command_line" | "client" }
+  | { kind: "server_started"; host: string; port: number }
+  | {
+      kind: "server_request_refused";
+      reason: "host" | "origin" | "token";
+      method: string;
+      path: string;
+      origin?: string;
+      last?: true;
+    };
 
 interface EventLog {
   append(body: EventBody, parent?: number): AgentEvent;
@@ -177,6 +187,14 @@ interface EventLog {
 ```
 
 Ids are sequence numbers from 1, and order comes from them. `createWireRecorder` is the `WireObserver` that appends wire reports, each under its request. A reply ends with exactly one of `reply_completed` or `reply_failed`; a `UsageReport` leaves out the counts the provider did not report.
+
+Commands (`command.ts`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) are what an interface may ask for. They come from another process, so `parseCommand` checks one before anything acts on it:
+
+```ts
+type Command = { kind: "prompt"; text: string };
+
+type CommandOutcome = { accepted: number } | { refused: "busy" }; // accepted: the event that recorded it
+```
 
 ### Still provisional
 
@@ -251,7 +269,7 @@ The graphical interface has its own milestones, lettered so the numbered ones ke
 
 1. The `AgentEvent` envelope (id, time, kind, links) and the in-memory event log in core, fed by both the wire reports and the stream events. The log keeps each request as it was sent, so a request can later be rebuilt and sent again, not only shown.
 2. The terminal interface rendered from the event log.
-3. The local protocol: events out, a prompt command in. The server starts only when the user asks for it, binds to loopback, checks a token before the first message, and validates the Origin and Host of every connection.
+3. The local protocol: events out, a prompt command in. The server starts only when the user asks for it, binds to loopback, checks a token before the first message, and validates the Origin and Host of every connection. Built; the transport is server-sent events and POST ([ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)).
 4. A GUI shell with a conversation panel. The framework is chosen here.
 5. The panel workspace (open, close, resize, arrange) and the inspector panel.
 6. The context panel and the history panel.
@@ -295,6 +313,6 @@ The first four have open parts. Named scopes recombine parts that exist elsewher
 - The canonical model is Anthropic-shaped; a third provider with a different structure (for example a stateful responses-style API) would test it hard.
 - Shell commands are opaque strings to the permission layer; rule matching on them is inherently approximate ([ADR-0004](adr/0004-permission-model.md)).
 - Two interfaces mean every new kind of event is presented twice. The terminal one is kept plain to hold that cost down; if it grows, the cost returns.
-- The local protocol server can cause shell commands to run. Loopback and a token are not enough on their own (see the design rules above), and it needs a deliberate review before anything else is exposed through it.
+- The local protocol server will be able to cause shell commands to run once tools exist. Loopback and a token are not enough on their own (see the design rules above, and the three checks in [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)), and it needs a deliberate review before tools or approval settings are exposed through it. Today a slow client is not bounded and the socket part has no unit test.
 - A long conversation or event log must render only the rows on screen, or the GUI will stutter.
 - Transparency so far covers HTTP traffic only, printed on demand. Full wire traces are large, so what is kept, where, and for how long needs a deliberate design.

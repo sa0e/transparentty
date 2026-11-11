@@ -1,6 +1,6 @@
 # ADR-0007: A graphical interface in web technology, beside a plain terminal UI
 
-**Status:** Accepted, amended by [ADR-0008](0008-agent-event-envelope-and-event-log.md) (events carry facts, not a summary)
+**Status:** Accepted, amended by [ADR-0008](0008-agent-event-envelope-and-event-log.md) (events carry facts, not a summary) and [ADR-0009](0009-local-protocol-and-its-security-boundary.md) (the transport, and what the server checks)
 **Date:** 2026-11-11
 **Deciders:** Project owner
 
@@ -24,7 +24,7 @@ Proposed alongside, stated to the owner and not objected to; each is confirmed o
 5. **The end product is a desktop window, not a browser tab.** It is developed in a Chromium-based browser first and wrapped later. Electron is the expected wrapper on Linux; packaging gets its own ADR.
 6. **Every panel is a view over the same event log.** The log is append-only and held in memory, so a panel opened late can show what already happened.
 7. **The GUI may take dependencies**: a component framework, a docking layout, renderers for markdown, code and diffs. Each needs a stated reason, in an ADR at the point it is added. `src/core/`, the providers and the terminal UI keep the existing rule and stay as they are.
-8. **The local server binds to loopback only and requires a token.** It can cause shell commands to run, so it is treated as a security boundary from its first increment.
+8. **The local server binds to loopback only and requires a token.** It can cause shell commands to run, so it is treated as a security boundary from its first increment. _Replaced by ADR-0009: loopback and a token are not enough; the server also starts only when asked and checks the Host and Origin of every request._
 
 What this asks of the core, whichever panel is drawn first:
 
@@ -82,7 +82,7 @@ Building the GUI before Milestone 3 delays history, retry and tools by one miles
 ## Revisit when
 
 - The first panel is built: choose the framework and the docking layout, in an ADR.
-- The local protocol is built: choose its transport (server-sent events with POST, or a WebSocket).
+- The local protocol is built: choose its transport (server-sent events with POST, or a WebSocket). _Done in ADR-0009: server-sent events with POST._
 - The GUI is usable day to day: decide packaging, and with it true separate operating-system windows.
 - The owner starts working mostly over SSH: reconsider a fuller terminal UI.
 - Themes are designed: decide the theme format and how far user customization goes.

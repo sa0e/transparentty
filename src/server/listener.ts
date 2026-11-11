@@ -1,0 +1,98 @@
+/**
+ * The socket side of the local protocol: binds a port on loopback and passes
+ * each HTTP request to the protocol handler as a web-standard `Request`.
+ *
+ * Nothing here decides anything. The checks and the routes are in
+ * `handler.ts`, where they can be tested without a socket.
+ */
+
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { Readable } from "node:stream";
+import {
+  createProtocolHandler,
+  LOOPBACK,
+  type ProtocolHandler,
+  type ProtocolHandlerOptions,
+} from "./handler.ts";
+
+export type ProtocolServer = {
+  /** The port the operating system chose. */
+  readonly port: number;
+  /** Stops listening and drops every open connection. */
+  close(): Promise<void>;
+};
+
+/** Starts listening on a free loopback port and records that it did. */
+export function startProtocolServer(
+  options: Omit<ProtocolHandlerOptions, "port">,
+): Promise<ProtocolServer> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, LOOPBACK, () => {
+      const { port } = server.address() as AddressInfo;
+      const handle = createProtocolHandler({ ...options, port });
+      server.on("request", (incoming, outgoing) => {
+        void relay(handle, incoming, outgoing);
+      });
+      options.log.append({ kind: "server_started", host: LOOPBACK, port });
+      resolve({
+        port,
+        close: () =>
+          new Promise((closed) => {
+            server.close(() => closed());
+            server.closeAllConnections();
+          }),
+      });
+    });
+  });
+}
+
+async function relay(
+  handle: ProtocolHandler,
+  incoming: IncomingMessage,
+  outgoing: ServerResponse,
+): Promise<void> {
+  let request: Request;
+  try {
+    request = toRequest(incoming);
+  } catch {
+    outgoing.writeHead(400).end();
+    return;
+  }
+  const response = await handle(request);
+  outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+  if (response.body === null) {
+    outgoing.end();
+    return;
+  }
+  const reader = response.body.getReader();
+  // A client that goes away ends its stream, which unsubscribes it from the log.
+  outgoing.on("close", () => {
+    void reader.cancel();
+  });
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    outgoing.write(value);
+  }
+  outgoing.end();
+}
+
+/** @throws TypeError if the request line or a header cannot be represented. */
+function toRequest(incoming: IncomingMessage): Request {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(incoming.headers)) {
+    if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+  }
+  const method = incoming.method ?? "GET";
+  const hasBody = method !== "GET" && method !== "HEAD";
+  // The URL's host is fixed here and means nothing; the handler checks the Host header itself.
+  return new Request(new URL(incoming.url ?? "/", `http://${LOOPBACK}`).href, {
+    method,
+    headers,
+    // The body is handed over unread, so the handler's checks run before any of it is.
+    ...(hasBody ? { body: Readable.toWeb(incoming) as ReadableStream, duplex: "half" } : {}),
+  });
+}

@@ -1,0 +1,380 @@
+import { describe, expect, test } from "bun:test";
+import type { EventBody } from "../core/agent-event.ts";
+import type { Command, CommandOutcome } from "../core/command.ts";
+import { createEventLog, type EventLog } from "../core/event-log.ts";
+import { createProtocolHandler, MAX_RECORDED_REFUSALS } from "./handler.ts";
+
+const TOKEN = "the-test-token";
+const PORT = 4100;
+
+const chunk = (text: string): EventBody => ({ kind: "wire_response_chunk", text });
+
+function setup(outcome: CommandOutcome = { accepted: 7 }) {
+  const log = createEventLog(() => 0);
+  const commands: Command[] = [];
+  let listeners = 0;
+  const counted: EventLog = {
+    ...log,
+    subscribe(listener) {
+      listeners += 1;
+      const unsubscribe = log.subscribe(listener);
+      return () => {
+        listeners -= 1;
+        unsubscribe();
+      };
+    },
+  };
+  const handle = createProtocolHandler({
+    log: counted,
+    token: TOKEN,
+    port: PORT,
+    submit(command) {
+      commands.push(command);
+      return outcome;
+    },
+  });
+  return { log, handle, commands, listeners: () => listeners };
+}
+
+type RequestParts = {
+  method?: string;
+  /** Added to, or replacing, the headers of a request that passes every check. */
+  headers?: Record<string, string>;
+  /** Headers of a passing request to leave out. */
+  without?: string[];
+  body?: string;
+};
+
+/** A request that passes every check unless `parts` says otherwise. */
+function request(path: string, parts: RequestParts = {}): Request {
+  const headers = new Headers({
+    host: `127.0.0.1:${PORT}`,
+    authorization: `Bearer ${TOKEN}`,
+    ...parts.headers,
+  });
+  for (const name of parts.without ?? []) headers.delete(name);
+  return new Request(`http://127.0.0.1${path}`, {
+    method: parts.method ?? "GET",
+    headers,
+    ...(parts.body === undefined ? {} : { body: parts.body }),
+  });
+}
+
+function command(body: string, headers: Record<string, string> = {}): Request {
+  return request("/commands", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body,
+  });
+}
+
+/** Reads a streamed response one record at a time. Each record was enqueued as one piece. */
+function reading(response: Response) {
+  if (response.body === null) throw new Error("The response has no body");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  return {
+    async next(): Promise<string> {
+      const { value } = await reader.read();
+      return decoder.decode(value);
+    },
+    cancel: () => reader.cancel(),
+  };
+}
+
+describe("the three checks", () => {
+  test("serves a request that names this server, has no Origin and presents the token", async () => {
+    const { handle, log } = setup();
+
+    const response = await handle(request("/events"));
+
+    expect(response.status).toBe(200);
+    expect(log.since()).toEqual([]);
+    await reading(response).cancel();
+  });
+
+  test.each([`localhost:${PORT}`, `LOCALHOST:${PORT}`])(
+    "accepts %p as this server's name",
+    async (host) => {
+      const { handle } = setup();
+
+      const response = await handle(request("/events", { headers: { host } }));
+
+      expect(response.status).toBe(200);
+      await reading(response).cancel();
+    },
+  );
+
+  test.each([
+    `evil.example:${PORT}`,
+    "127.0.0.1:9999",
+    "127.0.0.1",
+    `127.0.0.1:${PORT}.evil.example`,
+  ])("refuses Host %p, which names another server", async (host) => {
+    const { handle, log } = setup();
+
+    const response = await handle(request("/events", { headers: { host } }));
+
+    expect(response.status).toBe(403);
+    expect(log.since()).toMatchObject([{ kind: "server_request_refused", reason: "host" }]);
+  });
+
+  test("refuses a request without a Host header", async () => {
+    const { handle } = setup();
+
+    const response = await handle(request("/events", { without: ["host"] }));
+
+    expect(response.status).toBe(403);
+  });
+
+  test("refuses a request that carries an Origin, even with the right token", async () => {
+    const { handle, log } = setup();
+    const origin = "http://evil.example";
+
+    const response = await handle(request("/events", { headers: { origin } }));
+
+    expect(response.status).toBe(403);
+    expect(log.since()).toStrictEqual([
+      {
+        id: 1,
+        time: 0,
+        kind: "server_request_refused",
+        reason: "origin",
+        method: "GET",
+        path: "/events",
+        origin,
+      },
+    ]);
+  });
+
+  test("refuses a preflight, so a browser never sends the request it asks about", async () => {
+    const { handle } = setup();
+
+    const response = await handle(
+      request("/commands", {
+        method: "OPTIONS",
+        headers: { origin: "http://evil.example", "access-control-request-method": "POST" },
+        without: ["authorization"],
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.headers.has("access-control-allow-origin")).toBe(false);
+  });
+
+  test.each([
+    undefined,
+    "",
+    TOKEN,
+    "Bearer wrong",
+    `Bearer ${TOKEN}x`,
+    `Bearer ${TOKEN.slice(0, -1)}`,
+    `Basic ${TOKEN}`,
+  ])("refuses Authorization %p", async (authorization) => {
+    const { handle, log } = setup();
+
+    const response = await handle(
+      authorization === undefined
+        ? request("/events", { without: ["authorization"] })
+        : request("/events", { headers: { authorization } }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBe("Bearer");
+    expect(log.since()).toMatchObject([{ kind: "server_request_refused", reason: "token" }]);
+  });
+
+  test("checks the host first, then the origin, then the token", async () => {
+    const { handle, log } = setup();
+    const origin = "http://evil.example";
+
+    await handle(
+      request("/events", { headers: { host: "evil.example", origin }, without: ["authorization"] }),
+    );
+    await handle(request("/events", { headers: { origin }, without: ["authorization"] }));
+
+    expect(log.since().map((event) => "reason" in event && event.reason)).toEqual([
+      "host",
+      "origin",
+    ]);
+  });
+
+  test("tells the sender nothing about why, and leaves the body of the request unread", async () => {
+    const { handle, commands } = setup();
+    const refused = command('{"kind":"prompt","text":"hi"}', { authorization: "Bearer wrong" });
+
+    const response = await handle(refused);
+
+    expect(await response.text()).toBe("");
+    expect(refused.bodyUsed).toBe(false);
+    expect(commands).toEqual([]);
+  });
+
+  test("never records the token, whatever was presented", async () => {
+    const { handle, log } = setup();
+
+    await handle(request("/events", { headers: { origin: "http://evil.example" } }));
+    await handle(request(`/events?token=${TOKEN}`, { headers: { host: "evil.example" } }));
+
+    expect(JSON.stringify(log.since())).not.toContain(TOKEN);
+  });
+
+  test("records a path and an origin of any length as their first 200 characters", async () => {
+    const { handle, log } = setup();
+    const origin = `http://${"a".repeat(500)}.example`;
+
+    await handle(request(`/${"p".repeat(500)}`, { headers: { origin } }));
+
+    expect(log.since()).toMatchObject([
+      { path: `/${"p".repeat(199)}`, origin: origin.slice(0, 200) },
+    ]);
+  });
+
+  test("records a limited number of refusals, marks the last, and goes on refusing", async () => {
+    const { handle, log } = setup();
+    const statuses = new Set<number>();
+
+    for (let sent = 0; sent < MAX_RECORDED_REFUSALS + 5; sent += 1) {
+      const response = await handle(request("/events", { without: ["authorization"] }));
+      statuses.add(response.status);
+    }
+
+    expect([...statuses]).toEqual([401]);
+    expect(log.since()).toHaveLength(MAX_RECORDED_REFUSALS);
+    expect(log.since().filter((event) => "last" in event)).toMatchObject([
+      { id: MAX_RECORDED_REFUSALS, last: true },
+    ]);
+  });
+});
+
+describe("GET /events", () => {
+  test("sends what is already in the log, one record per event, as server-sent events", async () => {
+    const { handle, log } = setup();
+    const first = log.append(chunk("a"));
+    const second = log.append(chunk("b"), first.id);
+
+    const response = await handle(request("/events"));
+    const stream = reading(response);
+
+    expect(response.headers.get("content-type")).toBe("text/event-stream");
+    expect(await stream.next()).toBe(`id: 1\ndata: ${JSON.stringify(first)}\n\n`);
+    expect(await stream.next()).toBe(`id: 2\ndata: ${JSON.stringify(second)}\n\n`);
+    await stream.cancel();
+  });
+
+  test("then sends each event as it is appended", async () => {
+    const { handle, log } = setup();
+    log.append(chunk("before"));
+    const stream = reading(await handle(request("/events")));
+    await stream.next();
+
+    const later = log.append(chunk("after"));
+
+    expect(await stream.next()).toBe(`id: 2\ndata: ${JSON.stringify(later)}\n\n`);
+    await stream.cancel();
+  });
+
+  test("sends only what follows Last-Event-ID, so a client that reconnects misses nothing", async () => {
+    const { handle, log } = setup();
+    for (const text of ["a", "b", "c"]) log.append(chunk(text));
+
+    const stream = reading(await handle(request("/events", { headers: { "last-event-id": "2" } })));
+
+    expect(await stream.next()).toStartWith("id: 3\n");
+    await stream.cancel();
+  });
+
+  test("keeps an event on one data line even when its text has line breaks", async () => {
+    const { handle, log } = setup();
+    log.append(chunk("event: ping\r\ndata: {}\n\n"));
+
+    const stream = reading(await handle(request("/events")));
+
+    expect((await stream.next()).split("\n")).toHaveLength(4);
+    await stream.cancel();
+  });
+
+  test("stops listening to the log when the client goes away", async () => {
+    const { handle, log, listeners } = setup();
+    const stream = reading(await handle(request("/events")));
+    expect(listeners()).toBe(1);
+
+    await stream.cancel();
+
+    expect(listeners()).toBe(0);
+    expect(() => log.append(chunk("nobody is reading"))).not.toThrow();
+  });
+
+  test.each(["abc", "-1", "1.5", "", "1e3"])("answers 400 to Last-Event-ID %p", async (id) => {
+    const { handle, listeners } = setup();
+
+    const response = await handle(request("/events", { headers: { "last-event-id": id } }));
+
+    expect(response.status).toBe(400);
+    expect(listeners()).toBe(0);
+  });
+});
+
+describe("POST /commands", () => {
+  test("hands a valid command over and answers with the event that recorded it", async () => {
+    const { handle, commands } = setup({ accepted: 7 });
+
+    const response = await handle(command('{"kind":"prompt","text":"Say hello"}'));
+
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ event: 7 });
+    expect(commands).toEqual([{ kind: "prompt", text: "Say hello" }]);
+  });
+
+  test("accepts a content type that also names a character set", async () => {
+    const { handle } = setup();
+
+    const response = await handle(
+      command('{"kind":"prompt","text":"hi"}', {
+        "content-type": "application/json; charset=utf-8",
+      }),
+    );
+
+    expect(response.status).toBe(202);
+  });
+
+  test("answers 409 when a prompt is already being answered", async () => {
+    const { handle } = setup({ refused: "busy" });
+
+    const response = await handle(command('{"kind":"prompt","text":"hi"}'));
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ problem: "A prompt is already being answered" });
+  });
+
+  test.each([
+    ["text/plain", '{"kind":"prompt","text":"hi"}', 415],
+    ["application/json", '{"kind":"prompt",', 400],
+    ["application/json", '{"kind":"shell","text":"ls"}', 400],
+    ["application/json", '{"kind":"prompt","text":""}', 400],
+    ["application/json", "x".repeat(1_000_001), 413],
+  ])("answers a %s body that is not a command with its own status", async (type, body, status) => {
+    const { handle, commands } = setup();
+
+    const response = await handle(command(body, { "content-type": type }));
+
+    expect(response.status).toBe(status);
+    expect(await response.json()).toHaveProperty("problem");
+    expect(commands).toEqual([]);
+  });
+});
+
+describe("anything else", () => {
+  test.each([
+    ["GET", "/"],
+    ["GET", "/commands"],
+    ["POST", "/events"],
+    ["DELETE", "/events"],
+  ])("answers 404 to %s %s", async (method, path) => {
+    const { handle } = setup();
+
+    const response = await handle(request(path, { method }));
+
+    expect(response.status).toBe(404);
+  });
+});

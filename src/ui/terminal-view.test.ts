@@ -152,3 +152,36 @@ describe("createTerminalView with the wire", () => {
     ]);
   });
 });
+
+describe("createTerminalView and the protocol server", () => {
+  test("says where the server listens", () => {
+    const { log, read } = setup(false);
+
+    log.append({ kind: "server_started", host: "127.0.0.1", port: 4100 });
+
+    expect(read("notes")).toBe("[listening on http://127.0.0.1:4100]\n");
+    expect(read("answer")).toBe("");
+  });
+
+  test("shows a refused request with its reason", () => {
+    const { log, read } = setup(false);
+
+    log.append({
+      kind: "server_request_refused",
+      reason: "token",
+      method: "POST",
+      path: "/commands",
+    });
+
+    expect(read("notes")).toBe("[refused POST /commands: wrong or missing token]\n");
+  });
+
+  test("shows a prompt a client sent, and not one typed on the command line", () => {
+    const { log, read } = setup(false);
+
+    log.append({ kind: "prompt_submitted", text: "typed here", source: "command_line" });
+    log.append({ kind: "prompt_submitted", text: "sent by a client", source: "client" });
+
+    expect(read("notes")).toBe("[prompt from a client] sent by a client\n");
+  });
+});

@@ -60,7 +60,31 @@ export type EventBody =
   /** The reply arrived whole. Its content is in the `reply` events before this one. */
   | { readonly kind: "reply_completed"; readonly stopReason: string; readonly usage: UsageReport }
   /** No whole reply was obtained: the call failed, or what arrived could not be assembled. */
-  | { readonly kind: "reply_failed"; readonly error: ErrorDescription };
+  | { readonly kind: "reply_failed"; readonly error: ErrorDescription }
+  /** A prompt was taken for a model call, from the command line or from a protocol client. */
+  | { readonly kind: "prompt_submitted"; readonly text: string; readonly source: PromptSource }
+  /** The local protocol server began listening. Its token is never recorded. */
+  | { readonly kind: "server_started"; readonly host: string; readonly port: number }
+  /** The server turned a request away before reading anything but its headers. */
+  | {
+      readonly kind: "server_request_refused";
+      readonly reason: RefusalReason;
+      readonly method: string;
+      readonly path: string;
+      /** The request's `Origin` header, when it had one: the site whose page sent it. */
+      readonly origin?: string;
+      /** Set on the last refusal that is recorded. Later ones are refused without an event. */
+      readonly last?: true;
+    };
+
+export type PromptSource = "command_line" | "client";
+
+/**
+ * Which check a refused request failed: its `Host` header named another
+ * server, it carried an `Origin` header (a web page sent it), or it did not
+ * present the token.
+ */
+export type RefusalReason = "host" | "origin" | "token";
 
 export type AgentEvent = EventBody & {
   readonly id: EventId;

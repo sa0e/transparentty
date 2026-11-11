@@ -1,6 +1,7 @@
 import type { AgentEvent } from "../core/agent-event.ts";
 import type { StreamEvent } from "../core/stream-event.ts";
 import { formatFailure, formatStopReason, formatUsage } from "./reply-notes.ts";
+import { formatClientPrompt, formatRefusal, formatServerStarted } from "./server-notes.ts";
 import { createStreamRenderer } from "./stream-renderer.ts";
 import { createWirePrinter } from "./wire-printer.ts";
 
@@ -55,6 +56,16 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
       case "reply_failed":
         endReply();
         notes(formatFailure(event.error));
+        return;
+      case "prompt_submitted":
+        // A prompt from the command line is already on the user's screen.
+        if (event.source === "client") notes(formatClientPrompt(event.text));
+        return;
+      case "server_started":
+        notes(formatServerStarted(event.host, event.port));
+        return;
+      case "server_request_refused":
+        notes(formatRefusal(event));
         return;
       default:
         // A kind added to `AgentEvent` without a case here fails the typecheck.
