@@ -7,7 +7,9 @@
  *  - `ApiError`:     the provider answered with an error status.
  *
  * A response that arrives with a success status but the wrong shape is the
- * adapter's own error (see each adapter's `MalformedResponseError`).
+ * adapter's own error (see each adapter's `MalformedResponseError`). A stream
+ * whose events are each well-formed but cannot be assembled into a reply is a
+ * `StreamProtocolError`.
  * Cancellation is not an error of either kind: an aborted call rejects with
  * the runtime's own `AbortError`, untouched.
  */
@@ -35,6 +37,19 @@ export class ApiError extends Error {
     this.errorType = init.errorType;
     this.requestId = init.requestId;
     this.body = init.body;
+  }
+}
+
+/**
+ * The stream's events arrived in an order that cannot form a reply: a delta
+ * for a block that was never started, a reply that ends before it began.
+ * Provider output is untrusted, so this is reported rather than guessed around.
+ */
+export class StreamProtocolError extends Error {
+  override readonly name = "StreamProtocolError";
+
+  constructor(detail: string) {
+    super(`Stream protocol violation: ${detail}`);
   }
 }
 

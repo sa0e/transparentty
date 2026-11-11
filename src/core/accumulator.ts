@@ -1,0 +1,149 @@
+/**
+ * Assembles a reply from its stream events, as a fold:
+ *
+ *   completeReply(events.reduce(applyStreamEvent, EMPTY_DRAFT))
+ *
+ * `applyStreamEvent` is pure and never changes the draft it is given, so the
+ * draft after any prefix of the stream is a value in its own right: what has
+ * arrived so far.
+ */
+
+import { StreamProtocolError } from "./errors.ts";
+import type { AssistantBlock, AssistantReply } from "./reply.ts";
+import type { StreamEvent } from "./stream-event.ts";
+import { mergeUsage, type UsageUpdate } from "./usage.ts";
+
+/** A reply in the making. Fields are `undefined` until the event that carries them arrives. */
+export type ReplyDraft = {
+  readonly id: string | undefined;
+  readonly model: string | undefined;
+  /** Every block started so far, by index. */
+  readonly blocks: ReadonlyMap<number, AssistantBlock>;
+  /** The indexes of blocks that have started and not yet stopped. */
+  readonly openBlocks: ReadonlySet<number>;
+  readonly usage: UsageUpdate;
+  readonly stopReason: string | undefined;
+};
+
+export const EMPTY_DRAFT: ReplyDraft = {
+  id: undefined,
+  model: undefined,
+  blocks: new Map(),
+  openBlocks: new Set(),
+  usage: {},
+  stopReason: undefined,
+};
+
+/** @throws {StreamProtocolError} if the event cannot follow what the draft already holds. */
+export function applyStreamEvent(draft: ReplyDraft, event: StreamEvent): ReplyDraft {
+  if (event.type === "unrecognized") return draft;
+
+  if (event.type === "message_start") {
+    if (draft.id !== undefined) throw new StreamProtocolError("message_start arrived twice");
+    const usage = mergeUsage(draft.usage, event.usage);
+    return { ...draft, id: event.id, model: event.model, usage };
+  }
+  if (draft.id === undefined) {
+    throw new StreamProtocolError(`${event.type} arrived before message_start`);
+  }
+  if (draft.stopReason !== undefined) {
+    throw new StreamProtocolError(`${event.type} arrived after message_end`);
+  }
+
+  switch (event.type) {
+    case "block_start": {
+      if (draft.blocks.has(event.index)) {
+        throw new StreamProtocolError(`block ${event.index} was started twice`);
+      }
+      const openBlocks = new Set(draft.openBlocks).add(event.index);
+      return { ...withBlock(draft, event.index, event.block), openBlocks };
+    }
+    case "text_delta": {
+      const block = openBlock(draft, event);
+      if (block.type !== "text") throw wrongBlockType(event, block);
+      return withBlock(draft, event.index, { ...block, text: block.text + event.text });
+    }
+    case "thinking_delta": {
+      const block = openBlock(draft, event);
+      if (block.type !== "thinking") throw wrongBlockType(event, block);
+      return withBlock(draft, event.index, { ...block, text: block.text + event.text });
+    }
+    case "block_metadata": {
+      const block = openBlock(draft, event);
+      if (block.type !== "thinking") throw wrongBlockType(event, block);
+      if (block.providerMetadata !== undefined) {
+        throw new StreamProtocolError(`block ${event.index} received provider metadata twice`);
+      }
+      return withBlock(draft, event.index, { ...block, providerMetadata: event.providerMetadata });
+    }
+    case "block_stop": {
+      openBlock(draft, event);
+      const openBlocks = new Set(draft.openBlocks);
+      openBlocks.delete(event.index);
+      return { ...draft, openBlocks };
+    }
+    case "message_end": {
+      const [stillOpen] = draft.openBlocks;
+      if (stillOpen !== undefined) {
+        throw new StreamProtocolError(`message_end arrived while block ${stillOpen} was open`);
+      }
+      const usage = mergeUsage(draft.usage, event.usage);
+      return { ...draft, stopReason: event.stopReason, usage };
+    }
+  }
+}
+
+/**
+ * Turns a draft that has seen `message_end` into the finished reply, with its
+ * blocks in index order.
+ *
+ * @throws {StreamProtocolError} if the reply never ended or never reported its token counts.
+ */
+export function completeReply(draft: ReplyDraft): AssistantReply {
+  const { id, model, stopReason, usage } = draft;
+  if (id === undefined || model === undefined || stopReason === undefined) {
+    throw new StreamProtocolError("the stream stopped before message_end");
+  }
+  const { inputTokens, outputTokens } = usage;
+  if (inputTokens === undefined || outputTokens === undefined) {
+    throw new StreamProtocolError("the reply ended without input and output token counts");
+  }
+  const blocks = [...draft.blocks].sort(([a], [b]) => a - b).map(([, block]) => block);
+
+  return {
+    id,
+    model,
+    blocks,
+    stopReason,
+    usage: {
+      inputTokens,
+      outputTokens,
+      thinkingTokens: usage.thinkingTokens,
+      cacheReadTokens: usage.cacheReadTokens,
+      cacheWriteTokens: usage.cacheWriteTokens,
+    },
+  };
+}
+
+type BlockEvent = { readonly type: string; readonly index: number };
+
+/** The block an event is addressed to, which must have started and not yet stopped. */
+function openBlock(draft: ReplyDraft, event: BlockEvent): AssistantBlock {
+  const block = draft.blocks.get(event.index);
+  if (block === undefined || !draft.openBlocks.has(event.index)) {
+    throw new StreamProtocolError(
+      `${event.type} is addressed to block ${event.index}, which is not open`,
+    );
+  }
+  return block;
+}
+
+function withBlock(draft: ReplyDraft, index: number, block: AssistantBlock): ReplyDraft {
+  return { ...draft, blocks: new Map(draft.blocks).set(index, block) };
+}
+
+function wrongBlockType(event: BlockEvent, block: AssistantBlock): StreamProtocolError {
+  return new StreamProtocolError(
+    `${event.type} is addressed to block ${event.index}, which is a ${block.type} block`,
+  );
+}

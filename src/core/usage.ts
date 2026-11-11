@@ -17,3 +17,28 @@ export type Usage = {
   /** Input tokens written to the prompt cache by this request. */
   cacheWriteTokens: number | undefined;
 };
+
+/**
+ * The counts one stream event reports. A streamed reply states its usage in
+ * pieces (Anthropic sends the input count first and the final output count
+ * last), so no single event has to be complete.
+ *
+ * Each count is a running total for the whole reply, never an increment, and
+ * a count the event does not report is absent or `undefined`.
+ */
+export type UsageUpdate = { readonly [Count in keyof Usage]?: number | undefined };
+
+/**
+ * Overlays a later update on an earlier one: a count the later update reports
+ * replaces the earlier value, and one it does not report keeps it. A reported
+ * zero is a value like any other.
+ */
+export function mergeUsage(earlier: UsageUpdate, later: UsageUpdate): UsageUpdate {
+  return {
+    inputTokens: later.inputTokens ?? earlier.inputTokens,
+    outputTokens: later.outputTokens ?? earlier.outputTokens,
+    thinkingTokens: later.thinkingTokens ?? earlier.thinkingTokens,
+    cacheReadTokens: later.cacheReadTokens ?? earlier.cacheReadTokens,
+    cacheWriteTokens: later.cacheWriteTokens ?? earlier.cacheWriteTokens,
+  };
+}
