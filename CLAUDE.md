@@ -2,7 +2,7 @@
 
 A hand-built LLM agent harness (terminal coding agent), written as a learning exercise. The name is the goal: transparency, in a TTY. The goal is understanding, not speed. The roadmap and design live in `docs/`.
 
-Before starting work, read `docs/agents/next-session.md`: it holds the handoff notes from the previous session (current state, environment gotchas, open design questions). Update it when ending a session.
+Before starting work, read `docs/agents/next-session.md`: it holds the handoff notes from the previous session (current state, environment gotchas, open design questions). Rewrite it when ending a session, following the steps under "Ending a session" below.
 
 ## Working agreement
 
@@ -14,6 +14,17 @@ Work in small increments. For each one:
 4. **Stop** — wait for review and questions. Do not start the next increment unprompted.
 
 Commit only when asked, one commit per increment. Significant decisions get an ADR in `docs/adr/`.
+
+## Ending a session
+
+When the owner says they are stopping, rewrite `docs/agents/next-session.md`:
+
+1. Check the branch, whether it is merged into `main` and pushed, and the test count. State them first.
+2. Keep the file's sections: where things stand, how the owner works, decisions not in an ADR, environment facts, what the live API taught us (split by how it was verified), known debts, what is left.
+3. Remove notes that stopped being true; do not only append.
+4. Repeat anything that lives outside the repository, such as an approved plan.
+5. Label guesses as guesses.
+6. Run `bun run format`, then `bun run check`.
 
 ## Commands
 
