@@ -1,24 +1,27 @@
 # Handoff notes for the next session
 
-Written 2026-11-11 at the end of the second working session. Read this before continuing Milestone 2. It records what is not obvious from the code, the ADRs or the git history. When a note here stops being true, fix or delete it.
+Written 2026-11-11 during the third working session, right after Milestone 2 was closed. Read this before starting Milestone 3. It records what is not obvious from the code, the ADRs or the git history. When a note here stops being true, fix or delete it.
 
 ## Where things stand
 
-- Milestones 0 and 1 are complete and on `main`, pushed to the private repo `sa0e/transparentty`.
-- **Milestone 2 (streaming) is half done: increments 1 to 4 of 8 are committed.** 132 tests pass with `bun run check`.
-- **That work is not on `main`.** It lives on the branch `claude/milestone-2-start-bf429e`, four commits ahead of `main`, checked out in the worktree `.claude/worktrees/milestone-2-start-bf429e`. Nothing on the branch is pushed. These notes are on that branch too, so a session started from `main` sees the old notes. Before anything else, check which branch you are on, and ask the owner whether to merge the branch into `main` or keep working on it.
-- **Nothing the user can see has changed yet.** `bun run start "Say hi in five words"` still makes the non-streaming call from Milestone 1. The streaming pieces exist and are tested, but nothing calls them outside tests.
+- **Milestones 0, 1 and 2 are complete.** 156 tests pass with `bun run check`.
+- **Milestone 2 is not on `main`.** `main` still ends at Milestone 1. The streaming work is on the branch `claude/milestone-5-continuation-f28fa8`, nine commits ahead of `main` plus the commit that carries these notes.
+- **That branch is not pushed.** It has no upstream. Its first five commits are on origin under another name, `claude/milestone-2-start-bf429e`; the four Milestone 2 commits from the third session and these notes exist only locally. The owner was told after every commit and had not asked for a push when this was written.
+- **The branch name is misleading.** It says "milestone-5" because the third session opened with "start Milestone 5". That turned out to mean the next step of Milestone 2 (my guess: increment 5 was meant). Roadmap Milestone 5, tools and the agent loop, is not started, and Milestones 3 and 4 come before it.
+- **What the user sees now:** `bun run start "Say hi in five words"` prints the thinking summary and then the answer while they arrive. With `--wire` the raw event stream prints live and the reply follows once the stream has ended. With `2>/dev/null` only the answer is printed.
 
-What the four commits added:
+**Before anything else next session:** run `git branch -a` and `git log --oneline main..<branch>`. A new session gets a fresh branch cut from `main`, in the same worktree folder (`.claude/worktrees/milestone-2-start-bf429e`, named after an older session). Until the work is merged into `main`, every new session starts without it and reads the old notes. That happened at the start of the third session and cost a round of confusion. Ask the owner whether to merge into `main`; `main` is checked out in their primary folder, so the merge is theirs to do or to ask for.
 
-| Commit    | What                                                                                                                              |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `cbb5630` | `scripts/record-stream.ts` and the recording `test/fixtures/anthropic/stream-thinking-summarized.sse`                             |
-| `0bb15d8` | `src/providers/sse.ts`: the SSE parser                                                                                            |
-| `3519320` | `src/core/reply.ts`, `stream-event.ts`, `accumulator.ts`: the reply types, the normalized events and the fold                     |
-| `e3b7874` | `src/providers/anthropic/stream.ts`: Anthropic events mapped onto core events; `src/providers/json.ts`; two changes to core types |
+The session-three commits:
 
-The pipeline that works today, in tests only: recorded text → `createSseParser().push` → `toStreamEvents` → `applyStreamEvent` (reduce) → `completeReply`.
+| Commit    | What                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------ |
+| `3a5c67d` | The wire observer reports a response as start, chunks and end; the printer chooses by content type; ADR-0006 |
+| `2547278` | `streamMessage` on the client: an async generator from HTTP body to `StreamEvent`s                           |
+| `9430d34` | `src/ui/stream-renderer.ts` and `createLineWriter`; `main.ts` streams                                        |
+| `2c482c0` | The non-streaming path and its two JSON fixtures removed; `architecture.md` brought up to date               |
+
+The path a reply takes today: `fetch` body → `TextDecoder` → `createSseParser().push` → `toStreamEvents` → in `main.ts`, `applyStreamEvent` and then `renderer.render` → `completeReply` for the stop reason and token counts.
 
 The roadmap and design live in [`../architecture.md`](../architecture.md); decisions with alternatives are in [`../adr/`](../adr/).
 
@@ -26,16 +29,18 @@ The roadmap and design live in [`../architecture.md`](../architecture.md); decis
 
 The working agreement is in `CLAUDE.md` and was followed all session. Observations beyond it:
 
-- **They want to take part in design decisions.** Each increment's brief raised its open points as a question with two or three concrete options, a code sketch for each, and a recommendation. This session they chose the recommended option all eight times. That is not a reason to stop asking: last session they answered with their own variant.
-- **They commit after every increment**, by asking for it, as a single commit. Never commit or push unasked. Commit messages have a subject, a body with bullets, and the co-author line.
-- **They ask "where does X go?" about anything that might be silently lost.** Every brief and every report this session had an explicit list of what is dropped. Keep doing that.
-- **Increments are meant to stay near 150 lines of source.** Increments 3 and 4 came to about 265 and 215. Both times the overrun was reported first in the summary and the owner committed without comment. My reading is that an honest report matters more to them than the number, but ask before bundling and say so when an estimate was wrong.
-- **Live API calls cost them money.** One was made this session, announced beforehand. The plan allows one more, in increment 7. Prefer the recorded fixture.
-- **Facts from documentation are checked, not remembered.** Before increment 4 the official streaming guide was read and it changed the design (see below). Do the same before relying on an unverified wire fact.
+- **They want to take part in design decisions.** Each increment's brief raised its open points as questions with two or three concrete options, a sketch for each, and a recommendation. In the third session they chose the recommended option all eleven times, as in the second. That is still not a reason to stop asking: in the first session they answered with their own variant.
+- **When the request does not match the repository, say so in plain text first.** The third session opened with a request that contradicted these notes. I answered with a question dialog and they dismissed it; what they wanted was the facts (what git shows, what is and is not done), and then the questions.
+- **They commit after every increment**, by asking for it, as a single commit. Never commit or push unasked. Commit messages have a subject, a short paragraph on why, a body with bullets, and the co-author line.
+- **They ask "where does X go?" about anything that might be silently lost.** Every brief and every report had an explicit list of what is dropped or not covered. Keep doing that.
+- **Increments are meant to stay near 150 lines of source.** Session three: 168 added, 103, 180, then 24 added with 139 removed. Both overruns were reported at the top of the summary and committed without comment. My reading, unchanged: an honest report matters more to them than the number. My estimates ran low twice; add a margin for doc comments.
+- **Live API calls cost them money.** One was made in the third session, after they approved it in a question that named the prompt and the cost. Prefer the recorded fixture and the offline stub (see "Environment facts").
+- **Facts from documentation are checked, not remembered.**
+- **The hand-off notes are rewritten when a milestone closes**, as a step of their own after the last increment is reviewed, not only at the end of a session. They chose this in the third session.
 
 ## Decisions made in conversation that are not in an ADR
 
-From the first session, still in force:
+Still in force from earlier sessions:
 
 - **Name:** `transparentty`. `-vvv` is a candidate for the maximum-verbosity flag when verbosity levels are designed.
 - **No short command yet.** The program is run with `bun run start`.
@@ -43,42 +48,57 @@ From the first session, still in force:
 - **Thinking summaries are on by default** (`TRANSPARENTTY_THINKING=omitted` turns them off).
 - **A polished, customizable, themeable UI is a real goal**, deliberately late. Themes last.
 - **`zod` is deferred** to Milestone 5. There are still no runtime dependencies.
-- **There is no session-handoff skill, on purpose.** It was considered on 2026-11-11, after the second handoff, and dropped: the procedure is six steps and lives in `CLAUDE.md` under "Ending a session", which is always loaded. Revisit only if the handoff gains a mechanical part, such as a script that gathers the branch state.
+- **There is no session-handoff skill, on purpose.** The procedure lives in `CLAUDE.md` under "Ending a session".
 
-Milestone 2 decisions, all taken by the owner on 2026-11-11:
+The stream event model, decided on 2026-11-11 in the second session:
 
-| Question                                    | Decision                                                                                                                                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Where the accumulator lives                 | In `src/core/`, with minimal provider-neutral types now. Roles and history still wait for Milestone 3.                                                                               |
-| How the wire observer reports a stream      | One protocol for every response: `requestSent` → `responseStarted` → `responseChunk`\* → `responseEnded`, with `requestFailed` possible at any point. `responseReceived` is removed. |
-| How streamed thinking is shown              | Both stream live: thinking to stderr under a `[thinking]` header, indented; the answer to stdout.                                                                                    |
-| The non-streaming path                      | Removed in a final clean-up increment, once streaming is proven live.                                                                                                                |
-| How the thinking signature travels          | As its own `block_metadata` event carrying opaque `providerMetadata`. A second one for the same block throws.                                                                        |
-| Where usage is merged                       | In core. Events carry a `UsageUpdate` (running totals, only the counts reported), and `mergeUsage` overlays later on earlier.                                                        |
-| How the end of a reply is modelled          | Two core events: `message_delta` (stop reason if known, plus usage; may repeat) and `message_end` (the end, nothing else).                                                           |
-| How a mid-stream provider error is modelled | `ApiError` with `status: undefined`. `ApiError.status` is now `number \| undefined`.                                                                                                 |
+| Question                                    | Decision                                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Where the accumulator lives                 | In `src/core/`, with minimal provider-neutral types. Roles and history wait for Milestone 3.           |
+| How the thinking signature travels          | As its own `block_metadata` event carrying opaque `providerMetadata`. A second one for a block throws. |
+| Where usage is merged                       | In core. Events carry a `UsageUpdate` (running totals), and `mergeUsage` overlays later on earlier.    |
+| How the end of a reply is modelled          | Two core events: `message_delta` (stop reason if known, plus usage; may repeat) and `message_end`.     |
+| How a mid-stream provider error is modelled | `ApiError` with `status: undefined`.                                                                   |
 
-One principle runs through the last four: **the adapter's mapping keeps no memory between records, and anything that needs combining is combined in core.** If a later design needs a stateful adapter, that reverses a choice the owner made three times, so raise it.
+One principle runs through them: **the adapter's mapping keeps no memory between records, and anything that needs combining is combined in core.** The owner confirmed it a fourth time in the third session (see "truncation" below). If a later design needs a stateful adapter, raise it.
 
-Worth offering next session: an ADR for the stream event model. The decisions above are significant and are recorded only here and in commit messages.
+Decided on 2026-11-11 in the third session (the observer protocol, the chunk payload and the printer's content-type rule are in ADR-0006 and not repeated here):
+
+| Question                                 | Decision                                                                                                                                                         |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The shape of `streamMessage`             | A lazy async generator. Nothing is sent until the first `next()`, and every failure is thrown from the iteration.                                                |
+| Who detects a truncated stream           | Each layer its own. A body that ends mid-record is the client's `NetworkError`. One that ends between records without `message_stop` is left to `completeReply`. |
+| How unrecognized stream events are shown | Held back and printed when the reply ends, one note per type with a count. An unrecognized block is flagged where it starts.                                     |
+| Rendering under `--wire`                 | The raw stream prints live; the reply is rendered after the stream ends, through the same renderer, so the two do not run together on a terminal.                |
+| The two non-streaming JSON fixtures      | Deleted. They are in git history, and `test/fixtures/README.md` names them.                                                                                      |
+
+Two things in the code are my proposals that the owner saw in a brief and did not object to, rather than choices they made:
+
+- A caller that stops reading a stream early, or a record that maps to an error, is reported to the observer as `requestFailed` with the reason, and the rest of the body is cancelled.
+- `architecture.md` says, under "Still provisional", that tool calls are expected to become a block type with an input delta in the index-addressed scheme. I flagged this as my judgement in the report. Confirm it when Milestone 5 is designed.
+
+Still on offer, unanswered: an ADR for the stream event model. Its decisions are recorded only in the tables above and in commit messages.
 
 ## Environment facts that cost time
 
 - **A worktree has no `.env`.** The file is gitignored, so it stays in the main checkout. Run anything that needs the key with `bun --env-file=/home/sa0e/Projects/transparentty/.env run <script>`. Bun loads the file; never read or print it. Checking only whether it exists is fine.
+- **The whole program can be exercised offline, for free.** Start a small Bun server on `127.0.0.1` that answers `POST /v1/messages` with `test/fixtures/anthropic/stream-thinking-summarized.sse` in small pieces a few milliseconds apart, then run `ANTHROPIC_API_KEY=anything ANTHROPIC_BASE_URL=http://127.0.0.1:<port> bun src/main.ts "prompt"`. Serving only the first N bytes imitates a stream that breaks off; a JSON body with status 400 exercises the error path. The stubs used in the third session were throwaway files outside the repository. Worth offering: keep one in `scripts/`.
+- **The shell is zsh.** Write `"${branch}:path"` rather than `$branch:path` (zsh reads `:p` as a modifier), and quote globs such as `--include='*.ts'`.
 - **OpenSnitch runs on this machine** and filters outbound connections per binary. `/usr/bin/bun` is allowed. Symptom of a blocked binary: connections time out while `curl` and Node work. Evidence is in `/var/log/opensnitchd.log`. Never change firewall rules; tell the owner and wait. Any new binary that needs the network will hit this.
 - **Toolchain:** Bun 1.4.4, TypeScript 7.0.2, Biome 2.6.6.
 - **Biome formats Markdown and reflows TypeScript.** Run `bun run format` after writing any file and before `bun run check`, or lint fails. It rewrites files on disk, so re-read a file before editing it by exact match.
-- **`tsconfig.json` now includes `scripts/`**, so scripts are typechecked. `Bun.*` and `process` are allowed there.
+- **`tsconfig.json` includes `scripts/`**, so scripts are typechecked. `Bun.*` and `process` are allowed there.
 - **Strict compiler settings that shape the code:**
   - `noPropertyAccessFromIndexSignature`: read fields of a `Record<string, unknown>` by destructuring, not dot access.
   - `exactOptionalPropertyTypes`: build objects with optional fields using a conditional spread, never by assigning `undefined`.
   - `erasableSyntaxOnly`: no enums and no constructor parameter properties.
   - `noUncheckedIndexedAccess`: indexing an array yields `T | undefined`.
+- **A `ReadableStream` that is errored drops what it had queued.** A test body that should deliver a piece and then break must use `pull`, one step per read, as `bodyOf` in `client.test.ts` does.
 - **The official streaming guide** is at `https://platform.claude.com/docs/en/build-with-claude/streaming.md` and can be fetched. The `claude-api` skill bundles a shorter reference; load it before writing provider code.
 
 ## What the live API taught us
 
-Verified with real calls on 2026-11-10 (non-streaming):
+Verified with real calls on 2026-11-10 (non-streaming, a path that no longer exists in the code):
 
 - Requests need `x-api-key`, `anthropic-version: 2026-10-21` and `content-type`.
 - A response contains a `thinking` block before the text even when no thinking setting is sent. Its text is empty and it carries a `signature`.
@@ -94,10 +114,16 @@ Verified with one real streaming call on 2026-11-11 (the recording):
 - Line endings are LF only. There were no comment lines and no `id:` or `retry:` fields.
 - **Most `data:` lines pad their JSON with a run of spaces before the closing brace.** The guide does not mention it. My guess is that it hides token lengths from anyone watching packet sizes; that is unverified. `JSON.parse` ignores it.
 - One `ping` arrived, right after the first `content_block_start`.
-- Usage is reported twice. `message_start` has the input count and a preliminary output count (6). `message_delta` has the final output count (24) and the thinking share (13).
+- Usage is reported twice. `message_start` has the input count and a preliminary output count. `message_delta` has the final output count and the thinking share.
 - The thinking block starts with `"signature": ""`. The real signature arrives in a single `signature_delta` just before `content_block_stop`.
-- Deltas split mid-word (`"I'm ke"`, then `"eping it simple here"`).
+- Deltas split mid-word.
 - `message_delta` also carries `stop_sequence`, `stop_details` and `container`, which we do not model.
+
+Verified with one real call through the finished CLI on 2026-11-11 (`bun run start "Say hi in five words"`):
+
+- The whole streamed path works against the real API: thinking summary, answer, `end_turn`, and `15 in · 26 out (13 thinking)`.
+- The first output appeared about 1.9 seconds after the process started; the rest followed within about 0.1 seconds. The reply is too short to say more about pacing.
+- Not exercised against the real API: `--wire`, any error status, any mid-stream failure. Those were checked against the offline stub only.
 
 Taken from the official streaming guide on 2026-11-11 and not yet seen by us:
 
@@ -117,40 +143,43 @@ Taken from the API reference and not yet verified by us:
 
 ## Known debts
 
-| Debt                                                                                                              | Planned fix                                                   |
-| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `createSseParser().hasUnfinishedRecord()` has no caller                                                           | Increment 6: report a stream cut off mid-record               |
-| `ApiError.status` is optional and nothing reads it                                                                | Milestone 3: retry classification                             |
-| `wire.ts` says "(non-streaming)" in its header but now holds pieces the stream uses                               | Increment 8: reshape when the old parser is removed           |
-| `architecture.md` still shows the old `StreamEvent` sketch and names `test/fixtures/sse/`                         | Increment 8                                                   |
-| `MessagesRequest` has no `stream` field; the recording script adds it with a spread                               | Increment 6                                                   |
-| Content streamed into an `unrecognized` block is not kept in the reply                                            | Milestone 5, when tool calls are modelled                     |
-| `completeReply` throws when no input or output token count was ever reported                                      | Milestone 4: some OpenAI-compatible endpoints report none     |
-| `stopReason` in core is the provider's own string                                                                 | Milestone 4: normalize once the second provider is known      |
-| `stop_sequence`, `stop_details`, `container` and other unmodelled fields are dropped, visible only under `--wire` | Later: an ignored-fields report; `stop_details` with refusals |
-| `main.ts` hard-codes a 120 second timeout, which will bound the whole stream                                      | Milestone 3: cancellation and retries                         |
-| `main.ts` picks thinking and unrecognized blocks out of the response itself                                       | Increment 7: the stream renderer in `ui/`                     |
-| The wire view prints and forgets; nothing can be inspected after the fact                                         | Milestone 8: keep exchanges with the session log              |
-| `main.ts` has no unit tests; it was verified by running it                                                        | Revisit when it grows                                         |
-| `ApiError` has no notion of "retryable" and `retry-after` is not read                                             | Milestone 3                                                   |
+| Debt                                                                                                               | Planned fix                                                   |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `main.ts` hard-codes a 120 second timeout, which bounds the whole stream                                           | Milestone 3: cancellation and retries                         |
+| `ApiError` has no notion of "retryable", `retry-after` is not read, and nothing reads `ApiError.status`            | Milestone 3: retry classification                             |
+| The client takes and sends Anthropic wire types; there is no `Provider` port in core yet                           | Milestone 3 or 4, when canonical messages exist               |
+| `completeReply` throws when no input or output token count was ever reported                                       | Milestone 4: some OpenAI-compatible endpoints report none     |
+| A token count that is not a number is treated as not reported, without a word                                      | Milestone 4, with the point above                             |
+| `stopReason` in core is the provider's own string                                                                  | Milestone 4: normalize once the second provider is known      |
+| No contract suite asserts that every adapter reports its exchanges and redacts credentials (promised in ADR-0005)  | Milestone 4                                                   |
+| Content streamed into an `unrecognized` block is not kept in the reply                                             | Milestone 5, when tool calls are modelled                     |
+| `stop_sequence`, `stop_details`, `container` and other unmodelled fields are dropped, visible only under `--wire`  | Later: an ignored-fields report; `stop_details` with refusals |
+| A reply that fails mid-stream prints no tokens line, because usage is taken only from a completed reply            | Milestone 3 or 10: show what the draft holds                  |
+| A caller that stops reading at `message_end` is reported to the observer as having stopped early                   | Revisit if a consumer ever does that                          |
+| A success response that is not an event stream, or has no body, gets no check of its own; it fails as a truncation | Revisit with the second provider                              |
+| The wire printer prints live only for `text/event-stream`                                                          | Milestone 4, if a provider streams another format             |
+| Wire reports carry no timing                                                                                       | Later: timestamps, when latency is worth showing              |
+| The wire view prints and forgets; nothing can be inspected after the fact                                          | Milestone 8: keep exchanges with the session log              |
+| `main.ts` has no unit tests and now holds the event loop and the `--wire` hold-back; it was verified by running it | Milestone 3: it changes shape with the REPL anyway            |
+| `scripts/record-stream.ts` does its own `fetch` instead of using the client                                        | When a second recording is needed                             |
+| ADR-0005's other "revisit" items: traces that outlive the session, more than one observer at a time                | Milestone 8                                                   |
 
-## Milestone 2: what is left
+## What is left
 
-The approved plan was written to a file outside the repository, so the remaining part is repeated here. Each increment follows the working agreement: brief, diff, `bun run check` output, stop.
+Milestone 2 has nothing left. The plan approved at the start of the third session covered increment 5 only and is fully carried out; nothing from it is outstanding.
 
-5. **Wire observer: start, chunk, end.** Change the port in `src/core/wire-observer.ts`, the null object, `src/ui/wire-printer.ts`, and how `createMessage` reports (start, one chunk, end). Write `docs/adr/0006-…` recording the decision and closing the first "revisit" item of ADR-0005. Points to raise in the brief:
-   - The printer re-indents JSON bodies today. Chunks would print verbatim, so a JSON error body loses its indentation unless the printer treats a lone chunk specially.
-   - Whether `responseChunk` carries decoded text as it came off the socket (my assumption) or something else.
-6. **`streamMessage` on the client.** `fetch` with `stream: true`, `response.body` through `TextDecoderStream`, then the parser and `toStreamEvents`, returned as `AsyncIterable<StreamEvent>`, reporting each chunk to the observer. Points to raise:
-   - Truncation is caught in two places already: `completeReply` rejects a draft without `message_end`, and `hasUnfinishedRecord` says a record was cut. Decide who turns those into a `NetworkError`.
-   - An error status still means reading the whole body and throwing `ApiError`, as `createMessage` does.
-   - An abort stays an `AbortError` and is reported as `requestFailed`.
-   - Tests need a fake `fetch` whose body is a `ReadableStream` delivering the fixture in awkward chunks. `fakeFetch` and `rejection` in `client.test.ts` are the helpers to extend.
-7. **Live printing.** `src/ui/stream-renderer.ts` consumes `StreamEvent`s and writes thinking (indented, stderr) and answer text (stdout) as they arrive. `src/main.ts` switches to `streamMessage` and takes stop reason and usage from the accumulated reply. Points to raise:
-   - Deltas split mid-word and mid-line, so indentation must track line starts across deltas.
-   - `unrecognized` events should be flagged the way `formatUnrecognizedBlock` flags blocks today.
-   - A thinking block that stays empty should still print "not returned by the provider".
-   - **One live call, announced first.**
-8. **Remove the non-streaming path and close the milestone.** Delete `createMessage`, `parseMessagesResponse`, `extractText` and whatever only they used; keep `parseBlock`, `parseUsageUpdate` and `readErrorEnvelope`. Decide what happens to the two JSON fixtures. Update `architecture.md` and these notes.
+Open with the owner before Milestone 3:
 
-End-to-end check once increment 7 lands: `bun run start "Say hi in five words"` shows thinking then the answer arriving live; adding `--wire` shows the raw SSE text as it arrives; adding `2>/dev/null` prints the answer alone.
+1. Push `claude/milestone-5-continuation-f28fa8`, and merge it into `main`? Until it is merged, each new session starts from Milestone 1.
+2. The ADR for the stream event model, yes or no.
+
+**Milestone 3: conversation and REPL.** Main concepts in the roadmap: history, cancellation, retry and backoff. Nothing of it exists. What follows is my suggestion for the opening design discussion, not a plan the owner has seen:
+
+- **Canonical messages.** `AssistantReply` covers one reply; history needs a `Message` with a role, and a user message type. The wire request type `WireRequestMessage` carries `content: string` today. Replaying an assistant turn means sending its blocks back as an array, thinking block and signature included and unchanged, so the request builder has to grow.
+- **Where the `Provider` port goes.** Today `main.ts` calls `AnthropicClient.streamMessage` with a wire-shaped request. A core `Provider` that takes canonical messages, with the Anthropic adapter translating, is the shape `architecture.md` describes. Whether that lands in Milestone 3 or waits for the second provider in Milestone 4 is a question for the owner.
+- **The REPL.** A line-based loop in `src/ui/`, one turn per line, history append-only. The renderer and `createLineWriter` are reusable as they are.
+- **Cancellation.** One `AbortSignal` per turn, wired to Ctrl-C, replacing the 120 second timeout. An abort already travels through `streamMessage` untouched and is reported as `requestFailed`.
+- **Retry and backoff.** Hand-written, as `CLAUDE.md` says. It needs a "retryable" classification on `ApiError` and `NetworkError`, `retry-after`, and a rule for streams: my assumption is that a request may be retried only while no event has been handed to the caller. Every retry must be observable as an event.
+- **The first live facts to verify:** that a replayed thinking block with its signature is accepted, and what a 429 or 529 actually looks like.
+
+End-to-end check that holds today: `bun run start "Say hi in five words"` shows thinking, then the answer, arriving live; adding `--wire` shows the raw SSE text as it arrives and the reply after it; adding `2>/dev/null` prints the answer alone.
