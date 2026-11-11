@@ -1,6 +1,6 @@
-# harness
+# transparentty
 
-A hand-built LLM agent harness (terminal coding agent), written as a learning exercise. The goal is understanding, not speed. The roadmap and design live in `docs/`.
+A hand-built LLM agent harness (terminal coding agent), written as a learning exercise. The name is the goal: transparency, in a TTY. The goal is understanding, not speed. The roadmap and design live in `docs/`.
 
 ## Working agreement
 

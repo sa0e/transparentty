@@ -1,7 +1,7 @@
 {
-  "name": "harness",
+  "name": "transparentty",
   "version": "0.0.0",
-  "description": "A hand-built LLM agent harness, written as a learning exercise.",
+  "description": "A hand-built LLM agent harness that shows you everything it does. Transparency, in a TTY.",
   "private": true,
   "type": "module",
   "scripts": {

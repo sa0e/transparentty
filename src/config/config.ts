@@ -44,7 +44,7 @@ export function loadConfig(env: Environment): Config {
 
   return {
     apiKey,
-    model: read(env, "HARNESS_MODEL") ?? DEFAULT_MODEL,
+    model: read(env, "TRANSPARENTTY_MODEL") ?? DEFAULT_MODEL,
     maxTokens: DEFAULT_MAX_TOKENS,
     thinkingDisplay: readThinkingDisplay(env),
     ...(baseUrl === undefined ? {} : { baseUrl }),
@@ -53,9 +53,11 @@ export function loadConfig(env: Environment): Config {
 
 /** Summaries are on unless switched off: showing the model's reasoning is the default. */
 function readThinkingDisplay(env: Environment): ThinkingDisplay {
-  const value = read(env, "HARNESS_THINKING") ?? "summarized";
+  const value = read(env, "TRANSPARENTTY_THINKING") ?? "summarized";
   if (value !== "summarized" && value !== "omitted") {
-    throw new ConfigError(`HARNESS_THINKING must be "summarized" or "omitted", not "${value}".`);
+    throw new ConfigError(
+      `TRANSPARENTTY_THINKING must be "summarized" or "omitted", not "${value}".`,
+    );
   }
   return value;
 }

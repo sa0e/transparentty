@@ -14,13 +14,13 @@ describe("loadConfig", () => {
   });
 
   test("lets thinking summaries be switched off", () => {
-    const config = loadConfig({ ANTHROPIC_API_KEY: "test-key", HARNESS_THINKING: "omitted" });
+    const config = loadConfig({ ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_THINKING: "omitted" });
 
     expect(config.thinkingDisplay).toBe("omitted");
   });
 
   test("rejects an unknown thinking display, naming the allowed values", () => {
-    const env = { ANTHROPIC_API_KEY: "test-key", HARNESS_THINKING: "verbose" };
+    const env = { ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_THINKING: "verbose" };
 
     expect(() => loadConfig(env)).toThrow(ConfigError);
     expect(() => loadConfig(env)).toThrow('must be "summarized" or "omitted", not "verbose"');
@@ -29,7 +29,7 @@ describe("loadConfig", () => {
   test("takes the model and base URL from the environment when given", () => {
     const config = loadConfig({
       ANTHROPIC_API_KEY: "test-key",
-      HARNESS_MODEL: "claude-haiku-5-5",
+      TRANSPARENTTY_MODEL: "claude-haiku-5-5",
       ANTHROPIC_BASE_URL: "http://localhost:8080",
     });
 
@@ -46,7 +46,7 @@ describe("loadConfig", () => {
   test("treats blank optional values as absent", () => {
     const config = loadConfig({
       ANTHROPIC_API_KEY: "test-key",
-      HARNESS_MODEL: "  ",
+      TRANSPARENTTY_MODEL: "  ",
       ANTHROPIC_BASE_URL: "",
     });
 

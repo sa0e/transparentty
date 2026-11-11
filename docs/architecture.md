@@ -4,7 +4,7 @@ Status: living document. Type sketches here are provisional; the code is the sou
 
 ## Purpose and scope
 
-A terminal coding agent: started in a project directory, it holds a conversation with an LLM and lets the model read, search, edit files and run commands there, under the user's control. It is a learning project, so clarity of the mechanism beats feature count and performance.
+**transparentty** (transparency, in a TTY) is a terminal coding agent: started in a project directory, it holds a conversation with an LLM and lets the model read, search, edit files and run commands there, under the user's control. It is a learning project, so clarity of the mechanism beats feature count and performance.
 
 Out of scope: IDE integration, chat-gateway or multi-user operation, hosted execution.
 
