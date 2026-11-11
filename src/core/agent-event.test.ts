@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { describeError } from "./agent-event.ts";
+import { describeError, replyCompleted } from "./agent-event.ts";
 import { ApiError, NetworkError, StreamProtocolError } from "./errors.ts";
 import { createEventLog } from "./event-log.ts";
+import type { AssistantReply } from "./reply.ts";
 import type { StreamEvent } from "./stream-event.ts";
 
 describe("describeError", () => {
@@ -111,5 +112,43 @@ describe("a reply event", () => {
       streamEvents.map((event, index) => ({ id: index + 1, time: 7, kind: "reply", event })),
     );
     expect(JSON.parse(JSON.stringify(log.since()))).toStrictEqual(log.since());
+  });
+});
+
+describe("replyCompleted", () => {
+  const reply: AssistantReply = {
+    id: "msg_1",
+    model: "a-model",
+    blocks: [{ type: "text", text: "hi" }],
+    stopReason: "end_turn",
+    usage: {
+      inputTokens: 15,
+      outputTokens: 26,
+      thinkingTokens: 13,
+      cacheReadTokens: 0,
+      cacheWriteTokens: undefined,
+    },
+  };
+
+  test("states why the reply stopped and the counts that were reported, zero included", () => {
+    expect(replyCompleted(reply)).toStrictEqual({
+      kind: "reply_completed",
+      stopReason: "end_turn",
+      usage: { inputTokens: 15, outputTokens: 26, thinkingTokens: 13, cacheReadTokens: 0 },
+    });
+  });
+
+  test("is unchanged by a trip through JSON, because unreported counts are left out", () => {
+    const body = replyCompleted({
+      ...reply,
+      usage: { ...reply.usage, thinkingTokens: undefined, cacheReadTokens: undefined },
+    });
+
+    expect(body).toStrictEqual({
+      kind: "reply_completed",
+      stopReason: "end_turn",
+      usage: { inputTokens: 15, outputTokens: 26 },
+    });
+    expect(JSON.parse(JSON.stringify(body))).toStrictEqual(body);
   });
 });

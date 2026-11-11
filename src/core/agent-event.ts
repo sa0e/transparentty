@@ -8,6 +8,7 @@
  */
 
 import { ApiError } from "./errors.ts";
+import type { AssistantReply } from "./reply.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { WireHeaders, WireRequest } from "./wire-observer.ts";
 
@@ -30,6 +31,15 @@ export type ErrorDescription = {
   readonly cause?: ErrorDescription;
 };
 
+/** A finished reply's token counts. A count the provider did not report is absent, never 0. */
+export type UsageReport = {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly thinkingTokens?: number;
+  readonly cacheReadTokens?: number;
+  readonly cacheWriteTokens?: number;
+};
+
 /**
  * What happened. The five `wire_*` kinds mirror the `WireObserver` calls; the
  * four that follow a request name its `wire_request_sent` event as their parent.
@@ -46,7 +56,11 @@ export type EventBody =
   | { readonly kind: "wire_response_ended" }
   | { readonly kind: "wire_request_failed"; readonly error: ErrorDescription }
   /** One step of a reply arriving, as the provider adapter translated it. */
-  | { readonly kind: "reply"; readonly event: StreamEvent };
+  | { readonly kind: "reply"; readonly event: StreamEvent }
+  /** The reply arrived whole. Its content is in the `reply` events before this one. */
+  | { readonly kind: "reply_completed"; readonly stopReason: string; readonly usage: UsageReport }
+  /** No whole reply was obtained: the call failed, or what arrived could not be assembled. */
+  | { readonly kind: "reply_failed"; readonly error: ErrorDescription };
 
 export type AgentEvent = EventBody & {
   readonly id: EventId;
@@ -55,6 +69,26 @@ export type AgentEvent = EventBody & {
   /** The earlier event this one belongs under, if any. */
   readonly parent?: EventId;
 };
+
+/** The events that report HTTP traffic. */
+export type WireEvent = Extract<AgentEvent, { readonly kind: `wire_${string}` }>;
+
+/** The event that closes a reply which arrived whole. */
+export function replyCompleted(reply: AssistantReply): EventBody {
+  const { inputTokens, outputTokens, thinkingTokens, cacheReadTokens, cacheWriteTokens } =
+    reply.usage;
+  return {
+    kind: "reply_completed",
+    stopReason: reply.stopReason,
+    usage: {
+      inputTokens,
+      outputTokens,
+      ...(thinkingTokens === undefined ? {} : { thinkingTokens }),
+      ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+      ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
+    },
+  };
+}
 
 /** How many causes deep a description follows, so a chain that loops still ends. */
 const MAX_CAUSES = 8;

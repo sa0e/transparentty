@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { WireRequest } from "../core/wire-observer.ts";
+import { describeError, type WireEvent } from "../core/agent-event.ts";
+import type { WireObserver, WireRequest } from "../core/wire-observer.ts";
 import { createWirePrinter } from "./wire-printer.ts";
 
 const REQUEST: WireRequest = {
@@ -9,13 +10,27 @@ const REQUEST: WireRequest = {
   body: '{"model":"m","max_tokens":1}',
 };
 
-/** A printer whose output accumulates in a string the test can read. */
+/**
+ * A printer whose output accumulates in a string the test can read. It is
+ * driven through the observer's calls, each turned into the event the recorder
+ * would append. Everything is about one exchange, whose request has id 1.
+ */
 function capturingPrinter() {
   let output = "";
-  const printer = createWirePrinter((text) => {
+  const print = createWirePrinter((text) => {
     output += text;
   });
-  return { printer, read: () => output };
+  const about = { id: 2, time: 0, parent: 1 } as const;
+  const printer: WireObserver = {
+    requestSent: (request) => print({ id: 1, time: 0, kind: "wire_request_sent", request }),
+    responseStarted: (_request, { status, headers }) =>
+      print({ ...about, kind: "wire_response_started", status, headers }),
+    responseChunk: (_request, text) => print({ ...about, kind: "wire_response_chunk", text }),
+    responseEnded: () => print({ ...about, kind: "wire_response_ended" }),
+    requestFailed: (_request, error) =>
+      print({ ...about, kind: "wire_request_failed", error: describeError(error) }),
+  };
+  return { printer, print, read: () => output };
 }
 
 describe("createWirePrinter", () => {
@@ -175,6 +190,35 @@ describe("createWirePrinter: an event stream", () => {
 
     expect(read()).toBe(
       `${HEAD}    event: content_block_delta\n    data: {\n\n✖── response cut off: TypeError: terminated\n\n`,
+    );
+  });
+
+  test("keeps two responses apart when their chunks interleave", () => {
+    const { print, read } = capturingPrinter();
+    const events: WireEvent[] = [
+      { id: 3, time: 0, parent: 1, kind: "wire_response_started", ...STREAM },
+      { id: 4, time: 0, parent: 2, kind: "wire_response_started", status: 200, headers: {} },
+      { id: 5, time: 0, parent: 2, kind: "wire_response_chunk", text: '{"held":' },
+      { id: 6, time: 0, parent: 1, kind: "wire_response_chunk", text: "data: live\n" },
+      { id: 7, time: 0, parent: 2, kind: "wire_response_chunk", text: "true}" },
+      { id: 8, time: 0, parent: 2, kind: "wire_response_ended" },
+    ];
+
+    for (const event of events) print(event);
+
+    expect(read()).toBe(
+      [
+        "◀── 200",
+        "    Content-Type: text/event-stream; charset=utf-8",
+        "",
+        "◀── 200",
+        "    data: live",
+        "    {",
+        '      "held": true',
+        "    }",
+        "",
+        "",
+      ].join("\n"),
     );
   });
 

@@ -1,0 +1,154 @@
+import { describe, expect, test } from "bun:test";
+import type { EventBody } from "../core/agent-event.ts";
+import { createEventLog } from "../core/event-log.ts";
+import type { StreamEvent } from "../core/stream-event.ts";
+import type { WireRequest } from "../core/wire-observer.ts";
+import { createWireRecorder } from "../core/wire-recorder.ts";
+import { createTerminalView } from "./terminal-view.ts";
+
+const REQUEST: WireRequest = {
+  method: "POST",
+  url: "https://example.test/v1",
+  headers: {},
+  body: "",
+};
+const STREAM = { status: 200, headers: { "content-type": "text/event-stream" } };
+const COMPLETED: EventBody = {
+  kind: "reply_completed",
+  stopReason: "end_turn",
+  usage: { inputTokens: 3, outputTokens: 5 },
+};
+
+const reply = (event: StreamEvent): EventBody => ({ kind: "reply", event });
+const TEXT_START = reply({ type: "block_start", index: 0, block: { type: "text", text: "" } });
+const text = (piece: string): EventBody => reply({ type: "text_delta", index: 0, text: piece });
+
+/** A log with a terminal view subscribed, whose two outputs the test can read. */
+function setup(showWire: boolean) {
+  const written: Array<["answer" | "notes", string]> = [];
+  const log = createEventLog(() => 0);
+  log.subscribe(
+    createTerminalView({
+      answer: (piece) => written.push(["answer", piece]),
+      notes: (piece) => written.push(["notes", piece]),
+      showWire,
+    }),
+  );
+  const read = (stream: "answer" | "notes"): string =>
+    written
+      .filter(([to]) => to === stream)
+      .map(([, piece]) => piece)
+      .join("");
+  return { log, wire: createWireRecorder(log), read, written };
+}
+
+describe("createTerminalView without the wire", () => {
+  test("shows the reply as its events arrive and prints nothing for wire events", () => {
+    const { log, wire, read } = setup(false);
+
+    wire.requestSent(REQUEST);
+    wire.responseStarted(REQUEST, STREAM);
+    wire.responseChunk(REQUEST, "data: {}\n\n");
+    log.append(TEXT_START);
+    log.append(text("Hel"));
+
+    expect(read("answer")).toBe("Hel");
+    expect(read("notes")).toBe("");
+  });
+
+  test("closes the reply and states the token counts when it completes", () => {
+    const { log, read } = setup(false);
+
+    log.append(TEXT_START);
+    log.append(text("Hello"));
+    log.append(COMPLETED);
+
+    expect(read("answer")).toBe("Hello\n");
+    expect(read("notes")).toBe("[tokens] 3 in · 5 out\n");
+  });
+
+  test("states the stop reason when the model did not simply finish its turn", () => {
+    const { log, read } = setup(false);
+
+    log.append({ ...COMPLETED, stopReason: "max_tokens" });
+
+    expect(read("notes")).toBe(
+      "[the model stopped with reason: max_tokens]\n[tokens] 3 in · 5 out\n",
+    );
+  });
+
+  test("shows what arrived of a reply that failed, then why it failed", () => {
+    const { log, read } = setup(false);
+
+    log.append(TEXT_START);
+    log.append(text("Hel"));
+    log.append({
+      kind: "reply_failed",
+      error: {
+        name: "NetworkError",
+        message: "The stream broke off",
+        cause: { name: "TypeError", message: "terminated" },
+      },
+    });
+
+    expect(read("answer")).toBe("Hel\n");
+    expect(read("notes")).toBe("The stream broke off (TypeError: terminated)\n");
+  });
+
+  test("starts the next reply clean", () => {
+    const { log, read } = setup(false);
+    const unknown = reply({ type: "unrecognized", providerType: "new_thing", raw: {} });
+
+    log.append(unknown);
+    log.append(COMPLETED);
+    log.append(COMPLETED);
+
+    expect(read("notes").match(/unrecognized stream event/g)).toHaveLength(1);
+  });
+});
+
+describe("createTerminalView with the wire", () => {
+  test("prints the wire as it happens and holds the reply back until it has ended", () => {
+    const { log, wire, read } = setup(true);
+
+    wire.requestSent(REQUEST);
+    wire.responseStarted(REQUEST, STREAM);
+    wire.responseChunk(REQUEST, "data: one\n\n");
+    log.append(TEXT_START);
+    log.append(text("Hello"));
+
+    expect(read("notes")).toContain("    data: one\n");
+    expect(read("answer")).toBe("");
+
+    wire.responseEnded(REQUEST);
+    log.append(COMPLETED);
+
+    expect(read("answer")).toBe("Hello\n");
+    expect(read("notes").endsWith("    data: one\n\n[tokens] 3 in · 5 out\n")).toBe(true);
+  });
+
+  test("shows the held reply after a failure on the wire, then why the reply failed", () => {
+    const { log, wire, written } = setup(true);
+
+    wire.requestSent(REQUEST);
+    wire.responseStarted(REQUEST, STREAM);
+    log.append(TEXT_START);
+    log.append(text("Hel"));
+    wire.requestFailed(REQUEST, new TypeError("terminated"));
+    log.append({ kind: "reply_failed", error: { name: "NetworkError", message: "Broke off" } });
+
+    // Pieces written one after another to the same output, joined, so the order across the two shows.
+    const runs: Array<[string, string]> = [];
+    for (const [to, piece] of written) {
+      const last = runs.at(-1);
+      if (last !== undefined && last[0] === to) last[1] += piece;
+      else if (piece !== "") runs.push([to, piece]);
+    }
+    expect(runs).toHaveLength(3);
+    expect(runs[0]?.[1].endsWith("✖── response cut off: TypeError: terminated\n\n")).toBe(true);
+    expect(runs.slice(1)).toEqual([
+      ["answer", "Hel\n"],
+      ["notes", "Broke off\n"],
+    ]);
+  });
+});

@@ -32,6 +32,13 @@ Proposed alongside, shown to the owner in the brief and not objected to:
 11. **The log's interface is `append`, `since` and `subscribe`**, all synchronous. A listener may not append.
 12. **Nothing feeds the log yet outside tests.** `main.ts` is changed in the next increment, when the terminal interface reads from the log.
 
+Added with the second increment of G1, the same day:
+
+13. **The terminal interface prints from the log alone** (`src/ui/terminal-view.ts`). The wire is always recorded; `--wire` decides only whether it is printed.
+14. **The wire printer reads events from the log and no longer implements `WireObserver`.** Chosen by the owner over keeping it as an observer beside the recorder, so that what `--wire` prints is exactly what the log holds. The port's implementations are now the silent observer and the recorder.
+15. **A reply ends with one of two events: `reply_completed` (stop reason and token counts) or `reply_failed` (an error description).** The owner chose to add these in the second increment and not later. Until there is an agent loop, `main.ts` appends them.
+16. **A reply event is appended before it is folded into the reply**, so an event that breaks the fold is on the record.
+
 ## Options considered
 
 What an event carries for display:
@@ -76,7 +83,9 @@ One event per chunk and per delta makes the log long: a real reply is hundreds t
 - A listener that throws passes its error to whoever appended; the event is already recorded.
 - Durations are differences of wall-clock times and are wrong if the system clock is adjusted in between.
 - A resend of a stored request has to add the credential back from configuration, since the stored headers are redacted.
-- Every new kind of event needs a line in the terminal interface and a rendering in the GUI.
+- Every new kind of event needs a line in the terminal interface and a rendering in the GUI. The terminal view's `switch` fails the typecheck until a new kind has its case.
+- `reply_completed` does not repeat the reply's content, id or model; those are in the `reply` events before it. An interface that wants the assembled reply folds them itself.
+- A failure that is not one of the expected kinds (a bug, or the stopgap timeout) is recorded and printed as `reply_failed`, and then still ends the program with its stack trace.
 
 ## Revisit when
 

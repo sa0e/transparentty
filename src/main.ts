@@ -4,13 +4,13 @@
 import { parseArgs } from "node:util";
 import { ConfigError, type Environment, loadConfig } from "./config/config.ts";
 import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "./core/accumulator.ts";
+import { describeError, replyCompleted } from "./core/agent-event.ts";
 import { ApiError, NetworkError, StreamProtocolError } from "./core/errors.ts";
-import type { StreamEvent } from "./core/stream-event.ts";
+import { createEventLog } from "./core/event-log.ts";
+import { createWireRecorder } from "./core/wire-recorder.ts";
 import { AnthropicClient } from "./providers/anthropic/client.ts";
 import { buildMessagesRequest, MalformedResponseError } from "./providers/anthropic/wire.ts";
-import { formatUsage } from "./ui/reply-notes.ts";
-import { createStreamRenderer } from "./ui/stream-renderer.ts";
-import { createWirePrinter } from "./ui/wire-printer.ts";
+import { createTerminalView } from "./ui/terminal-view.ts";
 
 const USAGE = `Usage: bun run start [--wire] <prompt>
 
@@ -45,10 +45,16 @@ async function main(argv: string[], env: Environment): Promise<number> {
   }
 
   const config = loadConfig(env);
+  // Everything that happens during the call is appended to the log, and the
+  // terminal prints from the log alone. The answer goes to stdout so it can be
+  // piped; everything else goes to stderr. `--wire` changes what is printed,
+  // not what is recorded.
+  const log = createEventLog(Date.now);
+  log.subscribe(createTerminalView({ answer: stdout, notes: stderr, showWire: values.wire }));
   const client = new AnthropicClient({
     apiKey: config.apiKey,
     ...(config.baseUrl === undefined ? {} : { baseUrl: config.baseUrl }),
-    ...(values.wire ? { observer: createWirePrinter(stderr) } : {}),
+    observer: createWireRecorder(log),
   });
 
   const request = buildMessagesRequest({
@@ -57,35 +63,34 @@ async function main(argv: string[], env: Environment): Promise<number> {
     thinkingDisplay: config.thinkingDisplay,
     prompt,
   });
-  // The answer alone goes to stdout so it can be piped. Everything else the
-  // reply carried is stated on stderr, so nothing passes unseen.
-  const renderer = createStreamRenderer({ answer: stdout, notes: stderr });
-  // Under --wire the raw stream is already printing as it arrives, so the
-  // rendered reply waits for its end instead of landing between two chunks.
-  const held: StreamEvent[] = [];
-  let draft = EMPTY_DRAFT;
   try {
+    let draft = EMPTY_DRAFT;
     const events = client.streamMessage(request, AbortSignal.timeout(REQUEST_TIMEOUT_MS));
     for await (const event of events) {
+      // Recorded before it is folded, so an event that breaks the fold is still on the record.
+      log.append({ kind: "reply", event });
       draft = applyStreamEvent(draft, event);
-      if (values.wire) held.push(event);
-      else renderer.render(event);
     }
-  } finally {
-    // Also reached when the stream fails: what did arrive is still shown.
-    for (const event of held) renderer.render(event);
-    renderer.end();
+    log.append(replyCompleted(completeReply(draft)));
+    return 0;
+  } catch (error) {
+    log.append({ kind: "reply_failed", error: describeError(error) });
+    if (isCallFailure(error)) return EXIT_FAILED;
+    throw error; // a bug, or the stopgap timeout: let it be seen in full
   }
-
-  const reply = completeReply(draft);
-  if (reply.stopReason !== "end_turn") {
-    stderr(`[the model stopped with reason: ${reply.stopReason}]\n`);
-  }
-  stderr(formatUsage(reply.usage));
-  return 0;
 }
 
-/** Turns an expected failure into a one-line message; anything else is a bug and propagates. */
+/** A failure of the call that is expected to happen sometimes, and that the log has already shown. */
+function isCallFailure(error: unknown): boolean {
+  return (
+    error instanceof NetworkError ||
+    error instanceof ApiError ||
+    error instanceof MalformedResponseError ||
+    error instanceof StreamProtocolError
+  );
+}
+
+/** Turns a wrong invocation or configuration into a message; anything else is a bug and propagates. */
 function report(error: unknown): number {
   if (error instanceof ConfigError) {
     stderr(`${error.message}\n`);
@@ -98,20 +103,6 @@ function report(error: unknown): number {
   ) {
     stderr(`${error.message}\n\n${USAGE}`);
     return EXIT_USAGE;
-  }
-  if (error instanceof NetworkError) {
-    const cause =
-      error.cause instanceof Error ? ` (${error.cause.name}: ${error.cause.message})` : "";
-    stderr(`${error.message}${cause}\n`);
-    return EXIT_FAILED;
-  }
-  if (
-    error instanceof ApiError ||
-    error instanceof MalformedResponseError ||
-    error instanceof StreamProtocolError
-  ) {
-    stderr(`${error.message}\n`);
-    return EXIT_FAILED;
   }
   throw error;
 }

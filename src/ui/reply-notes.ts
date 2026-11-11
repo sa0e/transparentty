@@ -1,4 +1,4 @@
-import type { Usage } from "../core/usage.ts";
+import type { ErrorDescription, UsageReport } from "../core/agent-event.ts";
 
 /**
  * Notes printed around a model's reply: the things that are part of the
@@ -6,7 +6,7 @@ import type { Usage } from "../core/usage.ts";
  */
 
 /** One line stating what a response cost, including the share spent on thinking. */
-export function formatUsage(usage: Usage): string {
+export function formatUsage(usage: UsageReport): string {
   const thinking = usage.thinkingTokens === undefined ? "" : ` (${usage.thinkingTokens} thinking)`;
   const parts = [`${usage.inputTokens} in`, `${usage.outputTokens} out${thinking}`];
 
@@ -16,6 +16,17 @@ export function formatUsage(usage: Usage): string {
     parts.push(`cache: ${read} read, ${written} written`);
   }
   return `[tokens] ${parts.join(" · ")}\n`;
+}
+
+/** States why the model stopped, for a reason other than having finished its turn. */
+export function formatStopReason(stopReason: string): string {
+  return `[the model stopped with reason: ${stopReason}]\n`;
+}
+
+/** One line saying why no reply was obtained, with the underlying cause when there is one. */
+export function formatFailure(error: ErrorDescription): string {
+  const cause = error.cause === undefined ? "" : ` (${error.cause.name}: ${error.cause.message})`;
+  return `${error.message}${cause}\n`;
 }
 
 /** Flags a content block the harness received but does not know how to show. */

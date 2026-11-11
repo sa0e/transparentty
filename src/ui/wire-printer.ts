@@ -1,4 +1,5 @@
-import type { WireHeaders, WireObserver, WireRequest } from "../core/wire-observer.ts";
+import type { ErrorDescription, EventId, WireEvent } from "../core/agent-event.ts";
+import type { WireHeaders } from "../core/wire-observer.ts";
 import { createLineWriter, indent, type LineWriter } from "./text.ts";
 
 /** How far the printing of one response has got. */
@@ -12,7 +13,7 @@ type Progress = {
 };
 
 /**
- * A `WireObserver` that prints each HTTP exchange as readable text.
+ * Prints each HTTP exchange recorded in the event log as readable text.
  *
  * How a response body is printed depends on its `content-type`:
  *
@@ -25,72 +26,82 @@ type Progress = {
  * Request bodies are complete when reported and follow the second rule.
  *
  * @param write where the text goes; the caller decides (stderr, a file, a buffer).
+ * @returns a function to hand every wire event to, in the order of the log.
  */
-export function createWirePrinter(write: (text: string) => void): WireObserver {
-  const responses = new WeakMap<WireRequest, Progress>();
+export function createWirePrinter(write: (text: string) => void): (event: WireEvent) => void {
+  /** Responses that have started and not ended, by the id of their request's event. */
+  const responses = new Map<EventId | undefined, Progress>();
 
-  return {
-    requestSent(request) {
-      write(`──▶ ${request.method} ${request.url}\n`);
-      const sections = [headerLines(request.headers), readable(request.body)];
-      write(
-        `${sections
-          .filter((section) => section !== "")
-          .map(indent)
-          .join("\n\n")}\n\n`,
-      );
-    },
-
-    responseStarted(request, response) {
-      write(`◀── ${response.status}\n`);
-      const progress: Progress = {
-        live: isEventStream(response.headers),
-        held: "",
-        out: createLineWriter(write),
-      };
-      responses.set(request, progress);
-
-      const headers = headerLines(response.headers);
-      if (headers !== "") progress.out.write(`${indent(headers)}\n\n`);
-    },
-
-    responseChunk(request, text) {
-      let progress = responses.get(request);
-      if (progress === undefined) {
-        // A chunk nobody announced breaks the protocol; print it rather than lose it.
-        progress = { live: true, held: "", out: createLineWriter(write) };
-        responses.set(request, progress);
-      }
-
-      if (progress.live) {
-        progress.out.writeIndented(text);
-      } else {
-        progress.held += text;
-      }
-    },
-
-    responseEnded(request) {
-      const progress = responses.get(request);
-      if (progress === undefined) return;
-      responses.delete(request);
-
-      if (progress.held !== "") progress.out.write(indent(readable(progress.held)));
-      progress.out.endBlock();
-    },
-
-    requestFailed(request, error) {
-      const progress = responses.get(request);
-      if (progress === undefined) {
-        write(`✖── no response: ${describeError(error)}\n\n`);
+  return (event) => {
+    switch (event.kind) {
+      case "wire_request_sent": {
+        const { request } = event;
+        write(`──▶ ${request.method} ${request.url}\n`);
+        const sections = [headerLines(request.headers), readable(request.body)];
+        write(
+          `${sections
+            .filter((section) => section !== "")
+            .map(indent)
+            .join("\n\n")}\n\n`,
+        );
         return;
       }
-      responses.delete(request);
 
-      // A body that broke off is shown as far as it got, untouched.
-      if (progress.held !== "") progress.out.write(indent(progress.held));
-      progress.out.endBlock();
-      write(`✖── response cut off: ${describeError(error)}\n\n`);
-    },
+      case "wire_response_started": {
+        write(`◀── ${event.status}\n`);
+        const progress: Progress = {
+          live: isEventStream(event.headers),
+          held: "",
+          out: createLineWriter(write),
+        };
+        responses.set(event.parent, progress);
+
+        const headers = headerLines(event.headers);
+        if (headers !== "") progress.out.write(`${indent(headers)}\n\n`);
+        return;
+      }
+
+      case "wire_response_chunk": {
+        let progress = responses.get(event.parent);
+        if (progress === undefined) {
+          // A chunk nobody announced breaks the protocol; print it rather than lose it.
+          progress = { live: true, held: "", out: createLineWriter(write) };
+          responses.set(event.parent, progress);
+        }
+
+        if (progress.live) {
+          progress.out.writeIndented(event.text);
+        } else {
+          progress.held += event.text;
+        }
+        return;
+      }
+
+      case "wire_response_ended": {
+        const progress = responses.get(event.parent);
+        if (progress === undefined) return;
+        responses.delete(event.parent);
+
+        if (progress.held !== "") progress.out.write(indent(readable(progress.held)));
+        progress.out.endBlock();
+        return;
+      }
+
+      case "wire_request_failed": {
+        const progress = responses.get(event.parent);
+        if (progress === undefined) {
+          write(`✖── no response: ${nameAndMessage(event.error)}\n\n`);
+          return;
+        }
+        responses.delete(event.parent);
+
+        // A body that broke off is shown as far as it got, untouched.
+        if (progress.held !== "") progress.out.write(indent(progress.held));
+        progress.out.endBlock();
+        write(`✖── response cut off: ${nameAndMessage(event.error)}\n\n`);
+        return;
+      }
+    }
   };
 }
 
@@ -116,6 +127,6 @@ function readable(body: string): string {
   }
 }
 
-function describeError(error: unknown): string {
-  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+function nameAndMessage(error: ErrorDescription): string {
+  return `${error.name}: ${error.message}`;
 }

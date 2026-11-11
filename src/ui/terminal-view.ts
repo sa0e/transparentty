@@ -1,0 +1,64 @@
+import type { AgentEvent } from "../core/agent-event.ts";
+import type { StreamEvent } from "../core/stream-event.ts";
+import { formatFailure, formatStopReason, formatUsage } from "./reply-notes.ts";
+import { createStreamRenderer } from "./stream-renderer.ts";
+import { createWirePrinter } from "./wire-printer.ts";
+
+export type TerminalViewOptions = {
+  /** Receives the answer and nothing else, so it can be piped. */
+  answer: (text: string) => void;
+  /** Receives everything else: thinking, notes, the wire, failures. */
+  notes: (text: string) => void;
+  /** Whether raw HTTP traffic is printed as it happens. */
+  showWire: boolean;
+};
+
+/**
+ * The plain terminal interface: everything it prints, it prints from events
+ * of the log. Subscribe the returned function to an `EventLog`.
+ *
+ * With the wire shown, the raw stream is already printing as it arrives, so
+ * the rendered reply waits for the reply's end instead of landing between two
+ * chunks.
+ */
+export function createTerminalView(options: TerminalViewOptions): (event: AgentEvent) => void {
+  const { answer, notes, showWire } = options;
+  const printWire = createWirePrinter(notes);
+  let renderer = createStreamRenderer({ answer, notes });
+  const held: StreamEvent[] = [];
+
+  /** Shows what was held back, closes the reply, and gets ready for the next one. */
+  function endReply(): void {
+    for (const event of held.splice(0)) renderer.render(event);
+    renderer.end();
+    renderer = createStreamRenderer({ answer, notes });
+  }
+
+  return (event) => {
+    switch (event.kind) {
+      case "wire_request_sent":
+      case "wire_response_started":
+      case "wire_response_chunk":
+      case "wire_response_ended":
+      case "wire_request_failed":
+        if (showWire) printWire(event);
+        return;
+      case "reply":
+        if (showWire) held.push(event.event);
+        else renderer.render(event.event);
+        return;
+      case "reply_completed":
+        endReply();
+        if (event.stopReason !== "end_turn") notes(formatStopReason(event.stopReason));
+        notes(formatUsage(event.usage));
+        return;
+      case "reply_failed":
+        endReply();
+        notes(formatFailure(event.error));
+        return;
+      default:
+        // A kind added to `AgentEvent` without a case here fails the typecheck.
+        event satisfies never;
+    }
+  };
+}

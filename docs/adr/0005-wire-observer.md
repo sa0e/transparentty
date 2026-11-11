@@ -1,6 +1,6 @@
 # ADR-0005: Wire observer for HTTP transparency
 
-**Status:** Accepted, amended by [ADR-0006](0006-wire-observer-streaming.md) (how a response is reported)
+**Status:** Accepted, amended by [ADR-0006](0006-wire-observer-streaming.md) (how a response is reported) and [ADR-0008](0008-agent-event-envelope-and-event-log.md) (the printer in decision 4 now reads from the event log and no longer implements the port)
 **Date:** 2026-11-10
 **Deciders:** Project owner
 

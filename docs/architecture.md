@@ -85,7 +85,7 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
    └ openai-compat/
 ```
 
-The top two rows are planned, not built. The event log exists in core but nothing feeds it yet: today `main.ts` still hands stream events straight to the terminal renderer, and wire traffic goes to a separate observer.
+The top two rows are planned, not built. The event log is in use: `main.ts` appends the wire reports (through a recorder), every reply event and the reply's outcome to it, and the terminal interface (`ui/terminal-view.ts`) prints from the log alone. There is no agent loop yet, so `main.ts` stands in for it and appends the events the loop will later append.
 
 **Dependency rule.** `core/` imports nothing outside itself. Every other directory may import `core/`, and none of them import each other. `main.ts` is the only file that knows all the concrete classes; it builds them and hands them to the core by constructor injection ([ADR-0002](adr/0002-ports-and-adapters-with-canonical-messages.md)). The graphical interface lives outside `src/` and shares only the event and command types with it.
 
@@ -165,7 +165,9 @@ type EventBody =
   | { kind: "wire_response_chunk"; text: string }
   | { kind: "wire_response_ended" }
   | { kind: "wire_request_failed"; error: ErrorDescription }
-  | { kind: "reply"; event: StreamEvent };
+  | { kind: "reply"; event: StreamEvent }
+  | { kind: "reply_completed"; stopReason: string; usage: UsageReport }
+  | { kind: "reply_failed"; error: ErrorDescription };
 
 interface EventLog {
   append(body: EventBody, parent?: number): AgentEvent;
@@ -174,7 +176,7 @@ interface EventLog {
 }
 ```
 
-Ids are sequence numbers from 1, and order comes from them. `createWireRecorder` is the `WireObserver` that appends wire reports, each under its request.
+Ids are sequence numbers from 1, and order comes from them. `createWireRecorder` is the `WireObserver` that appends wire reports, each under its request. A reply ends with exactly one of `reply_completed` or `reply_failed`; a `UsageReport` leaves out the counts the provider did not report.
 
 ### Still provisional
 
