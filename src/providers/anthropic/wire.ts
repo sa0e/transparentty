@@ -27,6 +27,8 @@ export type MessagesRequest = {
   system?: string;
   thinking?: typeof SUMMARIZED_THINKING;
   messages: WireRequestMessage[];
+  /** Asks for the reply as a server-sent event stream. The client sets it; callers leave it out. */
+  stream?: boolean;
 };
 
 export type RequestOptions = {

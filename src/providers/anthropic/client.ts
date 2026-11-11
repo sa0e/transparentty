@@ -1,10 +1,13 @@
 import { ApiError, NetworkError } from "../../core/errors.ts";
+import type { StreamEvent } from "../../core/stream-event.ts";
 import {
   redactHeaders,
   silentWireObserver,
   type WireObserver,
   type WireRequest,
 } from "../../core/wire-observer.ts";
+import { createSseParser } from "../sse.ts";
+import { toStreamEvents } from "./stream.ts";
 import {
   MalformedResponseError,
   type MessagesRequest,
@@ -30,7 +33,7 @@ export type AnthropicClientOptions = {
   observer?: WireObserver;
 };
 
-/** A hand-written client for the non-streaming Anthropic Messages API. */
+/** A hand-written client for the Anthropic Messages API. */
 export class AnthropicClient {
   readonly #apiKey: string;
   readonly #baseUrl: string;
@@ -52,6 +55,81 @@ export class AnthropicClient {
    * @throws {MalformedResponseError} if a success response had an unexpected shape.
    */
   async createMessage(request: MessagesRequest, signal?: AbortSignal): Promise<MessagesResponse> {
+    const { sent, response } = await this.#open(request, signal);
+    const bodyText = await this.#readWhole(sent, response);
+
+    if (!response.ok) {
+      throw toApiError(response, bodyText);
+    }
+    return parseMessagesResponse(decodeJson(bodyText));
+  }
+
+  /**
+   * Sends one request with `stream: true` and yields the reply's events as
+   * they arrive. Nothing is sent until the first event is asked for, and every
+   * failure is thrown from the iteration.
+   *
+   * A reply cut off between two events is not detected here: the events simply
+   * stop, without a `message_end`. Whoever assembles them finds that out.
+   *
+   * @throws {NetworkError} if the connection failed, or the body ended in the middle of an event.
+   * @throws {ApiError} if the API answered with an error status, or reported an error mid-stream.
+   * @throws {MalformedResponseError} if a known event did not have its documented shape.
+   */
+  async *streamMessage(
+    request: MessagesRequest,
+    signal?: AbortSignal,
+  ): AsyncGenerator<StreamEvent> {
+    const { sent, response } = await this.#open({ ...request, stream: true }, signal);
+    if (!response.ok) {
+      throw toApiError(response, await this.#readWhole(sent, response));
+    }
+
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+    const parser = createSseParser();
+    /** Whether the observer has been told how this exchange ended. */
+    let closed = false;
+    /** True only while waiting for the next piece of the body. */
+    let reading = false;
+    try {
+      for (;;) {
+        reading = true;
+        const { done, value } = reader === undefined ? NO_BODY : await reader.read();
+        reading = false;
+
+        // The decoder keeps the bytes of a character split across two pieces.
+        const text = decoder.decode(value, { stream: !done });
+        if (text !== "") {
+          this.#observer.responseChunk(sent, text);
+          for (const record of parser.push(text)) yield* toStreamEvents(record);
+        }
+        if (done) break;
+      }
+      if (parser.hasUnfinishedRecord()) {
+        throw new NetworkError(
+          `Stream from ${sent.url} ended in the middle of an event`,
+          undefined,
+        );
+      }
+      closed = true;
+      this.#observer.responseEnded(sent);
+    } catch (error) {
+      closed = true;
+      this.#observer.requestFailed(sent, error);
+      throw reading ? toNetworkFailure(sent.url, error) : error;
+    } finally {
+      // Reached with `closed` still false when the caller stops iterating early.
+      if (!closed) this.#observer.requestFailed(sent, new Error(ABANDONED));
+      await reader?.cancel().catch(() => {});
+    }
+  }
+
+  /** Sends the request and waits for the response to start, reporting both. */
+  async #open(
+    request: MessagesRequest,
+    signal: AbortSignal | undefined,
+  ): Promise<{ sent: WireRequest; response: Response }> {
     const url = `${this.#baseUrl}/v1/messages`;
     const headers = {
       "content-type": "application/json",
@@ -75,36 +153,45 @@ export class AnthropicClient {
       status: response.status,
       headers: redactHeaders(response.headers),
     });
+    return { sent, response };
+  }
 
-    // The body is read whole here, so it is reported as a single chunk.
+  /** Reads a body in one piece, reporting it as a single chunk and then the end. */
+  async #readWhole(sent: WireRequest, response: Response): Promise<string> {
     const bodyText = await this.#attempt(sent, () => response.text());
     if (bodyText !== "") this.#observer.responseChunk(sent, bodyText);
     this.#observer.responseEnded(sent);
-
-    if (!response.ok) {
-      throw toApiError(response, bodyText);
-    }
-    return parseMessagesResponse(decodeJson(bodyText));
+    return bodyText;
   }
 
   /**
    * Runs one step of an exchange that waits on the network. If the step fails,
    * the failure is reported to the observer before it reaches the caller, so
-   * the exchange never ends off the record. Cancellation is rethrown untouched;
-   * anything else becomes a `NetworkError`.
+   * the exchange never ends off the record.
    */
   async #attempt<T>(sent: WireRequest, step: () => Promise<T>): Promise<T> {
     try {
       return await step();
     } catch (error) {
       this.#observer.requestFailed(sent, error);
-      if (isAbortError(error)) throw error;
-      throw new NetworkError(
-        `Request to ${sent.url} failed before a complete response was received`,
-        error,
-      );
+      throw toNetworkFailure(sent.url, error);
     }
   }
+}
+
+/** What reading yields for a response that has no body at all. */
+const NO_BODY = { done: true, value: undefined } as const;
+
+/** What the observer is told when the caller stops reading a stream before its end. */
+const ABANDONED = "the caller stopped reading before the response ended";
+
+/** What to throw for a failure of the network: cancellation untouched, anything else wrapped. */
+function toNetworkFailure(url: string, error: unknown): unknown {
+  if (isAbortError(error)) return error;
+  return new NetworkError(
+    `Request to ${url} failed before a complete response was received`,
+    error,
+  );
 }
 
 function decodeJson(bodyText: string): unknown {
