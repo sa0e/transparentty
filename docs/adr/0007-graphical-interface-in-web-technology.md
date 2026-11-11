@@ -1,6 +1,6 @@
 # ADR-0007: A graphical interface in web technology, beside a plain terminal UI
 
-**Status:** Accepted
+**Status:** Accepted, amended by [ADR-0008](0008-agent-event-envelope-and-event-log.md) (events carry facts, not a summary)
 **Date:** 2026-11-11
 **Deciders:** Project owner
 
@@ -29,7 +29,7 @@ Proposed alongside, stated to the owner and not objected to; each is confirmed o
 What this asks of the core, whichever panel is drawn first:
 
 - **One ordered stream.** Wire exchanges, retries and reply events arrive through one channel. Today the wire observer and the stream events are separate.
-- **Identity and two levels of detail.** Every event has an id, a kind, a one-line summary and a detail that is shown on demand.
+- **Identity and two levels of detail.** Every event has an id, a kind, a one-line summary and a detail that is shown on demand. _Withdrawn in part by ADR-0008: an event carries facts, and each interface writes its own summary line from them._
 - **Links between events.** A tool call points at the request that asked for it; a retry points at the response that failed.
 - **Timing** on every event.
 - **Serializable events.** They cross a process boundary, so nothing may depend on object identity or carry a raw error object. Today the wire observer does both.

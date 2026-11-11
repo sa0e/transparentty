@@ -85,7 +85,7 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
    └ openai-compat/
 ```
 
-The top two rows and the event log are planned, not built; today `main.ts` feeds stream events straight to the terminal renderer, and wire traffic goes to a separate observer.
+The top two rows are planned, not built. The event log exists in core but nothing feeds it yet: today `main.ts` still hands stream events straight to the terminal renderer, and wire traffic goes to a separate observer.
 
 **Dependency rule.** `core/` imports nothing outside itself. Every other directory may import `core/`, and none of them import each other. `main.ts` is the only file that knows all the concrete classes; it builds them and hands them to the core by constructor injection ([ADR-0002](adr/0002-ports-and-adapters-with-canonical-messages.md)). The graphical interface lives outside `src/` and shares only the event and command types with it.
 
@@ -113,7 +113,7 @@ What holds for both:
 
 - **A UI is an adapter.** It reads `AgentEvent`s and sends commands. The core never formats text, picks a colour or knows what is displaying it.
 - **Events carry meaning, not presentation.** An event says "tool call denied by rule X", never "print this line in red".
-- **Events are the whole contract.** Each has an id, a kind, a time, a one-line summary, a detail shown on demand, and links to the events that caused it. They are serializable, because the GUI is another process.
+- **Events are the whole contract.** Each has an id, a kind, a time, the facts of what happened, and an optional parent: the earlier event it belongs under. An event carries no display text; each interface writes its own line from the facts. Events are serializable, because the GUI is another process ([ADR-0008](adr/0008-agent-event-envelope-and-event-log.md)).
 - **Panels are views over one event log.** A panel opened late shows what already happened.
 - **Styling goes through semantic tokens** (`muted`, `error`, `toolName`), resolved in one place per interface. A theme is a different set of values.
 - **User-facing choices go through configuration** (layout, verbosity, key bindings) rather than constants, as each one comes up.
@@ -124,7 +124,7 @@ Not decided: the component framework and docking layout, the protocol's transpor
 
 ### Built
 
-These exist in `src/core/` (`reply.ts`, `stream-event.ts`, `usage.ts`); the code is the source of truth and this is a summary.
+These exist in `src/core/`; the code is the source of truth and this is a summary. The reply and its stream (`reply.ts`, `stream-event.ts`, `usage.ts`):
 
 ```ts
 type AssistantBlock =
@@ -153,6 +153,28 @@ type StreamEvent =
 ```
 
 Blocks are addressed by `index`. Usage arrives in pieces as running totals and is merged in core. The adapter maps each wire record on its own and keeps no memory between records; anything that needs combining is combined by the accumulator (`applyStreamEvent`, then `completeReply`).
+
+The event log (`agent-event.ts`, `event-log.ts`, `wire-recorder.ts`; [ADR-0008](adr/0008-agent-event-envelope-and-event-log.md)):
+
+```ts
+type AgentEvent = EventBody & { id: number; time: number; parent?: number };
+
+type EventBody =
+  | { kind: "wire_request_sent"; request: WireRequest }
+  | { kind: "wire_response_started"; status: number; headers: WireHeaders }
+  | { kind: "wire_response_chunk"; text: string }
+  | { kind: "wire_response_ended" }
+  | { kind: "wire_request_failed"; error: ErrorDescription }
+  | { kind: "reply"; event: StreamEvent };
+
+interface EventLog {
+  append(body: EventBody, parent?: number): AgentEvent;
+  since(after?: number): readonly AgentEvent[];
+  subscribe(listener: (event: AgentEvent) => void): () => void;
+}
+```
+
+Ids are sequence numbers from 1, and order comes from them. `createWireRecorder` is the `WireObserver` that appends wire reports, each under its request.
 
 ### Still provisional
 
