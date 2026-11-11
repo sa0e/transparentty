@@ -272,7 +272,7 @@ The graphical interface has its own milestones, lettered so the numbered ones ke
 3. The local protocol: events out, a prompt command in. The server starts only when the user asks for it, binds to loopback, checks a token before the first message, and validates the Origin and Host of every connection. Built; the transport is server-sent events and POST ([ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)).
 4. A GUI shell with a conversation panel. The framework is chosen here.
 5. The panel workspace (open, close, resize, arrange) and the inspector panel.
-6. The context panel and the history panel.
+6. The context panel and the history panel. The context panel is the first layer of full control of the context (see the direction section below): every item of the request as it was sent, with its size, read-only.
 
 From then on each numbered milestone adds its panel or its part of one: tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8. Packaging as a desktop window and themes are later G milestones; themes come last.
 
@@ -282,20 +282,37 @@ A [landscape check](research/2026-11-11-agent-harness-landscape.md) from 2026-11
 
 **Where the project aims to differ.** Every row reads from the event log, which is why the log is built first.
 
-| Goal                  | What the user can do                                                                                                                                                  | Depends on                                                                            |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Fork, replay, compare | Start again from any past event with another model or a different permission decision, and compare the runs by tokens, cost and time                                  | A log that stores the input and output of every external call; sessions (Milestone 8) |
-| Edit and resend       | From the inspector, change one raw request and send it again without touching the conversation                                                                        | A log that keeps each request as sent; the inspector panel (G1)                       |
-| Auditable permissions | See which rule produced each decision, and try a proposed rule against past sessions before adopting it                                                               | Rules with ids (Milestone 7); sessions (Milestone 8)                                  |
-| Editable context      | Evict or pin a single item, see an estimate of what the change costs in cache misses, and edit a compaction summary before it takes effect                            | Milestones 10 and 11, and the split between stored history and sent context below     |
-| Named scopes          | Work in a named scope that joins a directory, a tool set, permission rules and instructions; the active scope is always shown, and widening it is an explicit request | Milestones 7 and 9                                                                    |
+| Goal                        | What the user can do                                                                                                                                                                                                                                                       | Depends on                                                                                                                  |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Full control of the context | See every item that will be sent, exactly as sent and with its size; evict, restore, pin, edit or trim any single item; see the next request and an estimate of what the change costs in cache misses before applying it; edit a compaction summary before it takes effect | The split between stored history and sent context below, from Milestone 3; tool results (Milestone 5); Milestones 10 and 11 |
+| Fork, replay, compare       | Start again from any past event with another model or a different permission decision, and compare the runs by tokens, cost and time                                                                                                                                       | A log that stores the input and output of every external call; sessions (Milestone 8)                                       |
+| Edit and resend             | From the inspector, change one raw request and send it again without touching the conversation                                                                                                                                                                             | A log that keeps each request as sent; the inspector panel (G1)                                                             |
+| Auditable permissions       | See which rule produced each decision, and try a proposed rule against past sessions before adopting it                                                                                                                                                                    | Rules with ids (Milestone 7); sessions (Milestone 8)                                                                        |
+| Named scopes                | Work in a named scope that joins a directory, a tool set, permission rules and instructions; the active scope is always shown, and widening it is an explicit request                                                                                                      | Milestones 7 and 9                                                                                                          |
 
 The first four have open parts. Named scopes recombine parts that exist elsewhere, and are this project's answer to using a coding agent for everything on a machine.
+
+**Full control of the context is the headline.** The owner named it on 2026-11-11, after the third increment of G1, as the main thing the project differs by: a dedicated panel in which the user sees what is in the model's context and changes it. It was a smaller goal in this list before ("editable context": evict or pin one item, late). It does not change the order of the roadmap. It changes what two milestones must deliver, and it is built in layers:
+
+| Layer              | What the user can do                                                                   | Arrives with                   |
+| ------------------ | -------------------------------------------------------------------------------------- | ------------------------------ |
+| See                | Every item of the request as it was sent, with its size, read-only                     | G1, the context panel          |
+| Remove and restore | Evict an item from what is sent, and bring it back                                     | Milestone 3                    |
+| Edit and trim      | Change an item's text or cut a tool result down                                        | Milestone 5, with tool results |
+| Preview            | See the next request and the estimated cache cost of pending changes before they apply | Milestone 10                   |
+| Pin                | Mark items that compaction and clearing must leave alone; edit a summary first         | Milestone 11                   |
 
 **Design rules that follow.**
 
 - **The event log is complete enough to rebuild and resend a request**, not only to display it.
-- **Stored history and sent context are two things.** History stays append-only. Evicting or pinning an item is a recorded event that changes what is built into the next request. Not yet tested: current Anthropic models reject replayed thinking blocks whose surrounding history was altered, which may limit what can be evicted.
+- **Stored history and sent context are two things, from the first turn of Milestone 3.** History stays append-only. Evicting, restoring, pinning or editing an item is a recorded event, and what is sent is computed from the history and those events together. So every change can be undone, a past request can be rebuilt, and the log shows what the user did to the model's view. Milestone 3 may not take the shortcut of sending the history as it is.
+- **A change to the context is pending until the user applies it**, and the panel shows the resulting request first.
+- **The context panel shows what was sent, not a reconstruction.** It reads the request from the event log. Sizes per item are estimates unless the provider counts them; the panel says which it shows. Not yet checked: what the provider offers for counting.
+- **Control of the context has limits, and the panel shows each one where it applies:**
+  - A thinking block is signed by the provider. It can be dropped but not edited. Not yet tested: whether current Anthropic models accept a history from which one was dropped, or in which the surrounding items were altered.
+  - A tool call and its result are a pair, and the provider rejects one without the other. Removing a result means replacing its content with a short note.
+  - Editing the model's own words changes what it believes it said. It is allowed, and an edited item stays marked as edited.
+  - Every change costs cache from the changed item onward, because caching is a prefix match.
 - **Permission rules are deterministic and each has an id.** A classifier or a second model is not the default approver, because it leaves no rule to name.
 - **An editable compaction summary needs our own summarizer.** Provider-side summaries cannot be edited: Anthropic's is signed and OpenAI's is encrypted.
 - **The cache cost of a context change is an estimate.** The harness can compute it because caching is a prefix match, but the real cost is known only after the request.
@@ -315,4 +332,5 @@ The first four have open parts. Named scopes recombine parts that exist elsewher
 - Two interfaces mean every new kind of event is presented twice. The terminal one is kept plain to hold that cost down; if it grows, the cost returns.
 - The local protocol server will be able to cause shell commands to run once tools exist. Loopback and a token are not enough on their own (see the design rules above, and the three checks in [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)), and it needs a deliberate review before tools or approval settings are exposed through it. Today a slow client is not bounded and the socket part has no unit test.
 - A long conversation or event log must render only the rows on screen, or the GUI will stutter.
+- Hand-editing the context can make the model refer to something it can no longer see, and most users of other harnesses are never asked to curate context at all. Full control is aimed at a user who wants it; the automatic path (compaction) still has to work for a session nobody curates.
 - Transparency so far covers HTTP traffic only, printed on demand. Full wire traces are large, so what is kept, where, and for how long needs a deliberate design.
