@@ -7,13 +7,16 @@ import {
   blockText,
   chainHeading,
   clock,
+  costText,
   countOf,
   deskLine,
   elapsedOf,
+  fateText,
   firstLine,
   headerOf,
   inputTokensText,
   itemLabel,
+  itemsText,
   labelOf,
   marksLine,
   markText,
@@ -490,5 +493,59 @@ describe("moreText", () => {
     expect(moreText(9, "earlier")).toBe("… 9 earlier");
     expect(moreText(4, "later")).toBe("… 4 later");
     expect(moreText(0, "later")).toBe("");
+  });
+});
+
+describe("itemsText", () => {
+  test.each([
+    [[16], "item 16"],
+    [[21, 29], "items 21 and 29"],
+    [[21, 29, 33], "items 21, 29 and 33"],
+  ])("names %j as %s", (ids, words) => {
+    expect(itemsText(ids)).toBe(words);
+  });
+});
+
+describe("costText", () => {
+  test("says what throwing an item away takes with it, and that the replies' text stays", () => {
+    const words = costText({ kind: "remove", items: [14] }, { lost: [29, 48], regained: [] });
+
+    expect(words).toBe(
+      "Throwing away item 14 also takes items 29 and 48 off the desk: reasoning that was written with it in view. The text of those replies is still sent.",
+    );
+  });
+
+  test("speaks of several items when a whole turn is thrown away", () => {
+    const words = costText({ kind: "remove", items: [2, 10, 14] }, { lost: [29], regained: [] });
+
+    expect(words).toStartWith(
+      "Throwing away items 2, 10 and 14 also takes item 29 off the desk: reasoning that was written with them in view.",
+    );
+  });
+
+  test("says what putting an item back costs, and what it brings back", () => {
+    const words = costText({ kind: "restore", items: [14] }, { lost: [65], regained: [29] });
+
+    expect(words).toBe(
+      "Putting back item 14 also takes item 65 off the desk: reasoning that was written while it was gone. It brings item 29 back.",
+    );
+  });
+
+  test("leaves out what a put-back brings back when it brings nothing", () => {
+    const words = costText({ kind: "restore", items: [14, 16] }, { lost: [65], regained: [] });
+
+    expect(words).toBe(
+      "Putting back items 14 and 16 also takes item 65 off the desk: reasoning that was written while they were gone.",
+    );
+  });
+});
+
+describe("fateText", () => {
+  test.each([
+    ["going", "about to be thrown away"],
+    ["falling", "would fall off with it"],
+    ["returning", "would come back"],
+  ] as const)("words %s as %s", (fate, words) => {
+    expect(fateText(fate)).toBe(words);
   });
 });

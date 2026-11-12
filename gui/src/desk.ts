@@ -220,6 +220,79 @@ export function nearestOf(
   };
 }
 
+/** Something the user is about to do to the desk: throw items away, or put them back. */
+export type Change = { readonly kind: "remove" | "restore"; readonly items: readonly EventId[] };
+
+/** What a change does to the desk beyond the items it names. */
+export type Cost = {
+  /** Items that are on the desk now and would not be after the change. */
+  readonly lost: readonly EventId[];
+  /** Items that are off the desk now and would be on it after the change. */
+  readonly regained: readonly EventId[];
+};
+
+/**
+ * What a change would cost, worked out by making the selection twice: as
+ * things stand, and with the change applied. Nothing is recorded or sent.
+ * It is the agent's own selection, so the answer is what will happen.
+ */
+export function costOf(view: DeskView, change: Change): Cost {
+  const { history, edits, reasoning } = view;
+  if (reasoning === undefined) return { lost: [], regained: [] };
+  const removed = new Set(edits.removed);
+  for (const item of change.items) {
+    if (change.kind === "remove") removed.add(item);
+    else removed.delete(item);
+  }
+  const now = new Set(selectContext(history, { ...edits, reasoning }).sent);
+  const then = new Set(selectContext(history, { ...edits, removed, reasoning }).sent);
+  const named = new Set(change.items);
+  return {
+    lost: [...now].filter((id) => !then.has(id) && !named.has(id)),
+    regained: [...then].filter((id) => !now.has(id) && !named.has(id)),
+  };
+}
+
+/**
+ * What a change that is being considered would do to an item: the item is
+ * `going` off the desk or `returning` to it because the user said so, or it is
+ * `falling` off or `returning` because of what the change does to the rest.
+ */
+export type Fate = "going" | "falling" | "returning";
+
+/** The fate of every item a change touches, by the item's id. */
+export function fatesOf(change: Change, cost: Cost): ReadonlyMap<EventId, Fate> {
+  const fates = new Map<EventId, Fate>();
+  for (const item of change.items)
+    fates.set(item, change.kind === "remove" ? "going" : "returning");
+  for (const item of cost.lost) fates.set(item, "falling");
+  for (const item of cost.regained) fates.set(item, "returning");
+  return fates;
+}
+
+/**
+ * The items of the turn an item belongs to that can still be thrown away: the
+ * prompt and every block of its reply, leaving out what is already thrown
+ * away and what is never sent, such as the blocks of a failed reply.
+ */
+export function turnOf(view: DeskView, id: EventId): readonly EventId[] {
+  const { messages } = view.history;
+  const holder = messages.find(({ blocks }) => blocks.some((block) => block.id === id));
+  if (holder === undefined) return [];
+  // A turn is a prompt and the call made for it. A reply names its call; a prompt's is looked up.
+  const call = holder.role === "user" ? view.calls.get(holder.id) : holder.call;
+  const prompt =
+    holder.role === "user" ? holder.id : [...view.calls].find(([, made]) => made === call)?.[0];
+  return messages
+    .filter((message) =>
+      message.role === "user"
+        ? message.id === prompt
+        : call !== undefined && message.call === call && message.outcome.status === "completed",
+    )
+    .flatMap(({ blocks }) => blocks.map((block) => block.id))
+    .filter((item) => !view.edits.removed.has(item));
+}
+
 /** The text a block holds. A block the harness does not model holds none it can show a size for. */
 function sizeOf(block: HistoryBlock): number {
   return block.type === "unrecognized" ? 0 : block.text.length;

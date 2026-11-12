@@ -615,3 +615,56 @@ button:disabled {
 .more {
   color: var(--text-muted);
 }
+
+/* The bar that asks before a change that costs more than the items it names. */
+.warn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--waiting-surface);
+  color: var(--waiting-text);
+  font-size: 13px;
+}
+
+.warn p {
+  margin: 0;
+}
+
+.warn .row {
+  flex: none;
+}
+
+/* What a change that is being considered would do to an item, said on its tile. */
+.fate {
+  margin: 0;
+  padding: 0 8px 6px;
+  color: var(--waiting-text);
+  font-size: 12px;
+}
+
+/* An item the user is about to throw away. */
+.tile.going,
+.node.going {
+  border-color: var(--waiting-text);
+  background: var(--waiting-surface);
+  color: var(--waiting-text);
+}
+
+/* An item that would go with it. */
+.tile.falling,
+.node.falling {
+  border-style: dashed;
+  border-color: var(--waiting-text);
+  color: var(--waiting-text);
+}
+
+/* An item that would come back to the desk. */
+.chip.returning,
+.node.returning {
+  border-style: solid;
+  border-color: var(--ok-text);
+  color: var(--ok-text);
+}

@@ -4,12 +4,15 @@ import { conversation } from "../../test/fixtures/conversation.ts";
 import {
   applyDeskEvent,
   chainOf,
+  costOf,
   type Desk,
   type DeskView,
   deskOf,
   EMPTY_DESK_VIEW,
+  fatesOf,
   nearestOf,
   tileShape,
+  turnOf,
 } from "./desk.ts";
 
 function view(events: readonly AgentEvent[]): DeskView {
@@ -304,5 +307,152 @@ describe("nearestOf", () => {
 
     expect(nearestOf(made, 6)).toMatchObject({ earlier: 0, later: 0 });
     expect(nearestOf(made, 6).before).toHaveLength(1);
+  });
+});
+
+describe("costOf", () => {
+  test("says which reasoning a throw-away would take off the desk with it", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+    const three = c.turn("more");
+
+    expect(costOf(view(c.events), { kind: "remove", items: [one.text] })).toEqual({
+      lost: [two.thinking, three.thinking],
+      regained: [],
+    });
+  });
+
+  test("costs nothing when nothing was written with the item in view", () => {
+    const c = conversation();
+    c.turn("why?");
+    const two = c.turn("again");
+
+    expect(costOf(view(c.events), { kind: "remove", items: [two.text] })).toEqual({
+      lost: [],
+      regained: [],
+    });
+  });
+
+  test("costs nothing to throw away the oldest reasoning", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    c.turn("again");
+
+    expect(costOf(view(c.events), { kind: "remove", items: [one.thinking] }).lost).toEqual([]);
+  });
+
+  test("does not count the items that are themselves thrown away", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+    const turn = [one.prompt, one.thinking, one.text];
+
+    expect(costOf(view(c.events), { kind: "remove", items: turn }).lost).toEqual([two.thinking]);
+  });
+
+  test("says what putting an item back would bring back", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+    c.remove(one.text);
+
+    expect(costOf(view(c.events), { kind: "restore", items: [one.text] })).toEqual({
+      lost: [],
+      regained: [two.thinking],
+    });
+  });
+
+  test("says what putting an item back would cost: the reasoning of a reply written while it was gone", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+    c.remove(one.text);
+    const three = c.turn("more");
+
+    expect(costOf(view(c.events), { kind: "restore", items: [one.text] })).toEqual({
+      lost: [three.thinking],
+      regained: [two.thinking],
+    });
+  });
+
+  test("agrees with the chain: what a throw-away costs is reasoning that was written with the item", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    c.turn("again");
+    c.turn("more");
+    const held = view(c.events);
+    const made = desk(c.events);
+
+    for (const item of [one.prompt, one.thinking, one.text]) {
+      const writtenWithIt = (chainOf(held, made, item)?.after ?? [])
+        .filter(({ kind, off }) => kind === "reasoning" && off === undefined)
+        .map(({ id }) => id);
+      const { lost } = costOf(held, { kind: "remove", items: [item] });
+
+      for (const id of lost) expect(writtenWithIt).toContain(id);
+      // Reasoning is the exception: the oldest of it can go without costing the rest.
+      if (item !== one.thinking) expect(lost).toEqual(writtenWithIt);
+    }
+  });
+
+  test("costs nothing before any model was asked", () => {
+    expect(costOf(EMPTY_DESK_VIEW, { kind: "remove", items: [1] })).toEqual({
+      lost: [],
+      regained: [],
+    });
+  });
+});
+
+describe("turnOf", () => {
+  test("gives the prompt and every block of its reply, whichever of them is chosen", () => {
+    const c = conversation();
+    c.turn("why?");
+    const two = c.turn("again");
+    const turn = [two.prompt, two.thinking, two.text];
+
+    for (const item of turn) expect(turnOf(view(c.events), item)).toEqual(turn);
+  });
+
+  test("leaves out what is already thrown away", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    c.remove(one.thinking);
+
+    expect(turnOf(view(c.events), one.text)).toEqual([one.prompt, one.text]);
+  });
+
+  test("gives only the prompt of a turn whose reply failed, since the reply is never sent", () => {
+    const c = conversation();
+    const failed = c.failedTurn("why?");
+
+    expect(turnOf(view(c.events), failed.prompt)).toEqual([failed.prompt]);
+    expect(turnOf(view(c.events), failed.text)).toEqual([failed.prompt]);
+  });
+
+  test("is empty for an id the history does not hold", () => {
+    expect(turnOf(view(conversation().events), 9)).toEqual([]);
+  });
+});
+
+describe("fatesOf", () => {
+  test("says what a throw-away that is being considered would do to each item it touches", () => {
+    const fates = fatesOf({ kind: "remove", items: [14] }, { lost: [29, 48], regained: [] });
+
+    expect([...fates]).toEqual([
+      [14, "going"],
+      [29, "falling"],
+      [48, "falling"],
+    ]);
+  });
+
+  test("says what a put-back would do: the item returns, with what it brings back, and what it costs falls", () => {
+    const fates = fatesOf({ kind: "restore", items: [14] }, { lost: [65], regained: [29] });
+
+    expect([...fates]).toEqual([
+      [14, "returning"],
+      [65, "falling"],
+      [29, "returning"],
+    ]);
   });
 });

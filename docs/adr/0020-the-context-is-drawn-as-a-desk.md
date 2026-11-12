@@ -28,27 +28,39 @@ Decided by the owner:
 5. **It is built in steps, each looked at in the browser:** 4a, the desk in piles, read-only; 4a2, the graph; 4b, Throw away, Put back and the warning.
 6. **The Context panel opens at the desk.** With no request chosen it shows what will be sent next. The Inspector and the History panel keep opening on the newest request that was sent.
 7. **Requests that were sent stay as rows.** They are read back from their bytes, as [ADR-0012](0012-context-panel-reads-an-outline-the-agent-records.md) decided, and rows against tiles also say at a glance whether the past or the desk is shown.
+8. **Throw away and Put back are below the desk, beside the chain of the chosen item,** not on the tiles. The user is then looking at what was written with an item at the moment of deciding. Built as increment 4b.
+9. **"Throw away this turn" is there too:** the prompt and every block of its reply, for the turn the chosen item belongs to.
+10. **The piles stay in the order You, Reasoning, Replies,** and are to be thought of as the first of more. The owner named what another harness shows for its context: messages, system tools, MCP tools, the system prompt, skills, and free space, "letting us know how much space we have to work with". None of those exist in this harness yet. Each becomes a pile when it does, and free space is wanted.
 
 Shown in a brief and not objected to:
 
-8. **Inside a pile the items keep the order they are sent in,** oldest first. The order across piles is not drawn; the graph shows it for one item.
-9. **One strip, "Off the desk", holds everything that will not be sent,** whether the user threw it away or a rule left it off.
-10. **Sizes are in characters.** The provider counts a whole request, never one item. The desk's last line gives the provider's count for the last request it answered.
-11. **The words are the owner's:** "throw away" and "put back". The events keep their names.
-12. **The shortcut that throws a whole reply away moves to the graph,** since a reply's reasoning and text now lie in different piles.
-13. **Not in a first version:** dragging, and how full the desk is against the model's window.
+11. **Inside a pile the items keep the order they are sent in,** oldest first. The order across piles is not drawn; the graph shows it for one item.
+12. **One strip, "Off the desk", holds everything that will not be sent,** whether the user threw it away or a rule left it off.
+13. **Sizes are in characters.** The provider counts a whole request, never one item. The desk's last line gives the provider's count for the last request it answered.
+14. **The words are the owner's:** "throw away" and "put back". The events keep their names.
+15. **The shortcut that throws a whole reply away moves to the graph,** since a reply's reasoning and text now lie in different piles.
+16. **Not in a first version:** dragging. How full the desk is against the model's window was on this list too; the owner has since asked for it as free space (decision 10).
 
 How it was carried out, reported after the code and not discussed before it:
 
-14. **The desk is worked out in the page** by `selectContext`, from the history, the edits and the policy the newest model call recorded (`gui/src/desk.ts`). Before any model was asked there is no policy, and so no desk.
-15. **A tile's width and the lines it shows grow with its text and stop at a limit.** A tile at the limit takes the room left beside it; a smaller one keeps its size, so a short prompt stays small.
-16. **The piles are laid out as You, Reasoning, Replies, then Other** for anything the harness does not model. A kind with nothing on the desk has no pile.
-17. **Next, from the newest sent request, goes to the desk.** Newest goes to the newest sent request, and a fourth button, Desk, to the desk.
-18. **A tile or a chip opens its item whole below,** as a row does in the other panels, under its chain.
-19. **The chain is drawn as three rows,** what the item was written with, the item, and what was written with it, each wrapping by itself. The mockup the owner chose from had one line with arrows; with real data the left side is too long for that. No line is drawn between two nodes.
-20. **Every node is a button that chooses its item,** so a chain can be walked.
-21. **The working-out reads only what calls recorded as sent** (`chainOf` in `gui/src/desk.ts`): what an item was written with is what its call sent before it, and the earlier blocks of its own reply; what was written with it is every item that has it on that list. Something written while an item was off the desk is therefore not in its chain.
-22. **The model's own words are drawn a shade back from the user's.**
+17. **The desk is worked out in the page** by `selectContext`, from the history, the edits and the policy the newest model call recorded (`gui/src/desk.ts`). Before any model was asked there is no policy, and so no desk.
+18. **A tile's width and the lines it shows grow with its text and stop at a limit.** A tile at the limit takes the room left beside it; a smaller one keeps its size, so a short prompt stays small.
+19. **The piles are laid out as You, Reasoning, Replies, then Other** for anything the harness does not model. A kind with nothing on the desk has no pile.
+20. **Next, from the newest sent request, goes to the desk.** Newest goes to the newest sent request, and a fourth button, Desk, to the desk.
+21. **A tile or a chip opens its item whole below,** as a row does in the other panels, under its chain.
+22. **The chain is drawn as three rows,** what the item was written with, the item, and what was written with it, each wrapping by itself. The mockup the owner chose from had one line with arrows; with real data the left side is too long for that. No line is drawn between two nodes.
+23. **Every node is a button that chooses its item,** so a chain can be walked.
+24. **The working-out reads only what calls recorded as sent** (`chainOf` in `gui/src/desk.ts`): what an item was written with is what its call sent before it, and the earlier blocks of its own reply; what was written with it is every item that has it on that list. Something written while an item was off the desk is therefore not in its chain.
+25. **The model's own words are drawn a shade back from the user's.**
+
+Of increment 4b, reported after the code:
+
+- **A change that costs something is held in the page, not recorded,** and worked out again on every draw, so the warning follows the log while it is held (`costOf`, `fatesOf` in `gui/src/desk.ts`). Only one change is held at a time.
+- **While a change is held, the items it touches are marked on the desk and in the chain:** about to be thrown away, would fall off with it, would come back.
+- **Put back is warned about by the same rule,** since it can cost the reasoning of a reply written while the item was gone. One that costs nothing happens at once.
+- **An item a rule left off the desk has no button of its own.** A turn's button leaves out what is already thrown away and what is never sent.
+- **A change is sent as one command per item,** and stops at the first the agent refuses, which is shown as a line above the desk.
+- **What a throw-away costs is always among the reasoning that the chain shows as written with the item,** and is all of it unless the item is reasoning itself. A test holds the two together.
 
 ## Options considered
 
@@ -96,8 +108,9 @@ The larger lesson is in how the drift happened. The design discussion asked four
 
 ## Revisit when
 
-- The owner has looked at the graph: the three rows, the length of the labels on dimmed nodes.
-- 4b is built: the armed tile, the tiles that would fall off, the warning bar.
+- The owner has looked at the graph and the warning: the three rows, the length of the labels on dimmed nodes, the bar.
+- A system prompt, tool definitions or skills first exist in the harness: each is a pile, and each needs an id an item can be named by, which a setting of a request does not have today.
+- Free space is built: it needs the size of the model's window, which the program does not hold, and a size in tokens, which the provider gives for a whole request only.
 - The owner has looked at the desk: sizes, the frame, the strip.
 - Tools arrive (Milestone 5): a tool result is likely the largest thing on a desk, and a call and its result are a pair.
 - The window's size is known to the program: draw how full the desk is.

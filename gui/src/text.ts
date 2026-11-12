@@ -13,7 +13,7 @@ import type { OmissionReason } from "../../src/core/selection.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { ActivityStatus } from "./activity.ts";
 import type { Retry } from "./conversation.ts";
-import type { ChainNode, Desk, DeskItem, ItemKind, Pile } from "./desk.ts";
+import type { ChainNode, Change, Cost, Desk, DeskItem, Fate, ItemKind, Pile } from "./desk.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
 
@@ -289,4 +289,38 @@ export function chainHeading(node: ChainNode): string {
 /** How many items of a chain's side are not shown, in words, or nothing when all are. */
 export function moreText(count: number, side: "earlier" | "later"): string {
   return count === 0 ? "" : `… ${count} ${side}`;
+}
+
+/** Items named by their ids, as one phrase: "item 16", "items 21, 29 and 33". */
+export function itemsText(ids: readonly number[]): string {
+  if (ids.length === 1) return `item ${ids[0]}`;
+  return `items ${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}`;
+}
+
+/** What a change would cost beyond the items it names, for the bar that asks before it is made. */
+export function costText(change: Change, cost: Cost): string {
+  const { items } = change;
+  const one = items.length === 1;
+  if (change.kind === "remove") {
+    return (
+      `Throwing away ${itemsText(items)} also takes ${itemsText(cost.lost)} off the desk: ` +
+      `reasoning that was written with ${one ? "it" : "them"} in view. The text of those replies is still sent.`
+    );
+  }
+  const back = cost.regained.length === 0 ? "" : ` It brings ${itemsText(cost.regained)} back.`;
+  return (
+    `Putting back ${itemsText(items)} also takes ${itemsText(cost.lost)} off the desk: ` +
+    `reasoning that was written while ${one ? "it was" : "they were"} gone.${back}`
+  );
+}
+
+const FATES: Record<Fate, string> = {
+  going: "about to be thrown away",
+  falling: "would fall off with it",
+  returning: "would come back",
+};
+
+/** What a change that is being considered would do to one item. */
+export function fateText(fate: Fate): string {
+  return FATES[fate];
 }

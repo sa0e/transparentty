@@ -1,21 +1,29 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { EventId, UsageReport } from "../../src/core/agent-event.ts";
+import { sendCommand } from "./connection.ts";
 import {
   applyDeskEvent,
   type Chain,
   type ChainNode,
+  type Change,
   chainOf,
+  costOf,
   type DeskItem,
   deskOf,
   EMPTY_DESK_VIEW,
+  type Fate,
+  fatesOf,
   nearestOf,
   tileShape,
+  turnOf,
 } from "./desk.ts";
 import { useSession } from "./session.ts";
 import {
   blockText,
   chainHeading,
+  costText,
   deskLine,
+  fateText,
   moreText,
   nodeText,
   offText,
@@ -28,25 +36,69 @@ import { useFold } from "./use-fold.ts";
 /**
  * The desk: what the next request will hold, sorted into piles by kind, each
  * item a tile sized by how much text it holds. Below it, what will not be
- * sent, and why, and for the item that is chosen, the chain it belongs to.
- * Read-only for now.
+ * sent, and why, and for the item that is chosen, the chain it belongs to,
+ * with the buttons that throw it away or put it back.
+ *
+ * A change that would cost more than the items it names is not made at once.
+ * It is held here, shown on the desk, and made only when the user confirms.
+ * What is held is how the desk is looked at, like the item that is chosen: it
+ * is not an event, because nothing has happened yet.
  *
  * `lastUsage` is the provider's count for the newest request that was
  * answered, which is the nearest thing to a size in tokens there is.
  */
 export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) {
-  const { store } = useSession();
+  const { store, token } = useSession();
   const view = useFold(store, applyDeskEvent, EMPTY_DESK_VIEW);
   const desk = deskOf(view);
   const [open, setOpen] = useState<EventId>();
+  const [held, setHeld] = useState<Change>();
+  const [problem, setProblem] = useState<string>();
 
   if (desk === undefined || desk.items + desk.off.length === 0) {
     return <p className="empty pad">Nothing is on the desk yet. Send a prompt to start.</p>;
   }
   const chain = open === undefined ? undefined : chainOf(view, desk, open);
+  // Worked out again on every draw, so what is shown follows the log while a change is held.
+  const cost = held === undefined ? undefined : costOf(view, held);
+  const fates = held === undefined || cost === undefined ? undefined : fatesOf(held, cost);
+  const choose = (id: EventId): void => setOpen(id === open ? undefined : id);
+
+  /** Sends a change to the agent, one command per item. The desk changes when the events arrive. */
+  async function make(change: Change): Promise<void> {
+    setHeld(undefined);
+    for (const item of change.items) {
+      const result = await sendCommand(token, { kind: change.kind, item });
+      if (!result.ok) {
+        setProblem(result.problem);
+        return;
+      }
+    }
+    setProblem(undefined);
+  }
+
+  /** Makes a change at once when it costs nothing else, and holds it for a yes when it does. */
+  function ask(change: Change): void {
+    if (costOf(view, change).lost.length === 0) void make(change);
+    else setHeld(change);
+  }
 
   return (
     <>
+      {problem !== undefined && <p className="problem pad">{problem}</p>}
+      {held !== undefined && cost !== undefined && (
+        <div className="warn">
+          <p>{costText(held, cost)}</p>
+          <span className="row">
+            <button type="button" onClick={() => void make(held)}>
+              {held.kind === "remove" ? "Throw away" : "Put back"}
+            </button>
+            <button type="button" onClick={() => setHeld(undefined)}>
+              Cancel
+            </button>
+          </span>
+        </div>
+      )}
       <div className="desk">
         {desk.piles.map((pile) => {
           const { title, total } = pileText(pile);
@@ -62,7 +114,8 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
                     key={item.id}
                     item={item}
                     open={item.id === open}
-                    onOpen={() => setOpen(item.id === open ? undefined : item.id)}
+                    fate={fates?.get(item.id)}
+                    onOpen={() => choose(item.id)}
                   />
                 ))}
               </div>
@@ -78,9 +131,9 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
             <li key={item.id}>
               <button
                 type="button"
-                className="chip"
+                className={classOf("chip", fates?.get(item.id))}
                 aria-pressed={item.id === open}
-                onClick={() => setOpen(item.id === open ? undefined : item.id)}
+                onClick={() => choose(item.id)}
               >
                 {item.id} · {whoText(item)} · {offText(item.reason)}
               </button>
@@ -88,19 +141,33 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
           ))}
         </ul>
       )}
-      {chain !== undefined && <ChainView chain={chain} onChoose={setOpen} />}
+      {chain !== undefined && (
+        <ChainView chain={chain} fates={fates} onChoose={setOpen}>
+          <Actions chain={chain} turn={turnOf(view, chain.item.id)} ask={ask} />
+        </ChainView>
+      )}
     </>
   );
 }
 
+/** A class name, with the fate of an item added when a change that is held gives it one. */
+function classOf(base: string, fate: Fate | undefined): string {
+  return fate === undefined ? base : `${base} ${fate}`;
+}
+
 /** One item on the desk. Its size on screen follows the size of its text. */
-function Tile(props: { item: DeskItem; open: boolean; onOpen: () => void }) {
-  const { item, open } = props;
+function Tile(props: {
+  item: DeskItem;
+  open: boolean;
+  fate: Fate | undefined;
+  onOpen: () => void;
+}) {
+  const { item, open, fate } = props;
   const { basis, lines, fills } = tileShape(item.characters);
   return (
     // The shape is a length and a count, not a colour, so it is set here and not in the stylesheet.
     <div
-      className={`tile ${item.role}${open ? " open" : ""}`}
+      className={classOf(`tile ${item.role}${open ? " open" : ""}`, fate)}
       style={{ flexBasis: `${basis}px`, flexGrow: fills ? 1 : 0 }}
     >
       <p className="tilehead">
@@ -116,7 +183,38 @@ function Tile(props: { item: DeskItem; open: boolean; onOpen: () => void }) {
       >
         {blockText(item.block).trim()}
       </button>
+      {fate !== undefined && <p className="fate">{fateText(fate)}</p>}
     </div>
+  );
+}
+
+/**
+ * What can be done to the chosen item: throw it away when it is on the desk,
+ * put it back when the user threw it away, and throw away the whole turn it
+ * belongs to. An item a rule left off has no button of its own.
+ */
+function Actions(props: { chain: Chain; turn: readonly EventId[]; ask: (change: Change) => void }) {
+  const { chain, turn, ask } = props;
+  const { id, off } = chain.item;
+  return (
+    <>
+      {off === undefined && (
+        <button type="button" onClick={() => ask({ kind: "remove", items: [id] })}>
+          Throw away
+        </button>
+      )}
+      {off === "removed" && (
+        <button type="button" onClick={() => ask({ kind: "restore", items: [id] })}>
+          Put back
+        </button>
+      )}
+      {/* With one item left in the turn, the button above already says it. */}
+      {turn.length > 1 && (
+        <button type="button" onClick={() => ask({ kind: "remove", items: turn })}>
+          Throw away this turn
+        </button>
+      )}
+    </>
   );
 }
 
@@ -126,16 +224,24 @@ const NEAREST = 6;
 /**
  * Where the chosen item sits: what was on the desk when it was written, the
  * item, and what was written with it on the desk. Every node chooses its own
- * item, so the chain can be walked. The item's text is below.
+ * item, so the chain can be walked. `children` are the buttons that act on
+ * the item, and its text is below.
  */
-function ChainView(props: { chain: Chain; onChoose: (id: EventId) => void }) {
-  const { chain, onChoose } = props;
+function ChainView(props: {
+  chain: Chain;
+  fates: ReadonlyMap<EventId, Fate> | undefined;
+  onChoose: (id: EventId) => void;
+  children: ReactNode;
+}) {
+  const { chain, fates, onChoose } = props;
   const { before, earlier, after, later } = nearestOf(chain, NEAREST);
+  const classFor = (held: ChainNode, base: string): string =>
+    classOf(held.off === undefined ? base : `${base} gone`, fates?.get(held.id));
   const node = (held: ChainNode) => (
     <button
       type="button"
       key={held.id}
-      className={held.off === undefined ? "node" : "node gone"}
+      className={classFor(held, "node")}
       onClick={() => onChoose(held.id)}
     >
       {nodeText(held)}
@@ -156,9 +262,8 @@ function ChainView(props: { chain: Chain; onChoose: (id: EventId) => void }) {
         </dd>
         <dt>this item</dt>
         <dd>
-          <span className={chain.item.off === undefined ? "node chosen" : "node chosen gone"}>
-            {nodeText(chain.item)}
-          </span>
+          <span className={classFor(chain.item, "node chosen")}>{nodeText(chain.item)}</span>
+          {props.children}
         </dd>
         <dt>written with it</dt>
         <dd>
