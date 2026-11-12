@@ -91,7 +91,7 @@ The graphical interface (`gui/`, built with `bun run gui:build`; [ADR-0010](adr/
 
 ## One turn, end to end
 
-1. A UI sends a prompt (the GUI as a command over the local protocol, the terminal from a line of input), and a user message is appended to the history.
+1. A UI sends a prompt (the GUI as a command over the local protocol, the terminal from a line of input), and the prompt is recorded in the event log. The history is not a list the loop keeps: it is worked out from the log by one function in core ([ADR-0013](adr/0013-history-is-worked-out-from-the-event-log.md)).
 2. The agent loop asks the `Provider` to stream a response to the full history plus tool definitions.
 3. The provider adapter makes the HTTP request, parses SSE bytes into records, and maps the vendor's events to normalized `StreamEvent`s.
 4. The loop records deltas in the event log as `AgentEvent`s, where every UI sees them, while the accumulator folds them into one assistant message.
@@ -99,7 +99,7 @@ The graphical interface (`gui/`, built with `bun run gui:build`; [ADR-0010](adr/
    - `end_turn`: append the assistant message; the turn is over.
    - `tool_use`: validate each requested input against its schema, ask the `PermissionPolicy`, execute what is allowed, and append **one** user message carrying every tool result. Go to step 2.
    - `max_tokens`, `refusal`, `pause_turn`: each handled explicitly, never treated as "done".
-6. Every appended message is also written to the session log.
+6. Nothing more is needed to keep the turn: the event log is the record, and Milestone 8 writes it to disk.
 
 ## User interface
 
@@ -252,6 +252,7 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | 2     | Streaming                                               | SSE framing, assembly as a fold               |
 | G1    | Event log and first panels                              | One event stream, a process boundary          |
 | 3     | Conversation                                            | History, cancellation, retry and backoff      |
+| C1    | Remove and restore                                      | What a change to the context costs            |
 | 4     | Second provider                                         | What the abstraction must hide                |
 | 5     | Tools and the agent loop                                | Tool-use protocol, the loop                   |
 | 6     | Core toolset                                            | Edit staleness, shell control, parallel reads |
@@ -276,6 +277,17 @@ The graphical interface has its own milestones, lettered so the numbered ones ke
 
 G1 is complete but for that panel.
 
+Milestone 3 was planned on 2026-11-11 ([ADR-0013](adr/0013-history-is-worked-out-from-the-event-log.md)). Its increments, each with a brief of its own:
+
+1. History in core: a message type with roles, and the history worked out from the event log.
+2. Requests that carry the conversation, sent through a `Provider` port in core. What a turn does moves out of `main.ts`.
+3. The history panel, and the context panel showing more than one item.
+4. Links: each reply and each request names the prompt it serves.
+5. Cancellation: a cancel command, a button, Ctrl-C in the terminal. It replaces the fixed timeout.
+6. Retry and backoff, hand-written, every retry an event.
+
+Removing and restoring items of the context was planned for Milestone 3 and is now a milestone of its own, C1, which follows it. The context has its own milestones, lettered like the interface's.
+
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8. Packaging as a desktop window and themes are later G milestones; themes come last.
 
 ## Direction after the landscape check
@@ -299,7 +311,7 @@ The first four have open parts. Named scopes recombine parts that exist elsewher
 | Layer              | What the user can do                                                                   | Arrives with                   |
 | ------------------ | -------------------------------------------------------------------------------------- | ------------------------------ |
 | See                | Every item of the request as it was sent, with its size, read-only                     | G1, the context panel          |
-| Remove and restore | Evict an item from what is sent, and bring it back                                     | Milestone 3                    |
+| Remove and restore | Evict an item from what is sent, and bring it back                                     | C1, after Milestone 3          |
 | Edit and trim      | Change an item's text or cut a tool result down                                        | Milestone 5, with tool results |
 | Preview            | See the next request and the estimated cache cost of pending changes before they apply | Milestone 10                   |
 | Pin                | Mark items that compaction and clearing must leave alone; edit a summary first         | Milestone 11                   |
@@ -307,11 +319,11 @@ The first four have open parts. Named scopes recombine parts that exist elsewher
 **Design rules that follow.**
 
 - **The event log is complete enough to rebuild and resend a request**, not only to display it.
-- **Stored history and sent context are two things, from the first turn of Milestone 3.** History stays append-only. Evicting, restoring, pinning or editing an item is a recorded event, and what is sent is computed from the history and those events together. So every change can be undone, a past request can be rebuilt, and the log shows what the user did to the model's view. Milestone 3 may not take the shortcut of sending the history as it is.
+- **Stored history and sent context are two things, from the first turn of Milestone 3.** The step from one to the other is a function of its own from then on, although it removes nothing until C1. History stays append-only. Evicting, restoring, pinning or editing an item is a recorded event, and what is sent is computed from the history and those events together. So every change can be undone, a past request can be rebuilt, and the log shows what the user did to the model's view. Milestone 3 may not take the shortcut of sending the history as it is.
 - **A change to the context is pending until the user applies it**, and the panel shows the resulting request first.
 - **The context panel shows what was sent, not a reconstruction.** It reads the request from the event log. Sizes per item are estimates unless the provider counts them; the panel says which it shows. Anthropic counts a whole request only, never one item (its documentation, read on 2026-11-11), so the panel gives each item's size in characters and the provider's count for the request.
 - **Control of the context has limits, and the panel shows each one where it applies:**
-  - A thinking block is signed by the provider. It can be dropped but not edited. Not yet tested: whether current Anthropic models accept a history from which one was dropped, or in which the surrounding items were altered.
+  - A thinking block is signed by the provider. It can be dropped but not edited. On current Anthropic models the signature is also tied to everything before the block, so removing or editing an earlier item makes every later thinking block invalid: the reasoning from that item onward is lost, and on newer accounts a request that still carries those blocks is refused (the provider's documentation, read on 2026-11-11; ADR-0013 has the detail). Not yet tested by us.
   - A tool call and its result are a pair, and the provider rejects one without the other. Removing a result means replacing its content with a short note.
   - Editing the model's own words changes what it believes it said. It is allowed, and an edited item stays marked as edited.
   - Every change costs cache from the changed item onward, because caching is a prefix match.
