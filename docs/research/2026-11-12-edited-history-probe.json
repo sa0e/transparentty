@@ -1,0 +1,651 @@
+{
+  "model": "claude-opus-5-5",
+  "version": "2026-10-21",
+  "turns": [
+    {
+      "prompt": "What is a monad? Answer in one sentence.",
+      "thinking": {
+        "type": "thinking",
+        "thinking": "I'm weighing whether this means the philosophical idea from Leibniz or the functional programming concept, and I'm leaning toward programming while keeping the philosophy sense in mind.\n\nI'm settling on the functional programming sense of monads, though the Leibniz idea of a simple, indivisible substance is still in the background.\n\n",
+        "signature": "<signature, 1512 characters>"
+      },
+      "text": "In functional programming, a monad is a type that wraps values with some context (like possible failure, state, or I/O) and provides two operations, `return` to wrap a plain value and `bind` to chain computations on wrapped values, following three laws that guarantee consistent composition. (In Leibniz's philosophy, by contrast, a monad is an indivisible, simple substance that makes up reality.)"
+    },
+    {
+      "prompt": "Is every functor a monad? Answer in one sentence, with one example.",
+      "thinking": {
+        "type": "thinking",
+        "thinking": "I'm weighing whether a non-monoid example would work as a counterexample: Const Void fails since pure can't be built, and the tuple functor needs a Monoid on its first component, so I'm looking for a cleaner case.\n\nI'm now checking whether Const String could serve as the example, since it's Applicative for a monoid but fails as a Monad: its return would have to produce something carrying no value, so the left identity law breaks. I'm also weighing Void and the Pair functor and deciding which one is simplest to explain.\n\n",
+        "signature": "<signature, 2416 characters>"
+      },
+      "text": "No, every monad is a functor but not vice versa; for example, Haskell's `Const String` is a functor (`fmap` just ignores the function), but it can't be a lawful monad, since a value like `Const \"hi\"` holds no `a` to feed into `bind`'s continuation, so the left-identity law (`return x >>= f = f x`) must fail."
+    }
+  ],
+  "results": [
+    {
+      "id": "1",
+      "sends": "two user messages in a row",
+      "asks": "Is what the harness sends after a failed or cancelled reply accepted?",
+      "check": "unset",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "inputTokens": 31,
+        "outputTokens": 64,
+        "stopReason": "max_tokens",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 17,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      }
+    },
+    {
+      "id": "2",
+      "sends": "a conversation that starts with a reply",
+      "asks": "Can the first prompt be removed while its reply stays?",
+      "check": "unset",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        },
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "In functional programming, a monad is a type that wraps values with some context (like possible failure, state, or I/O) and provides two operations, `return` to wrap a plain value and `bind` to chain computations on wrapped values, following three laws that guarantee consistent composition. (In Leibniz's philosophy, by contrast, a monad is an indivisible, simple substance that makes up reality.)"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "inputTokens": 162,
+        "outputTokens": 64,
+        "stopReason": "max_tokens",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 16,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      }
+    },
+    {
+      "id": "3",
+      "sends": "two replies in a row",
+      "asks": "Can a prompt between two replies be removed?",
+      "check": "unset",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "In functional programming, a monad is a type that wraps values with some context (like possible failure, state, or I/O) and provides two operations, `return` to wrap a plain value and `bind` to chain computations on wrapped values, following three laws that guarantee consistent composition. (In Leibniz's philosophy, by contrast, a monad is an indivisible, simple substance that makes up reality.)"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "No, every monad is a functor but not vice versa; for example, Haskell's `Const String` is a functor (`fmap` just ignores the function), but it can't be a lawful monad, since a value like `Const \"hi\"` holds no `a` to feed into `bind`'s continuation, so the left-identity law (`return x >>= f = f x`) must fail."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "inputTokens": 273,
+        "outputTokens": 64,
+        "stopReason": "max_tokens",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 17,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      }
+    },
+    {
+      "id": "4",
+      "sends": "a reply that holds only its thinking block",
+      "asks": "Can a reply's text be removed while its thinking stays?",
+      "check": "unset",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I'm weighing whether this means the philosophical idea from Leibniz or the functional programming concept, and I'm leaning toward programming while keeping the philosophy sense in mind.\n\nI'm settling on the functional programming sense of monads, though the Leibniz idea of a simple, indivisible substance is still in the background.\n\n",
+                "signature": "<signature, 1512 characters>"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "inputTokens": 212,
+        "outputTokens": 60,
+        "stopReason": "end_turn",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 2,
+          "ping": 1,
+          "content_block_delta": 12,
+          "content_block_stop": 2,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      }
+    },
+    {
+      "id": "5",
+      "sends": "turn 1 removed, turn 2's thinking replayed, nothing set",
+      "asks": "Does this account enforce the check by default?",
+      "check": "unset",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is every functor a monad? Answer in one sentence, with one example."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I'm weighing whether a non-monoid example would work as a counterexample: Const Void fails since pure can't be built, and the tuple functor needs a Monoid on its first component, so I'm looking for a cleaner case.\n\nI'm now checking whether Const String could serve as the example, since it's Applicative for a monoid but fails as a Monad: its return would have to produce something carrying no value, so the left identity law breaks. I'm also weighing Void and the Pair functor and deciding which one is simplest to explain.\n\n",
+                "signature": "<signature, 2416 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, every monad is a functor but not vice versa; for example, Haskell's `Const String` is a functor (`fmap` just ignores the function), but it can't be a lawful monad, since a value like `Const \"hi\"` holds no `a` to feed into `bind`'s continuation, so the left-identity law (`return x >>= f = f x`) must fail."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 400,
+        "error": {
+          "type": "invalid_request_error",
+          "message": "messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to \"drop_block\". That setting requires the `thinking-binding-controls-2026-08-01` value in the `anthropic-beta` header. Content that preceded this block when it was created is missing from this request, starting at `messages.0`."
+        }
+      }
+    },
+    {
+      "id": "6",
+      "sends": "turn 1 removed, turn 2's thinking replayed, the check set to error",
+      "asks": "What does the refusal look like?",
+      "check": "error",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "error"
+          }
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is every functor a monad? Answer in one sentence, with one example."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I'm weighing whether a non-monoid example would work as a counterexample: Const Void fails since pure can't be built, and the tuple functor needs a Monoid on its first component, so I'm looking for a cleaner case.\n\nI'm now checking whether Const String could serve as the example, since it's Applicative for a monoid but fails as a Monad: its return would have to produce something carrying no value, so the left identity law breaks. I'm also weighing Void and the Pair functor and deciding which one is simplest to explain.\n\n",
+                "signature": "<signature, 2416 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, every monad is a functor but not vice versa; for example, Haskell's `Const String` is a functor (`fmap` just ignores the function), but it can't be a lawful monad, since a value like `Const \"hi\"` holds no `a` to feed into `bind`'s continuation, so the left-identity law (`return x >>= f = f x`) must fail."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 400,
+        "error": {
+          "type": "invalid_request_error",
+          "message": "messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to \"drop_block\". Content that preceded this block when it was created is missing from this request, starting at `messages.0`."
+        }
+      }
+    },
+    {
+      "id": "7",
+      "sends": "turn 1 removed, turn 2's thinking replayed, the check set to drop_block",
+      "asks": "Which blocks does the provider drop, and where in the stream does it say so?",
+      "check": "drop_block",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is every functor a monad? Answer in one sentence, with one example."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I'm weighing whether a non-monoid example would work as a counterexample: Const Void fails since pure can't be built, and the tuple functor needs a Monoid on its first component, so I'm looking for a cleaner case.\n\nI'm now checking whether Const String could serve as the example, since it's Applicative for a monoid but fails as a Monad: its return would have to produce something carrying no value, so the left identity law breaks. I'm also weighing Void and the Pair functor and deciding which one is simplest to explain.\n\n",
+                "signature": "<signature, 2416 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, every monad is a functor but not vice versa; for example, Haskell's `Const String` is a functor (`fmap` just ignores the function), but it can't be a lawful monad, since a value like `Const \"hi\"` holds no `a` to feed into `bind`'s continuation, so the left-identity law (`return x >>= f = f x`) must fail."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "transformations": {
+          "in": "message_start.message",
+          "entries": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        },
+        "inputTokens": 155,
+        "outputTokens": 64,
+        "stopReason": "max_tokens",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 2,
+          "ping": 1,
+          "content_block_delta": 27,
+          "content_block_stop": 2,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      }
+    },
+    {
+      "id": "8",
+      "sends": "the whole conversation, unchanged",
+      "asks": "Is nothing dropped when nothing was edited? (the baseline)",
+      "check": "drop_block",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I'm weighing whether this means the philosophical idea from Leibniz or the functional programming concept, and I'm leaning toward programming while keeping the philosophy sense in mind.\n\nI'm settling on the functional programming sense of monads, though the Leibniz idea of a simple, indivisible substance is still in the background.\n\n",
+                "signature": "<signature, 1512 characters>"
+              },
+              {
+                "type": "text",
+                "text": "In functional programming, a monad is a type that wraps values with some context (like possible failure, state, or I/O) and provides two operations, `return` to wrap a plain value and `bind` to chain computations on wrapped values, following three laws that guarantee consistent composition. (In Leibniz's philosophy, by contrast, a monad is an indivisible, simple substance that makes up reality.)"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Is every functor a monad? Answer in one sentence, with one example."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I'm weighing whether a non-monoid example would work as a counterexample: Const Void fails since pure can't be built, and the tuple functor needs a Monoid on its first component, so I'm looking for a cleaner case.\n\nI'm now checking whether Const String could serve as the example, since it's Applicative for a monoid but fails as a Monad: its return would have to produce something carrying no value, so the left identity law breaks. I'm also weighing Void and the Pair functor and deciding which one is simplest to explain.\n\n",
+                "signature": "<signature, 2416 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, every monad is a functor but not vice versa; for example, Haskell's `Const String` is a functor (`fmap` just ignores the function), but it can't be a lawful monad, since a value like `Const \"hi\"` holds no `a` to feed into `bind`'s continuation, so the left-identity law (`return x >>= f = f x`) must fail."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "transformations": {
+          "in": "message_start.message",
+          "entries": []
+        },
+        "inputTokens": 912,
+        "outputTokens": 64,
+        "stopReason": "max_tokens",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 2,
+          "ping": 1,
+          "content_block_delta": 16,
+          "content_block_stop": 2,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      }
+    },
+    {
+      "id": "9",
+      "sends": "turn 1 removed, and turn 2's thinking left out by us",
+      "asks": "Is our own leaving-out enough: is nothing dropped?",
+      "check": "drop_block",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is every functor a monad? Answer in one sentence, with one example."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "No, every monad is a functor but not vice versa; for example, Haskell's `Const String` is a functor (`fmap` just ignores the function), but it can't be a lawful monad, since a value like `Const \"hi\"` holds no `a` to feed into `bind`'s continuation, so the left-identity law (`return x >>= f = f x`) must fail."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "transformations": {
+          "in": "message_start.message",
+          "entries": []
+        },
+        "inputTokens": 155,
+        "outputTokens": 64,
+        "stopReason": "max_tokens",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 22,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      }
+    },
+    {
+      "id": "10",
+      "sends": "turn 2 removed, turn 1's thinking kept",
+      "asks": "Does a removal after a thinking block leave that block valid?",
+      "check": "drop_block",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I'm weighing whether this means the philosophical idea from Leibniz or the functional programming concept, and I'm leaning toward programming while keeping the philosophy sense in mind.\n\nI'm settling on the functional programming sense of monads, though the Leibniz idea of a simple, indivisible substance is still in the background.\n\n",
+                "signature": "<signature, 1512 characters>"
+              },
+              {
+                "type": "text",
+                "text": "In functional programming, a monad is a type that wraps values with some context (like possible failure, state, or I/O) and provides two operations, `return` to wrap a plain value and `bind` to chain computations on wrapped values, following three laws that guarantee consistent composition. (In Leibniz's philosophy, by contrast, a monad is an indivisible, simple substance that makes up reality.)"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "transformations": {
+          "in": "message_start.message",
+          "entries": []
+        },
+        "inputTokens": 336,
+        "outputTokens": 17,
+        "stopReason": "end_turn",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 3,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      }
+    },
+    {
+      "id": "11",
+      "sends": "turn 1's thinking removed and its text kept, turn 2 as it was",
+      "asks": "Can the first thinking block go while a later one stays valid?",
+      "check": "drop_block",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "In functional programming, a monad is a type that wraps values with some context (like possible failure, state, or I/O) and provides two operations, `return` to wrap a plain value and `bind` to chain computations on wrapped values, following three laws that guarantee consistent composition. (In Leibniz's philosophy, by contrast, a monad is an indivisible, simple substance that makes up reality.)"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Is every functor a monad? Answer in one sentence, with one example."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I'm weighing whether a non-monoid example would work as a counterexample: Const Void fails since pure can't be built, and the tuple functor needs a Monoid on its first component, so I'm looking for a cleaner case.\n\nI'm now checking whether Const String could serve as the example, since it's Applicative for a monoid but fails as a Monad: its return would have to produce something carrying no value, so the left identity law breaks. I'm also weighing Void and the Pair functor and deciding which one is simplest to explain.\n\n",
+                "signature": "<signature, 2416 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, every monad is a functor but not vice versa; for example, Haskell's `Const String` is a functor (`fmap` just ignores the function), but it can't be a lawful monad, since a value like `Const \"hi\"` holds no `a` to feed into `bind`'s continuation, so the left-identity law (`return x >>= f = f x`) must fail."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "transformations": {
+          "in": "message_start.message",
+          "entries": []
+        },
+        "inputTokens": 734,
+        "outputTokens": 60,
+        "stopReason": "end_turn",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 2,
+          "ping": 1,
+          "content_block_delta": 16,
+          "content_block_stop": 2,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      }
+    }
+  ]
+}
