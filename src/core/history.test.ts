@@ -270,6 +270,7 @@ describe("applyHistoryEvent, with events that name their model call", () => {
     model: "m",
     maxTokens: 1,
     thinking: "omitted",
+    reasoning: "bound",
   };
 
   test("gives a reply the call its events name", () => {

@@ -15,7 +15,13 @@ function after(...bodies: Linked[]): Activity {
 
 const PROMPT: EventBody = { kind: "prompt_submitted", text: "hi", source: "client" };
 const call = (prompt: number): Linked =>
-  under(prompt, { kind: "model_call_started", model: "m", maxTokens: 1, thinking: "omitted" });
+  under(prompt, {
+    kind: "model_call_started",
+    model: "m",
+    maxTokens: 1,
+    thinking: "omitted",
+    reasoning: "bound",
+  });
 const CANCEL: EventBody = { kind: "cancel_requested", source: "client" };
 const COMPLETED: EventBody = {
   kind: "reply_completed",

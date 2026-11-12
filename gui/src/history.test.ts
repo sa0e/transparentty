@@ -24,7 +24,13 @@ function log(...bodies: Linked[]): AgentEvent[] {
 type Linked = EventBody & { parent?: number };
 const under = (parent: number, body: EventBody): Linked => ({ ...body, parent });
 const call = (prompt: number): Linked =>
-  under(prompt, { kind: "model_call_started", model: "m", maxTokens: 1, thinking: "omitted" });
+  under(prompt, {
+    kind: "model_call_started",
+    model: "m",
+    maxTokens: 1,
+    thinking: "omitted",
+    reasoning: "bound",
+  });
 
 function fold(...bodies: Linked[]): HistoryView {
   return log(...bodies).reduce(applyHistoryViewEvent, EMPTY_HISTORY_VIEW);

@@ -165,6 +165,7 @@ type EventBody =
       model: string;
       maxTokens: number;
       thinking: "summarized" | "omitted";
+      reasoning: "bound" | "free"; // the provider's rule for reasoning that is sent back
     }
   | { kind: "wire_request_sent"; request: WireRequest }
   | { kind: "context_sent"; settings: ContextSetting[]; items: ContextItem[]; unread?: string }
@@ -192,6 +193,8 @@ type EventBody =
       sent: EventId[];
       omitted: { id: EventId; reason: OmissionReason }[];
     }
+  | { kind: "context_item_removed"; item: EventId }
+  | { kind: "context_item_restored"; item: EventId }
   | { kind: "server_started"; host: string; port: number }
   | {
       kind: "server_request_refused";
@@ -214,10 +217,16 @@ Ids are sequence numbers from 1, and order comes from them. The log is a tree ([
 Commands (`command.ts`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) are what an interface may ask for. They come from another process, so `parseCommand` checks one before anything acts on it:
 
 ```ts
-type Command = { kind: "prompt"; text: string } | { kind: "cancel" };
+type Command =
+  | { kind: "prompt"; text: string }
+  | { kind: "cancel" }
+  | { kind: "remove"; item: EventId }
+  | { kind: "restore"; item: EventId };
 
 // accepted: the event that recorded it. busy: a prompt is being answered. idle: no reply to stop.
-type CommandOutcome = { accepted: number } | { refused: "busy" | "idle" | "stopping" };
+type CommandOutcome =
+  | { accepted: number }
+  | { refused: "busy" | "idle" | "stopping" | "unknown_item" | "no_change" };
 ```
 
 The history (`core/history.ts`, Milestone 3, [ADR-0013](adr/0013-history-is-worked-out-from-the-event-log.md)) is worked out from the event log by a fold, `applyHistoryEvent`. Two rules were decided with it:
@@ -244,12 +253,29 @@ type ModelRequest = {
 
 type CallOptions = { signal?: AbortSignal; observer?: WireObserver };
 
+// What a provider does with reasoning that is sent back (core/reasoning.ts). The core holds
+// each rule as a pure function; an adapter only says which one is its provider's.
+type ReasoningPolicy = "bound" | "free";
+
 interface Provider {
+  reasoning: ReasoningPolicy;
   stream(request: ModelRequest, options?: CallOptions): AsyncIterable<StreamEvent>;
 }
 
 // What of the history goes into a request (core/selection.ts), and what was left out and why.
-type OmissionReason = "failed" | "cancelled" | "arriving" | "unmodelled" | "unsigned" | "empty";
+type OmissionReason =
+  | "failed"
+  | "cancelled"
+  | "arriving" // the reply was not obtained whole
+  | "removed" // the user took it out
+  | "unmodelled"
+  | "unsigned"
+  | "unbound" // it cannot go back as it is
+  | "empty";
+
+// What the log holds, beside the history, that decides what is sent.
+type ContextEdits = { removed: Set<EventId>; sentByCall: Map<EventId, EventId[]> };
+// selectContext(history, { ...edits, reasoning: provider.reasoning })
 type Selection = {
   messages: ModelMessage[];
   sent: EventId[];
@@ -374,7 +400,7 @@ Removing and restoring items of the context was planned for Milestone 3 and is n
 
 1. A live test, approved first: what the provider does with two user messages in a row, with an edited history, and with our own leaving-out. A script, no product code. Done on 2026-11-12; the answers are in [`research/2026-11-12-edited-history-probe.md`](research/2026-11-12-edited-history-probe.md). The owner's account enforces the provider's check by default, so a removal that left a later thinking block in place would have every request refused. Our own leaving-out was enough, and the rule for which blocks are invalid held in the four cases tried.
 2. Whatever the test shows must change in what is sent today. Nothing does: two user messages in a row were accepted, and so was every other shape a removal can leave behind. This increment is empty.
-3. Removal in core: the events, the commands, the selection with its new reasons, the terminal's lines.
+3. Removal in core: the events, the commands, the selection with its new reasons, the terminal's lines. Built ([ADR-0019](adr/0019-a-providers-rule-for-reasoning-is-a-policy-the-adapter-picks.md)). The rule for which reasoning a removal invalidates is one provider's, so it is not a fact of the selection: core holds each known rule as a named policy, `bound` or `free`, the adapter says which is its provider's, and the policy is recorded with every model call. A removal is taken at any time and shapes the next request.
 4. The page: Remove and Restore in the History panel, the warning, and the marks for the next request.
 
 C1 comes before the fork, and hands the removed set to the selection as an input so that a fork can later give each branch its own.

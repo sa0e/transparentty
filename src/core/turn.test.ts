@@ -31,6 +31,7 @@ type Asked = { readonly request: ModelRequest } & CallOptions;
 function standIn(scripts: ReadonlyArray<readonly (StreamEvent | Error)[]>, gate?: Promise<void>) {
   const asked: Asked[] = [];
   const provider: Provider = {
+    reasoning: "bound",
     async *stream(request, options) {
       const script = scripts[asked.length] ?? [];
       asked.push({ request, ...options });
@@ -66,7 +67,7 @@ describe("createTurns", () => {
     expect(submission.accepted).toBe(1);
     expect(log.since()).toStrictEqual([
       { id: 1, time: 0, kind: "prompt_submitted", text: "Say hi", source: "client" },
-      { id: 2, time: 0, parent: 1, kind: "model_call_started", ...SETTINGS },
+      { id: 2, time: 0, parent: 1, kind: "model_call_started", ...SETTINGS, reasoning: "bound" },
       { id: 3, time: 0, parent: 2, kind: "context_selected", sent: [1], omitted: [] },
       ...REPLY.map(
         (event, index): AgentEvent => ({
@@ -309,6 +310,7 @@ async function stopped(signal: AbortSignal | undefined): Promise<void> {
 function stoppable() {
   const asked: ModelRequest[] = [];
   const provider: Provider = {
+    reasoning: "bound",
     async *stream(request, options) {
       asked.push(request);
       if (asked.length > 1) return yield* REPLY;
@@ -429,6 +431,7 @@ describe("createTurns, asked to stop", () => {
   test("stops nothing of the next turn: its signal is a new one", async () => {
     const seen: Array<AbortSignal | undefined> = [];
     const provider: Provider = {
+      reasoning: "bound",
       async *stream(_request, options) {
         seen.push(options?.signal);
         if (seen.length === 1) {
@@ -603,6 +606,7 @@ describe("createTurns, with a call that fails", () => {
     const log = createEventLog(() => 0);
     let calls = 0;
     const provider: Provider = {
+      reasoning: "bound",
       async *stream(_request, options) {
         options?.observer?.requestSent({ method: "POST", url: "u", headers: {}, body: "{}" });
         calls += 1;
@@ -684,6 +688,7 @@ function watched(quiet: number, before: readonly StreamEvent[] = []) {
   const log = createEventLog(() => 0);
   const signals: Array<AbortSignal | undefined> = [];
   const provider: Provider = {
+    reasoning: "bound",
     async *stream(_request, options) {
       signals.push(options?.signal);
       if (signals.length > quiet) return yield* REPLY;
@@ -762,6 +767,7 @@ describe("createTurns, with a call that goes quiet", () => {
     const clock = fakeClock();
     const log = createEventLog(() => 0);
     const provider: Provider = {
+      reasoning: "bound",
       async *stream() {
         for (const event of REPLY) {
           await clock.wait(LIMIT - 1, new AbortController().signal);
@@ -801,5 +807,107 @@ describe("createTurns, with a call that goes quiet", () => {
     expect(await submission.finished).toMatchObject({ completed: false, cancelled: 4 });
     expect(kinds().slice(-2)).toEqual(["cancel_requested", "reply_cancelled"]);
     expect(clock.waiting()).toBe(0);
+  });
+});
+
+describe("createTurns, with items removed from what is sent", () => {
+  test("records which rule for reasoning its provider has, with every call", async () => {
+    const { log, turns } = setup([REPLY]);
+
+    await accepted(turns.submit("Say hi", "client")).finished;
+
+    expect(log.since().find((event) => event.kind === "model_call_started")).toMatchObject({
+      reasoning: "bound",
+    });
+  });
+
+  test("records a removal and a restore as events that name the item and no parent", async () => {
+    const { log, turns } = setup([REPLY]);
+    await accepted(turns.submit("Say hi", "client")).finished;
+    const before = log.since().length;
+
+    expect(turns.remove(1)).toEqual({ accepted: before + 1 });
+    expect(turns.restore(1)).toEqual({ accepted: before + 2 });
+    expect(log.since(before)).toStrictEqual([
+      { id: before + 1, time: 0, kind: "context_item_removed", item: 1 },
+      { id: before + 2, time: 0, kind: "context_item_restored", item: 1 },
+    ]);
+  });
+
+  test("builds the next request without what was removed, and with it again once it is restored", async () => {
+    const { log, asked, turns } = setup([REPLY, REPLY, REPLY]);
+    await accepted(turns.submit("one", "client")).finished;
+    const firstReply = log
+      .since()
+      .find((event) => event.kind === "reply" && event.event.type === "block_start");
+
+    turns.remove(firstReply?.id as number);
+    await accepted(turns.submit("two", "client")).finished;
+    turns.restore(firstReply?.id as number);
+    await accepted(turns.submit("three", "client")).finished;
+
+    const roles = (at: number) => asked[at]?.request.messages.map(({ role }) => role);
+    expect(roles(1)).toEqual(["user", "user"]);
+    expect(roles(2)).toEqual(["user", "assistant", "user", "assistant", "user"]);
+    const choices = log.since().filter((event) => event.kind === "context_selected");
+    expect(choices[1]).toMatchObject({
+      omitted: [{ id: firstReply?.id, reason: "removed" }, { reason: "empty" }],
+    });
+    expect(choices[2]).toMatchObject({ omitted: [] });
+  });
+
+  test.each([
+    ["an id the history does not hold", 99],
+    ["the id of an event that is not an item", 2],
+  ])("refuses to remove or restore %s, and records nothing", async (_what, item) => {
+    const { log, turns } = setup([REPLY]);
+    await accepted(turns.submit("Say hi", "client")).finished;
+    const before = log.since().length;
+
+    expect(turns.remove(item)).toEqual({ refused: "unknown_item" });
+    expect(turns.restore(item)).toEqual({ refused: "unknown_item" });
+    expect(log.since()).toHaveLength(before);
+  });
+
+  test("refuses a removal or a restore that would change nothing", async () => {
+    const { turns } = setup([REPLY]);
+    await accepted(turns.submit("Say hi", "client")).finished;
+
+    expect(turns.restore(1)).toEqual({ refused: "no_change" });
+    turns.remove(1);
+    expect(turns.remove(1)).toEqual({ refused: "no_change" });
+  });
+
+  test("takes a removal while a reply is arriving, and leaves the call that is being made as it is", async () => {
+    const gate = Promise.withResolvers<void>();
+    const { log, asked, turns } = setup([REPLY, REPLY], gate.promise);
+    const first = accepted(turns.submit("one", "client"));
+    await Promise.resolve();
+
+    expect(turns.remove(1)).toMatchObject({ accepted: expect.any(Number) });
+    gate.resolve();
+    await first.finished;
+    await accepted(turns.submit("two", "client")).finished;
+
+    expect(asked[0]?.request.messages).toHaveLength(1);
+    expect(asked[1]?.request.messages.map(({ role }) => role)).toEqual(["assistant", "user"]);
+    expect(log.since().filter((event) => event.kind === "context_selected")[0]).toMatchObject({
+      sent: [1],
+      omitted: [],
+    });
+  });
+
+  test("reads removals that are already in the log when it is created", async () => {
+    const log = createEventLog(() => 0);
+    log.append({ kind: "prompt_submitted", text: "earlier", source: "client" });
+    log.append({ kind: "context_item_removed", item: 1 });
+    const { provider, asked } = standIn([REPLY]);
+    const turns = createTurns({ log, provider, settings: SETTINGS });
+
+    await accepted(turns.submit("now", "client")).finished;
+
+    expect(asked[0]?.request.messages).toEqual([
+      { role: "user", blocks: [{ type: "text", text: "now" }] },
+    ]);
   });
 });

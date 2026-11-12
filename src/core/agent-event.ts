@@ -9,6 +9,7 @@
 
 import type { RequestOutline } from "./context.ts";
 import { ApiError } from "./errors.ts";
+import type { ReasoningPolicy } from "./reasoning.ts";
 import type { AssistantReply } from "./reply.ts";
 import type { Omission } from "./selection.ts";
 import type { StreamEvent } from "./stream-event.ts";
@@ -65,6 +66,8 @@ export type EventBody =
       readonly model: string;
       readonly maxTokens: number;
       readonly thinking: "summarized" | "omitted";
+      /** How the provider asked treats reasoning that is sent back, as its adapter said. */
+      readonly reasoning: ReasoningPolicy;
     }
   /** A request exactly as sent, credentials redacted, so it can be shown or built again. */
   | { readonly kind: "wire_request_sent"; readonly request: WireRequest }
@@ -133,6 +136,14 @@ export type EventBody =
       readonly sent: readonly EventId[];
       readonly omitted: readonly Omission[];
     }
+  /**
+   * The user took an item out of what is sent to the model, or put one back.
+   * `item` is the id of a block of the history. The history is not touched;
+   * the next request is built without the item, or with it again. These name
+   * no parent: like a prompt, they are something done to the conversation.
+   */
+  | { readonly kind: "context_item_removed"; readonly item: EventId }
+  | { readonly kind: "context_item_restored"; readonly item: EventId }
   /** The local protocol server began listening. Its token is never recorded. */
   | { readonly kind: "server_started"; readonly host: string; readonly port: number }
   /** The server turned a request away before reading anything but its headers. */

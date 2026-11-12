@@ -41,6 +41,15 @@ export function formatClientPrompt(text: string): string {
   return `[prompt from a client] ${text}\n`;
 }
 
+/** Says that a client took an item out of what is sent to the model, or put it back. */
+export function formatContextEdit(
+  edit: Extract<AgentEvent, { kind: "context_item_removed" | "context_item_restored" }>,
+): string {
+  return edit.kind === "context_item_removed"
+    ? `[a client removed item ${edit.item} from what is sent to the model]\n`
+    : `[a client restored item ${edit.item} to what is sent to the model]\n`;
+}
+
 /** Text from an untrusted sender with every control character spelled out, so it cannot steer the terminal. */
 function visible(text: string): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this removes.

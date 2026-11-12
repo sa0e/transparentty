@@ -279,6 +279,11 @@ describe("markText", () => {
     [{ status: "sent" }, "sent"],
     [{ status: "omitted", reason: "failed" }, "left out: the reply failed"],
     [{ status: "omitted", reason: "cancelled" }, "left out: the reply was cancelled"],
+    [{ status: "omitted", reason: "removed" }, "left out: removed by you"],
+    [
+      { status: "omitted", reason: "unbound" },
+      "left out: its reasoning no longer fits what is sent",
+    ],
     [{ status: "omitted", reason: "unsigned" }, "left out: no provider data to send back with it"],
     [{ status: "newer" }, "newer than the request"],
     [{ status: "unrecorded" }, "not in the record"],

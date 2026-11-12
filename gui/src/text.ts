@@ -152,6 +152,8 @@ const REASONS: Record<OmissionReason, string> = {
   failed: "the reply failed",
   cancelled: "the reply was cancelled",
   arriving: "the reply was still arriving",
+  removed: "removed by you",
+  unbound: "its reasoning no longer fits what is sent",
   unmodelled: "a kind the harness does not model",
   unsigned: "no provider data to send back with it",
   empty: "nothing left of it to send",

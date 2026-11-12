@@ -8,7 +8,12 @@ import {
   formatStopReason,
   formatUsage,
 } from "./reply-notes.ts";
-import { formatClientPrompt, formatRefusal, formatServerStarted } from "./server-notes.ts";
+import {
+  formatClientPrompt,
+  formatContextEdit,
+  formatRefusal,
+  formatServerStarted,
+} from "./server-notes.ts";
 import { createStreamRenderer } from "./stream-renderer.ts";
 import { createWirePrinter } from "./wire-printer.ts";
 
@@ -91,6 +96,10 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
       case "prompt_submitted":
         // A prompt from the command line is already on the user's screen.
         if (event.source === "client") notes(formatClientPrompt(event.text));
+        return;
+      case "context_item_removed":
+      case "context_item_restored":
+        notes(formatContextEdit(event));
         return;
       case "server_started":
         notes(formatServerStarted(event.host, event.port));

@@ -181,6 +181,8 @@ const REFUSALS: Record<Refusal, string> = {
   busy: "A prompt is already being answered",
   idle: "No reply is being awaited",
   stopping: "The reply is already being stopped",
+  unknown_item: "The history holds no item with that id",
+  no_change: "The item is already in that state",
 };
 
 /** The request's body as text, or `undefined` once it is longer than `limit` characters. */

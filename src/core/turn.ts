@@ -35,7 +35,7 @@ import type { EventLog } from "./event-log.ts";
 import { applyHistoryEvent, historyOf } from "./history.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
 import { decideRetry, type RetryPolicy } from "./retry.ts";
-import { selectContext } from "./selection.ts";
+import { applyEditEvent, type ContextEdits, NO_EDITS, selectContext } from "./selection.ts";
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
 import type { WireObserver } from "./wire-observer.ts";
 
@@ -75,7 +75,21 @@ export type Turns = {
    * reply ends as `reply_cancelled`, unless it had already arrived whole.
    */
   cancel(source: CancelSource): Cancellation;
+  /**
+   * Takes an item of the history out of what is sent, or puts it back, and
+   * records that. It shapes the next request that is built; a call that is
+   * being made has already chosen what it sends. `item` is a block's id.
+   */
+  remove(item: EventId): ContextEdit;
+  restore(item: EventId): ContextEdit;
 };
+
+/** What became of a request to remove or restore an item. */
+export type ContextEdit =
+  /** The id of the event that recorded it. */
+  | { readonly accepted: EventId }
+  /** `unknown_item`: the history holds no such item. `no_change`: it is already in that state. */
+  | { readonly refused: "unknown_item" | "no_change" };
 
 /** The turn that is being answered. */
 type RunningTurn = {
@@ -118,10 +132,13 @@ export function createTurns(options: TurnsOptions): Turns {
   let running: RunningTurn | undefined;
   // The conversation so far, kept up to date with every event the log records.
   let history = historyOf(log.since());
+  // What the user removed, and what each call sent: the rest of what decides the next request.
+  let edits: ContextEdits = log.since().reduce(applyEditEvent, NO_EDITS);
   // For each call that is being made, the request sent last for it, so a retry can name the attempt it follows.
   const lastRequest = new Map<EventId, EventId>();
   log.subscribe((event) => {
     history = applyHistoryEvent(history, event);
+    edits = applyEditEvent(edits, event);
     if (event.kind === "wire_request_sent" && event.parent !== undefined) {
       lastRequest.set(event.parent, event.id);
     }
@@ -134,12 +151,13 @@ export function createTurns(options: TurnsOptions): Turns {
    */
   async function answer(turn: RunningTurn): Promise<TurnEnd> {
     const { model, maxTokens, thinking } = settings;
+    const { reasoning } = provider;
     const started = log.append(
-      { kind: "model_call_started", model, maxTokens, thinking },
+      { kind: "model_call_started", model, maxTokens, thinking, reasoning },
       turn.prompt,
     );
     const call = started.id;
-    const { messages, sent, omitted } = selectContext(history);
+    const { messages, sent, omitted } = selectContext(history, { ...edits, reasoning });
     log.append({ kind: "context_selected", sent, omitted }, call);
     const request: ModelRequest = { ...settings, messages };
     const stop = turn.controller.signal;
@@ -226,5 +244,20 @@ export function createTurns(options: TurnsOptions): Turns {
       running.controller.abort();
       return { accepted: running.stop };
     },
+    remove(item) {
+      if (!isItem(item)) return { refused: "unknown_item" };
+      if (edits.removed.has(item)) return { refused: "no_change" };
+      return { accepted: log.append({ kind: "context_item_removed", item }).id };
+    },
+    restore(item) {
+      if (!isItem(item)) return { refused: "unknown_item" };
+      if (!edits.removed.has(item)) return { refused: "no_change" };
+      return { accepted: log.append({ kind: "context_item_restored", item }).id };
+    },
   };
+
+  /** Whether the history holds an item with this id: a prompt, or a block of a reply. */
+  function isItem(id: EventId): boolean {
+    return history.messages.some(({ blocks }) => blocks.some((block) => block.id === id));
+  }
 }

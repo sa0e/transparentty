@@ -32,6 +32,23 @@ describe("parseCommand", () => {
     });
   });
 
+  test.each(["remove", "restore"] as const)("accepts a %s command that names an item", (kind) => {
+    expect(parseCommand({ kind, item: 26, extra: 1 })).toStrictEqual({
+      ok: true,
+      command: { kind, item: 26 },
+    });
+  });
+
+  test.each([undefined, "26", 0, -1, 1.5, Number.NaN, null])(
+    "refuses a remove command whose item is %p",
+    (item) => {
+      expect(parseCommand({ kind: "remove", item })).toStrictEqual({
+        ok: false,
+        problem: 'A remove command needs an "item": the id of an item of the history',
+      });
+    },
+  );
+
   test("names the kind it does not know", () => {
     expect(parseCommand({ kind: "shell", text: "rm -rf /" })).toStrictEqual({
       ok: false,

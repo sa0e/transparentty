@@ -212,6 +212,19 @@ describe("createTerminalView with the wire", () => {
 });
 
 describe("createTerminalView and the protocol server", () => {
+  test("says when a client removes an item from what is sent, and when it restores one", () => {
+    const { log, read } = setup(false);
+
+    log.append({ kind: "context_item_removed", item: 26 });
+    log.append({ kind: "context_item_restored", item: 26 });
+
+    expect(read("notes")).toBe(
+      "[a client removed item 26 from what is sent to the model]\n" +
+        "[a client restored item 26 to what is sent to the model]\n",
+    );
+    expect(read("answer")).toBe("");
+  });
+
   test("says where the server listens", () => {
     const { log, read } = setup(false);
 

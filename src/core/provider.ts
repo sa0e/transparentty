@@ -6,6 +6,7 @@
  * so nothing in the core knows a provider's format.
  */
 
+import type { ReasoningPolicy } from "./reasoning.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { WireObserver } from "./wire-observer.ts";
 
@@ -50,6 +51,11 @@ export type CallOptions = {
 };
 
 export interface Provider {
+  /**
+   * What this provider does with reasoning that is sent back to it. The core
+   * holds the rules; the adapter only says which one is its provider's.
+   */
+  readonly reasoning: ReasoningPolicy;
   /**
    * Asks for a reply and yields its events as they arrive. Nothing is sent
    * until the first event is asked for, and every failure is thrown from the

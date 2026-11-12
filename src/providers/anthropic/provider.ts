@@ -8,6 +8,11 @@ import { toMessagesRequest } from "./wire.ts";
  * the harness's terms goes in, and the client's stream of events comes out.
  */
 export class AnthropicProvider implements Provider {
+  /**
+   * A thinking block's signature ties it to the conversation it was written
+   * in, and the API refuses one whose earlier conversation has changed.
+   */
+  readonly reasoning = "bound";
   readonly #client: AnthropicClient;
 
   constructor(client: AnthropicClient) {

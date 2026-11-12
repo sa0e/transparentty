@@ -108,7 +108,7 @@ Decision 4 changes the wording of a design rule in `architecture.md`, "a change 
 - The History panel can show a request that has not been sent, and the page runs the agent's selection function itself.
 - The first increment of C1 costs money and writes no product code.
 - **Open until the live test:** whether two user messages in a row are accepted; whether the owner's account enforces the check; what the harness does with a shape the provider refuses, such as a conversation that starts with a reply.
-- **Open until the increments are briefed:** the names of the events and what they name as their parent; whether a removal is taken while a reply is arriving.
+- **Open until the increments are briefed:** the names of the events and what they name as their parent; whether a removal is taken while a reply is arriving. _Settled in [ADR-0019](0019-a-providers-rule-for-reasoning-is-a-policy-the-adapter-picks.md), which also moves the rule of item 14 out of the selection and into a policy that the provider's adapter picks._
 
 ## Revisit when
 

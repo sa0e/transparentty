@@ -482,6 +482,8 @@ describe("POST /commands", () => {
   test.each([
     ["idle", "No reply is being awaited"],
     ["stopping", "The reply is already being stopped"],
+    ["unknown_item", "The history holds no item with that id"],
+    ["no_change", "The item is already in that state"],
   ] as const)("answers 409 and says why when a cancel is refused as %s", async (refused, why) => {
     const { handle } = setup({ refused });
 
@@ -489,6 +491,25 @@ describe("POST /commands", () => {
 
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ problem: why });
+  });
+
+  test("hands a remove command over with the item it names", async () => {
+    const { handle, commands } = setup({ accepted: 61 });
+
+    const response = await handle(command('{"kind":"remove","item":26}'));
+
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ event: 61 });
+    expect(commands).toEqual([{ kind: "remove", item: 26 }]);
+  });
+
+  test("answers 400 to a remove command that names no item", async () => {
+    const { handle, commands } = setup();
+
+    const response = await handle(command('{"kind":"remove"}'));
+
+    expect(response.status).toBe(400);
+    expect(commands).toEqual([]);
   });
 
   test.each([

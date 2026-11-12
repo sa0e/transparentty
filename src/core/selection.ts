@@ -3,17 +3,21 @@
  * messages go into the next request.
  *
  * The history is the record of what was said. A request holds less: a reply
- * that failed or was cancelled is not sent back, and neither is anything that
- * could not be put on the wire as it was. This step decides, and it also
- * reports what it left out and why, so that the decision can be recorded.
+ * that failed or was cancelled is not sent back, nothing the user removed is
+ * sent, and neither is anything that could not be put on the wire as it was.
+ * This step decides, and it also reports what it left out and why, so that the
+ * decision can be recorded.
  *
- * It leaves nothing out by the user's choice yet. That arrives with milestone
- * C1 and changes this one function (ADR-0013).
+ * What the user removed is not in the history, which is never touched. It is
+ * in the log as events of its own, read here by a fold (`applyEditEvent`).
+ * Whether reasoning may go back is the provider's rule and not this
+ * function's: it asks `judgeReasoning` with the policy it was given.
  */
 
-import type { EventId } from "./agent-event.ts";
+import type { AgentEvent, EventId } from "./agent-event.ts";
 import type { History, HistoryBlock } from "./history.ts";
 import type { ModelBlock, ModelMessage } from "./provider.ts";
+import { judgeReasoning, type ReasoningPolicy } from "./reasoning.ts";
 
 /**
  * Why something in the history is not in the request.
@@ -21,18 +25,23 @@ import type { ModelBlock, ModelMessage } from "./provider.ts";
  * - `failed`: the reply was not obtained whole. Its prompt is still sent.
  * - `cancelled`: the reply was stopped on request. Its prompt is still sent.
  * - `arriving`: the reply's events are still coming in.
+ * - `removed`: the user took it out of what is sent.
  * - `unmodelled`: a block of a kind the harness does not model. Its content
  *   was not kept whole, so it cannot be sent back as it was.
- * - `unsigned`: a thinking block with no provider data to send back with it,
- *   which the provider that wrote it would refuse.
+ * - `unsigned`: reasoning with none of the provider's data that must go back
+ *   with it, under a provider whose policy needs it.
+ * - `unbound`: reasoning that no longer fits, because what stands before it
+ *   is not what stood there when it was written.
  * - `empty`: a message with nothing left in it to send.
  */
 export type OmissionReason =
   | "failed"
   | "cancelled"
   | "arriving"
+  | "removed"
   | "unmodelled"
   | "unsigned"
+  | "unbound"
   | "empty";
 
 /** One thing left out. `id` names a block, or a whole message when all of it was left out. */
@@ -47,41 +56,114 @@ export type Selection = {
   readonly omitted: readonly Omission[];
 };
 
-export function selectContext(history: History): Selection {
+/**
+ * What the log holds, beside the history, that decides what is sent: the
+ * items the user removed, and what each model call sent, by the id of the call.
+ */
+export type ContextEdits = {
+  readonly removed: ReadonlySet<EventId>;
+  readonly sentByCall: ReadonlyMap<EventId, readonly EventId[]>;
+};
+
+export const NO_EDITS: ContextEdits = { removed: new Set(), sentByCall: new Map() };
+
+/** The edits after one more event. An event that says nothing new returns the edits it was given. */
+export function applyEditEvent(edits: ContextEdits, event: AgentEvent): ContextEdits {
+  switch (event.kind) {
+    case "context_item_removed": {
+      if (edits.removed.has(event.item)) return edits;
+      return { ...edits, removed: new Set(edits.removed).add(event.item) };
+    }
+    case "context_item_restored": {
+      if (!edits.removed.has(event.item)) return edits;
+      const removed = new Set(edits.removed);
+      removed.delete(event.item);
+      return { ...edits, removed };
+    }
+    case "context_selected":
+      // A choice names the call it was made for. One that names none cannot be looked up later.
+      return event.parent === undefined
+        ? edits
+        : { ...edits, sentByCall: new Map(edits.sentByCall).set(event.parent, event.sent) };
+    default:
+      return edits;
+  }
+}
+
+/** The edits, and how the provider that will be asked treats reasoning that is sent back. */
+export type ContextView = ContextEdits & { readonly reasoning: ReasoningPolicy };
+
+export function selectContext(history: History, view: ContextView): Selection {
   const messages: ModelMessage[] = [];
   const sent: EventId[] = [];
   const omitted: Omission[] = [];
+  const isThinking = new Set(
+    history.messages.flatMap(({ blocks }) =>
+      blocks.flatMap((block) => (block.type === "thinking" ? [block.id] : [])),
+    ),
+  );
+  // What goes out so far, reasoning apart from the rest.
+  const now = { plain: [] as EventId[], thinking: [] as EventId[] };
 
   for (const message of history.messages) {
     if (message.role === "assistant" && message.outcome.status !== "completed") {
       omitted.push({ id: message.id, reason: message.outcome.status });
       continue;
     }
+    // What the provider had before it when it wrote this message, if the log says.
+    const written =
+      message.role === "assistant" && message.call !== undefined
+        ? view.sentByCall.get(message.call)
+        : undefined;
+    const then =
+      written === undefined
+        ? undefined
+        : {
+            plain: written.filter((id) => !isThinking.has(id)),
+            thinking: written.filter((id) => isThinking.has(id)),
+          };
+
     const blocks: ModelBlock[] = [];
     for (const block of message.blocks) {
-      const reason = whyNot(block);
-      if (reason !== undefined) {
+      const reason = view.removed.has(block.id) ? "removed" : whyNot(block, view, then, now);
+      if (reason === undefined) {
+        // Rebuilt field by field: a block in a request carries no id.
+        if (block.type === "text") blocks.push({ type: "text", text: block.text });
+        if (block.type === "thinking") {
+          const { text, providerMetadata } = block;
+          blocks.push({ type: "thinking", text, providerMetadata });
+        }
+        sent.push(block.id);
+        (block.type === "thinking" ? now.thinking : now.plain).push(block.id);
+      } else {
         omitted.push({ id: block.id, reason });
-        continue;
       }
-      // Rebuilt field by field: a block in a request carries no id.
-      if (block.type === "text") blocks.push({ type: "text", text: block.text });
-      if (block.type === "thinking") {
-        const { text, providerMetadata } = block;
-        blocks.push({ type: "thinking", text, providerMetadata });
-      }
-      sent.push(block.id);
+      // The provider wrote a reply's later blocks with its earlier ones before it.
+      (block.type === "thinking" ? then?.thinking : then?.plain)?.push(block.id);
     }
-    if (blocks.length === 0) omitted.push({ id: message.id, reason: "empty" });
-    else messages.push({ role: message.role, blocks });
+    if (blocks.length > 0) messages.push({ role: message.role, blocks });
+    // A prompt and its one block share an id, which then already has its reason.
+    else if (!omitted.some(({ id }) => id === message.id)) {
+      omitted.push({ id: message.id, reason: "empty" });
+    }
   }
   return { messages, sent, omitted };
 }
 
 /** Why a block cannot be sent, or `undefined` when it can. */
-function whyNot(block: HistoryBlock): OmissionReason | undefined {
+function whyNot(
+  block: HistoryBlock,
+  view: ContextView,
+  then: { plain: EventId[]; thinking: EventId[] } | undefined,
+  now: { plain: EventId[]; thinking: EventId[] },
+): OmissionReason | undefined {
   if (block.type === "unrecognized") return "unmodelled";
+  if (block.type !== "thinking") return undefined;
   // The core does not look inside provider data. It can only see that there is none.
-  if (block.type === "thinking" && block.providerMetadata === undefined) return "unsigned";
-  return undefined;
+  return judgeReasoning(view.reasoning, {
+    hasProviderData: block.providerMetadata !== undefined,
+    whenWritten: then,
+    now,
+    anythingRemoved: view.removed.size > 0,
+  });
 }

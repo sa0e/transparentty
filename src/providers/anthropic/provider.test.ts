@@ -35,6 +35,10 @@ async function collect(events: AsyncIterable<StreamEvent>): Promise<StreamEvent[
 }
 
 describe("AnthropicProvider", () => {
+  test("says that its provider binds reasoning to the conversation it was written in", () => {
+    expect(setup().provider.reasoning).toBe("bound");
+  });
+
   test("sends the request in the wire format and yields the reply's events", async () => {
     const { provider, calls } = setup();
 

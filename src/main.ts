@@ -126,8 +126,18 @@ async function main(argv: string[], env: Environment): Promise<number> {
     {
       log,
       token,
-      submit: (command) =>
-        command.kind === "cancel" ? turns.cancel("client") : take(command.text, "client"),
+      submit(command) {
+        switch (command.kind) {
+          case "prompt":
+            return take(command.text, "client");
+          case "cancel":
+            return turns.cancel("client");
+          case "remove":
+            return turns.remove(command.item);
+          case "restore":
+            return turns.restore(command.item);
+        }
+      },
       ...(pages === undefined ? {} : { pages }),
     },
     config.serverPort,
