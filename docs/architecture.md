@@ -371,7 +371,7 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | 12    | SDK swap                                                | Testing the abstraction                       |
 | 13–16 | Slash commands and skills, hooks, MCP client, subagents | Extension points                              |
 
-Milestones 0 to 2 are complete. Each milestone begins with a short design discussion and may add ADRs.
+Milestones 0 to 3 and G1 are complete, and C1 is under way. Each milestone begins with a short design discussion and may add ADRs.
 
 The graphical interface has its own milestones, lettered so the numbered ones keep their numbers. G1 comes before Milestone 3 so that prompts and cancellation are built once, as commands from the GUI. Its increments, proposed and to be confirmed in its design discussion:
 
