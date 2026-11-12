@@ -9,6 +9,7 @@ import { type FunctionComponent, type ReactNode, useState } from "react";
 import { ContextPanel } from "./context-panel.tsx";
 import { ConversationPanel } from "./conversation-panel.tsx";
 import { EventsPanel } from "./events-panel.tsx";
+import { HistoryPanel } from "./history-panel.tsx";
 import { InspectorPanel } from "./inspector-panel.tsx";
 import {
   forgetLayout,
@@ -26,6 +27,7 @@ const COMPONENTS: Record<PanelId, FunctionComponent> = {
   inspector: InspectorPanel,
   events: EventsPanel,
   context: ContextPanel,
+  history: HistoryPanel,
 };
 
 /**

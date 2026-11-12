@@ -7,8 +7,12 @@
 
 import type { AgentEvent, UsageReport } from "../../src/core/agent-event.ts";
 import type { ContextItem } from "../../src/core/context.ts";
+import type { Message } from "../../src/core/history.ts";
+import type { AssistantBlock } from "../../src/core/reply.ts";
+import type { OmissionReason } from "../../src/core/selection.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
+import type { Mark, Shown, Tally } from "./history.ts";
 
 /** A request as it went out: request line, headers, a blank line, the body. */
 export function requestText(request: WireRequest): string {
@@ -116,4 +120,69 @@ export function inputTokensText(usage: UsageReport): string {
     ...(cacheWriteTokens === undefined ? [] : [`${cacheWriteTokens} written to its cache`]),
   ];
   return `${countOf(inputTokens, "input token")}${cache.length === 0 ? "" : ` (${cache.join(", ")})`}`;
+}
+
+/** What a block of the history is, in the words `itemLabel` uses for an item of a request. */
+export function blockLabel(role: string, block: AssistantBlock): string {
+  if (block.type === "unrecognized") return `${role} other (${block.providerType})`;
+  const signed = block.type === "thinking" && block.providerMetadata !== undefined;
+  return `${role} ${block.type}${signed ? " · signed" : ""}`;
+}
+
+/** A block's content as text. A block the harness does not model is shown as the JSON that arrived. */
+export function blockText(block: AssistantBlock): string {
+  return block.type === "unrecognized" ? JSON.stringify(block.raw, null, 2) : block.text;
+}
+
+/** A message in one line: who it is from, and for a reply what became of it. */
+export function messageLine(message: Message): string {
+  if (message.role === "user") {
+    return `Prompt · from ${message.source === "client" ? "a client" : "the command line"}`;
+  }
+  const { outcome } = message;
+  if (outcome.status === "arriving") return "Reply · arriving";
+  if (outcome.status === "completed") return `Reply · completed, ${outcome.stopReason}`;
+  return `Reply · failed: ${outcome.error.name}, ${outcome.error.message}`;
+}
+
+const REASONS: Record<OmissionReason, string> = {
+  failed: "the reply failed",
+  arriving: "the reply was still arriving",
+  unmodelled: "a kind the harness does not model",
+  unsigned: "no provider data to send back with it",
+  empty: "nothing left of it to send",
+};
+
+/** What a request did with one thing in the history. */
+export function markText(mark: Mark): string {
+  switch (mark.status) {
+    case "sent":
+      return "sent";
+    case "omitted":
+      return `left out: ${REASONS[mark.reason]}`;
+    case "newer":
+      return "newer than the request";
+    case "unrecorded":
+      return "not in the record";
+  }
+}
+
+/** Which request the marks of the history panel are read from. */
+export function marksLine(shown: Shown): string {
+  const { choice, request, position, total } = shown;
+  if (request === undefined) {
+    return choice === undefined
+      ? "no request has been built yet"
+      : `marks for the choice in event ${choice.id}, which no request has carried`;
+  }
+  const place = position === 0 ? "" : `, ${position} of ${total}`;
+  return choice === undefined
+    ? `the log holds no choice for request ${request}`
+    : `marks for request ${request}${place}`;
+}
+
+/** The marks of the whole history, counted. */
+export function tallyText(tally: Tally): string {
+  const { items, sent, omitted, newer } = tally;
+  return `${sent} of ${countOf(items, "item")} sent, ${omitted} left out, ${newer} newer than the request.`;
 }

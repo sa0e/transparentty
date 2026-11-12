@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import type { Exchange } from "./exchanges.ts";
 import {
   addressOf,
+  blockLabel,
+  blockText,
   clock,
   countOf,
   elapsedOf,
@@ -10,10 +12,14 @@ import {
   inputTokensText,
   itemLabel,
   labelOf,
+  marksLine,
+  markText,
+  messageLine,
   readableBody,
   requestText,
   responseText,
   sizeText,
+  tallyText,
 } from "./text.ts";
 
 const REQUEST = {
@@ -211,6 +217,103 @@ describe("inputTokensText", () => {
 
     expect(inputTokensText(usage)).toBe(
       "4 input tokens (900 read from its cache, 0 written to its cache)",
+    );
+  });
+});
+
+describe("blockLabel", () => {
+  test.each([
+    [{ type: "text", text: "" }, "assistant text"],
+    [
+      { type: "thinking", text: "", providerMetadata: { signature: "s" } },
+      "assistant thinking · signed",
+    ],
+    [{ type: "thinking", text: "" }, "assistant thinking"],
+    [{ type: "unrecognized", providerType: "tool_use", raw: {} }, "assistant other (tool_use)"],
+  ] as const)("names %j as %s", (block, label) => {
+    expect(blockLabel("assistant", block)).toBe(label);
+  });
+});
+
+describe("blockText", () => {
+  test("is what a text or thinking block says", () => {
+    expect(blockText({ type: "thinking", text: "Hm." })).toBe("Hm.");
+  });
+
+  test("shows a block the harness does not model as the JSON that arrived", () => {
+    const block = { type: "unrecognized", providerType: "tool_use", raw: { name: "ls" } } as const;
+
+    expect(blockText(block)).toBe('{\n  "name": "ls"\n}');
+  });
+});
+
+describe("messageLine", () => {
+  const usage = { inputTokens: 1, outputTokens: 1 };
+
+  test("says where a prompt came from", () => {
+    expect(messageLine({ role: "user", id: 1, blocks: [], source: "client" })).toBe(
+      "Prompt · from a client",
+    );
+    expect(messageLine({ role: "user", id: 1, blocks: [], source: "command_line" })).toBe(
+      "Prompt · from the command line",
+    );
+  });
+
+  test.each([
+    [{ status: "arriving" }, "Reply · arriving"],
+    [{ status: "completed", stopReason: "end_turn", usage }, "Reply · completed, end_turn"],
+    [
+      { status: "failed", error: { name: "NetworkError", message: "cut" } },
+      "Reply · failed: NetworkError, cut",
+    ],
+  ] as const)("says what became of a reply: %j", (outcome, line) => {
+    expect(messageLine({ role: "assistant", id: 2, blocks: [], outcome })).toBe(line);
+  });
+});
+
+describe("markText", () => {
+  test.each([
+    [{ status: "sent" }, "sent"],
+    [{ status: "omitted", reason: "failed" }, "left out: the reply failed"],
+    [{ status: "omitted", reason: "unsigned" }, "left out: no provider data to send back with it"],
+    [{ status: "newer" }, "newer than the request"],
+    [{ status: "unrecorded" }, "not in the record"],
+  ] as const)("words %j as %s", (mark, text) => {
+    expect(markText(mark)).toBe(text);
+  });
+});
+
+describe("marksLine", () => {
+  const choice = { id: 8, sent: new Set<number>(), omitted: new Map() };
+  const place = { position: 2, total: 3, previous: undefined, next: undefined };
+
+  test("names the request and where it stands", () => {
+    expect(marksLine({ ...place, choice, request: 9 })).toBe("marks for request 9, 2 of 3");
+  });
+
+  test("says so when the newest choice has not been sent", () => {
+    expect(marksLine({ ...place, position: 0, choice, request: undefined })).toBe(
+      "marks for the choice in event 8, which no request has carried",
+    );
+  });
+
+  test("says so when the log holds no choice for the request", () => {
+    expect(marksLine({ ...place, choice: undefined, request: 9 })).toBe(
+      "the log holds no choice for request 9",
+    );
+  });
+
+  test("says so before any request was built", () => {
+    expect(marksLine({ ...place, position: 0, choice: undefined, request: undefined })).toBe(
+      "no request has been built yet",
+    );
+  });
+});
+
+describe("tallyText", () => {
+  test("counts the marks in a sentence", () => {
+    expect(tallyText({ items: 7, sent: 5, omitted: 1, newer: 1 })).toBe(
+      "5 of 7 items sent, 1 left out, 1 newer than the request.",
     );
   });
 });

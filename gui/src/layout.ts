@@ -8,7 +8,7 @@
  * (`TRANSPARENTTY_SERVER_PORT`).
  */
 
-export type PanelId = "conversation" | "inspector" | "events" | "context";
+export type PanelId = "conversation" | "inspector" | "events" | "context" | "history";
 
 /** Where a panel is put when it is opened: next to another one, if that one is open. */
 export type Placement = {
@@ -29,6 +29,8 @@ export const PANELS: readonly PanelDescription[] = [
   { id: "inspector", title: "Inspector", opensAt: { beside: "conversation", direction: "right" } },
   { id: "events", title: "Events", opensAt: { beside: "inspector", direction: "within" } },
   { id: "context", title: "Context", opensAt: { beside: "inspector", direction: "within" } },
+  // Behind the conversation, so that it can stand beside the context: what was said, and what was sent.
+  { id: "history", title: "History", opensAt: { beside: "conversation", direction: "within" } },
 ];
 
 /** The part of the browser's `localStorage` this needs, so tests can pass a stand-in. */

@@ -201,6 +201,11 @@ p {
 }
 
 /* The browser skips laying out and painting rows that are off screen. */
+.rows.said {
+  flex: 1;
+  min-height: 0;
+}
+
 .rows li {
   content-visibility: auto;
   contain-intrinsic-size: auto 26px;
@@ -228,6 +233,43 @@ p {
 
 .items .rowbutton {
   grid-template-columns: 3ch 22ch minmax(0, 1fr) 8ch;
+}
+
+.said .rowbutton {
+  grid-template-columns: 5ch 24ch minmax(0, 2fr) 8ch minmax(0, 1.4fr);
+}
+
+/* The line that opens a message in the history: who it is from and what became of it. */
+.group {
+  display: flex;
+  gap: 10px;
+  padding: 4px 12px;
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.group.bad {
+  color: var(--problem-text);
+}
+
+/* A message with no rows of its own carries its mark on this line, whole. */
+.group .mark {
+  flex: none;
+  margin-left: auto;
+}
+
+/* What a request did with an item of the history. */
+.mark.sent {
+  color: var(--ok-text);
+}
+
+.mark.omitted,
+.mark.unrecorded {
+  color: var(--waiting-text);
+}
+
+.mark.newer {
+  color: var(--text-muted);
 }
 
 .rowbutton[aria-pressed="true"] {

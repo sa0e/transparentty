@@ -1,0 +1,155 @@
+/**
+ * What the history panel shows, computed from the event log: everything that
+ * was said, and for one request, which of it was sent.
+ *
+ * The history is core's own reading of the log (`applyHistoryEvent`), the one
+ * the agent builds its requests from, so the panel cannot disagree with the
+ * agent about what was said. What a request took from it is in the
+ * `context_selected` event recorded before that request (ADR-0013).
+ *
+ * Like the other view models this is a fold and holds no display text.
+ */
+
+import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
+import {
+  applyHistoryEvent,
+  EMPTY_HISTORY,
+  type History,
+  type HistoryBlock,
+  type Message,
+} from "../../src/core/history.ts";
+import type { OmissionReason } from "../../src/core/selection.ts";
+
+/** What was chosen for one request, as its `context_selected` event recorded it. */
+export type Choice = {
+  /** The id of the `context_selected` event. */
+  readonly id: EventId;
+  readonly sent: ReadonlySet<EventId>;
+  readonly omitted: ReadonlyMap<EventId, OmissionReason>;
+};
+
+export type HistoryView = {
+  readonly history: History;
+  readonly choices: readonly Choice[];
+  /** The id of every `wire_request_sent` event, which the other panels know a request by. */
+  readonly requests: readonly EventId[];
+};
+
+export const EMPTY_HISTORY_VIEW: HistoryView = {
+  history: EMPTY_HISTORY,
+  choices: [],
+  requests: [],
+};
+
+/** The view after one more event. An event that says nothing new returns the view it was given. */
+export function applyHistoryViewEvent(view: HistoryView, event: AgentEvent): HistoryView {
+  switch (event.kind) {
+    case "context_selected": {
+      const omitted = new Map(event.omitted.map(({ id, reason }) => [id, reason]));
+      const choice: Choice = { id: event.id, sent: new Set(event.sent), omitted };
+      return { ...view, choices: [...view.choices, choice] };
+    }
+    case "wire_request_sent":
+      return { ...view, requests: [...view.requests, event.id] };
+    default: {
+      const history = applyHistoryEvent(view.history, event);
+      return history === view.history ? view : { ...view, history };
+    }
+  }
+}
+
+/** The choice whose marks are shown, and the request that carried it. */
+export type Shown = {
+  /** `undefined` when the log holds no choice for the request. */
+  readonly choice: Choice | undefined;
+  /** `undefined` when the newest choice has not been sent, or never was. */
+  readonly request: EventId | undefined;
+  /** Where the request stands among all requests, counted from 1. 0 without a request. */
+  readonly position: number;
+  readonly total: number;
+  readonly previous: EventId | undefined;
+  readonly next: EventId | undefined;
+};
+
+/**
+ * What to show for the request the reader chose, or for the newest choice
+ * when they chose none.
+ *
+ * A choice does not name its request yet, so the two are paired by order: a
+ * request carries the last choice recorded before it. That still holds when
+ * one choice is sent more than once.
+ */
+export function shownOf(view: HistoryView, chosen: EventId | undefined): Shown {
+  const { choices, requests } = view;
+  const newest = choices.at(-1);
+  const request =
+    chosen ?? (newest === undefined ? undefined : requests.findLast((id) => id > newest.id));
+  const choice = chosen === undefined ? newest : choices.findLast((made) => made.id < chosen);
+  const index = request === undefined ? -1 : requests.indexOf(request);
+  return {
+    choice,
+    request,
+    position: index + 1,
+    total: requests.length,
+    // With no request to stand on, "previous" is the newest request there is.
+    previous: index === -1 ? requests.at(-1) : requests[index - 1],
+    next: index === -1 ? undefined : requests[index + 1],
+  };
+}
+
+/** What a choice did with one thing in the history. */
+export type Mark =
+  | { readonly status: "sent" }
+  | { readonly status: "omitted"; readonly reason: OmissionReason }
+  /** It entered the history after the choice was made. */
+  | { readonly status: "newer" }
+  /** It was there when the choice was made, and the choice does not mention it. */
+  | { readonly status: "unrecorded" };
+
+/** The mark of one block of a message. `undefined` when there is no choice to read it from. */
+export function markOf(
+  choice: Choice | undefined,
+  message: Message,
+  block: HistoryBlock,
+): Mark | undefined {
+  if (choice === undefined) return undefined;
+  if (choice.sent.has(block.id)) return { status: "sent" };
+  // A block's own reason comes before its message's: it says more.
+  const reason = choice.omitted.get(block.id) ?? choice.omitted.get(message.id);
+  if (reason !== undefined) return { status: "omitted", reason };
+  return block.id > choice.id ? { status: "newer" } : { status: "unrecorded" };
+}
+
+/** The mark of a message that has no blocks to carry one. */
+export function markOfEmpty(choice: Choice | undefined, message: Message): Mark | undefined {
+  if (choice === undefined) return undefined;
+  const reason = choice.omitted.get(message.id);
+  if (reason !== undefined) return { status: "omitted", reason };
+  return message.id > choice.id ? { status: "newer" } : { status: "unrecorded" };
+}
+
+/**
+ * How many things in the history carry each mark, for the line under the list.
+ * A thing is a block, or a message with no blocks, which carries a mark itself.
+ */
+export type Tally = {
+  readonly items: number;
+  readonly sent: number;
+  readonly omitted: number;
+  readonly newer: number;
+};
+
+export function tallyOf(history: History, choice: Choice | undefined): Tally {
+  const tally = { items: 0, sent: 0, omitted: 0, newer: 0 };
+  for (const message of history.messages) {
+    const marks =
+      message.blocks.length === 0
+        ? [markOfEmpty(choice, message)]
+        : message.blocks.map((block) => markOf(choice, message, block));
+    for (const mark of marks) {
+      tally.items += 1;
+      if (mark !== undefined && mark.status !== "unrecorded") tally[mark.status] += 1;
+    }
+  }
+  return tally;
+}
