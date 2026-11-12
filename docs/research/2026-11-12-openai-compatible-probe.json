@@ -1,0 +1,357 @@
+{
+  "host": "a host on the local network (192.168.1.0/24)",
+  "local": true,
+  "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+  "cap": "max_tokens",
+  "modelsListed": 5,
+  "firstRun": {
+    "note": "The first run, with a cap of 600 tokens for the turn: the model spent all of it on reasoning.",
+    "sent": [
+      {
+        "id": "S1",
+        "sends": "the first prompt",
+        "asks": "What does a stream look like here?",
+        "request": {
+          "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+          "stream": true,
+          "max_tokens": 600,
+          "messages": [
+            {
+              "role": "user",
+              "content": "What is a monad? Answer in one sentence."
+            }
+          ]
+        },
+        "outcome": {
+          "status": 200,
+          "finishReason": "length",
+          "chunks": 587,
+          "done": true,
+          "chunkFields": ["choices", "created", "id", "model", "object"],
+          "deltaFields": ["content", "reasoning_content", "role"],
+          "texts": {
+            "content": "",
+            "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - **Question:** \"What is a monad?\"\n   - **Constraint:** \"Answer in one sentence.\"\n\n2.  **Identify Key Concepts:**\n   - A monad is a concept from category theory (mathematics) that has been widely adopted in functional programming (especially Haskell).\n   - In programming, it's a design pattern/abstraction for handling computations with context (like side effects, state, failure, etc.).\n   - Core components: `return`/`pure` (wraps a value), `bind`/`>>=` (sequences operations while preserving context).\n   - Must satisfy monad laws (identity, associativity).\n   - Common analogy: \"a monad is just a monoid in the category of endofunctors\" (funny but not helpful for general understanding).\n\n3.  **Draft - Mental Refinement (aiming for one sentence):**\n   A monad is a programming abstraction that structures computations by wrapping values in a context and providing a standardized way to chain operations while preserving that context, ensuring predictable behavior through mathematical laws.\n\n4.  **Check Constraints:**\n   - One sentence? Yes.\n   - Accurate? Yes, covers both the conceptual purpose (structuring computations with context) and mechanism (chaining operations while preserving context, governed by laws).\n   - Accessible? Reasonably so for a technical question.\n\n5.  **Alternative Drafts (compare):**\n   - *Draft 2:* A monad is a functional programming construct that encapsulates values with additional context and provides a uniform way to sequence computations without breaking that context. (Good, concise)\n   - *Draft 3:* In programming, a monad is an abstraction that manages computations wrapped in a context by defining how to chain operations together while preserving that context according to strict mathematical laws. (Also good)\n\n   Let's stick with a refined version of Draft 2/3 that's precise and fits the constraint perfectly.\n\n6.  **Final Polish:**\n   A monad is a functional programming abstraction that encapsulates values within a computational context and provides a standardized way to chain operations together while preserving that context according to strict mathematical laws.\n\n   Check: One sentence? Yes. Captures essence? Yes. Technically accurate? Yes. Meets constraint? Yes.\n\n7.  **Output Generation** (matches the final polish)✅\n   \"A monad is a functional programming abstraction that encapsulates values within a computational context and provides a standardized way to chain operations together while preserving that context according to strict mathematical laws.\" -> Exactly one sentence. Covers programming context, purpose, mechanism, and foundation. Ready. \n   Self-Correction/Verification during thought: \n   - Could it be more concise? \"A monad is a design pattern"
+          }
+        }
+      }
+    ]
+  },
+  "sent": [
+    {
+      "id": "S1",
+      "sends": "the first prompt",
+      "asks": "What does a stream look like here?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 4000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "finishReason": "stop",
+        "chunks": 568,
+        "done": true,
+        "chunkFields": ["choices", "created", "id", "model", "object"],
+        "deltaFields": ["content", "reasoning_content", "role"],
+        "texts": {
+          "content": "A monad is a functional programming structure that wraps values in a computational context and provides a standardized way to chain operations together while safely managing side effects, state, or other constraints.",
+          "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - **Question:** \"What is a monad?\"\n   - **Constraint:** \"Answer in one sentence.\"\n\n2.  **Identify Key Concepts:**\n   - A monad is a concept from category theory, widely used in functional programming (especially Haskell).\n   - It's a design pattern/structure that represents computations as sequences of steps, handling side effects, state, context, etc., while maintaining composability.\n   - Core components: `unit`/`return` (wraps values), `bind`/`>>=` (chains operations), and laws (identity, associativity).\n   - Common misconception: \"A monad is just a monoid in the category of endofunctors\" (too technical for a general one-sentence answer, though accurate).\n\n3.  **Draft - Mental Refinement (aiming for one clear, accurate sentence):**\n   - A monad is a programming design pattern that encapsulates values with context and provides a standardized way to sequence operations while safely handling side effects or computational constraints.\n   - Check constraints: One sentence? Yes. Accurate? Yes. Accessible? Reasonably. Covers both theory and practice? Implicitly, but focuses on the practical/programming aspect since that's what most people ask about.\n   - Could also emphasize the category theory origin briefly if needed, but the constraint is tight.\n\n4.  **Final Polish (one sentence):**\n   A monad is a functional programming structure that encapsulates values with computational context and provides a standardized way to chain operations together while safely managing side effects, state, or other constraints.\n\n   Wait, let's verify it's exactly one sentence. Yes.\n   Does it capture the essence? Yes: context/wrapper, chaining/sequence, safety/purpose.\n   Is it technically accurate without being overly academic? Yes.\n\n   Alternative (more concise): A monad is a programming pattern that wraps values in a context and provides a uniform way to sequence operations while safely handling side effects or computational constraints.\n\n   Both work. I'll go with a slightly refined version that's precise and meets the constraint strictly.\n\n5.  **Output Generation:** (matches the refined version)\n   \"A monad is a functional programming structure that wraps values in a computational context and provides a standardized way to chain operations together while safely managing side effects, state, or other constraints.\" \n   Check: One sentence? Yes. Answers the question? Yes. Accurate? Yes. Meets constraint? Yes. Ready.✅"
+        }
+      }
+    },
+    {
+      "id": "S2",
+      "sends": "turn 1 as plain text, then the second prompt",
+      "asks": "Does a second turn work?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 4000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": "A monad is a functional programming structure that wraps values in a computational context and provides a standardized way to chain operations together while safely managing side effects, state, or other constraints."
+          },
+          {
+            "role": "user",
+            "content": "Is every functor a monad? Answer in one sentence, with one example."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "finishReason": "stop",
+        "chunks": 2671,
+        "done": true,
+        "chunkFields": ["choices", "created", "id", "model", "object"],
+        "deltaFields": ["content", "reasoning_content", "role"],
+        "texts": {
+          "content": "No, because while every monad must also be a functor, not every functor can implement the required `flatMap` operation; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid.",
+          "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - Question: \"Is every functor a monad?\"\n   - Constraint 1: \"Answer in one sentence.\"\n   - Constraint 2: \"with one example.\"\n\n2.  **Identify Core Concepts:**\n   - Functor: A type constructor with a `map` (or `fmap`) function that preserves structure.\n   - Monad: A type constructor with `flatMap`/`bind` and `pure`/`return`, satisfying certain laws. Every monad is a functor, but not every functor is a monad.\n   - Need a clear example of a functor that is not a monad.\n\n3.  **Formulate Answer (Mental Draft):**\n   No, not every functor is a monad; for example, the `Const` type in Haskell or `Functor` instances like `Either` (without fixing one side) or `((->) r)` (reader) are functors but cannot always be made into monads, with `Const` being a classic example that lacks the necessary `bind` structure.\n\n   Wait, let's pick a clearer, more standard example: `Either e` is a functor, but it's only a monad when `e` is a monoid (in Haskell). Actually, a better and more straightforward example is `((->) r)` (the reader functor), which is a functor but not a monad unless you fix the return type properly... wait, `(->) r` IS a monad in Haskell. Let's think carefully.\n\n   Classic non-monad functors:\n   - `Const a b` in Haskell: It's a functor, but its `fmap` discards the second argument, making it impossible to implement `join` or `flatMap` correctly for all cases.\n   - `Either e` is a bifunctor, but as a unary functor (fixing left), it's a monad only if `e` is a semigroup/monoid. Actually, `Either e` IS a monad in Haskell when `e` is a Monoid. If not, it's just a functor.\n   - `((->) r)` is actually a monad (the Reader monad).\n   - `IO` is a monad.\n   - Maybe `Tree`? `Tree` can be a monad in some contexts but not all.\n   - Let's stick with `Const` or `Either` with a non-monoid left type, or just say \"No; for example, the `Const` type in Haskell is a functor that cannot implement the required `flatMap` operation to become a monad.\"\n\n   Actually, a simpler and more universally understood example in functional programming: \"No, because while every monad must also be a functor, not every functor can provide the necessary `flatMap` (or `join`) operation; for instance, the `Const` type in Haskell is a functor but lacks the structure to satisfy monad laws.\"\n\n   Let's verify: Is `Const` really a standard example? Yes. Another classic is `((->) r)` wait no, that's a monad. What about `Either e` when `e` isn't a Monoid? That works but requires explaining type class constraints. `Const` is cleaner.\n\n   Actually, an even simpler example: \"No; for example, the `Functor` instance for `((->) r)` is actually a monad, so let's pick something else...\" Wait, I'm overcomplicating. Let's use `Either e` (without fixing `e` to a Monoid) or just state clearly that functors lack the `flatMap` capability. Another classic: `Const a b` or `Tree` (as a strict functor without monad instance). Actually, `((->) r)` IS a monad. Let's use `Const`.\n\n   Wait, there's a more fundamental example: `((->) r)` is a monad, `IO` is a monad, `List` is a monad, `Maybe` is a monad. What about `Either e`? It's a functor for any `e`, but only a monad if `e` is a Monoid. So \"No; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is a Monoid.\" That's accurate and concise.\n\n   Let's check constraints: \"Answer in one sentence, with one example.\"\n   Draft: No, because while every monad must also be a functor, not every functor can provide the required `flatMap` operation; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid.\n\n   Is that exactly one sentence? Yes.\n   Does it answer the question? Yes.\n   Does it include one example? Yes (`Either e`).\n\n   Let's verify technical accuracy: In Haskell, `instance Monad (Either e) where ...` requires `e ~ Monoid`. Without that constraint, it's just a Functor. So yes, it's a valid example of a functor that isn't automatically a monad. Another option: `Const a b` is strictly a functor and cannot be a monad at all (except trivial cases). But `Either e` is more commonly understood. I'll stick with `Either e` or maybe just say \"No; for example, the `Const` type in Haskell is a functor that cannot implement the necessary `flatMap` operation to satisfy monad laws.\" Actually, `Const` is better because it's *never* a monad (except degenerate cases), whereas `Either e` can be. The question asks if every functor is a monad, so showing one that isn't works either way.\n\n   Let's refine for maximum clarity and precision in one sentence:\n   No, because while every monad must also be a functor, not every functor can provide the required `flatMap` operation; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid.\n\n   Check sentence count: 1.\n   Contains example: Yes.\n   Accurate: Yes.\n   Meets constraints: Yes.\n\n   One minor adjustment: Make it tighter. \"No; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid.\" That's one sentence. Actually, the first part \"No, because...\" makes it slightly long but still one sentence. I'll keep it concise.\n\n   Final check of the prompt: \"Is every functor a monad? Answer in one sentence, with one example.\"\n   Draft: No, because while every monad must also be a functor, not every functor can implement the required `flatMap` operation; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid.\n\n   This works perfectly. I'll output this.✅\n   Self-Correction/Verification during thought: \n   Wait, is `Either e` technically a *functor* without constraints? Yes, `instance Functor (Either a) where fmap f (Right b) = Right (f b); fmap _ (Left x) = Left x`. This works for any `a` and `b`. So it's always a functor. But the Monad instance requires `Monoid e`. So it's a valid example.\n   Another classic: `Const a b` is a functor but cannot be a monad at all. I might use that to be unambiguous. \"No; for example, the `Const` type in Haskell is a functor that structurally lacks the ability to implement `flatMap`, so it can never satisfy monad laws.\" That's also one sentence and very clear.\n   Actually, `Either e` is more relatable. I'll stick with it but ensure precision.\n   Let's go with: No, because while every monad must also be a functor, not every functor can provide the required `flatMap` operation; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid.\n   This is exactly one sentence. Meets all constraints. Ready. \n   Output matches response.✅\n   One minor thing: The prompt says \"Answer in one sentence, with one example.\" I'll make sure punctuation doesn't accidentally create two sentences. Semicolon or comma is fine.\n   Final: No, because while every monad must also be a functor, not every functor can implement the required `flatMap` operation; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid. \n   Perfect.✅\n   Output matches. \n   Proceeds. \n   [Self-Correction/Refinement during thought]\n   Actually, let's verify if `Either e` is universally taught as the go-to example. Yes. Another option: `((->) r)` is a monad, so not that. `IO` is a monad. `List` is a monad. `Maybe` is a monad. `Tree`? Not always. But `Either e` is standard in type theory contexts. I'll stick with it.\n   One sentence constraint is strict. I'll ensure no period until the end.\n   \"No; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid.\" -> This is one sentence. It implies the answer to the first question. I'll add \"No, because...\" to make it explicit.\n   Final: No, because while every monad must also be a functor, not every functor can implement the required `flatMap` operation; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid.\n   All good.✅\n   Output matches response. \n   [Done] \n   *Self-Correction/Verification during generation prep*: \n   Wait, let's double check the exact wording of the prompt: \"Is every functor a monad? Answer in one sentence, with one example.\"\n   I will output exactly that. No extra text. One sentence. Contains example. Accurate.\n   Ready. \n   Output matches the refined version.✅\n   [Output Generation] -> *Proceeds*\n   *(Note: I'll make sure it's strictly one sentence as requested.)*\n   \"No, because while every monad must also be a functor, not every functor can implement the required `flatMap` operation; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid.\" -> 1 sentence. Correct.✅\n   All constraints met. Output matches. \n   [Final Check of the Prompt]: \"Answer in one sentence, with one example.\" -> Checked.\n   [Final Check of Content]: Accurate FP theory. Checked.\n   Proceeds. \n   [Output Generation] (matches the response)\n   \"No, because while every monad must also be a functor, not every functor can implement the required `flatMap` operation; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid.\" -> Perfect. \n   *(Self-Correction/Note during thought)*: Actually, some might argue `Const` is better because it's *never* a monad, making the \"no\" more absolute. But `Either e` is fine. I'll stick with it. Both work. I'll output exactly as refined.✅\n   Final Output Generation. \n   [Output] -> No, because while every monad must also be a functor, not every functor can implement the required `flatMap` operation; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid.✅\n   *(Done.)*"
+        }
+      }
+    },
+    {
+      "id": "1",
+      "sends": "two user messages in a row",
+      "asks": "Is what the harness sends after a failed or cancelled reply accepted?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "finishReason": "length",
+        "chunks": 63,
+        "done": true,
+        "chunkFields": ["choices", "created", "id", "model", "object"],
+        "deltaFields": ["content", "reasoning_content", "role"],
+        "texts": {
+          "content": "",
+          "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - Question: \"What is a monad?\"\n   - Constraint 1: \"Answer in one sentence.\"\n   - Constraint 2: \"Say that in five words.\"\n\n2.  **Identify Core Concepts"
+        }
+      }
+    },
+    {
+      "id": "2",
+      "sends": "a conversation that starts with a reply",
+      "asks": "Can the first prompt be removed while its reply stays?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 64,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "A monad is a functional programming structure that wraps values in a computational context and provides a standardized way to chain operations together while safely managing side effects, state, or other constraints."
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "finishReason": "length",
+        "chunks": 64,
+        "done": true,
+        "chunkFields": ["choices", "created", "id", "model", "object"],
+        "deltaFields": ["content", "reasoning_content", "role"],
+        "texts": {
+          "content": "",
+          "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - **Original statement:** \"A monad is a functional programming structure that wraps values in a computational context and provides a standardized way to chain operations together while safely managing side effects, state, or other constraints.\"\n   - **"
+        }
+      }
+    },
+    {
+      "id": "3",
+      "sends": "two replies in a row",
+      "asks": "Can a prompt between two replies be removed?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": "A monad is a functional programming structure that wraps values in a computational context and provides a standardized way to chain operations together while safely managing side effects, state, or other constraints."
+          },
+          {
+            "role": "assistant",
+            "content": "No, because while every monad must also be a functor, not every functor can implement the required `flatMap` operation; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid."
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "finishReason": "length",
+        "chunks": 65,
+        "done": true,
+        "chunkFields": ["choices", "created", "id", "model", "object"],
+        "deltaFields": ["content", "reasoning_content", "role"],
+        "texts": {
+          "content": "",
+          "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User wants the previous explanation (\"No, because while every monad must also be a functor, not every functor can implement the required `flatMap` operation; for example, `Either e` is a functor for any type `"
+        }
+      }
+    },
+    {
+      "id": "4",
+      "sends": "turn 1 removed, turn 2 as it was",
+      "asks": "Does anything tie a reply to what came before it?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is every functor a monad? Answer in one sentence, with one example."
+          },
+          {
+            "role": "assistant",
+            "content": "No, because while every monad must also be a functor, not every functor can implement the required `flatMap` operation; for example, `Either e` is a functor for any type `e`, but it only becomes a monad when `e` is constrained to be a Monoid."
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "finishReason": "length",
+        "chunks": 64,
+        "done": true,
+        "chunkFields": ["choices", "created", "id", "model", "object"],
+        "deltaFields": ["content", "reasoning_content", "role"],
+        "texts": {
+          "content": "",
+          "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - Original question: \"Is every functor a monad? Answer in one sentence, with one example.\"\n   - My previous answer: \"No, because while every monad must also be a functor, not every functor can"
+        }
+      }
+    },
+    {
+      "id": "5",
+      "sends": "turn 1 with its reasoning sent back in \"reasoning_content\"",
+      "asks": "Is reasoning that is sent back accepted, ignored or refused?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": "A monad is a functional programming structure that wraps values in a computational context and provides a standardized way to chain operations together while safely managing side effects, state, or other constraints.",
+            "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - **Question:** \"What is a monad?\"\n   - **Constraint:** \"Answer in one sentence.\"\n\n2.  **Identify Key Concepts:**\n   - A monad is a concept from category theory, widely used in functional programming (especially Haskell).\n   - It's a design pattern/structure that represents computations as sequences of steps, handling side effects, state, context, etc., while maintaining composability.\n   - Core components: `unit`/`return` (wraps values), `bind`/`>>=` (chains operations), and laws (identity, associativity).\n   - Common misconception: \"A monad is just a monoid in the category of endofunctors\" (too technical for a general one-sentence answer, though accurate).\n\n3.  **Draft - Mental Refinement (aiming for one clear, accurate sentence):**\n   - A monad is a programming design pattern that encapsulates values with context and provides a standardized way to sequence operations while safely handling side effects or computational constraints.\n   - Check constraints: One sentence? Yes. Accurate? Yes. Accessible? Reasonably. Covers both theory and practice? Implicitly, but focuses on the practical/programming aspect since that's what most people ask about.\n   - Could also emphasize the category theory origin briefly if needed, but the constraint is tight.\n\n4.  **Final Polish (one sentence):**\n   A monad is a functional programming structure that encapsulates values with computational context and provides a standardized way to chain operations together while safely managing side effects, state, or other constraints.\n\n   Wait, let's verify it's exactly one sentence. Yes.\n   Does it capture the essence? Yes: context/wrapper, chaining/sequence, safety/purpose.\n   Is it technically accurate without being overly academic? Yes.\n\n   Alternative (more concise): A monad is a programming pattern that wraps values in a context and provides a uniform way to sequence operations while safely handling side effects or computational constraints.\n\n   Both work. I'll go with a slightly refined version that's precise and meets the constraint strictly.\n\n5.  **Output Generation:** (matches the refined version)\n   \"A monad is a functional programming structure that wraps values in a computational context and provides a standardized way to chain operations together while safely managing side effects, state, or other constraints.\" \n   Check: One sentence? Yes. Answers the question? Yes. Accurate? Yes. Meets constraint? Yes. Ready.✅"
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "finishReason": "length",
+        "chunks": 63,
+        "done": true,
+        "chunkFields": ["choices", "created", "id", "model", "object"],
+        "deltaFields": ["content", "reasoning_content", "role"],
+        "texts": {
+          "content": "",
+          "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User asks: \"Say that in five words.\"\n   - \"That\" refers to the previous answer about monads.\n   - Constraint: Exactly five words.\n\n2.  **Identify Core Concepts from Previous"
+        }
+      }
+    },
+    {
+      "id": "6",
+      "sends": "a model name that does not exist",
+      "asks": "What does a refusal look like?",
+      "request": {
+        "model": "transparentty-probe-no-such-model",
+        "stream": true,
+        "max_tokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "finishReason": "length",
+        "chunks": 63,
+        "done": true,
+        "chunkFields": ["choices", "created", "id", "model", "object"],
+        "deltaFields": ["content", "reasoning_content", "role"],
+        "texts": {
+          "content": "",
+          "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - **Question:** \"What is a monad?\"\n   - **Constraint:** \"Answer in one sentence.\"\n\n2.  **Identify Key Concepts:**\n   - Monad is a concept from category theory, widely used"
+        }
+      }
+    },
+    {
+      "id": "7",
+      "sends": "the first prompt again, asking for token counts in the stream",
+      "asks": "Does stream_options.include_usage give token counts, and where?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 64,
+        "stream_options": {
+          "include_usage": true
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          }
+        ]
+      },
+      "outcome": {
+        "status": 200,
+        "finishReason": "length",
+        "usage": {
+          "prompt_tokens": 21,
+          "completion_tokens": 64,
+          "total_tokens": 85,
+          "prompt_tokens_details": {
+            "cached_tokens": 17,
+            "audio_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "audio_tokens": 0,
+            "accepted_prediction_tokens": 0,
+            "rejected_prediction_tokens": 0
+          }
+        },
+        "chunks": 64,
+        "done": true,
+        "chunkFields": ["choices", "created", "id", "model", "object", "timings", "usage"],
+        "deltaFields": ["content", "reasoning_content", "role"],
+        "texts": {
+          "content": "",
+          "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - **Question:** \"What is a monad?\"\n   - **Constraint:** \"Answer in one sentence.\"\n\n2.  **Identify Key Concepts:**\n   - Monad is a concept from category theory, widely used"
+        }
+      }
+    }
+  ]
+}
