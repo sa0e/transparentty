@@ -371,7 +371,7 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | 12    | SDK swap                                                | Testing the abstraction                       |
 | 13–16 | Slash commands and skills, hooks, MCP client, subagents | Extension points                              |
 
-Milestones 0 to 3 and G1 are complete, and C1 is under way. Each milestone begins with a short design discussion and may add ADRs.
+Milestones 0 to 3, G1 and C1 are complete. Each milestone begins with a short design discussion and may add ADRs.
 
 The graphical interface has its own milestones, lettered so the numbered ones keep their numbers. G1 comes before Milestone 3 so that prompts and cancellation are built once, as commands from the GUI. Its increments, proposed and to be confirmed in its design discussion:
 
@@ -404,13 +404,13 @@ Removing and restoring items of the context was planned for Milestone 3 and is n
 4. The page. First planned as buttons in the History panel; the owner asked for a desk instead, and it is in the Context panel ([ADR-0020](adr/0020-the-context-is-drawn-as-a-desk.md)), in two parts:
    - 4a. The desk, read-only. Built. With no request chosen the Context panel shows what the next request will hold, sorted into piles by kind: what the user said, the model's reasoning, its replies. Each item is a tile sized by its text, each pile says how much it holds, and a strip below holds what will not be sent, each with its reason. The page works it out with `selectContext`.
    - 4a2. A small graph under the desk for the item that is clicked: what it was written with, and what was written later with it in view, read from what each call recorded as sent. Built. Items that are off the desk stay in it, dimmed, with their reason; each side shows the nearest six and a count; every node chooses its item.
-   - 4b. Throw away and Put back, below the desk beside the chain of the chosen item, with "Throw away this turn". Built. A change that costs more than the items it names is held in the page and shown before it is made: a bar says what it costs, and the items that would go with it are marked on the desk and in the chain. One that costs nothing else is made at once. With it every increment of C1 is built.
+   - 4b. Throw away and Put back, below the desk beside the chain of the chosen item, with "Throw away this turn". Built. A change that costs more than the items it names is held in the page and shown before it is made: a bar says what it costs, and the items that would go with it are marked on the desk and in the chain. One that costs nothing else is made at once. With it every increment of C1 is built. The owner closed C1 on 2026-11-12.
 
 C1 comes before the fork, and hands the removed set to the selection as an input so that a fork can later give each branch its own.
 
 **A fork is a piece of its own, not yet placed.** A second prompt while a reply is arriving is refused. That rule is the harness's own: the provider keeps no conversation and would answer two requests at once. On 2026-11-12 the owner asked whether two prompts could go out together with a split in the history. They could, as a fork: a prompt names the event it continues from, and the history is read from a leaf upward, one branch at a time. That changes what ADR-0013 calls the history, so it gets a design discussion of its own after Milestone 3. The tree of ADR-0014 was built with it in mind. It is the first half of "Fork, replay, compare" below. The context has its own milestones, lettered like the interface's.
 
-From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8. Packaging as a desktop window and themes are later G milestones; themes come last.
+From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8. Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
 ## Direction after the landscape check
 
