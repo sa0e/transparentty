@@ -1,0 +1,100 @@
+# ADR-0020: The context is drawn as a desk, in the Context panel
+
+**Status:** Accepted
+**Date:** 2026-11-12
+**Deciders:** Project owner
+
+## Context
+
+[ADR-0018](0018-a-removal-is-an-event-and-its-cost-is-shown-before-it-is-made.md) planned the last increment of C1 as buttons in the History panel: Remove and Restore on its rows, and a position after the newest request that shows what will be sent next. I briefed it that way, with rows of equal height and a column of marks.
+
+The owner stopped the brief with a question: "I'm viewing it like a desk, a visual representation of what is on the desk and that I can throw away items on the desk that I no longer think are relevant or want to explicitly get rid of. Are we steering towards that or did I mislead us a bit somewhere?"
+
+They had not misled anyone. The mechanics built so far are that desk: an item can be thrown away and put back, what else goes with it is known before it happens, and nothing reaches the model unseen. What had drifted was mine, in two ways.
+
+- **The panel.** The History panel is a ledger: everything that was said, with a mark for what one request did with it. The desk is the context: what is in front of the model. On 2026-11-11 the owner had described "a dedicated panel where the user sees everything in the model's context and can edit or delete it". In C1's design discussion every option I offered had the buttons in the History panel, so the desk was never on the table.
+- **The picture.** Rows of equal height do not show size. On a desk a long piece of reasoning is a large thing and a short prompt a small one.
+
+Nothing built in increments 1 to 3 depends on the picture.
+
+## Decision
+
+Decided by the owner:
+
+1. **The context is drawn as a desk, in the Context panel.** Each item is a tile sized by how much text it holds. What is not sent is in a strip of its own, each item with its reason. The History panel stays a read-only ledger.
+2. **The desk is sorted into piles by kind:** what the user said, the model's reasoning, its replies. Each pile has a heading with how many items it holds and how much text. The owner asked for this after looking at a first version that laid the items out in the order they are sent, a reply's tiles in a frame.
+3. **Clicking an item shows, under the desk, the chain it belongs to as a small graph:** what it was written with, and what was written later with it in view. That is the dependency the log records for every call, and the one the warning rests on. It is the next increment and is not built.
+4. **The piles are stacked,** one under another, each across the panel's width.
+5. **It is built in steps, each looked at in the browser:** 4a, the desk in piles, read-only; 4a2, the graph; 4b, Throw away, Put back and the warning.
+6. **The Context panel opens at the desk.** With no request chosen it shows what will be sent next. The Inspector and the History panel keep opening on the newest request that was sent.
+7. **Requests that were sent stay as rows.** They are read back from their bytes, as [ADR-0012](0012-context-panel-reads-an-outline-the-agent-records.md) decided, and rows against tiles also say at a glance whether the past or the desk is shown.
+
+Shown in a brief and not objected to:
+
+8. **Inside a pile the items keep the order they are sent in,** oldest first. The order across piles is not drawn; the graph shows it for one item.
+9. **One strip, "Off the desk", holds everything that will not be sent,** whether the user threw it away or a rule left it off.
+10. **Sizes are in characters.** The provider counts a whole request, never one item. The desk's last line gives the provider's count for the last request it answered.
+11. **The words are the owner's:** "throw away" and "put back". The events keep their names.
+12. **The shortcut that throws a whole reply away moves to the graph,** since a reply's reasoning and text now lie in different piles.
+13. **Not in a first version:** dragging, and how full the desk is against the model's window.
+
+How it was carried out, reported after the code and not discussed before it:
+
+14. **The desk is worked out in the page** by `selectContext`, from the history, the edits and the policy the newest model call recorded (`gui/src/desk.ts`). Before any model was asked there is no policy, and so no desk.
+15. **A tile's width and the lines it shows grow with its text and stop at a limit.** A tile at the limit takes the room left beside it; a smaller one keeps its size, so a short prompt stays small.
+16. **The piles are laid out as You, Reasoning, Replies, then Other** for anything the harness does not model. A kind with nothing on the desk has no pile.
+17. **Next, from the newest sent request, goes to the desk.** Newest goes to the newest sent request, and a fourth button, Desk, to the desk.
+18. **A tile or a chip opens its item whole below,** as a row does in the other panels. The graph will share that place.
+19. **The model's own words are drawn a shade back from the user's.**
+
+## Options considered
+
+| Option                                | For                                          | Against                                                        |
+| ------------------------------------- | -------------------------------------------- | -------------------------------------------------------------- |
+| **The desk, in the Context panel**    | The picture the owner has had from the start | More to build; a second way of drawing in one panel            |
+| Rows, moved to the Context panel      | The right place, with little new drawing     | Still no sense of size                                         |
+| Rows in the History panel, as briefed | The quickest way to a working button         | The buttons are in the ledger, and the context stays read-only |
+
+How the desk is laid out:
+
+| Option                               | For                                                                                    | Against                                            |
+| ------------------------------------ | -------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| **Piles by kind, and a graph**       | Shows what takes up the room; reasoning, the cheapest thing to throw away, is one pile | The order is not drawn, except for the item chosen |
+| In the order sent, replies in frames | The order the model reads is on the page                                               | No sense of what kind of thing fills the desk      |
+
+What the graph shows:
+
+| Option                                                  | For                                                   | Against                                   |
+| ------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------- |
+| **What an item was written with, and what followed it** | The real dependency; explains what a throw-away costs | Longer for an item late in a conversation |
+| Its turn and the turns beside it                        | Short and easy to read                                | Order in time, not what depends on what   |
+
+In how many steps:
+
+| Option                  | For                                                  | Against                                                           |
+| ----------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
+| **Each step looked at** | The picture is judged before anything is built on it | The desk cannot be acted on until the last step                   |
+| One increment           | Working end to end the first time it is opened       | If the picture is wrong, the buttons were built on it for nothing |
+
+## Trade-off analysis
+
+The owner chose the recommended option each time, and then changed the picture after seeing it, which is what the first step was for. Looking at the desk laid out in the order sent, they asked whether similar items should be grouped, and for a graph of an item's chain. I think both are right, and they need each other: piles hide the order, and the graph gives it back for the one item being looked at. The cost of the desk is that the Context panel now draws in two ways, tiles for what will be sent and rows for what was. That is kept on purpose: a sent request is read from its bytes and carries no item ids, so its rows could not be matched to the desk's tiles anyway.
+
+The larger lesson is in how the drift happened. The design discussion asked four questions, and each option under them shared an assumption nobody had chosen: that the buttons belong in the History panel. A question can only be answered within its options.
+
+## Consequences
+
+- ADR-0018, decisions 3 and 4, change in one respect: the warning and the position for the next request are in the Context panel, on the desk, and not in the History panel. Their substance stands.
+- The Context panel shows something else when it is first opened than it did.
+- `gui/src/desk.ts` is a third reader of the history in the page, beside the History panel's and the Conversation panel's.
+- The desk's shape is set through the element's style, a length and a count. Colours still come only from the stylesheet's tokens.
+- The first version, in the order sent with replies in frames, was built, looked at and replaced within the same increment. It is not in the repository's history.
+- **Looked at in dark colours only**, in a panel about 600 pixels wide, with three turns.
+
+## Revisit when
+
+- 4a2 is built: the graph, and where "throw away this whole turn" sits on it.
+- 4b is built: the armed tile, the tiles that would fall off, the warning bar.
+- The owner has looked at the desk: sizes, the frame, the strip.
+- Tools arrive (Milestone 5): a tool result is likely the largest thing on a desk, and a call and its result are a pair.
+- The window's size is known to the program: draw how full the desk is.

@@ -7,6 +7,7 @@ import {
   blockText,
   clock,
   countOf,
+  deskLine,
   elapsedOf,
   firstLine,
   headerOf,
@@ -16,12 +17,15 @@ import {
   marksLine,
   markText,
   messageLine,
+  offText,
+  pileText,
   readableBody,
   requestText,
   responseText,
   retryText,
   sizeText,
   tallyText,
+  whoText,
 } from "./text.ts";
 
 const REQUEST = {
@@ -368,6 +372,82 @@ describe("retryText", () => {
 
     expect(retryText(asked)).toBe(
       "Attempt 2 failed: No response. (Error: refused). Trying again after 3.0 s, as the provider asked (attempt 3 of 3).",
+    );
+  });
+});
+
+describe("whoText", () => {
+  const item = (kind: "you" | "reasoning" | "reply") =>
+    ({
+      id: 1,
+      kind,
+      role: "assistant",
+      block: { id: 1, type: "text", text: "x" },
+      characters: 1,
+    }) as const;
+
+  test.each(["you", "reasoning", "reply"] as const)(
+    "says what an item of kind %s is, in a word",
+    (kind) => {
+      expect(whoText(item(kind))).toBe(kind);
+    },
+  );
+
+  test("names the provider's kind for an item the harness does not model", () => {
+    const block = { id: 1, type: "unrecognized", providerType: "tool_use", raw: {} } as const;
+
+    expect(whoText({ id: 1, kind: "other", role: "assistant", block, characters: 0 })).toBe(
+      "other (tool_use)",
+    );
+  });
+});
+
+describe("pileText", () => {
+  test.each([
+    ["you", "You"],
+    ["reasoning", "Reasoning"],
+    ["reply", "Replies"],
+    ["other", "Other"],
+  ] as const)("heads the pile of kind %s as %s", (kind, title) => {
+    expect(pileText({ kind, items: [], characters: 0 }).title).toBe(title);
+  });
+
+  test("says how many items a pile holds and how much text", () => {
+    const block = { id: 1, type: "text", text: "x" } as const;
+    const items = [1, 2, 3].map(
+      (id) => ({ id, kind: "reply", role: "assistant", block, characters: 1 }) as const,
+    );
+
+    expect(pileText({ kind: "reply", items, characters: 2640 }).total).toBe(
+      "3 items · 2640 characters",
+    );
+  });
+});
+
+describe("offText", () => {
+  test.each([
+    ["removed", "thrown away by you"],
+    ["unbound", "its reasoning no longer fits"],
+    ["failed", "its reply failed"],
+    ["cancelled", "its reply was cancelled"],
+    ["arriving", "still arriving"],
+  ] as const)("says why an item is off the desk: %s", (reason, words) => {
+    expect(offText(reason)).toBe(words);
+  });
+});
+
+describe("deskLine", () => {
+  const desk = { on: [], off: [], items: 6, characters: 3959 };
+
+  test("says how much is on the desk, and the provider's last count", () => {
+    expect(deskLine(desk, { inputTokens: 912, outputTokens: 64 })).toBe(
+      "6 items, 3959 characters on the desk. The provider counted 912 input tokens for the last request it answered.",
+    );
+  });
+
+  test("says so when no request has been answered yet", () => {
+    expect(deskLine({ ...desk, items: 1, characters: 14 }, undefined)).toBe(
+      "1 item, 14 characters on the desk. No request has been answered yet, so there is no count in tokens.",
     );
   });
 });

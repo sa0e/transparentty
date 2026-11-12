@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { conversation } from "../../test/fixtures/conversation.ts";
 import type { AgentEvent, EventBody, UsageReport } from "./agent-event.ts";
 import { historyOf } from "./history.ts";
-import type { ReasoningPolicy } from "./reasoning.ts";
 import { applyEditEvent, NO_EDITS, type Selection, selectContext } from "./selection.ts";
 import type { StreamEvent } from "./stream-event.ts";
 
@@ -167,49 +167,6 @@ describe("selectContext", () => {
     expect(select()).toStrictEqual({ messages: [], sent: [], omitted: [] });
   });
 });
-
-/**
- * A conversation built the way the turn builds one: before each reply the
- * selection is made from the log so far and recorded under the call, so every
- * reply's reasoning has on record what it was written with. Each reply is a
- * signed thinking block and a text.
- */
-function conversation(reasoning: ReasoningPolicy = "bound") {
-  const events: AgentEvent[] = [];
-  const add = (body: EventBody, parent?: number): number => {
-    const id = events.length + 1;
-    events.push({ ...body, id, time: 0, ...(parent === undefined ? {} : { parent }) });
-    return id;
-  };
-  const next = (): Selection =>
-    selectContext(historyOf(events), { ...events.reduce(applyEditEvent, NO_EDITS), reasoning });
-
-  return {
-    next,
-    /** Asks and is answered. Returns the ids of the turn's three items. */
-    turn(said: string): { prompt: number; thinking: number; text: number } {
-      const asked = add(prompt(said));
-      const call = add(
-        { kind: "model_call_started", model: "m", maxTokens: 1, thinking: "summarized", reasoning },
-        asked,
-      );
-      const { sent, omitted } = next();
-      add({ kind: "context_selected", sent, omitted }, call);
-      add(START, call);
-      const [thought] = thinking(0, SIGNED).map((body) => add(body, call));
-      const [words] = text(1, `Reply to ${said}`).map((body) => add(body, call));
-      add(END, call);
-      add(completed, call);
-      return { prompt: asked, thinking: thought as number, text: words as number };
-    },
-    remove(...items: number[]): void {
-      for (const item of items) add({ kind: "context_item_removed", item });
-    },
-    restore(...items: number[]): void {
-      for (const item of items) add({ kind: "context_item_restored", item });
-    },
-  };
-}
 
 /** The reasons a selection gave, by item. */
 const reasonsOf = ({ omitted }: Selection): Record<number, string> =>

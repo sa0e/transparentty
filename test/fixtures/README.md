@@ -10,6 +10,8 @@ The streaming recording was made on 2026-11-11 with `scripts/record-stream.ts`, 
 
 `fake-clock.ts` is not a recording but a helper: a clock and a wait that a test moves by hand, for code that is handed its time from outside (`src/core/silence.ts`, the turn's retries).
 
+`conversation.ts` is a helper too: it builds an event log the way the turn does, recording each call's choice before its reply, with turns that can be asked, failed, and have items removed and restored.
+
 When adding a recording, strip anything secret or account-specific first. Record only the body; response headers carry account identifiers.
 
 Two recordings of non-streaming responses were removed on 2026-11-11 together with the non-streaming call. They are in the git history as `anthropic/message-basic.json` and `anthropic/message-thinking-summarized.json`.

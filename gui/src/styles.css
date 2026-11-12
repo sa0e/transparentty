@@ -465,3 +465,107 @@ button:disabled {
 .toggle[aria-pressed="true"] {
   background: var(--chosen-surface);
 }
+
+/* The desk: what the next request will hold, in piles by kind, an item a tile sized by its text. */
+.desk {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+/* The heading of a pile, and of the strip below the desk. */
+.pilehead,
+.caption {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.pilehead {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 6px;
+}
+
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  font-size: 12px;
+}
+
+/* The model's own words sit a shade back from yours. */
+.tile.assistant {
+  background: var(--surface);
+}
+
+.tile.open {
+  background: var(--chosen-surface);
+}
+
+.tilehead {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 5px 8px 0;
+  color: var(--text-muted);
+  font: 12px var(--font-mono);
+  white-space: nowrap;
+}
+
+/* A margin and no padding: a clamped box would show the start of the next line in its padding. */
+.tilebody {
+  display: -webkit-box;
+  margin: 3px 8px 7px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+}
+
+/* What will not be sent, each with its reason. */
+.off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+
+.chip {
+  padding: 2px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--chosen-surface);
+}

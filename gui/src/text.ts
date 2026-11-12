@@ -13,6 +13,7 @@ import type { OmissionReason } from "../../src/core/selection.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { ActivityStatus } from "./activity.ts";
 import type { Retry } from "./conversation.ts";
+import type { Desk, DeskItem, ItemKind, Pile } from "./desk.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
 
@@ -216,4 +217,59 @@ export function retryText(retry: Retry): string {
     `Attempt ${attempt - 1} failed: ${why}${/[.!?]$/.test(why) ? "" : "."} ` +
     `Trying again after ${(waitMs / 1000).toFixed(1)} s${asked} (attempt ${attempt} of ${maxAttempts}).`
   );
+}
+
+const WHO: Record<ItemKind, string> = {
+  you: "you",
+  reasoning: "reasoning",
+  reply: "reply",
+  other: "other",
+};
+
+/** What an item of the desk is, in a word. */
+export function whoText(item: DeskItem): string {
+  const { block } = item;
+  return block.type === "unrecognized" ? `other (${block.providerType})` : WHO[item.kind];
+}
+
+const PILES: Record<ItemKind, string> = {
+  you: "You",
+  reasoning: "Reasoning",
+  reply: "Replies",
+  other: "Other",
+};
+
+/** The heading of a pile: what is in it, how many, and how much text they hold together. */
+export function pileText(pile: Pile): { title: string; total: string } {
+  return {
+    title: PILES[pile.kind],
+    total: `${countOf(pile.items.length, "item")} · ${countOf(pile.characters, "character")}`,
+  };
+}
+
+const OFF: Record<OmissionReason, string> = {
+  failed: "its reply failed",
+  cancelled: "its reply was cancelled",
+  arriving: "still arriving",
+  removed: "thrown away by you",
+  unbound: "its reasoning no longer fits",
+  unmodelled: "a kind the harness does not model",
+  unsigned: "no provider data to send back with it",
+  empty: "nothing left of it",
+};
+
+/** Why an item is not on the desk. */
+export function offText(reason: OmissionReason): string {
+  return OFF[reason];
+}
+
+/** How much is on the desk, and the nearest count in tokens there is. */
+export function deskLine(
+  desk: Pick<Desk, "items" | "characters">,
+  lastUsage: UsageReport | undefined,
+): string {
+  const held = `${countOf(desk.items, "item")}, ${countOf(desk.characters, "character")} on the desk.`;
+  return lastUsage === undefined
+    ? `${held} No request has been answered yet, so there is no count in tokens.`
+    : `${held} The provider counted ${inputTokensText(lastUsage)} for the last request it answered.`;
 }
