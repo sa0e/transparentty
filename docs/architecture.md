@@ -85,7 +85,7 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
    └ openai-compat/      registry
 ```
 
-The graphical interface (`gui/`, built with `bun run gui:build`; [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md)) is a workspace of four panels the user arranges ([ADR-0011](adr/0011-panel-workspace-with-dockview.md)): a conversation that streams, with a box to send a prompt; an inspector that shows each HTTP exchange as sent and as it arrived; the event log itself; and the context of each request, its settings and the items the model was given, with their sizes ([ADR-0012](adr/0012-context-panel-reads-an-outline-the-agent-records.md)). Each panel is a fold over the same log. The context panel reads an outline of each request that the agent records as an event; the provider adapter makes it from the bytes that were sent, so the page knows no provider's format. The local protocol server (`src/server/`, started only with `--serve`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) serves that page, sends the event log to it and takes a prompt command. The only web page it accepts requests from is one it served itself. The SSE parser lives in core (`core/sse.ts`), because the provider adapter and the page both use it. The event log is in use: `main.ts` appends the wire reports (through a recorder), every reply event and the reply's outcome to it, and the terminal interface (`ui/terminal-view.ts`) prints from the log alone. There is no agent loop yet, so `main.ts` stands in for it: it appends the events the loop will later append, and it runs a prompt whether it came from the command line or from a client.
+The graphical interface (`gui/`, built with `bun run gui:build`; [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md)) is a workspace of four panels the user arranges ([ADR-0011](adr/0011-panel-workspace-with-dockview.md)): a conversation that streams, with a box to send a prompt; an inspector that shows each HTTP exchange as sent and as it arrived; the event log itself; and the context of each request, its settings and the items the model was given, with their sizes ([ADR-0012](adr/0012-context-panel-reads-an-outline-the-agent-records.md)). Each panel is a fold over the same log. The context panel reads an outline of each request that the agent records as an event; the provider adapter makes it from the bytes that were sent, so the page knows no provider's format. The local protocol server (`src/server/`, started only with `--serve`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) serves that page, sends the event log to it and takes a prompt command. The only web page it accepts requests from is one it served itself. The SSE parser lives in core (`core/sse.ts`), because the provider adapter and the page both use it. The event log is in use: the wire reports reach it through a recorder, the turn (`core/turn.ts`) appends every prompt, every reply event and the reply's outcome, and the terminal interface (`ui/terminal-view.ts`) prints from the log alone. A turn asks for its reply through the `Provider` port (`core/provider.ts`), which the Anthropic adapter implements, and it runs a prompt whether it came from the command line or from a client. `main.ts` only wires these together and decides what a failed turn means for the process. There is no loop over tool calls yet (Milestone 5): a turn is one request and one reply.
 
 **Dependency rule.** `core/` imports nothing outside itself. Every other directory may import `core/`, and none of them import each other. `main.ts` is the only file that knows all the concrete classes; it builds them and hands them to the core by constructor injection ([ADR-0002](adr/0002-ports-and-adapters-with-canonical-messages.md)). The graphical interface lives in `gui/`, outside `src/`, with its own dependencies. Like every other directory it may import `src/core/`, and it imports nothing else from `src/`: the event and command types, the accumulator and the SSE parser.
 
@@ -201,6 +201,31 @@ The history (`core/history.ts`, Milestone 3, [ADR-0013](adr/0013-history-is-work
 - **A reply that failed or was cut off stays in the history as far as it arrived, marked as failed.** The history is the record of what was said. What is sent to a model is decided in a step of its own.
 - **A message and a block are named by the id of the event that started them:** a prompt's `prompt_submitted` event, a reply block's `block_start` event. The ids never change, and they are what a later change to the context will name.
 
+The `Provider` port (`core/provider.ts`) takes a request in the harness's own terms. One turn of a conversation is `core/turn.ts`: it records the prompt, asks the provider, records the reply's events and its outcome, and refuses a second prompt while one is being answered. A failed call resolves the turn; it does not throw.
+
+```ts
+type ModelBlock =
+  | { type: "text"; text: string }
+  | { type: "thinking"; text: string; providerMetadata?: unknown };
+
+type ModelMessage = { role: "user" | "assistant"; blocks: ModelBlock[] };
+
+type ModelRequest = {
+  model: string;
+  maxTokens: number;
+  system?: string;
+  thinking: "summarized" | "omitted";
+  messages: ModelMessage[];
+};
+
+interface Provider {
+  stream(request: ModelRequest, signal?: AbortSignal): AsyncIterable<StreamEvent>;
+}
+
+type Submission = { refused: "busy" } | { accepted: EventId; finished: Promise<TurnEnd> };
+type TurnEnd = { completed: true } | { completed: false; error: unknown };
+```
+
 ```ts
 type HistoryBlock = AssistantBlock & { id: EventId };
 
@@ -216,17 +241,13 @@ type Message =
 
 ### Still provisional
 
-Messages with roles are built (above). The `Provider` port arrives in Milestone 3, increment 2, and tool calls in Milestone 5. Tool calls are expected to become a block type with a delta for its input, in the same index-addressed scheme, rather than the separate `tool_call_*` events sketched earlier.
+Messages with roles and the `Provider` port are built (above). Tool calls arrive in Milestone 5. Tool calls are expected to become a block type with a delta for its input, in the same index-addressed scheme, rather than the separate `tool_call_*` events sketched earlier.
 
 ```ts
 type ContentBlock =
   | AssistantBlock
   | { type: "tool_use"; id: string; name: string; input: unknown }
   | { type: "tool_result"; toolUseId: string; content: string; isError: boolean };
-
-interface Provider {
-  stream(request: ModelRequest, signal: AbortSignal): AsyncIterable<StreamEvent>;
-}
 
 interface Tool<Input> {
   name: string;
@@ -296,7 +317,9 @@ G1 is complete but for that panel.
 Milestone 3 was planned on 2026-11-11 ([ADR-0013](adr/0013-history-is-worked-out-from-the-event-log.md)). Its increments, each with a brief of its own:
 
 1. History in core: a message type with roles, and the history worked out from the event log. Built; nothing uses it to send yet.
-2. Requests that carry the conversation, sent through a `Provider` port in core. What a turn does moves out of `main.ts`.
+2. Requests that carry the conversation, sent through a `Provider` port in core. What a turn does moves out of `main.ts`. The owner split it in two, to keep a move apart from a change in behaviour:
+   - 2a. The `Provider` port, the Anthropic adapter behind it, and the turn in core. Built. Behaviour is unchanged: a request still holds one prompt, and the program's output and its request bytes are identical to before.
+   - 2b. The step from history to what is sent, and requests built from it. Decided with 2a: a reply that failed is never sent, and its prompt is. Each request gets an event that lists what was sent and what was left out, with the reason.
 3. The history panel, and the context panel showing more than one item.
 4. Links: each reply and each request names the prompt it serves.
 5. Cancellation: a cancel command, a button, Ctrl-C in the terminal. It replaces the fixed timeout.

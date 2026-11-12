@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { outlineMessagesRequest } from "./outline.ts";
-import { buildMessagesRequest } from "./wire.ts";
+import { toMessagesRequest } from "./wire.ts";
 
 function sent(body: unknown) {
   return {
@@ -13,11 +13,11 @@ function sent(body: unknown) {
 
 describe("outlineMessagesRequest", () => {
   test("reads the request the harness builds today: its settings, and the prompt as one item", () => {
-    const request = buildMessagesRequest({
+    const request = toMessagesRequest({
       model: "m",
       maxTokens: 4096,
-      thinkingDisplay: "summarized",
-      prompt: "Say hi in five words",
+      thinking: "summarized",
+      messages: [{ role: "user", blocks: [{ type: "text", text: "Say hi in five words" }] }],
     });
 
     expect(outlineMessagesRequest(sent({ ...request, stream: true }))).toStrictEqual({

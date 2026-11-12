@@ -12,7 +12,7 @@
 import { writeFile } from "node:fs/promises";
 import { loadConfig } from "../src/config/config.ts";
 import { ANTHROPIC_VERSION } from "../src/providers/anthropic/client.ts";
-import { buildMessagesRequest } from "../src/providers/anthropic/wire.ts";
+import { toMessagesRequest } from "../src/providers/anthropic/wire.ts";
 
 const DEFAULT_PROMPT = "Say hi in five words";
 const DEFAULT_BASE_URL = "https://api.anthropic.com";
@@ -44,11 +44,11 @@ if (outputPath === undefined) {
 
 const config = loadConfig(process.env);
 const request = {
-  ...buildMessagesRequest({
+  ...toMessagesRequest({
     model: config.model,
     maxTokens: config.maxTokens,
-    thinkingDisplay: config.thinkingDisplay,
-    prompt,
+    thinking: config.thinkingDisplay,
+    messages: [{ role: "user", blocks: [{ type: "text", text: prompt }] }],
   }),
   stream: true,
 };

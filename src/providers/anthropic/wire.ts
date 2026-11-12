@@ -4,16 +4,26 @@
  *
  * Request types mirror the JSON we send, snake_case included. Response types
  * are the validated view of the JSON we receive. Both are deliberately separate
- * from the harness's own message model, which arrives in Milestone 3; the
- * adapter's job is to translate between the two.
+ * from the harness's own message model (`core/provider.ts`, `core/reply.ts`);
+ * the adapter's job is to translate between the two.
  */
 
+import type { ModelBlock, ModelMessage, ModelRequest } from "../../core/provider.ts";
 import type { UsageUpdate } from "../../core/usage.ts";
 import { isRecord, type JsonObject } from "../json.ts";
 
 // ── Request ────────────────────────────────────────────────────────────────
 
-export type WireRequestMessage = { role: "user" | "assistant"; content: string };
+/** A block of a message being sent. A thinking block goes back exactly as it arrived, signature included. */
+export type WireRequestBlock =
+  | { type: "text"; text: string }
+  | { type: "thinking"; thinking: string; signature: string };
+
+/** `content` is plain text for a message that is one text, and a list of blocks otherwise. */
+export type WireRequestMessage = {
+  role: "user" | "assistant";
+  content: string | WireRequestBlock[];
+};
 
 /**
  * Asks the model to decide how much to think, and to return a readable summary
@@ -32,28 +42,44 @@ export type MessagesRequest = {
   stream?: boolean;
 };
 
-export type RequestOptions = {
-  model: string;
-  maxTokens: number;
-  system?: string;
-  /**
-   * `summarized` asks for a readable summary of the model's reasoning.
-   * `omitted` (or leaving this out) sends no thinking field at all, which
-   * leaves the provider's default in force and works on every model.
-   */
-  thinkingDisplay?: "summarized" | "omitted";
-  prompt: string;
-};
+/** A request holds something this adapter cannot put on the wire. Nothing was sent. */
+export class UnsendableRequestError extends Error {
+  override readonly name = "UnsendableRequestError";
+}
 
-/** Builds the request body for a single-prompt, single-turn exchange. */
-export function buildMessagesRequest(options: RequestOptions): MessagesRequest {
+/**
+ * Turns a request in the harness's terms into the body of a Messages API
+ * request. `thinking: "omitted"` sends no thinking field at all, which leaves
+ * the provider's default in force and works on every model.
+ *
+ * @throws {UnsendableRequestError} if a thinking block does not carry a signature of this provider.
+ */
+export function toMessagesRequest(request: ModelRequest): MessagesRequest {
   return {
-    model: options.model,
-    max_tokens: options.maxTokens,
-    ...(options.system === undefined ? {} : { system: options.system }),
-    ...(options.thinkingDisplay === "summarized" ? { thinking: SUMMARIZED_THINKING } : {}),
-    messages: [{ role: "user", content: options.prompt }],
+    model: request.model,
+    max_tokens: request.maxTokens,
+    ...(request.system === undefined ? {} : { system: request.system }),
+    ...(request.thinking === "summarized" ? { thinking: SUMMARIZED_THINKING } : {}),
+    messages: request.messages.map(toWireMessage),
   };
+}
+
+function toWireMessage(message: ModelMessage, at: number): WireRequestMessage {
+  const [only, ...more] = message.blocks;
+  // One text is sent as plain text, which is what a single prompt has always looked like.
+  if (only?.type === "text" && more.length === 0) return { role: message.role, content: only.text };
+  return { role: message.role, content: message.blocks.map((block) => toWireBlock(block, at)) };
+}
+
+function toWireBlock(block: ModelBlock, at: number): WireRequestBlock {
+  if (block.type === "text") return { type: "text", text: block.text };
+  const { signature } = isRecord(block.providerMetadata) ? block.providerMetadata : {};
+  if (typeof signature !== "string" || signature === "") {
+    throw new UnsendableRequestError(
+      `Message ${at + 1} holds a thinking block without an Anthropic signature, which the API would refuse.`,
+    );
+  }
+  return { type: "thinking", thinking: block.text, signature };
 }
 
 // ── Response ───────────────────────────────────────────────────────────────

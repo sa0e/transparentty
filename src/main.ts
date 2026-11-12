@@ -5,15 +5,16 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { ConfigError, type Environment, loadConfig } from "./config/config.ts";
-import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "./core/accumulator.ts";
-import { describeError, type PromptSource, replyCompleted } from "./core/agent-event.ts";
+import type { PromptSource } from "./core/agent-event.ts";
 import type { CommandOutcome } from "./core/command.ts";
 import { ApiError, NetworkError, StreamProtocolError } from "./core/errors.ts";
 import { createEventLog } from "./core/event-log.ts";
+import { createTurns, type TurnEnd } from "./core/turn.ts";
 import { createWireRecorder } from "./core/wire-recorder.ts";
 import { AnthropicClient } from "./providers/anthropic/client.ts";
 import { outlineMessagesRequest } from "./providers/anthropic/outline.ts";
-import { buildMessagesRequest, MalformedResponseError } from "./providers/anthropic/wire.ts";
+import { AnthropicProvider } from "./providers/anthropic/provider.ts";
+import { MalformedResponseError, UnsendableRequestError } from "./providers/anthropic/wire.ts";
 import { LOOPBACK } from "./server/handler.ts";
 import { startProtocolServer } from "./server/listener.ts";
 import { loadPages } from "./server/pages.ts";
@@ -75,47 +76,29 @@ async function main(argv: string[], env: Environment): Promise<number> {
     observer: createWireRecorder(log, outlineMessagesRequest),
   });
 
-  /** Sends one prompt and records everything about the call. Resolves to whether a whole reply arrived. */
-  async function answer(text: string): Promise<boolean> {
-    const request = buildMessagesRequest({
+  const turns = createTurns({
+    log,
+    provider: new AnthropicProvider(client),
+    settings: {
       model: config.model,
       maxTokens: config.maxTokens,
-      thinkingDisplay: config.thinkingDisplay,
-      prompt: text,
-    });
-    try {
-      let draft = EMPTY_DRAFT;
-      const events = client.streamMessage(request, AbortSignal.timeout(REQUEST_TIMEOUT_MS));
-      for await (const event of events) {
-        // Recorded before it is folded, so an event that breaks the fold is still on the record.
-        log.append({ kind: "reply", event });
-        draft = applyStreamEvent(draft, event);
-      }
-      log.append(replyCompleted(completeReply(draft)));
-      return true;
-    } catch (error) {
-      log.append({ kind: "reply_failed", error: describeError(error) });
-      if (isCallFailure(error)) return false;
-      throw error; // a bug, or the stopgap timeout: let it be seen in full
-    }
-  }
+      thinking: config.thinkingDisplay,
+    },
+    signal: () => AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
 
   if (!values.serve) {
-    log.append({ kind: "prompt_submitted", text: prompt, source: "command_line" });
-    return (await answer(prompt)) ? 0 : EXIT_FAILED;
+    const submission = turns.submit(prompt, "command_line");
+    if ("refused" in submission) throw new Error("The first prompt of a run was refused");
+    return exitCodeOf(await submission.finished);
   }
 
-  // One prompt at a time: there is no conversation yet for a second one to wait in.
-  let busy = false;
   function take(text: string, source: PromptSource): CommandOutcome {
-    if (busy) return { refused: "busy" };
-    busy = true;
-    const { id } = log.append({ kind: "prompt_submitted", text, source });
+    const submission = turns.submit(text, source);
+    if ("refused" in submission) return submission;
     // Not awaited: the reply arrives as events. An unexpected failure still ends the program.
-    void answer(text).finally(() => {
-      busy = false;
-    });
-    return { accepted: id };
+    void submission.finished.then(exitCodeOf);
+    return { accepted: submission.accepted };
   }
 
   // A token made here exists only in this process and on the user's terminal. No token is ever appended to the log.
@@ -142,12 +125,20 @@ async function main(argv: string[], env: Environment): Promise<number> {
   return new Promise<never>(() => {}); // the listener keeps the process alive until it is interrupted
 }
 
+/** What a turn's end means for the process: 0, a failed call, or a bug, which is thrown to be seen in full. */
+function exitCodeOf(end: TurnEnd): number {
+  if (end.completed) return 0;
+  if (isCallFailure(end.error)) return EXIT_FAILED;
+  throw end.error; // a bug, or the stopgap timeout
+}
+
 /** A failure of the call that is expected to happen sometimes, and that the log has already shown. */
 function isCallFailure(error: unknown): boolean {
   return (
     error instanceof NetworkError ||
     error instanceof ApiError ||
     error instanceof MalformedResponseError ||
+    error instanceof UnsendableRequestError ||
     error instanceof StreamProtocolError
   );
 }

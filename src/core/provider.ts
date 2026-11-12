@@ -1,0 +1,48 @@
+/**
+ * The port through which the core asks a model for a reply.
+ *
+ * A request is stated in the harness's own terms. Each provider adapter turns
+ * it into its own wire format and turns what comes back into `StreamEvent`s,
+ * so nothing in the core knows a provider's format.
+ */
+
+import type { StreamEvent } from "./stream-event.ts";
+
+/**
+ * One piece of a message as it can be sent to a model. `providerMetadata` is
+ * what the provider that wrote a thinking block needs back unchanged with it
+ * (for Anthropic, the signature). The core carries it and never looks inside.
+ */
+export type ModelBlock =
+  | { readonly type: "text"; readonly text: string }
+  | { readonly type: "thinking"; readonly text: string; readonly providerMetadata?: unknown };
+
+export type ModelMessage = {
+  readonly role: "user" | "assistant";
+  readonly blocks: readonly ModelBlock[];
+};
+
+export type ModelRequest = {
+  readonly model: string;
+  /** The most tokens the reply may have. */
+  readonly maxTokens: number;
+  readonly system?: string;
+  /**
+   * `summarized` asks for a readable summary of the model's reasoning.
+   * `omitted` asks for nothing and leaves the provider's default in force.
+   */
+  readonly thinking: "summarized" | "omitted";
+  /** The conversation to answer, oldest first. */
+  readonly messages: readonly ModelMessage[];
+};
+
+export interface Provider {
+  /**
+   * Asks for a reply and yields its events as they arrive. Nothing is sent
+   * until the first event is asked for, and every failure is thrown from the
+   * iteration: a `NetworkError`, an `ApiError`, or an error of the adapter's own.
+   *
+   * @param signal ends the call early. The iteration then throws the runtime's `AbortError`.
+   */
+  stream(request: ModelRequest, signal?: AbortSignal): AsyncIterable<StreamEvent>;
+}

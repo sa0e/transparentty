@@ -1,22 +1,24 @@
 import { describe, expect, test } from "bun:test";
+import type { ModelRequest } from "../../core/provider.ts";
 import {
-  buildMessagesRequest,
   MalformedResponseError,
   parseBlock,
   parseUsageUpdate,
   readErrorEnvelope,
+  toMessagesRequest,
+  UnsendableRequestError,
 } from "./wire.ts";
 
-describe("buildMessagesRequest", () => {
-  test("maps options onto the snake_case wire body", () => {
-    const body = buildMessagesRequest({
-      model: "claude-opus-5-5",
-      maxTokens: 1024,
-      system: "Be brief.",
-      prompt: "Say hi",
-    });
+const PROMPT: ModelRequest = {
+  model: "claude-opus-5-5",
+  maxTokens: 1024,
+  thinking: "omitted",
+  messages: [{ role: "user", blocks: [{ type: "text", text: "Say hi" }] }],
+};
 
-    expect(body).toEqual({
+describe("toMessagesRequest", () => {
+  test("maps a request onto the snake_case wire body, a single prompt as plain text", () => {
+    expect(toMessagesRequest({ ...PROMPT, system: "Be brief." })).toEqual({
       model: "claude-opus-5-5",
       max_tokens: 1024,
       system: "Be brief.",
@@ -24,31 +26,105 @@ describe("buildMessagesRequest", () => {
     });
   });
 
-  test("omits the system field entirely when no system prompt is given", () => {
-    const body = buildMessagesRequest({ model: "m", maxTokens: 1, prompt: "x" });
+  test("writes the same bytes for a single prompt as the harness has always sent", () => {
+    const body = toMessagesRequest({ ...PROMPT, maxTokens: 16000, thinking: "summarized" });
 
-    expect(Object.keys(body)).not.toContain("system");
+    expect(JSON.stringify({ ...body, stream: true })).toBe(
+      '{"model":"claude-opus-5-5","max_tokens":16000,"thinking":{"type":"adaptive","display":"summarized"},"messages":[{"role":"user","content":"Say hi"}],"stream":true}',
+    );
   });
 
-  test("asks for summarized adaptive thinking when that display is chosen", () => {
-    const body = buildMessagesRequest({
-      model: "m",
-      maxTokens: 1,
-      thinkingDisplay: "summarized",
-      prompt: "x",
+  test("omits the system field entirely when no system prompt is given", () => {
+    expect(Object.keys(toMessagesRequest(PROMPT))).not.toContain("system");
+  });
+
+  test("asks for summarized adaptive thinking when that is chosen, and sends no field otherwise", () => {
+    expect(toMessagesRequest({ ...PROMPT, thinking: "summarized" }).thinking).toEqual({
+      type: "adaptive",
+      display: "summarized",
+    });
+    expect(Object.keys(toMessagesRequest(PROMPT))).not.toContain("thinking");
+  });
+
+  test("sends an earlier reply back as blocks, its thinking block unchanged and signed", () => {
+    const body = toMessagesRequest({
+      ...PROMPT,
+      messages: [
+        { role: "user", blocks: [{ type: "text", text: "why?" }] },
+        {
+          role: "assistant",
+          blocks: [
+            { type: "thinking", text: "Because.", providerMetadata: { signature: "sig" } },
+            { type: "text", text: "Because." },
+          ],
+        },
+        { role: "user", blocks: [{ type: "text", text: "again" }] },
+      ],
     });
 
-    expect(body.thinking).toEqual({ type: "adaptive", display: "summarized" });
+    expect(body.messages).toEqual([
+      { role: "user", content: "why?" },
+      {
+        role: "assistant",
+        content: [
+          { type: "thinking", thinking: "Because.", signature: "sig" },
+          { type: "text", text: "Because." },
+        ],
+      },
+      { role: "user", content: "again" },
+    ]);
+  });
+
+  test("sends a thinking block whose summary is empty, since the signature is what counts", () => {
+    const blocks = [
+      { type: "thinking", text: "", providerMetadata: { signature: "sig" } },
+    ] as const;
+
+    expect(
+      toMessagesRequest({ ...PROMPT, messages: [{ role: "assistant", blocks }] }).messages,
+    ).toEqual([
+      { role: "assistant", content: [{ type: "thinking", thinking: "", signature: "sig" }] },
+    ]);
+  });
+
+  test("sends several texts of one message as blocks, and a message with none as an empty list", () => {
+    const blocks = [
+      { type: "text", text: "a" },
+      { type: "text", text: "b" },
+    ] as const;
+
+    expect(
+      toMessagesRequest({
+        ...PROMPT,
+        messages: [
+          { role: "user", blocks },
+          { role: "user", blocks: [] },
+        ],
+      }).messages,
+    ).toEqual([
+      { role: "user", content: [...blocks] },
+      { role: "user", content: [] },
+    ]);
   });
 
   test.each([
-    ["omitted", { thinkingDisplay: "omitted" as const }],
-    ["not specified", {}],
-  ])("sends no thinking field when the display is %s", (_label, options) => {
-    const body = buildMessagesRequest({ model: "m", maxTokens: 1, prompt: "x", ...options });
+    ["no metadata", undefined],
+    ["an empty signature", { signature: "" }],
+    ["another provider's metadata", { encrypted: "abc" }],
+    ["metadata that is not an object", "sig"],
+  ])(
+    "refuses a thinking block with %s, and says which message holds it",
+    (_label, providerMetadata) => {
+      const thinking = { type: "thinking", text: "x", providerMetadata } as const;
+      const messages = [...PROMPT.messages, { role: "assistant", blocks: [thinking] } as const];
 
-    expect(Object.keys(body)).not.toContain("thinking");
-  });
+      expect(() => toMessagesRequest({ ...PROMPT, messages })).toThrow(
+        new UnsendableRequestError(
+          "Message 2 holds a thinking block without an Anthropic signature, which the API would refuse.",
+        ),
+      );
+    },
+  );
 });
 
 describe("parseBlock", () => {
