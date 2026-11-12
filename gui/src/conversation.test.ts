@@ -137,6 +137,34 @@ describe("applyAgentEvent", () => {
     expect(turns[1]?.retries).toEqual([]);
   });
 
+  test("is waiting from a failed attempt until the next request is sent", () => {
+    const retry: EventBody = {
+      kind: "retry_scheduled",
+      attempt: 2,
+      maxAttempts: 3,
+      waitMs: 1000,
+      waitFrom: "backoff",
+      error: { name: "NetworkError", message: "refused" },
+    };
+    const request: EventBody = {
+      kind: "wire_request_sent",
+      request: { method: "POST", url: "u", headers: {}, body: "{}" },
+    };
+
+    expect(after(prompt("hi"), request).turns[0]?.waiting).toBe(false);
+    expect(after(prompt("hi"), request, retry).turns[0]?.waiting).toBe(true);
+    expect(after(prompt("hi"), request, retry, request).turns[0]?.waiting).toBe(false);
+  });
+
+  test("opens no turn for a request the log has no prompt for", () => {
+    const request: EventBody = {
+      kind: "wire_request_sent",
+      request: { method: "POST", url: "u", headers: {}, body: "{}" },
+    };
+
+    expect(after(request)).toBe(EMPTY_CONVERSATION);
+  });
+
   test("leaves the reply as it was when an event cannot follow what has arrived", () => {
     const { turns } = after(
       prompt("hi"),

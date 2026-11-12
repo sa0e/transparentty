@@ -10,6 +10,7 @@
  * adapter's own error (see each adapter's `MalformedResponseError`). A stream
  * whose events are each well-formed but cannot be assembled into a reply is a
  * `StreamProtocolError`.
+ * A call the harness ended because nothing arrived is a `SilenceError`.
  * Cancellation is not an error of either kind: an aborted call rejects with
  * the runtime's own `AbortError`, untouched.
  */
@@ -76,5 +77,21 @@ export class NetworkError extends Error {
 
   constructor(message: string, cause: unknown) {
     super(message, { cause });
+  }
+}
+
+/**
+ * A call received nothing for longer than the harness allows, and the harness
+ * ended it. No adapter throws this: the turn puts it in place of whatever the
+ * ended call threw, because the turn is what ended it (`silence.ts`).
+ */
+export class SilenceError extends Error {
+  override readonly name = "SilenceError";
+  /** How long the call had been allowed to stay silent, in milliseconds. */
+  readonly limitMs: number;
+
+  constructor(limitMs: number) {
+    super(`Nothing arrived for ${limitMs / 1000} s, so the call was ended`);
+    this.limitMs = limitMs;
   }
 }

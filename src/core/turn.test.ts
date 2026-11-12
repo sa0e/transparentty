@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { fakeClock, settled } from "../../test/fixtures/fake-clock.ts";
 import type { AgentEvent } from "./agent-event.ts";
-import { ApiError, NetworkError } from "./errors.ts";
+import { ApiError, NetworkError, SilenceError } from "./errors.ts";
 import { createEventLog } from "./event-log.ts";
 import type { CallOptions, ModelRequest, Provider } from "./provider.ts";
 import type { StreamEvent } from "./stream-event.ts";
@@ -668,5 +669,137 @@ describe("createTurns, with a call that fails", () => {
     await submission.finished;
 
     expect(log.since().map((event) => event.kind)).not.toContain("retry_scheduled");
+  });
+});
+
+const LIMIT = 60_000;
+
+/**
+ * Turns watched for silence, on a clock the test moves. The first `quiet`
+ * calls go quiet after `before` and throw what their signal was set off with;
+ * later calls give `REPLY`.
+ */
+function watched(quiet: number, before: readonly StreamEvent[] = []) {
+  const clock = fakeClock();
+  const log = createEventLog(() => 0);
+  const signals: Array<AbortSignal | undefined> = [];
+  const provider: Provider = {
+    async *stream(_request, options) {
+      signals.push(options?.signal);
+      if (signals.length > quiet) return yield* REPLY;
+      yield* before;
+      await stopped(options?.signal);
+      throw options?.signal?.reason;
+    },
+  };
+  const turns = createTurns({
+    log,
+    provider,
+    settings: SETTINGS,
+    retry: { policy: POLICY, wait: clock.wait, random: () => 0 },
+    silence: { limitMs: LIMIT, ...clock },
+  });
+  const kinds = () => log.since().map((event) => event.kind);
+  return { clock, log, signals, turns, kinds };
+}
+
+describe("createTurns, with a call that goes quiet", () => {
+  test("ends an attempt that receives nothing for the limit, and tries again like a dropped connection", async () => {
+    const { clock, log, signals, turns } = watched(1);
+    const submission = accepted(turns.submit("Say hi", "client"));
+
+    await clock.advance(LIMIT);
+    expect(signals).toHaveLength(1);
+    expect(log.since().at(-1)).toMatchObject({
+      kind: "retry_scheduled",
+      parent: 2,
+      attempt: 2,
+      waitMs: 1000,
+      error: { name: "SilenceError", message: "Nothing arrived for 60 s, so the call was ended" },
+    });
+    await clock.advance(1000);
+
+    expect(await submission.finished).toEqual({ completed: true });
+    expect(signals).toHaveLength(2);
+    expect(signals[0]?.reason).toBeInstanceOf(SilenceError);
+    expect(signals[1]?.aborted).toBe(false);
+  });
+
+  test("fails with the silence as its error when every attempt goes quiet", async () => {
+    const { clock, turns, kinds } = watched(3);
+    const submission = accepted(turns.submit("Say hi", "client"));
+
+    await clock.advance(LIMIT);
+    await clock.advance(1000);
+    await clock.advance(LIMIT);
+    await clock.advance(2000);
+    await clock.advance(LIMIT);
+    const end = await submission.finished;
+
+    expect(end).toMatchObject({ completed: false, error: { name: "SilenceError" } });
+    expect(kinds().slice(-3)).toEqual(["retry_scheduled", "retry_scheduled", "reply_failed"]);
+  });
+
+  test("does not try again when a reply that had started goes quiet, and keeps what arrived", async () => {
+    const { clock, log, signals, turns, kinds } = watched(1, REPLY.slice(0, 3));
+    const submission = accepted(turns.submit("Say hi", "client"));
+    await settled();
+
+    await clock.advance(LIMIT);
+    const end = await submission.finished;
+
+    expect(end).toMatchObject({ completed: false, error: { name: "SilenceError" } });
+    expect(signals).toHaveLength(1);
+    expect(kinds()).not.toContain("retry_scheduled");
+    expect(log.since().filter((event) => event.kind === "reply")).toHaveLength(3);
+    expect(log.since().at(-1)).toMatchObject({
+      kind: "reply_failed",
+      error: { name: "SilenceError" },
+    });
+  });
+
+  test("counts each piece of a reply as an arrival, so a slow reply is not ended", async () => {
+    const clock = fakeClock();
+    const log = createEventLog(() => 0);
+    const provider: Provider = {
+      async *stream() {
+        for (const event of REPLY) {
+          await clock.wait(LIMIT - 1, new AbortController().signal);
+          yield event;
+        }
+      },
+    };
+    const turns = createTurns({
+      log,
+      provider,
+      settings: SETTINGS,
+      silence: { limitMs: LIMIT, ...clock },
+    });
+    const submission = accepted(turns.submit("Say hi", "client"));
+
+    for (const _ of REPLY) await clock.advance(LIMIT - 1);
+
+    expect(await submission.finished).toEqual({ completed: true });
+  });
+
+  test("stops watching when an attempt is over, however it ended", async () => {
+    const { clock, turns } = watched(0);
+
+    await accepted(turns.submit("Say hi", "client")).finished;
+    await settled();
+
+    expect(clock.waiting()).toBe(0);
+  });
+
+  test("calls a watched call that was asked to stop cancelled, not silent", async () => {
+    const { clock, turns, kinds } = watched(1);
+    const submission = accepted(turns.submit("Say hi", "client"));
+    await clock.advance(LIMIT - 1);
+
+    turns.cancel("client");
+
+    expect(await submission.finished).toMatchObject({ completed: false, cancelled: 4 });
+    expect(kinds().slice(-2)).toEqual(["cancel_requested", "reply_cancelled"]);
+    expect(clock.waiting()).toBe(0);
   });
 });

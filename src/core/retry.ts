@@ -8,11 +8,12 @@
  *
  * What is worth another try is not decided here. A `NetworkError` always is:
  * no response was obtained, so nothing says the same request would fail
- * again. For an `ApiError` the adapter that built it says, since only it
+ * again. A `SilenceError` is too: a connection that went quiet says nothing
+ * about the next one. For an `ApiError` the adapter that built it says, since only it
  * knows its provider's errors.
  */
 
-import { ApiError, NetworkError } from "./errors.ts";
+import { ApiError, NetworkError, SilenceError } from "./errors.ts";
 
 export type RetryPolicy = {
   /** How many times a call is sent at most, the first time included. */
@@ -55,7 +56,10 @@ export function decideRetry(
   policy: RetryPolicy,
   random: () => number,
 ): RetryDecision {
-  const worthIt = error instanceof NetworkError || (error instanceof ApiError && error.retryable);
+  const worthIt =
+    error instanceof NetworkError ||
+    error instanceof SilenceError ||
+    (error instanceof ApiError && error.retryable);
   if (!worthIt || attempt >= policy.maxAttempts) return { retry: false };
 
   const asked = error instanceof ApiError ? error.retryAfterMs : undefined;

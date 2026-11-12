@@ -82,7 +82,7 @@ Reading which request failed from the log keeps the wire observer as it is, at t
 
 ## Revisit when
 
-- Increment 6b is built: a silence is one more failure, and whether it is tried again after a reply has started is rule 1's question again.
+- Increment 6b is built: a silence is one more failure, and whether it is tried again after a reply has started is rule 1's question again. _Built, [ADR-0017](0017-a-call-that-goes-silent-is-ended-as-a-failure.md): rule 1 holds for a silence too._
 - The second provider arrives (Milestone 4): its adapter marks its own errors, and the contract suite checks that it does.
 - Tools arrive (Milestone 5): a call in the middle of a tool loop that fails for a passing reason should not lose the loop.
 - The policy needs to differ by situation: make it a setting then.

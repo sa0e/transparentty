@@ -38,6 +38,8 @@ export type Turn = {
   readonly outcome: Outcome;
   /** The attempts that failed before the reply, or before the failure that ended the turn. */
   readonly retries: readonly Retry[];
+  /** Whether the turn is between two attempts: one failed, and the next has not been sent. */
+  readonly waiting: boolean;
   /** Stream events the harness could not translate. Counted, so they do not pass unseen. */
   readonly unrecognizedEvents: number;
 };
@@ -75,7 +77,14 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
       return onOpenTurn(conversation, event.id, (turn) => ({
         ...turn,
         retries: [...turn.retries, retry],
+        waiting: true,
       }));
+    }
+    case "wire_request_sent": {
+      // The next attempt is on its way, so the wait is over.
+      const last = conversation.turns.at(-1);
+      if (last === undefined || !last.waiting) return conversation;
+      return { turns: [...conversation.turns.slice(0, -1), { ...last, waiting: false }] };
     }
     case "reply_cancelled":
       return onOpenTurn(conversation, event.id, (turn) => ({
@@ -99,6 +108,7 @@ function openTurn(id: EventId, prompt: string | undefined): Turn {
     draft: EMPTY_DRAFT,
     outcome: { status: "arriving" },
     retries: [],
+    waiting: false,
     unrecognizedEvents: 0,
   };
 }

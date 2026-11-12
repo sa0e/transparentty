@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { ConfigError, type Environment, loadConfig } from "./config/config.ts";
 import type { PromptSource } from "./core/agent-event.ts";
 import type { CommandOutcome } from "./core/command.ts";
-import { ApiError, NetworkError, StreamProtocolError } from "./core/errors.ts";
+import { ApiError, NetworkError, SilenceError, StreamProtocolError } from "./core/errors.ts";
 import { createEventLog } from "./core/event-log.ts";
 import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
 import { createTurns, type TurnEnd } from "./core/turn.ts";
@@ -82,6 +82,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
     ...(config.baseUrl === undefined ? {} : { baseUrl: config.baseUrl }),
   });
 
+  // A timer that a signal ends early, so a request to stop does not wait out a retry or a watch.
+  const wait = (ms: number, signal: AbortSignal): Promise<void> => sleep(ms, undefined, { signal });
   const turns = createTurns({
     log,
     provider: new AnthropicProvider(client),
@@ -92,12 +94,10 @@ async function main(argv: string[], env: Environment): Promise<number> {
     },
     // One recorder per model call, so each request is recorded under the call it was sent for.
     observe: (call) => createWireRecorder(log, outlineMessagesRequest, call),
-    retry: {
-      policy: DEFAULT_RETRY_POLICY,
-      // A timer that the turn's signal ends early, so a request to stop does not wait out a retry.
-      wait: (ms, signal) => sleep(ms, undefined, { signal }),
-      random: Math.random,
-    },
+    retry: { policy: DEFAULT_RETRY_POLICY, wait, random: Math.random },
+    ...(config.silenceLimitMs === undefined
+      ? {}
+      : { silence: { limitMs: config.silenceLimitMs, wait, now: Date.now } }),
   });
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.
   // With nothing to stop, or a stop already asked for, it ends the program.
@@ -156,6 +156,7 @@ function exitCodeOf(end: TurnEnd): number {
 function isCallFailure(error: unknown): boolean {
   return (
     error instanceof NetworkError ||
+    error instanceof SilenceError ||
     error instanceof ApiError ||
     error instanceof MalformedResponseError ||
     error instanceof UnsendableRequestError ||

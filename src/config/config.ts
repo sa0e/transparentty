@@ -11,6 +11,9 @@ export const DEFAULT_MODEL = "claude-opus-5-5";
 /** The most a single reply may generate, thinking included. Room for a full answer. */
 const DEFAULT_MAX_TOKENS = 16_000;
 
+/** How long a call may receive nothing before it is ended, unless configured otherwise. */
+const DEFAULT_SILENCE_SECONDS = 60;
+
 /**
  * Whether to ask the model for a readable summary of its reasoning.
  * `omitted` sends no thinking setting at all and accepts the provider's default.
@@ -34,6 +37,11 @@ export type Config = {
    * set, the operating system chooses a free one for every run.
    */
   serverPort?: number;
+  /**
+   * How long a call to the provider may receive nothing before it is ended as
+   * failed, in milliseconds. Absent when the limit is switched off.
+   */
+  silenceLimitMs?: number;
 };
 
 export type Environment = Readonly<Record<string, string | undefined>>;
@@ -53,6 +61,7 @@ export function loadConfig(env: Environment): Config {
   const baseUrl = read(env, "ANTHROPIC_BASE_URL");
   const serverToken = readServerToken(env);
   const serverPort = readServerPort(env);
+  const silenceLimitMs = readSilenceLimit(env);
 
   return {
     apiKey,
@@ -62,6 +71,7 @@ export function loadConfig(env: Environment): Config {
     ...(baseUrl === undefined ? {} : { baseUrl }),
     ...(serverToken === undefined ? {} : { serverToken }),
     ...(serverPort === undefined ? {} : { serverPort }),
+    ...(silenceLimitMs === undefined ? {} : { silenceLimitMs }),
   };
 }
 
@@ -90,6 +100,21 @@ function readServerPort(env: Environment): number | undefined {
     throw new ConfigError("TRANSPARENTTY_SERVER_PORT must be a whole number from 1024 to 65535.");
   }
   return port;
+}
+
+/**
+ * The limit on silence is on unless switched off with 0. A provider that is
+ * slow to its first byte, such as a model that loads first, needs a longer one.
+ */
+function readSilenceLimit(env: Environment): number | undefined {
+  const value = read(env, "TRANSPARENTTY_SILENCE_SECONDS");
+  const seconds = value === undefined ? DEFAULT_SILENCE_SECONDS : Number(value);
+  if (value !== undefined && !(/^\d+(\.\d+)?$/.test(value) && Number.isFinite(seconds))) {
+    throw new ConfigError(
+      "TRANSPARENTTY_SILENCE_SECONDS must be a number of seconds, 0 or more. 0 switches the limit off.",
+    );
+  }
+  return seconds === 0 ? undefined : Math.round(seconds * 1000);
 }
 
 /** Summaries are on unless switched off: showing the model's reasoning is the default. */

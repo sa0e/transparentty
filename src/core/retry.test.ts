@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ApiError, NetworkError, StreamProtocolError } from "./errors.ts";
+import { ApiError, NetworkError, SilenceError, StreamProtocolError } from "./errors.ts";
 import { DEFAULT_RETRY_POLICY, decideRetry, type RetryPolicy } from "./retry.ts";
 
 const POLICY: RetryPolicy = {
@@ -27,6 +27,13 @@ describe("decideRetry", () => {
     expect(decideRetry(NETWORK, 1, POLICY, NO_CHANCE)).toEqual({
       retry: true,
       waitMs: 1000,
+      waitFrom: "backoff",
+    });
+  });
+
+  test("tries again after a call that was ended for silence", () => {
+    expect(decideRetry(new SilenceError(60_000), 1, POLICY, NO_CHANCE)).toMatchObject({
+      retry: true,
       waitFrom: "backoff",
     });
   });

@@ -10,7 +10,28 @@ describe("loadConfig", () => {
       model: DEFAULT_MODEL,
       maxTokens: 16_000,
       thinkingDisplay: "summarized",
+      silenceLimitMs: 60_000,
     });
+  });
+
+  test.each([
+    ["300", 300_000],
+    ["2.5", 2500],
+    ["0", undefined],
+    ["0.0", undefined],
+  ])(
+    "reads a silence limit of %p seconds as %p milliseconds, and 0 as no limit",
+    (value, limit) => {
+      const config = loadConfig({ ANTHROPIC_API_KEY: "k", TRANSPARENTTY_SILENCE_SECONDS: value });
+
+      expect(config.silenceLimitMs).toBe(limit);
+    },
+  );
+
+  test.each(["-1", "soon", "1e3", "60s", "."])("rejects a silence limit of %p", (value) => {
+    expect(() =>
+      loadConfig({ ANTHROPIC_API_KEY: "k", TRANSPARENTTY_SILENCE_SECONDS: value }),
+    ).toThrow("TRANSPARENTTY_SILENCE_SECONDS must be a number of seconds, 0 or more.");
   });
 
   test("lets thinking summaries be switched off", () => {

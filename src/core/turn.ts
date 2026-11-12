@@ -15,6 +15,9 @@
  * recorded before it begins. Once a reply has started, a failure is final:
  * the log holds one reply per call.
  *
+ * An attempt that receives nothing for too long is ended (`silence.ts`) and
+ * counts as failed, like a connection that dropped.
+ *
  * A turn can be stopped. It owns the switch (an `AbortController`), and the
  * switch's signal goes with every call the turn makes. Whoever wants the turn
  * stopped asks here, so the request is on the record before anything stops.
@@ -33,6 +36,7 @@ import { applyHistoryEvent, historyOf } from "./history.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
 import { decideRetry, type RetryPolicy } from "./retry.ts";
 import { selectContext } from "./selection.ts";
+import { type SilenceOptions, watchForSilence } from "./silence.ts";
 import type { WireObserver } from "./wire-observer.ts";
 
 /** What every request of a conversation carries besides its messages. */
@@ -104,6 +108,8 @@ export type TurnsOptions = {
     /** A number from 0 up to, not including, 1, for spreading the waits. */
     readonly random: () => number;
   };
+  /** How long an attempt may receive nothing before it is ended as failed. Without it, there is no limit. */
+  readonly silence?: SilenceOptions;
 };
 
 export function createTurns(options: TurnsOptions): Turns {
@@ -136,14 +142,23 @@ export function createTurns(options: TurnsOptions): Turns {
     const { messages, sent, omitted } = selectContext(history);
     log.append({ kind: "context_selected", sent, omitted }, call);
     const request: ModelRequest = { ...settings, messages };
-    const during = { signal: turn.controller.signal, observer: options.observe?.(call) };
+    const stop = turn.controller.signal;
+    const observer = options.observe?.(call);
     /** Whether any event of the reply is in the log. From then on the call is not sent again. */
     let begun = false;
     try {
       for (let attempt = 1; ; attempt += 1) {
+        // Each attempt is watched on its own: the count starts again with every request.
+        const watch =
+          options.silence === undefined
+            ? undefined
+            : watchForSilence(options.silence, stop, observer);
+        const during = watch ?? { signal: stop, observer };
         try {
           let draft = EMPTY_DRAFT;
           for await (const event of provider.stream(request, during)) {
+            // A piece of the reply came out of bytes that arrived, whether or not they were reported.
+            watch?.heard();
             begun = true;
             // Recorded before it is folded, so an event that breaks the fold is still on the record.
             log.append({ kind: "reply", event }, call);
@@ -151,7 +166,9 @@ export function createTurns(options: TurnsOptions): Turns {
           }
           log.append(replyCompleted(completeReply(draft)), call);
           return { completed: true };
-        } catch (error) {
+        } catch (thrown) {
+          // When the watch ended the attempt, that is why it failed, whatever the ended call threw.
+          const error = watch?.fired() ?? thrown;
           const { retry } = options;
           if (retry === undefined || begun || turn.stop !== undefined) throw error;
           const decision = decideRetry(error, attempt, retry.policy, retry.random);
@@ -170,7 +187,9 @@ export function createTurns(options: TurnsOptions): Turns {
             call,
           );
           // A request to stop ends the wait: it rejects, and the turn ends as cancelled below.
-          await retry.wait(decision.waitMs, turn.controller.signal);
+          await retry.wait(decision.waitMs, stop);
+        } finally {
+          watch?.stop();
         }
       }
     } catch (error) {

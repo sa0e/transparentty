@@ -55,7 +55,9 @@ function TurnView({ turn }: { turn: Turn }) {
           {turn.unrecognizedEvents} stream events were not recognized. The wire shows them.
         </p>
       )}
-      {outcome.status === "arriving" && <p className="note">Arriving…</p>}
+      {outcome.status === "arriving" && (
+        <p className="note">{turn.waiting ? "Waiting to try again…" : "Arriving…"}</p>
+      )}
       {outcome.status === "completed" && (
         <p className="facts">
           {outcome.stopReason !== "end_turn" && `Stopped: ${outcome.stopReason} · `}
