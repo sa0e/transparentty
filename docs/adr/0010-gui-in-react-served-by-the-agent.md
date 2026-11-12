@@ -85,7 +85,7 @@ A fixed token trades the main property of the per-run token, that it dies with t
 
 ## Revisit when
 
-- The panel workspace is built (the next increment): choose the docking library.
+- The panel workspace is built (the next increment): choose the docking library. Done in [ADR-0011](0011-panel-workspace-with-dockview.md).
 - Markdown, code or diffs are rendered: decide how model output becomes markup without becoming script.
 - A conversation is long enough to stutter: render only what is on screen.
 - Sessions are persisted (Milestone 8): give the log an identity, so a page can tell a restarted agent from a dropped connection.

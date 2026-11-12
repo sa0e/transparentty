@@ -1,14 +1,15 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { type ConnectionStatus, followEvents } from "./connection.ts";
 import { count, EMPTY_TALLY } from "./conversation.ts";
-import { ConversationPanel } from "./conversation-panel.tsx";
 import { createEventStore } from "./event-store.ts";
-import { PromptBox } from "./prompt-box.tsx";
-import { forgetToken, keepToken, type Page, takeToken } from "./token.ts";
+import type { Preferences } from "./layout.ts";
+import { SessionContext } from "./session.ts";
+import { forgetToken, keepToken, type Page, takeToken, watchForToken } from "./token.ts";
 import { useFold } from "./use-fold.ts";
+import { Workspace } from "./workspace.tsx";
 
 /** The whole page: asks for a token until it has one, then shows a session. */
-export function App({ page }: { page: Page }) {
+export function App({ page, preferences }: { page: Page; preferences: Preferences }) {
   const [token, setToken] = useState(() => takeToken(page));
   const [problem, setProblem] = useState<string>();
 
@@ -17,6 +18,16 @@ export function App({ page }: { page: Page }) {
     setToken(undefined);
     setProblem("The agent refused the token. If it was restarted, it has a new one.");
   }, [page]);
+
+  // The printed address can be pasted into a tab that already shows the page.
+  useEffect(
+    () =>
+      watchForToken(page, (arrived) => {
+        setProblem(undefined);
+        setToken(arrived);
+      }),
+    [page],
+  );
 
   if (token === undefined) {
     return (
@@ -31,7 +42,7 @@ export function App({ page }: { page: Page }) {
   }
   // A new token means another run of the agent, with a log of its own, so
   // everything below starts again: `key` makes React discard and rebuild it.
-  return <Session key={token} token={token} onRefused={onRefused} />;
+  return <Session key={token} token={token} preferences={preferences} onRefused={onRefused} />;
 }
 
 const STATUS: Record<ConnectionStatus, string> = {
@@ -41,11 +52,15 @@ const STATUS: Record<ConnectionStatus, string> = {
   refused: "Refused",
 };
 
-/** One connection to one run of the agent, and the panels that show its log. */
-function Session({ token, onRefused }: { token: string; onRefused: () => void }) {
+type SessionProps = { token: string; preferences: Preferences; onRefused: () => void };
+
+/** One connection to one run of the agent, and the workspace whose panels show its log. */
+function Session({ token, preferences, onRefused }: SessionProps) {
   const [store] = useState(createEventStore);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const tally = useFold(store, count, EMPTY_TALLY);
+  // The same object for as long as the session lasts, so panels are not drawn again for nothing.
+  const session = useMemo(() => ({ store, token }), [store, token]);
 
   // Runs after the session first appears, and its returned function when it goes away.
   useEffect(() => {
@@ -62,18 +77,20 @@ function Session({ token, onRefused }: { token: string; onRefused: () => void })
 
   return (
     <main className="shell">
-      <header className="bar">
-        <h1>Conversation</h1>
-        <p className="status">
-          <span className={`pill ${status}`}>{STATUS[status]}</span>
-          <span className="facts">
-            {location.host} · {tally.events} events
-            {tally.refused > 0 && ` · ${tally.refused} refused`}
-          </span>
-        </p>
-      </header>
-      <ConversationPanel store={store} />
-      <PromptBox token={token} />
+      <SessionContext value={session}>
+        <Workspace
+          preferences={preferences}
+          status={
+            <p className="status">
+              <span className={`pill ${status}`}>{STATUS[status]}</span>
+              <span className="facts">
+                {location.host} · {tally.events} events
+                {tally.refused > 0 && ` · ${tally.refused} refused`}
+              </span>
+            </p>
+          }
+        />
+      </SessionContext>
     </main>
   );
 }

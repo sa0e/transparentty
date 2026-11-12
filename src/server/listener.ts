@@ -17,20 +17,25 @@ import {
 } from "./handler.ts";
 
 export type ProtocolServer = {
-  /** The port the operating system chose. */
+  /** The port it listens on: the one asked for, or the one the operating system chose. */
   readonly port: number;
   /** Stops listening and drops every open connection. */
   close(): Promise<void>;
 };
 
-/** Starts listening on a free loopback port and records that it did. */
+/**
+ * Starts listening on loopback and records that it did. Without `fixedPort`
+ * the operating system chooses a free port. With it, the promise rejects with
+ * the system's error (code `EADDRINUSE`) when another program holds that port.
+ */
 export function startProtocolServer(
   options: Omit<ProtocolHandlerOptions, "port">,
+  fixedPort?: number,
 ): Promise<ProtocolServer> {
   return new Promise((resolve, reject) => {
     const server = createServer();
     server.once("error", reject);
-    server.listen(0, LOOPBACK, () => {
+    server.listen(fixedPort ?? 0, LOOPBACK, () => {
       const { port } = server.address() as AddressInfo;
       const handle = createProtocolHandler({ ...options, port });
       server.on("request", (incoming, outgoing) => {

@@ -73,6 +73,30 @@ describe("loadConfig", () => {
     expect(() => loadConfig(env)).not.toThrow(token);
   });
 
+  test("takes a fixed server port", () => {
+    const config = loadConfig({ ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_SERVER_PORT: "4100" });
+
+    expect(config.serverPort).toBe(4100);
+  });
+
+  test("leaves the port to the operating system when none is set", () => {
+    const config = loadConfig({ ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_SERVER_PORT: " " });
+
+    expect(Object.keys(config)).not.toContain("serverPort");
+  });
+
+  test.each([
+    ["a privileged port", "80"],
+    ["a port past the last one", "65536"],
+    ["a fraction", "4100.5"],
+    ["a word", "auto"],
+    ["a negative number", "-4100"],
+  ])("rejects %s as the server port", (_label, value) => {
+    const env = { ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_SERVER_PORT: value };
+
+    expect(() => loadConfig(env)).toThrow("TRANSPARENTTY_SERVER_PORT must be a whole number");
+  });
+
   test.each([
     ["missing", {}],
     ["empty", { ANTHROPIC_API_KEY: "" }],

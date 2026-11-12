@@ -1,0 +1,140 @@
+import {
+  type DockviewApi,
+  DockviewReact,
+  type DockviewReadyEvent,
+  type SerializedDockview,
+  themeLight,
+} from "dockview-react";
+import { type FunctionComponent, type ReactNode, useState } from "react";
+import { ConversationPanel } from "./conversation-panel.tsx";
+import { EventsPanel } from "./events-panel.tsx";
+import { InspectorPanel } from "./inspector-panel.tsx";
+import {
+  forgetLayout,
+  PANELS,
+  type PanelDescription,
+  type PanelId,
+  type Preferences,
+  savedLayout,
+  saveLayout,
+} from "./layout.ts";
+
+/** The component behind each panel id. The docking library looks a panel up here by name. */
+const COMPONENTS: Record<PanelId, FunctionComponent> = {
+  conversation: ConversationPanel,
+  inspector: InspectorPanel,
+  events: EventsPanel,
+};
+
+/**
+ * The bar and the docking area. The docking library (dockview, ADR-0011) owns
+ * the arrangement: tabs, splitters, dragging a panel to another side. This
+ * component tells it which panels exist, restores and saves the arrangement,
+ * and opens and closes panels from the bar.
+ */
+export function Workspace(props: { preferences: Preferences; status: ReactNode }) {
+  const { preferences } = props;
+  const [dock, setDock] = useState<DockviewApi>();
+  const [open, setOpen] = useState<readonly string[]>([]);
+
+  /** Called once by the docking library, when its area is in the page. */
+  function onReady(event: DockviewReadyEvent): void {
+    const { api } = event;
+    arrange(api, savedLayout(preferences));
+    const noteOpenPanels = (): void => setOpen(api.panels.map((panel) => panel.id));
+    api.onDidLayoutChange(() => {
+      saveLayout(preferences, api.toJSON());
+      noteOpenPanels();
+    });
+    noteOpenPanels();
+    setDock(api);
+  }
+
+  function toggle(panel: PanelDescription): void {
+    if (dock === undefined) return;
+    const shown = dock.getPanel(panel.id);
+    if (shown === undefined) openPanel(dock, panel);
+    else shown.api.close();
+  }
+
+  function reset(): void {
+    if (dock === undefined) return;
+    forgetLayout(preferences);
+    arrange(dock, undefined);
+  }
+
+  return (
+    <>
+      <header className="bar">
+        <h1>transparentty</h1>
+        {props.status}
+        <div className="tools">
+          {PANELS.map((panel) => (
+            <button
+              key={panel.id}
+              type="button"
+              className="toggle"
+              aria-pressed={open.includes(panel.id)}
+              onClick={() => toggle(panel)}
+            >
+              {panel.title}
+            </button>
+          ))}
+          <button type="button" onClick={reset}>
+            Reset layout
+          </button>
+        </div>
+      </header>
+      <div className="dock">
+        <DockviewReact
+          theme={themeLight}
+          components={COMPONENTS}
+          watermarkComponent={NothingOpen}
+          onReady={onReady}
+          disableFloatingGroups
+        />
+      </div>
+    </>
+  );
+}
+
+/**
+ * Puts the panels where a saved arrangement has them. Without one, or with one
+ * this page cannot use (saved by another version, or damaged), every panel is
+ * opened in its default place.
+ */
+function arrange(dock: DockviewApi, saved: unknown): void {
+  if (saved !== undefined) {
+    try {
+      dock.fromJSON(saved as SerializedDockview);
+      if (dock.panels.length > 0) return;
+    } catch {
+      // Falls through to the default arrangement.
+    }
+  }
+  dock.clear();
+  for (const panel of PANELS) openPanel(dock, panel);
+}
+
+function openPanel(dock: DockviewApi, panel: PanelDescription): void {
+  const { id, title, opensAt } = panel;
+  // Its usual neighbour may have been closed; then the library chooses the place.
+  const neighbour = opensAt === undefined ? undefined : dock.getPanel(opensAt.beside);
+  dock.addPanel({
+    id,
+    component: id,
+    title,
+    ...(opensAt === undefined || neighbour === undefined
+      ? {}
+      : {
+          position: { referencePanel: neighbour.id, direction: opensAt.direction },
+          // A panel that opens as a tab behind another does not push it out of view.
+          inactive: opensAt.direction === "within",
+        }),
+  });
+}
+
+/** What the docking area shows when every panel is closed. */
+function NothingOpen() {
+  return <p className="empty nothing-open">Every panel is closed. Open one from the bar above.</p>;
+}

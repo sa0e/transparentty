@@ -1,28 +1,27 @@
-import { useEffect, useRef } from "react";
 import type { ErrorDescription, UsageReport } from "../../src/core/agent-event.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import { applyAgentEvent, blocksOf, EMPTY_CONVERSATION, type Turn } from "./conversation.ts";
-import type { EventStore } from "./event-store.ts";
+import { useFollow } from "./follow.ts";
+import { PromptBox } from "./prompt-box.tsx";
+import { useSession } from "./session.ts";
 import { useFold } from "./use-fold.ts";
 
-/** The conversation, drawn from the event log and nothing else. */
-export function ConversationPanel({ store }: { store: EventStore }) {
+/** The conversation, drawn from the event log and nothing else, and the box that adds to it. */
+export function ConversationPanel() {
+  const { store, token } = useSession();
   const conversation = useFold(store, applyAgentEvent, EMPTY_CONVERSATION);
-  const end = useRef<HTMLDivElement>(null);
-
-  // Keeps the newest text in view. It follows the reply even when the reader has scrolled up.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the effect must run whenever the conversation changes.
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
-  }, [conversation]);
+  // Keeps the newest text in view until the reader scrolls up to read something earlier.
+  const { ref, onScroll } = useFollow<HTMLDivElement>(conversation);
 
   return (
-    <section className="conversation" aria-label="Conversation">
-      {conversation.turns.length === 0 && <p className="empty">Send a prompt to start.</p>}
-      {conversation.turns.map((turn) => (
-        <TurnView key={turn.id} turn={turn} />
-      ))}
-      <div ref={end} />
+    <section className="panel" aria-label="Conversation">
+      <div className="conversation" ref={ref} onScroll={onScroll}>
+        {conversation.turns.length === 0 && <p className="empty">Send a prompt to start.</p>}
+        {conversation.turns.map((turn) => (
+          <TurnView key={turn.id} turn={turn} />
+        ))}
+      </div>
+      <PromptBox token={token} />
     </section>
   );
 }

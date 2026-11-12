@@ -1,0 +1,157 @@
+import { describe, expect, test } from "bun:test";
+import type { Exchange } from "./exchanges.ts";
+import {
+  addressOf,
+  clock,
+  elapsedOf,
+  headerOf,
+  labelOf,
+  readableBody,
+  requestText,
+  responseText,
+  sizeText,
+} from "./text.ts";
+
+const REQUEST = {
+  method: "POST",
+  url: "https://api.example/v1/messages",
+  headers: { "x-api-key": "[redacted]", "Content-Type": "application/json" },
+  body: '{"model":"m","stream":true}',
+};
+
+function exchange(end: Exchange["end"]): Exchange {
+  return {
+    id: 1,
+    sentAt: 1000,
+    request: REQUEST,
+    response: undefined,
+    chunks: [],
+    characters: 0,
+    end,
+  };
+}
+
+describe("requestText", () => {
+  test("shows the request line, the headers as sent, and the body re-indented", () => {
+    expect(requestText(REQUEST)).toBe(
+      [
+        "POST https://api.example/v1/messages",
+        "x-api-key: [redacted]",
+        "Content-Type: application/json",
+        "",
+        "{",
+        '  "model": "m",',
+        '  "stream": true',
+        "}",
+      ].join("\n"),
+    );
+  });
+
+  test("ends after the headers when there is no body", () => {
+    expect(requestText({ method: "GET", url: "http://h/", headers: { a: "1" }, body: "" })).toBe(
+      "GET http://h/\na: 1\n",
+    );
+  });
+});
+
+describe("responseText", () => {
+  test("joins the chunks of an event stream and leaves them exactly as they arrived", () => {
+    const start = { status: 200, headers: { "content-type": "text/event-stream" }, time: 0 };
+
+    expect(responseText(start, ["event: a\nda", 'ta: {"x":   1}\n\n'])).toBe(
+      '200\ncontent-type: text/event-stream\n\nevent: a\ndata: {"x":   1}\n\n',
+    );
+  });
+
+  test("shows the status and headers alone before any body arrives", () => {
+    expect(responseText({ status: 529, headers: { a: "1" }, time: 0 }, [])).toBe("529\na: 1\n");
+  });
+});
+
+describe("readableBody", () => {
+  test("re-indents JSON", () => {
+    expect(readableBody('{"a":[1]}', "application/json")).toBe('{\n  "a": [\n    1\n  ]\n}');
+  });
+
+  test("re-indents JSON that arrives without a content type", () => {
+    expect(readableBody('{"a":1}', undefined)).toBe('{\n  "a": 1\n}');
+  });
+
+  test("leaves an event stream alone even where a piece of it is JSON", () => {
+    expect(readableBody('{"a":1}', "Text/Event-Stream; charset=utf-8")).toBe('{"a":1}');
+  });
+
+  test("leaves text that is not JSON alone", () => {
+    expect(readableBody("<html>", "text/html")).toBe("<html>");
+  });
+});
+
+describe("headerOf", () => {
+  test("finds a header whatever the capitals in its name", () => {
+    expect(headerOf(REQUEST.headers, "content-type")).toBe("application/json");
+    expect(headerOf(REQUEST.headers, "accept")).toBeUndefined();
+  });
+});
+
+describe("addressOf", () => {
+  test("drops the scheme and keeps host, path and query", () => {
+    expect(addressOf("https://api.example:8443/v1/messages?beta=1")).toBe(
+      "api.example:8443/v1/messages?beta=1",
+    );
+  });
+
+  test("returns what it was given when that is not an address", () => {
+    expect(addressOf("not an address")).toBe("not an address");
+  });
+});
+
+describe("elapsedOf", () => {
+  test.each([
+    [1320, "320 ms"],
+    [2940, "1.9 s"],
+    [900, "0 ms"],
+  ])("measures from the request to the end at %i", (time, text) => {
+    expect(elapsedOf(exchange({ status: "ended", time }))).toBe(text);
+  });
+
+  test("measures a failed exchange to its failure", () => {
+    const error = { name: "NetworkError", message: "cut" };
+
+    expect(elapsedOf(exchange({ status: "failed", time: 1500, error }))).toBe("500 ms");
+  });
+
+  test("measures an open exchange up to now, and says nothing without a now", () => {
+    expect(elapsedOf(exchange({ status: "open" }), 4000)).toBe("3.0 s");
+    expect(elapsedOf(exchange({ status: "open" }))).toBe("");
+  });
+});
+
+describe("sizeText", () => {
+  test.each([
+    [0, "0 ch"],
+    [999, "999 ch"],
+    [4112, "4.1k ch"],
+  ])("writes %i characters as %s", (characters, text) => {
+    expect(sizeText(characters)).toBe(text);
+  });
+});
+
+describe("clock", () => {
+  test("gives the time of day to the millisecond, zero-padded", () => {
+    const time = new Date(2026, 10, 11, 9, 2, 3, 45).getTime();
+
+    expect(clock(time)).toBe("09:02:03.045");
+  });
+});
+
+describe("labelOf", () => {
+  test("names the kind of step for a step of a reply", () => {
+    const event = { id: 1, time: 0, kind: "reply", event: { type: "message_end" } } as const;
+
+    expect(labelOf(event)).toBe("reply · message_end");
+  });
+
+  test("gives the kind alone for anything else", () => {
+    expect(labelOf({ id: 1, time: 0, kind: "wire_response_ended" })).toBe("wire_response_ended");
+  });
+});

@@ -9,10 +9,11 @@ import type { Page } from "./token.ts";
 const root = document.getElementById("root");
 if (root === null) throw new Error("The page has no #root element to draw into");
 
-const page: Page = { location, history, storage: sessionStorage };
+// The token lasts as long as the tab; the panel layout is kept for the next visit.
+const page: Page = { location, history, storage: sessionStorage, events: window };
 
 createRoot(root).render(
   <StrictMode>
-    <App page={page} />
+    <App page={page} preferences={localStorage} />
   </StrictMode>,
 );

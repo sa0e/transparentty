@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { forgetToken, keepToken, type Page, takeToken, tokenFromFragment } from "./token.ts";
+import {
+  forgetToken,
+  keepToken,
+  type Page,
+  takeToken,
+  tokenFromFragment,
+  watchForToken,
+} from "./token.ts";
 
 /** A stand-in for the browser, recording what was done to it. */
 function pageAt(hash: string, stored?: string) {
@@ -7,16 +14,27 @@ function pageAt(hash: string, stored?: string) {
     stored === undefined ? [] : [["transparentty.token", stored]],
   );
   const replaced: string[] = [];
+  const listeners = new Set<() => void>();
+  const location = { hash, pathname: "/", search: "" };
   const page: Page = {
-    location: { hash, pathname: "/", search: "" },
+    location,
     history: { replaceState: (_data, _unused, url) => replaced.push(url) },
+    events: {
+      addEventListener: (_type, listener) => void listeners.add(listener),
+      removeEventListener: (_type, listener) => void listeners.delete(listener),
+    },
     storage: {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => void storage.set(key, value),
       removeItem: (key) => void storage.delete(key),
     },
   };
-  return { page, storage, replaced };
+  /** What the browser does when the reader changes the part of the address after `#`. */
+  const goTo = (next: string): void => {
+    location.hash = next;
+    for (const listener of [...listeners]) listener();
+  };
+  return { page, storage, replaced, goTo, listeners };
 }
 
 describe("tokenFromFragment", () => {
@@ -57,6 +75,42 @@ describe("takeToken", () => {
 
   test("has none on a first visit without one in the address", () => {
     expect(takeToken(pageAt("").page)).toBeUndefined();
+  });
+});
+
+describe("watchForToken", () => {
+  test("takes a token that arrives in the address of a page that is already open", () => {
+    const { page, storage, replaced, goTo } = pageAt("");
+    const taken: string[] = [];
+    watchForToken(page, (token) => taken.push(token));
+
+    goTo("#token=from-a-new-run");
+
+    expect(taken).toEqual(["from-a-new-run"]);
+    expect(storage.get("transparentty.token")).toBe("from-a-new-run");
+    expect(replaced).toEqual(["/"]);
+  });
+
+  test("ignores a change of address that carries no token, even when one is kept", () => {
+    const { page, goTo } = pageAt("", "kept");
+    const taken: string[] = [];
+    watchForToken(page, (token) => taken.push(token));
+
+    goTo("#somewhere");
+
+    expect(taken).toEqual([]);
+  });
+
+  test("stops when asked to", () => {
+    const { page, goTo, listeners } = pageAt("");
+    const taken: string[] = [];
+
+    const stop = watchForToken(page, (token) => taken.push(token));
+    stop();
+    goTo("#token=late");
+
+    expect(listeners.size).toBe(0);
+    expect(taken).toEqual([]);
   });
 });
 

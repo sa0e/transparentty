@@ -1,0 +1,23 @@
+import { createContext, useContext } from "react";
+import type { EventStore } from "./event-store.ts";
+
+/** What every panel needs from the session it is shown in. */
+export type Session = {
+  /** The page's copy of the event log. A panel folds it into what it shows. */
+  readonly store: EventStore;
+  /** For sending commands. */
+  readonly token: string;
+};
+
+/**
+ * Hands the session to the panels without passing it through the docking
+ * library, which keeps what it is given in the saved layout. In WPF terms it
+ * is an inherited `DataContext`.
+ */
+export const SessionContext = createContext<Session | undefined>(undefined);
+
+export function useSession(): Session {
+  const session = useContext(SessionContext);
+  if (session === undefined) throw new Error("A panel was drawn outside a session");
+  return session;
+}

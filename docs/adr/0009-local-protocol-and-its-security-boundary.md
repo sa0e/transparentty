@@ -1,6 +1,6 @@
 # ADR-0009: The local protocol and its security boundary
 
-**Status:** Accepted, amended by [ADR-0010](0010-gui-in-react-served-by-the-agent.md) (the Origin rule, pages served without the token, a token from configuration)
+**Status:** Accepted, amended by [ADR-0010](0010-gui-in-react-served-by-the-agent.md) (the Origin rule, pages served without the token, a token from configuration) and by [ADR-0011](0011-panel-workspace-with-dockview.md) (the port can be fixed in configuration)
 **Date:** 2026-11-11
 **Deciders:** Project owner
 

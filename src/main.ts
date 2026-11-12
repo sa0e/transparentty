@@ -120,11 +120,19 @@ async function main(argv: string[], env: Environment): Promise<number> {
   // A token made here exists only in this process and on the user's terminal. No token is ever appended to the log.
   const token = config.serverToken ?? randomBytes(32).toString("base64url");
   const pages = await loadPages(GUI_DIRECTORY);
-  const server = await startProtocolServer({
-    log,
-    token,
-    submit: (command) => take(command.text, "client"),
-    ...(pages === undefined ? {} : { pages }),
+  const server = await startProtocolServer(
+    {
+      log,
+      token,
+      submit: (command) => take(command.text, "client"),
+      ...(pages === undefined ? {} : { pages }),
+    },
+    config.serverPort,
+  ).catch((error: unknown) => {
+    if (!(error instanceof Error && "code" in error && error.code === "EADDRINUSE")) throw error;
+    throw new ConfigError(
+      `Port ${config.serverPort} on ${LOOPBACK} is already in use. Stop the program that holds it, or change TRANSPARENTTY_SERVER_PORT.`,
+    );
   });
   stderr(
     formatOpenAddress(LOOPBACK, server.port, config.serverToken === undefined ? token : undefined),

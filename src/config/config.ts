@@ -29,6 +29,11 @@ export type Config = {
    * not set, a new one is made for every run and shown on the terminal.
    */
   serverToken?: string;
+  /**
+   * The loopback port the local protocol server listens on. When it is not
+   * set, the operating system chooses a free one for every run.
+   */
+  serverPort?: number;
 };
 
 export type Environment = Readonly<Record<string, string | undefined>>;
@@ -47,6 +52,7 @@ export function loadConfig(env: Environment): Config {
   }
   const baseUrl = read(env, "ANTHROPIC_BASE_URL");
   const serverToken = readServerToken(env);
+  const serverPort = readServerPort(env);
 
   return {
     apiKey,
@@ -55,6 +61,7 @@ export function loadConfig(env: Environment): Config {
     thinkingDisplay: readThinkingDisplay(env),
     ...(baseUrl === undefined ? {} : { baseUrl }),
     ...(serverToken === undefined ? {} : { serverToken }),
+    ...(serverPort === undefined ? {} : { serverPort }),
   };
 }
 
@@ -68,6 +75,21 @@ function readServerToken(env: Environment): string | undefined {
     );
   }
   return token;
+}
+
+/**
+ * A fixed port gives the page one address for every run, which is what a
+ * browser keys a bookmark and its stored layout by. Ports below 1024 need
+ * privileges the program should never have.
+ */
+function readServerPort(env: Environment): number | undefined {
+  const value = read(env, "TRANSPARENTTY_SERVER_PORT");
+  if (value === undefined) return undefined;
+  const port = /^\d{4,5}$/.test(value) ? Number(value) : Number.NaN;
+  if (!(port >= 1024 && port <= 65_535)) {
+    throw new ConfigError("TRANSPARENTTY_SERVER_PORT must be a whole number from 1024 to 65535.");
+  }
+  return port;
 }
 
 /** Summaries are on unless switched off: showing the model's reasoning is the default. */
