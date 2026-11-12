@@ -3,8 +3,12 @@ import type { Exchange } from "./exchanges.ts";
 import {
   addressOf,
   clock,
+  countOf,
   elapsedOf,
+  firstLine,
   headerOf,
+  inputTokensText,
+  itemLabel,
   labelOf,
   readableBody,
   requestText,
@@ -153,5 +157,60 @@ describe("labelOf", () => {
 
   test("gives the kind alone for anything else", () => {
     expect(labelOf({ id: 1, time: 0, kind: "wire_response_ended" })).toBe("wire_response_ended");
+  });
+});
+
+describe("itemLabel", () => {
+  test.each([
+    [{ role: "user", kind: "text", text: "" }, "user text"],
+    [
+      { role: "assistant", kind: "thinking", text: "", signed: true },
+      "assistant thinking · signed",
+    ],
+    [{ role: "assistant", kind: "thinking", text: "" }, "assistant thinking"],
+    [{ role: "user", kind: "other", providerKind: "image", text: "" }, "user other (image)"],
+    [{ role: "", kind: "other", text: "" }, "other"],
+  ] as const)("names %j as %s", (item, label) => {
+    expect(itemLabel(item)).toBe(label);
+  });
+});
+
+describe("firstLine", () => {
+  test("is the first line with anything on it, without the space around it", () => {
+    expect(firstLine("\n   \n  Say hi  \nin five words")).toBe("Say hi");
+  });
+
+  test("is empty for a text with nothing on any line", () => {
+    expect(firstLine(" \n ")).toBe("");
+    expect(firstLine("")).toBe("");
+  });
+});
+
+describe("countOf", () => {
+  test.each([
+    [0, "0 items"],
+    [1, "1 item"],
+    [2, "2 items"],
+  ])("writes %i as %s", (count, text) => {
+    expect(countOf(count, "item")).toBe(text);
+  });
+});
+
+describe("inputTokensText", () => {
+  test("gives the input tokens alone when the provider said nothing of its cache", () => {
+    expect(inputTokensText({ inputTokens: 15, outputTokens: 26 })).toBe("15 input tokens");
+    expect(inputTokensText({ inputTokens: 1, outputTokens: 0 })).toBe("1 input token");
+  });
+
+  test("adds what was read from and written to the cache", () => {
+    const usage = { inputTokens: 4, outputTokens: 1, cacheReadTokens: 900, cacheWriteTokens: 0 };
+
+    expect(inputTokensText({ inputTokens: 4, outputTokens: 1, cacheReadTokens: 900 })).toBe(
+      "4 input tokens (900 read from its cache)",
+    );
+
+    expect(inputTokensText(usage)).toBe(
+      "4 input tokens (900 read from its cache, 0 written to its cache)",
+    );
   });
 });

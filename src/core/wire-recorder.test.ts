@@ -123,4 +123,55 @@ describe("createWireRecorder", () => {
 
     expect(JSON.parse(JSON.stringify(log.since()))).toStrictEqual(log.since());
   });
+
+  describe("with a reader", () => {
+    const outline = {
+      settings: [{ name: "stream", value: "true" }],
+      items: [{ role: "user", kind: "text", text: "hi" }],
+    } as const;
+
+    test("records what each request held right after the request, and under it", () => {
+      const log = createEventLog(() => 0);
+      const seen: WireRequest[] = [];
+      const recorder = createWireRecorder(log, (request) => {
+        seen.push(request);
+        return outline;
+      });
+      const request = requestTo("https://example.test/v1/messages");
+
+      recorder.requestSent(request);
+      recorder.responseEnded(request);
+
+      expect(seen).toEqual([request]);
+      expect(log.since()).toStrictEqual([
+        { id: 1, time: 0, kind: "wire_request_sent", request },
+        { id: 2, time: 0, parent: 1, kind: "context_sent", ...outline },
+        { id: 3, time: 0, parent: 1, kind: "wire_response_ended" },
+      ]);
+    });
+
+    test("records why a reader failed, and still records the request and what follows", () => {
+      const log = createEventLog(() => 0);
+      const recorder = createWireRecorder(log, () => {
+        throw new Error("cannot read this");
+      });
+      const request = requestTo("https://example.test/v1/messages");
+
+      expect(() => recorder.requestSent(request)).not.toThrow();
+      recorder.responseEnded(request);
+
+      expect(log.since().slice(1)).toStrictEqual([
+        {
+          id: 2,
+          time: 0,
+          parent: 1,
+          kind: "context_sent",
+          settings: [],
+          items: [],
+          unread: "cannot read this",
+        },
+        { id: 3, time: 0, parent: 1, kind: "wire_response_ended" },
+      ]);
+    });
+  });
 });

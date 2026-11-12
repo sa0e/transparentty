@@ -7,6 +7,7 @@
  * `JSON.stringify` unchanged: no class instances, no `undefined` values.
  */
 
+import type { RequestOutline } from "./context.ts";
 import { ApiError } from "./errors.ts";
 import type { AssistantReply } from "./reply.ts";
 import type { StreamEvent } from "./stream-event.ts";
@@ -41,12 +42,18 @@ export type UsageReport = {
 };
 
 /**
- * What happened. The five `wire_*` kinds mirror the `WireObserver` calls; the
- * four that follow a request name its `wire_request_sent` event as their parent.
+ * What happened. The five `wire_*` kinds mirror the `WireObserver` calls. The
+ * four that follow a request name its `wire_request_sent` event as their
+ * parent, and so does `context_sent`.
  */
 export type EventBody =
   /** A request exactly as sent, credentials redacted, so it can be shown or built again. */
   | { readonly kind: "wire_request_sent"; readonly request: WireRequest }
+  /**
+   * What that request held, read back out of its bytes: settings and items in
+   * provider-neutral words. Its parent is the request's `wire_request_sent` event.
+   */
+  | ({ readonly kind: "context_sent" } & RequestOutline)
   | {
       readonly kind: "wire_response_started";
       readonly status: number;

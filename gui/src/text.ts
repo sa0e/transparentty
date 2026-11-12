@@ -5,7 +5,8 @@
  * view models, which hold facts only.
  */
 
-import type { AgentEvent } from "../../src/core/agent-event.ts";
+import type { AgentEvent, UsageReport } from "../../src/core/agent-event.ts";
+import type { ContextItem } from "../../src/core/context.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 
@@ -81,4 +82,38 @@ export function clock(time: number): string {
 /** An event's kind, and for a step of a reply the kind of step. */
 export function labelOf(event: AgentEvent): string {
   return event.kind === "reply" ? `reply · ${event.event.type}` : event.kind;
+}
+
+/** What an item is, in a few words: `user text`, `assistant thinking · signed`, `user other (image)`. */
+export function itemLabel(item: ContextItem): string {
+  const kind =
+    item.kind === "other" && item.providerKind !== undefined
+      ? `other (${item.providerKind})`
+      : item.kind;
+  return `${item.role === "" ? "" : `${item.role} `}${kind}${item.signed ? " · signed" : ""}`;
+}
+
+/** The first line of a text that has anything on it, for a row that shows one line. */
+export function firstLine(text: string): string {
+  return (
+    text
+      .split("\n")
+      .find((line) => line.trim() !== "")
+      ?.trim() ?? ""
+  );
+}
+
+/** A count with its noun: `1 item`, `2 items`. */
+export function countOf(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/** What the provider counted of a request, with what it read from and wrote to its cache when it said. */
+export function inputTokensText(usage: UsageReport): string {
+  const { inputTokens, cacheReadTokens, cacheWriteTokens } = usage;
+  const cache = [
+    ...(cacheReadTokens === undefined ? [] : [`${cacheReadTokens} read from its cache`]),
+    ...(cacheWriteTokens === undefined ? [] : [`${cacheWriteTokens} written to its cache`]),
+  ];
+  return `${countOf(inputTokens, "input token")}${cache.length === 0 ? "" : ` (${cache.join(", ")})`}`;
 }

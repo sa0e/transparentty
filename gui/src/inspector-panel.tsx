@@ -1,5 +1,4 @@
-import { useState } from "react";
-import type { ErrorDescription, EventId } from "../../src/core/agent-event.ts";
+import type { ErrorDescription } from "../../src/core/agent-event.ts";
 import { applyWireEvent, EMPTY_EXCHANGES, type Exchange } from "./exchanges.ts";
 import { useSession } from "./session.ts";
 import { addressOf, elapsedOf, requestText, responseText, sizeText } from "./text.ts";
@@ -11,11 +10,11 @@ import { useFold } from "./use-fold.ts";
  * It is what `--wire` prints in the terminal.
  */
 export function InspectorPanel() {
-  const { store } = useSession();
+  const { store, chosenRequest, chooseRequest } = useSession();
   const exchanges = useFold(store, applyWireEvent, EMPTY_EXCHANGES);
-  const [chosen, setChosen] = useState<EventId>();
-  // The newest exchange is shown until the reader chooses one.
-  const shown = exchanges.list.find((exchange) => exchange.id === chosen) ?? exchanges.list.at(-1);
+  // The newest exchange is shown until the reader chooses one, here or in the context panel.
+  const shown =
+    exchanges.list.find((exchange) => exchange.id === chosenRequest) ?? exchanges.list.at(-1);
 
   return (
     <section className="panel" aria-label="Inspector">
@@ -27,7 +26,7 @@ export function InspectorPanel() {
               type="button"
               className="rowbutton"
               aria-pressed={exchange === shown}
-              onClick={() => setChosen(exchange.id)}
+              onClick={() => chooseRequest(exchange.id)}
             >
               <span>{exchange.id}</span>
               <span>{exchange.request.method}</span>

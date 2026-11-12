@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import type { EventId } from "../../src/core/agent-event.ts";
 import { type ConnectionStatus, followEvents } from "./connection.ts";
 import { count, EMPTY_TALLY } from "./conversation.ts";
 import { createEventStore } from "./event-store.ts";
@@ -59,8 +60,12 @@ function Session({ token, preferences, onRefused }: SessionProps) {
   const [store] = useState(createEventStore);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const tally = useFold(store, count, EMPTY_TALLY);
-  // The same object for as long as the session lasts, so panels are not drawn again for nothing.
-  const session = useMemo(() => ({ store, token }), [store, token]);
+  const [chosenRequest, chooseRequest] = useState<EventId>();
+  // The same object until the reader chooses a request, so panels are not drawn again for nothing.
+  const session = useMemo(
+    () => ({ store, token, chosenRequest, chooseRequest }),
+    [store, token, chosenRequest],
+  );
 
   // Runs after the session first appears, and its returned function when it goes away.
   useEffect(() => {

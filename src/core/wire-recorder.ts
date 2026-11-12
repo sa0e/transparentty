@@ -8,10 +8,15 @@
  */
 
 import { describeError, type EventId } from "./agent-event.ts";
+import type { RequestOutline, RequestReader } from "./context.ts";
 import type { EventLog } from "./event-log.ts";
 import type { WireObserver, WireRequest } from "./wire-observer.ts";
 
-export function createWireRecorder(log: EventLog): WireObserver {
+/**
+ * @param read when given, every request is also recorded as an outline of what
+ *   it held (`context_sent`), right after the request itself and under it.
+ */
+export function createWireRecorder(log: EventLog, read?: RequestReader): WireObserver {
   const sent = new WeakMap<WireRequest, EventId>();
 
   /**
@@ -24,6 +29,7 @@ export function createWireRecorder(log: EventLog): WireObserver {
     if (known !== undefined) return known;
     const { id } = log.append({ kind: "wire_request_sent", request });
     sent.set(request, id);
+    if (read !== undefined) log.append({ kind: "context_sent", ...outline(read, request) }, id);
     return id;
   }
 
@@ -44,4 +50,13 @@ export function createWireRecorder(log: EventLog): WireObserver {
       log.append({ kind: "wire_request_failed", error: describeError(error) }, exchange(request));
     },
   };
+}
+
+/** A reader that fails must not stop the request it was asked to describe. The failure is recorded instead. */
+function outline(read: RequestReader, request: WireRequest): RequestOutline {
+  try {
+    return read(request);
+  } catch (error) {
+    return { settings: [], items: [], unread: describeError(error).message };
+  }
 }

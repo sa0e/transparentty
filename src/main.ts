@@ -12,6 +12,7 @@ import { ApiError, NetworkError, StreamProtocolError } from "./core/errors.ts";
 import { createEventLog } from "./core/event-log.ts";
 import { createWireRecorder } from "./core/wire-recorder.ts";
 import { AnthropicClient } from "./providers/anthropic/client.ts";
+import { outlineMessagesRequest } from "./providers/anthropic/outline.ts";
 import { buildMessagesRequest, MalformedResponseError } from "./providers/anthropic/wire.ts";
 import { LOOPBACK } from "./server/handler.ts";
 import { startProtocolServer } from "./server/listener.ts";
@@ -71,7 +72,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const client = new AnthropicClient({
     apiKey: config.apiKey,
     ...(config.baseUrl === undefined ? {} : { baseUrl: config.baseUrl }),
-    observer: createWireRecorder(log),
+    observer: createWireRecorder(log, outlineMessagesRequest),
   });
 
   /** Sends one prompt and records everything about the call. Resolves to whether a whole reply arrived. */

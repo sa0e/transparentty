@@ -185,3 +185,17 @@ describe("createTerminalView and the protocol server", () => {
     expect(read("notes")).toBe("[prompt from a client] sent by a client\n");
   });
 });
+
+describe("createTerminalView and the outline of a request", () => {
+  test.each([false, true])("prints nothing for it (wire shown: %p)", (showWire) => {
+    const { log, written } = setup(showWire);
+
+    log.append({
+      kind: "context_sent",
+      settings: [{ name: "model", value: '"m"' }],
+      items: [{ role: "user", kind: "text", text: "hi" }],
+    });
+
+    expect(written).toEqual([]);
+  });
+});

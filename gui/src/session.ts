@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { EventId } from "../../src/core/agent-event.ts";
 import type { EventStore } from "./event-store.ts";
 
 /** What every panel needs from the session it is shown in. */
@@ -7,6 +8,14 @@ export type Session = {
   readonly store: EventStore;
   /** For sending commands. */
   readonly token: string;
+  /**
+   * The request the reader chose to look at, by the id of its
+   * `wire_request_sent` event. One choice for every panel that shows a request.
+   * `undefined` means the newest. It is how the log is looked at, so it stays
+   * in the page and is not an event.
+   */
+  readonly chosenRequest: EventId | undefined;
+  readonly chooseRequest: (request: EventId | undefined) => void;
 };
 
 /**

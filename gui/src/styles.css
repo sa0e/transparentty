@@ -195,6 +195,11 @@ p {
   min-height: 0;
 }
 
+.rows.items {
+  flex: none;
+  max-height: 45%;
+}
+
 /* The browser skips laying out and painting rows that are off screen. */
 .rows li {
   content-visibility: auto;
@@ -221,6 +226,10 @@ p {
   grid-template-columns: 5ch 13ch minmax(0, 1fr) 7ch;
 }
 
+.items .rowbutton {
+  grid-template-columns: 3ch 22ch minmax(0, 1fr) 8ch;
+}
+
 .rowbutton[aria-pressed="true"] {
   background: var(--chosen-surface);
 }
@@ -233,6 +242,41 @@ p {
 
 .bad {
   color: var(--problem-text);
+}
+
+/* The line above a panel's content that says what is shown, with the buttons that change it. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+/* A request's settings: a name and its value on each line. */
+.settings {
+  margin: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  font: 12px / 1.6 var(--font-mono);
+}
+
+.settings div {
+  display: grid;
+  grid-template-columns: 14ch minmax(0, 1fr);
+  gap: 10px;
+}
+
+.settings dt {
+  color: var(--text-muted);
+}
+
+.settings dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The chosen row in full, under the list. */
@@ -358,12 +402,17 @@ button:focus-visible {
 }
 
 /* The bar's buttons are smaller than a form's. */
-.tools button {
+.tools button,
+.head button {
   padding: 3px 10px;
   font-size: 12px;
 }
 
-/* A panel's button looks pressed while the panel is open. */
+button:disabled {
+  color: var(--text-muted);
+}
+
+/* A button that is on looks pressed: a panel's while it is open, "Newest" while the newest is followed. */
 .toggle[aria-pressed="true"] {
   background: var(--chosen-surface);
 }

@@ -1,0 +1,46 @@
+/**
+ * What a request to a provider held, in words that fit any provider: its
+ * settings, and the items the model was given to read.
+ *
+ * An outline describes a request that was already sent. It is read back out of
+ * the bytes that went out, by the adapter that knows their format, so it can
+ * only show what was really in the request. It is for looking at. Deciding what
+ * goes into the next request is Milestone 3's work and may reshape these types.
+ */
+
+import type { WireRequest } from "./wire-observer.ts";
+
+/** One field of the request that is not something for the model to read: the model's name, a limit. */
+export type ContextSetting = {
+  /** The field's name as the provider spells it. */
+  readonly name: string;
+  /** Its value as JSON text, so that the number 1 and the text "1" stay apart. */
+  readonly value: string;
+};
+
+/**
+ * One thing the model was given to read. `other` is whatever the adapter does
+ * not model: it is kept, with the provider's name for it, never left out.
+ */
+export type ContextItem = {
+  /** Who the provider is told it comes from: `system`, `user`, `assistant`, or its own word. */
+  readonly role: string;
+  readonly kind: "text" | "thinking" | "other";
+  /** For `other`: the provider's own name for this kind of item, when it has one. */
+  readonly providerKind?: string;
+  /** The item's text. For `other`, the item as it was sent, as JSON text. */
+  readonly text: string;
+  /** For `thinking`: it carries the provider's signature, so it cannot be changed, only dropped. */
+  readonly signed?: true;
+};
+
+export type RequestOutline = {
+  readonly settings: readonly ContextSetting[];
+  /** In the order the provider reads them. */
+  readonly items: readonly ContextItem[];
+  /** Why the request could not be read, when it could not. Settings and items are then empty. */
+  readonly unread?: string;
+};
+
+/** Reads the outline back out of a request. Each provider adapter supplies its own. */
+export type RequestReader = (request: WireRequest) => RequestOutline;
