@@ -489,6 +489,45 @@ The status strip also answers a question that was open with the owner: what shou
 
 **Not taken.** Several apps, sessions or machines in one view: that is the first of the non-goals above.
 
+## Direction: a boss and its workers
+
+On 2026-11-12, after C1 closed, the owner wrote an idea into [`investigate.md`](investigate.md) and asked for it to be considered: orchestration, in a "Managed Session or whatever we want to call it". In their words: "The main chat is a discussion with a specific agent that is designated as the 'boss'." "The boss can spawn additional agents under a different 'provider'." "it's responsible for keeping those agents on task, compiling their results, reissuing directives etc." Their example is Anthropic as the boss and the local OpenAI-compatible endpoint for the agents it starts.
+
+This is a direction, not a plan. Nothing of it is built, it has no milestone, and the order of the roadmap is unchanged. The owner asked for it to be recorded and has not decided any of the proposals below.
+
+**What it is.** A model can only write text and ask for tools, so a boss starts a worker by a tool call. The harness runs the worker's conversation and returns its last answer as the result of that tool. The roadmap has this already, as subagents, in its last group. The owner's description asks for more in one respect: a worker is not one brief in and one report out. It stays, with its own history, and the boss can speak to it again. So a worker is a conversation with an identity, and one log holds several conversations.
+
+**Why it fits.**
+
+- The guiding principle. A sub-agent's conversation is among the things the harness does on its own initiative, and all of those must be visible. The boss sees only a worker's report; the user would see everything each worker was sent and everything it wrote.
+- The non-goals are untouched. It is one session, started by the user, in one harness. Several sessions or machines in one view stay out.
+- The owner's setup. A billed model that directs workers on a local, unbilled one is a use for the endpoint that was probed on 2026-11-12.
+
+**What it stands on.** The `Provider` port, with the reasoning policy each adapter picks (ADR-0019). The tree in the log, where ADR-0014 already names "what a sub-agent's first call names as its parent" as a thing to decide. Cancellation, retry and the limit on silence, which are per turn and which a worker's turn needs as much as the user's. The desk, which is worked out from one history and so can be shown per agent.
+
+**What it needs first.**
+
+1. The second provider (Milestone 4). Today `main.ts` wires one provider and the configuration requires Anthropic's key. Here a provider is chosen per agent, not per process.
+2. Tools and the agent loop (Milestone 5). Starting a worker is a tool.
+3. More than one conversation at a time in core. `createTurns` holds a single running turn, and the history is read as one line (ADR-0013). The fork needs the same change.
+4. For workers that do more than write text: tools of their own, and with them an answer to who approves what a worker does (Milestones 6 and 7).
+
+**Proposed, not decided.**
+
+- Design the fork and this together. Both need a prompt to say which conversation it belongs to, and deciding that once is cheaper than deciding it for the fork and again here.
+- Let it shape Milestones 4 and 5 without building it: a provider per agent, and a tool call's parent chosen with workers in view.
+- Pull subagents forward, to after tools and a first step of permissions. Sessions, caching and compaction are not needed for it.
+- Start small: one worker at a time on the local model, with no tools of its own, and its conversation shown as a desk of its own. Then several at once, then tools for workers, then new directions to a worker that is still there.
+
+**Not known.** Whether the local endpoint handles tool calls reliably, and whether it answers several requests at once or one after another. Neither was tried. In the probe its model spent a 600-token limit on reasoning before it answered, so a worker's limits need thought.
+
+**Risks.**
+
+- A boss that sends new directions can go round without end. It needs limits that are events, on workers and on rounds, and stopping the boss must stop its workers.
+- The boss judges a worker by its report alone. It cannot keep a worker on task beyond what the report says; the user can see more than the boss does, and the page should make use of that.
+- Two workers that change the same file, and a worker's action that needs permission while the user is looking at the boss.
+- Size. It is a milestone or several, the largest thing on the roadmap.
+
 ## Known weak spots to revisit
 
 - The canonical model is Anthropic-shaped; a third provider with a different structure (for example a stateful responses-style API) would test it hard.
