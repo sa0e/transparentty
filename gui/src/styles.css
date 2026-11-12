@@ -569,3 +569,49 @@ button:disabled {
 .chip[aria-pressed="true"] {
   background: var(--chosen-surface);
 }
+
+/* The chain of the chosen item: three rows of nodes, each row wrapping by itself. */
+.chain {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: baseline;
+  margin: 0;
+  font-size: 12px;
+}
+
+.chain dt {
+  color: var(--text-muted);
+}
+
+.chain dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.node {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  font-size: 12px;
+}
+
+/* An item that is off the desk: still part of the chain, and no longer sent. */
+.node.gone {
+  border-style: dashed;
+  background: none;
+  color: var(--text-muted);
+}
+
+.node.chosen {
+  border-color: var(--focus);
+  background: var(--chosen-surface);
+}
+
+.more {
+  color: var(--text-muted);
+}

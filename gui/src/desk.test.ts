@@ -3,10 +3,12 @@ import type { AgentEvent } from "../../src/core/agent-event.ts";
 import { conversation } from "../../test/fixtures/conversation.ts";
 import {
   applyDeskEvent,
+  chainOf,
   type Desk,
   type DeskView,
   deskOf,
   EMPTY_DESK_VIEW,
+  nearestOf,
   tileShape,
 } from "./desk.ts";
 
@@ -165,5 +167,142 @@ describe("tileShape", () => {
 
   test("gives an item with no text the smallest tile", () => {
     expect(tileShape(0)).toEqual({ basis: 140, lines: 2, fills: false });
+  });
+});
+
+describe("chainOf", () => {
+  function chain(events: readonly AgentEvent[], id: number) {
+    const held = view(events);
+    const made = chainOf(held, desk(events), id);
+    if (made === undefined) throw new Error(`There is no item ${id}`);
+    return {
+      before: made.before.map(({ id: held }) => held),
+      after: made.after.map(({ id: held }) => held),
+      made,
+    };
+  }
+
+  test("shows what a reply's text was written with: what its call sent, and its own reasoning", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+
+    expect(chain(c.events, two.text).before).toEqual([
+      one.prompt,
+      one.thinking,
+      one.text,
+      two.prompt,
+      two.thinking,
+    ]);
+  });
+
+  test("shows what was written with an item in view, the rest of its own reply first", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+    const three = c.turn("more");
+
+    expect(chain(c.events, one.thinking).after).toEqual([
+      one.text,
+      two.prompt,
+      two.thinking,
+      two.text,
+      three.prompt,
+      three.thinking,
+      three.text,
+    ]);
+    expect(chain(c.events, three.text).after).toEqual([]);
+  });
+
+  test("treats a prompt like any other item: sent with what was on the desk, and followed by what saw it", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+
+    expect(chain(c.events, two.prompt)).toMatchObject({
+      before: [one.prompt, one.thinking, one.text],
+      after: [two.thinking, two.text],
+    });
+    expect(chain(c.events, one.prompt).before).toEqual([]);
+  });
+
+  test("leaves out of an item's chain what was written while the item was off the desk", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+    c.remove(one.text);
+    const three = c.turn("more");
+
+    const { after } = chain(c.events, one.text);
+
+    expect(after).toEqual([two.prompt, two.thinking, two.text]);
+    expect(chain(c.events, three.thinking).before).not.toContain(one.text);
+  });
+
+  test("keeps items that are off the desk in a chain, each with its reason", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+    c.remove(one.text);
+
+    const { made } = chain(c.events, two.thinking);
+
+    expect(made.item).toMatchObject({ id: two.thinking, off: "unbound" });
+    expect(made.before.map(({ id, off }) => [id, off])).toEqual([
+      [one.prompt, undefined],
+      [one.thinking, undefined],
+      [one.text, "removed"],
+      [two.prompt, undefined],
+    ]);
+  });
+
+  test("gives the block of a failed reply what its call sent, and nothing after it", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const failed = c.failedTurn("again");
+    c.turn("more");
+
+    expect(chain(c.events, failed.text)).toMatchObject({
+      before: [one.prompt, one.thinking, one.text, failed.prompt],
+      after: [],
+    });
+  });
+
+  test("has no chain for an id the history does not hold", () => {
+    const c = conversation();
+    c.turn("why?");
+
+    expect(chainOf(view(c.events), desk(c.events), 999)).toBeUndefined();
+  });
+});
+
+describe("nearestOf", () => {
+  test("keeps the items nearest the chosen one on each side, and counts the rest", () => {
+    const c = conversation();
+    c.turn("one");
+    c.turn("two");
+    const three = c.turn("three");
+    c.turn("four");
+    c.turn("five");
+    const made = chainOf(view(c.events), desk(c.events), three.prompt);
+    if (made === undefined) throw new Error("There is no chain");
+
+    const near = nearestOf(made, 2);
+
+    expect(made.before).toHaveLength(6);
+    expect(near.before.map(({ id }) => id)).toEqual(made.before.slice(4).map(({ id }) => id));
+    expect(near.earlier).toBe(4);
+    expect(near.after.map(({ id }) => id)).toEqual(made.after.slice(0, 2).map(({ id }) => id));
+    expect(near.later).toBe(made.after.length - 2);
+  });
+
+  test("leaves a short chain whole", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const made = chainOf(view(c.events), desk(c.events), one.thinking);
+    if (made === undefined) throw new Error("There is no chain");
+
+    expect(nearestOf(made, 6)).toMatchObject({ earlier: 0, later: 0 });
+    expect(nearestOf(made, 6).before).toHaveLength(1);
   });
 });

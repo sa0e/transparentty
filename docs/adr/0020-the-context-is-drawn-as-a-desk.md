@@ -23,7 +23,7 @@ Decided by the owner:
 
 1. **The context is drawn as a desk, in the Context panel.** Each item is a tile sized by how much text it holds. What is not sent is in a strip of its own, each item with its reason. The History panel stays a read-only ledger.
 2. **The desk is sorted into piles by kind:** what the user said, the model's reasoning, its replies. Each pile has a heading with how many items it holds and how much text. The owner asked for this after looking at a first version that laid the items out in the order they are sent, a reply's tiles in a frame.
-3. **Clicking an item shows, under the desk, the chain it belongs to as a small graph:** what it was written with, and what was written later with it in view. That is the dependency the log records for every call, and the one the warning rests on. It is the next increment and is not built.
+3. **Clicking an item shows, under the desk, the chain it belongs to as a small graph:** what it was written with, and what was written later with it in view. That is the dependency the log records for every call, and the one the warning rests on. Built as increment 4a2, with three further choices of the owner's: a prompt is treated like any other item, so it has on its left what was on the desk when it was sent and appears on the right of everything that was in front of it; an item that is off the desk is still drawn as a node, dimmed, with its reason; and each side shows the six items nearest the chosen one and says how many more there are.
 4. **The piles are stacked,** one under another, each across the panel's width.
 5. **It is built in steps, each looked at in the browser:** 4a, the desk in piles, read-only; 4a2, the graph; 4b, Throw away, Put back and the warning.
 6. **The Context panel opens at the desk.** With no request chosen it shows what will be sent next. The Inspector and the History panel keep opening on the newest request that was sent.
@@ -44,8 +44,11 @@ How it was carried out, reported after the code and not discussed before it:
 15. **A tile's width and the lines it shows grow with its text and stop at a limit.** A tile at the limit takes the room left beside it; a smaller one keeps its size, so a short prompt stays small.
 16. **The piles are laid out as You, Reasoning, Replies, then Other** for anything the harness does not model. A kind with nothing on the desk has no pile.
 17. **Next, from the newest sent request, goes to the desk.** Newest goes to the newest sent request, and a fourth button, Desk, to the desk.
-18. **A tile or a chip opens its item whole below,** as a row does in the other panels. The graph will share that place.
-19. **The model's own words are drawn a shade back from the user's.**
+18. **A tile or a chip opens its item whole below,** as a row does in the other panels, under its chain.
+19. **The chain is drawn as three rows,** what the item was written with, the item, and what was written with it, each wrapping by itself. The mockup the owner chose from had one line with arrows; with real data the left side is too long for that. No line is drawn between two nodes.
+20. **Every node is a button that chooses its item,** so a chain can be walked.
+21. **The working-out reads only what calls recorded as sent** (`chainOf` in `gui/src/desk.ts`): what an item was written with is what its call sent before it, and the earlier blocks of its own reply; what was written with it is every item that has it on that list. Something written while an item was off the desk is therefore not in its chain.
+22. **The model's own words are drawn a shade back from the user's.**
 
 ## Options considered
 
@@ -93,7 +96,7 @@ The larger lesson is in how the drift happened. The design discussion asked four
 
 ## Revisit when
 
-- 4a2 is built: the graph, and where "throw away this whole turn" sits on it.
+- The owner has looked at the graph: the three rows, the length of the labels on dimmed nodes.
 - 4b is built: the armed tile, the tiles that would fall off, the warning bar.
 - The owner has looked at the desk: sizes, the frame, the strip.
 - Tools arrive (Milestone 5): a tool result is likely the largest thing on a desk, and a call and its result are a pair.

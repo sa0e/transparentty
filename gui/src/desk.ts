@@ -36,18 +36,26 @@ export type DeskView = {
   readonly edits: ContextEdits;
   /** The policy of the provider that was asked last, as its model call recorded it. `undefined` before any call. */
   readonly reasoning: ReasoningPolicy | undefined;
+  /** For each prompt, the first model call that was made for it. */
+  readonly calls: ReadonlyMap<EventId, EventId>;
 };
 
 export const EMPTY_DESK_VIEW: DeskView = {
   history: EMPTY_HISTORY,
   edits: NO_EDITS,
   reasoning: undefined,
+  calls: new Map(),
 };
 
 /** The view after one more event. An event that says nothing new returns the view it was given. */
 export function applyDeskEvent(view: DeskView, event: AgentEvent): DeskView {
   if (event.kind === "model_call_started") {
-    return event.reasoning === view.reasoning ? view : { ...view, reasoning: event.reasoning };
+    const { parent: prompt, reasoning } = event;
+    const calls =
+      prompt === undefined || view.calls.has(prompt)
+        ? view.calls
+        : new Map(view.calls).set(prompt, event.id);
+    return { ...view, reasoning, calls };
   }
   const history = applyHistoryEvent(view.history, event);
   const edits = applyEditEvent(view.edits, event);
@@ -137,6 +145,79 @@ function kindOf(role: Message["role"], block: HistoryBlock): ItemKind {
 
 function total(items: readonly DeskItem[]): number {
   return items.reduce((sum, { characters }) => sum + characters, 0);
+}
+
+/** An item as a node of a chain: on the desk, or off it for a reason. */
+export type ChainNode = DeskItem & { readonly off: OmissionReason | undefined };
+
+/**
+ * Where one item sits in the conversation, by what was in view when things
+ * were written. Both sides are in the order the items are sent.
+ */
+export type Chain = {
+  readonly item: ChainNode;
+  /** What was on the desk when the item was written. */
+  readonly before: readonly ChainNode[];
+  /** What was written with the item on the desk. */
+  readonly after: readonly ChainNode[];
+};
+
+/**
+ * The chain of the item with this id, or `undefined` when the history holds
+ * no such item.
+ *
+ * The log records what every model call sent. So what a block of a reply was
+ * written with is what its call sent, and the blocks of the same reply before
+ * it. A prompt is treated the same way: it was sent with what its call sent
+ * before it. What was written with an item is then every item that has it on
+ * that list. Nothing here is worked out from the order of events.
+ */
+export function chainOf(view: DeskView, desk: Desk, id: EventId): Chain | undefined {
+  const nodes = new Map<EventId, ChainNode>();
+  for (const item of desk.piles.flatMap(({ items }) => items))
+    nodes.set(item.id, { ...item, off: undefined });
+  for (const { reason, ...item } of desk.off) nodes.set(item.id, { ...item, off: reason });
+  const item = nodes.get(id);
+  if (item === undefined) return undefined;
+
+  // For every item of the history, in its order, the ids of what was in view when it was written.
+  const inView = new Map<EventId, readonly EventId[]>();
+  for (const message of view.history.messages) {
+    const call = message.role === "user" ? view.calls.get(message.id) : message.call;
+    const sent = (call === undefined ? undefined : view.edits.sentByCall.get(call)) ?? [];
+    message.blocks.forEach((block, at) => {
+      // A prompt is on its own call's list: what stood before it there was in view.
+      const own = sent.indexOf(block.id);
+      const earlier = own === -1 ? sent : sent.slice(0, own);
+      inView.set(block.id, [...earlier, ...message.blocks.slice(0, at).map((held) => held.id)]);
+    });
+  }
+  const known = (ids: readonly EventId[]): ChainNode[] =>
+    ids.flatMap((held) => {
+      const node = nodes.get(held);
+      return node === undefined ? [] : [node];
+    });
+  const after = [...inView].flatMap(([other, list]) => (list.includes(id) ? [other] : []));
+  return { item, before: known(inView.get(id) ?? []), after: known(after) };
+}
+
+/**
+ * A chain cut down to the items nearest the chosen one on each side, with how
+ * many were left out. Late in a conversation an item was written with
+ * everything before it, and the graph is meant to stay a few lines tall.
+ */
+export function nearestOf(
+  chain: Chain,
+  limit: number,
+): { before: readonly ChainNode[]; earlier: number; after: readonly ChainNode[]; later: number } {
+  const earlier = Math.max(0, chain.before.length - limit);
+  const later = Math.max(0, chain.after.length - limit);
+  return {
+    before: chain.before.slice(earlier),
+    earlier,
+    after: chain.after.slice(0, limit),
+    later,
+  };
 }
 
 /** The text a block holds. A block the harness does not model holds none it can show a size for. */

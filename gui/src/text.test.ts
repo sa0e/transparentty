@@ -5,6 +5,7 @@ import {
   addressOf,
   blockLabel,
   blockText,
+  chainHeading,
   clock,
   countOf,
   deskLine,
@@ -17,6 +18,8 @@ import {
   marksLine,
   markText,
   messageLine,
+  moreText,
+  nodeText,
   offText,
   pileText,
   readableBody,
@@ -449,5 +452,43 @@ describe("deskLine", () => {
     expect(deskLine({ ...desk, items: 1, characters: 14 }, undefined)).toBe(
       "1 item, 14 characters on the desk. No request has been answered yet, so there is no count in tokens.",
     );
+  });
+});
+
+describe("nodeText", () => {
+  const block = { id: 48, type: "thinking", text: "Hm." } as const;
+  const node = { id: 48, kind: "reasoning", role: "assistant", block, characters: 240 } as const;
+
+  test("names a node by its id and what it is", () => {
+    expect(nodeText({ ...node, off: undefined })).toBe("48 reasoning");
+  });
+
+  test("adds why a node is off the desk", () => {
+    expect(nodeText({ ...node, off: "removed" })).toBe("48 reasoning · thrown away by you");
+  });
+});
+
+describe("chainHeading", () => {
+  const block = { id: 48, type: "thinking", text: "Hm." } as const;
+  const node = { id: 48, kind: "reasoning", role: "assistant", block, characters: 240 } as const;
+
+  test("says which item is chosen, that it is on the desk, and how much text it holds", () => {
+    expect(chainHeading({ ...node, off: undefined })).toBe(
+      "Item 48 · reasoning · on the desk · 240 characters",
+    );
+  });
+
+  test("says why the item is off the desk when it is", () => {
+    expect(chainHeading({ ...node, off: "unbound" })).toBe(
+      "Item 48 · reasoning · off the desk: its reasoning no longer fits · 240 characters",
+    );
+  });
+});
+
+describe("moreText", () => {
+  test("says how many items of a side are not shown, and nothing when all are", () => {
+    expect(moreText(9, "earlier")).toBe("… 9 earlier");
+    expect(moreText(4, "later")).toBe("… 4 later");
+    expect(moreText(0, "later")).toBe("");
   });
 });

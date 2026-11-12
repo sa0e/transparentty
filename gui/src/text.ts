@@ -13,7 +13,7 @@ import type { OmissionReason } from "../../src/core/selection.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { ActivityStatus } from "./activity.ts";
 import type { Retry } from "./conversation.ts";
-import type { Desk, DeskItem, ItemKind, Pile } from "./desk.ts";
+import type { ChainNode, Desk, DeskItem, ItemKind, Pile } from "./desk.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
 
@@ -272,4 +272,21 @@ export function deskLine(
   return lastUsage === undefined
     ? `${held} No request has been answered yet, so there is no count in tokens.`
     : `${held} The provider counted ${inputTokensText(lastUsage)} for the last request it answered.`;
+}
+
+/** A node of a chain: its id, what it is, and why it is off the desk when it is. */
+export function nodeText(node: ChainNode): string {
+  const label = `${node.id} ${whoText(node)}`;
+  return node.off === undefined ? label : `${label} · ${offText(node.off)}`;
+}
+
+/** The line above a chain: which item it is, where it is, and how much text it holds. */
+export function chainHeading(node: ChainNode): string {
+  const where = node.off === undefined ? "on the desk" : `off the desk: ${offText(node.off)}`;
+  return `Item ${node.id} · ${whoText(node)} · ${where} · ${countOf(node.characters, "character")}`;
+}
+
+/** How many items of a chain's side are not shown, in words, or nothing when all are. */
+export function moreText(count: number, side: "earlier" | "later"): string {
+  return count === 0 ? "" : `… ${count} ${side}`;
 }

@@ -1,14 +1,35 @@
 import { useState } from "react";
 import type { EventId, UsageReport } from "../../src/core/agent-event.ts";
-import { applyDeskEvent, type DeskItem, deskOf, EMPTY_DESK_VIEW, tileShape } from "./desk.ts";
+import {
+  applyDeskEvent,
+  type Chain,
+  type ChainNode,
+  chainOf,
+  type DeskItem,
+  deskOf,
+  EMPTY_DESK_VIEW,
+  nearestOf,
+  tileShape,
+} from "./desk.ts";
 import { useSession } from "./session.ts";
-import { blockLabel, blockText, deskLine, offText, pileText, sizeText, whoText } from "./text.ts";
+import {
+  blockText,
+  chainHeading,
+  deskLine,
+  moreText,
+  nodeText,
+  offText,
+  pileText,
+  sizeText,
+  whoText,
+} from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
  * The desk: what the next request will hold, sorted into piles by kind, each
  * item a tile sized by how much text it holds. Below it, what will not be
- * sent, and why. Read-only for now.
+ * sent, and why, and for the item that is chosen, the chain it belongs to.
+ * Read-only for now.
  *
  * `lastUsage` is the provider's count for the newest request that was
  * answered, which is the nearest thing to a size in tokens there is.
@@ -22,8 +43,7 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
   if (desk === undefined || desk.items + desk.off.length === 0) {
     return <p className="empty pad">Nothing is on the desk yet. Send a prompt to start.</p>;
   }
-  const all = [...desk.piles.flatMap(({ items }) => items), ...desk.off];
-  const whole = all.find(({ id }) => id === open);
+  const chain = open === undefined ? undefined : chainOf(view, desk, open);
 
   return (
     <>
@@ -68,15 +88,7 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
           ))}
         </ul>
       )}
-      {/* Text is always given to React as text, never as markup, so nothing in an item can run. */}
-      {whole !== undefined && (
-        <div className="detail">
-          <h2>
-            Item {whole.id}, {blockLabel(whole.role, whole.block)}, as the history holds it
-          </h2>
-          <pre className="wire">{blockText(whole.block)}</pre>
-        </div>
-      )}
+      {chain !== undefined && <ChainView chain={chain} onChoose={setOpen} />}
     </>
   );
 }
@@ -104,6 +116,59 @@ function Tile(props: { item: DeskItem; open: boolean; onOpen: () => void }) {
       >
         {blockText(item.block).trim()}
       </button>
+    </div>
+  );
+}
+
+/** How many items a chain shows on each side of the chosen one. */
+const NEAREST = 6;
+
+/**
+ * Where the chosen item sits: what was on the desk when it was written, the
+ * item, and what was written with it on the desk. Every node chooses its own
+ * item, so the chain can be walked. The item's text is below.
+ */
+function ChainView(props: { chain: Chain; onChoose: (id: EventId) => void }) {
+  const { chain, onChoose } = props;
+  const { before, earlier, after, later } = nearestOf(chain, NEAREST);
+  const node = (held: ChainNode) => (
+    <button
+      type="button"
+      key={held.id}
+      className={held.off === undefined ? "node" : "node gone"}
+      onClick={() => onChoose(held.id)}
+    >
+      {nodeText(held)}
+    </button>
+  );
+
+  return (
+    <div className="detail">
+      <h2>{chainHeading(chain.item)}</h2>
+      <dl className="chain">
+        <dt>written with</dt>
+        <dd>
+          {earlier > 0 && <span className="more">{moreText(earlier, "earlier")}</span>}
+          {before.map(node)}
+          {chain.before.length === 0 && (
+            <span className="more">nothing: it opened the conversation</span>
+          )}
+        </dd>
+        <dt>this item</dt>
+        <dd>
+          <span className={chain.item.off === undefined ? "node chosen" : "node chosen gone"}>
+            {nodeText(chain.item)}
+          </span>
+        </dd>
+        <dt>written with it</dt>
+        <dd>
+          {after.map(node)}
+          {later > 0 && <span className="more">{moreText(later, "later")}</span>}
+          {chain.after.length === 0 && <span className="more">nothing yet</span>}
+        </dd>
+      </dl>
+      {/* Text is always given to React as text, never as markup, so nothing in an item can run. */}
+      <pre className="wire">{blockText(chain.item.block)}</pre>
     </div>
   );
 }
