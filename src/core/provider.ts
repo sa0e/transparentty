@@ -7,6 +7,7 @@
  */
 
 import type { StreamEvent } from "./stream-event.ts";
+import type { WireObserver } from "./wire-observer.ts";
 
 /**
  * One piece of a message as it can be sent to a model. `providerMetadata` is
@@ -36,13 +37,23 @@ export type ModelRequest = {
   readonly messages: readonly ModelMessage[];
 };
 
+/** What belongs to one call and not to the request it sends. */
+export type CallOptions = {
+  /** Ends the call early. The iteration then throws the runtime's `AbortError`. */
+  readonly signal?: AbortSignal | undefined;
+  /**
+   * Told about every HTTP exchange this call makes. It is given per call, not
+   * per provider, so that whoever records the traffic knows which call it
+   * belongs to.
+   */
+  readonly observer?: WireObserver | undefined;
+};
+
 export interface Provider {
   /**
    * Asks for a reply and yields its events as they arrive. Nothing is sent
    * until the first event is asked for, and every failure is thrown from the
    * iteration: a `NetworkError`, an `ApiError`, or an error of the adapter's own.
-   *
-   * @param signal ends the call early. The iteration then throws the runtime's `AbortError`.
    */
-  stream(request: ModelRequest, signal?: AbortSignal): AsyncIterable<StreamEvent>;
+  stream(request: ModelRequest, options?: CallOptions): AsyncIterable<StreamEvent>;
 }

@@ -5,7 +5,7 @@
  * The history is core's own reading of the log (`applyHistoryEvent`), the one
  * the agent builds its requests from, so the panel cannot disagree with the
  * agent about what was said. What a request took from it is in the
- * `context_selected` event recorded before that request (ADR-0013).
+ * `context_selected` event of the same model call (ADR-0013, ADR-0014).
  *
  * Like the other view models this is a fold and holds no display text.
  */
@@ -24,6 +24,8 @@ import type { OmissionReason } from "../../src/core/selection.ts";
 export type Choice = {
   /** The id of the `context_selected` event. */
   readonly id: EventId;
+  /** The model call it was made for: the parent its event names, if it names one. */
+  readonly call: EventId | undefined;
   readonly sent: ReadonlySet<EventId>;
   readonly omitted: ReadonlyMap<EventId, OmissionReason>;
 };
@@ -31,8 +33,15 @@ export type Choice = {
 export type HistoryView = {
   readonly history: History;
   readonly choices: readonly Choice[];
-  /** The id of every `wire_request_sent` event, which the other panels know a request by. */
-  readonly requests: readonly EventId[];
+  /** Every request sent, in order. */
+  readonly requests: readonly SentRequest[];
+};
+
+export type SentRequest = {
+  /** The id of the `wire_request_sent` event, which the other panels know the request by. */
+  readonly id: EventId;
+  /** The model call it was sent for: the parent its event names, if it names one. */
+  readonly call: EventId | undefined;
 };
 
 export const EMPTY_HISTORY_VIEW: HistoryView = {
@@ -46,11 +55,16 @@ export function applyHistoryViewEvent(view: HistoryView, event: AgentEvent): His
   switch (event.kind) {
     case "context_selected": {
       const omitted = new Map(event.omitted.map(({ id, reason }) => [id, reason]));
-      const choice: Choice = { id: event.id, sent: new Set(event.sent), omitted };
+      const choice: Choice = {
+        id: event.id,
+        call: event.parent,
+        sent: new Set(event.sent),
+        omitted,
+      };
       return { ...view, choices: [...view.choices, choice] };
     }
     case "wire_request_sent":
-      return { ...view, requests: [...view.requests, event.id] };
+      return { ...view, requests: [...view.requests, { id: event.id, call: event.parent }] };
     default: {
       const history = applyHistoryEvent(view.history, event);
       return history === view.history ? view : { ...view, history };
@@ -75,25 +89,30 @@ export type Shown = {
  * What to show for the request the reader chose, or for the newest choice
  * when they chose none.
  *
- * A choice does not name its request yet, so the two are paired by order: a
- * request carries the last choice recorded before it. That still holds when
- * one choice is sent more than once.
+ * A request and a choice belong together when they name the same model call.
+ * A call that is sent more than once has several requests and one choice. A
+ * request that names no call has no choice the log can point to.
  */
 export function shownOf(view: HistoryView, chosen: EventId | undefined): Shown {
   const { choices, requests } = view;
   const newest = choices.at(-1);
   const request =
-    chosen ?? (newest === undefined ? undefined : requests.findLast((id) => id > newest.id));
-  const choice = chosen === undefined ? newest : choices.findLast((made) => made.id < chosen);
+    chosen === undefined
+      ? requests.findLast((sent) => sent.call !== undefined && sent.call === newest?.call)
+      : requests.find((sent) => sent.id === chosen);
+  const choice =
+    chosen === undefined
+      ? newest
+      : choices.findLast((made) => made.call !== undefined && made.call === request?.call);
   const index = request === undefined ? -1 : requests.indexOf(request);
   return {
     choice,
-    request,
+    request: chosen ?? request?.id,
     position: index + 1,
     total: requests.length,
     // With no request to stand on, "previous" is the newest request there is.
-    previous: index === -1 ? requests.at(-1) : requests[index - 1],
-    next: index === -1 ? undefined : requests[index + 1],
+    previous: (index === -1 ? requests.at(-1) : requests[index - 1])?.id,
+    next: index === -1 ? undefined : requests[index + 1]?.id,
   };
 }
 

@@ -15,8 +15,14 @@ import type { WireObserver, WireRequest } from "./wire-observer.ts";
 /**
  * @param read when given, every request is also recorded as an outline of what
  *   it held (`context_sent`), right after the request itself and under it.
+ * @param under the event every request this recorder is told of belongs under:
+ *   the model call it was sent for. A recorder is made for one call.
  */
-export function createWireRecorder(log: EventLog, read?: RequestReader): WireObserver {
+export function createWireRecorder(
+  log: EventLog,
+  read?: RequestReader,
+  under?: EventId,
+): WireObserver {
   const sent = new WeakMap<WireRequest, EventId>();
 
   /**
@@ -27,7 +33,7 @@ export function createWireRecorder(log: EventLog, read?: RequestReader): WireObs
   function exchange(request: WireRequest): EventId {
     const known = sent.get(request);
     if (known !== undefined) return known;
-    const { id } = log.append({ kind: "wire_request_sent", request });
+    const { id } = log.append({ kind: "wire_request_sent", request }, under);
     sent.set(request, id);
     if (read !== undefined) log.append({ kind: "context_sent", ...outline(read, request) }, id);
     return id;

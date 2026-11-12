@@ -6,7 +6,7 @@ import type { StreamEvent } from "./stream-event.ts";
 const USAGE: UsageReport = { inputTokens: 15, outputTokens: 26 };
 
 /** Numbers bodies as the log would: ids from 1, in order. */
-function log(...bodies: EventBody[]): AgentEvent[] {
+function log(...bodies: Array<EventBody & { parent?: number }>): AgentEvent[] {
   return bodies.map((body, index) => ({ ...body, id: index + 1, time: 0 }));
 }
 
@@ -74,7 +74,7 @@ describe("applyHistoryEvent", () => {
       ],
       outcome: { status: "completed", stopReason: "end_turn", usage: USAGE },
     });
-    expect(history.open).toBeUndefined();
+    expect(history.open.size).toBe(0);
   });
 
   test("shows a reply that is still arriving, as far as it has arrived", () => {
@@ -111,7 +111,7 @@ describe("applyHistoryEvent", () => {
       blocks: [{ id: 3, type: "thinking", text: "Let me th" }],
       outcome: { status: "failed", error: { name: "NetworkError", message: "cut off" } },
     });
-    expect(history.open).toBeUndefined();
+    expect(history.open.size).toBe(0);
   });
 
   test("records a reply that failed before anything arrived as a message with no blocks", () => {
@@ -238,6 +238,68 @@ describe("applyHistoryEvent", () => {
     );
 
     expect(JSON.parse(JSON.stringify(messages))).toStrictEqual(messages);
+  });
+});
+
+describe("applyHistoryEvent, with events that name their model call", () => {
+  const under = (parent: number, body: EventBody): EventBody & { parent: number } => ({
+    ...body,
+    parent,
+  });
+  const call: EventBody = {
+    kind: "model_call_started",
+    model: "m",
+    maxTokens: 1,
+    thinking: "omitted",
+  };
+
+  test("gives a reply the call its events name", () => {
+    const history = historyOf(
+      log(prompt("why?"), under(1, call), under(2, START), under(2, completed)),
+    );
+
+    expect(history.messages[1]).toStrictEqual({
+      role: "assistant",
+      id: 3,
+      call: 2,
+      blocks: [],
+      outcome: { status: "completed", stopReason: "end_turn", usage: USAGE },
+    });
+  });
+
+  test("keeps two replies apart when their events arrive mixed", () => {
+    const history = historyOf(
+      log(
+        under(1, START), // 1, the reply of call 1
+        under(2, START), // 2, the reply of call 2
+        under(1, startText(0)), // 3
+        under(2, startText(0)), // 4
+        under(2, text(0, "two")),
+        under(1, text(0, "one")),
+      ),
+    );
+
+    expect(history.messages.map((message) => [message.id, message.blocks])).toStrictEqual([
+      [1, [{ id: 3, type: "text", text: "one" }]],
+      [2, [{ id: 4, type: "text", text: "two" }]],
+    ]);
+  });
+
+  test("ends only the reply of the call an outcome names", () => {
+    const history = historyOf(
+      log(under(1, START), under(2, START), under(2, failed), under(1, startText(0))),
+    );
+
+    expect(
+      history.messages.flatMap((message) => ("outcome" in message ? [message.outcome.status] : [])),
+    ).toEqual(["arriving", "failed"]);
+    expect([...history.open.keys()]).toEqual([1]);
+  });
+
+  test("says nothing new for the event that starts a call", () => {
+    const before = historyOf(log(prompt("why?")));
+
+    expect(applyHistoryEvent(before, { ...call, id: 2, time: 0, parent: 1 })).toBe(before);
   });
 });
 

@@ -10,8 +10,10 @@
  * failed. Which of these messages go into the next request is decided in a
  * step of its own.
  *
- * A reply does not yet name the prompt it answers, so it is taken to follow
- * the events before it, in the order the log has them.
+ * A reply's events name the model call they belong to as their parent
+ * (ADR-0014), and that is what holds a reply together here: events of two
+ * calls may arrive mixed, and each still goes to its own reply. Events that
+ * name no call are taken to belong to one reply, in the order the log has them.
  */
 
 import { applyStreamEvent, EMPTY_DRAFT, type ReplyDraft } from "./accumulator.ts";
@@ -54,6 +56,12 @@ export type UserMessage = {
 export type AssistantMessage = {
   readonly role: "assistant";
   readonly id: EventId;
+  /**
+   * The model call the reply came from: the id of its `model_call_started`
+   * event, which in turn names the prompt. Absent when the reply's events
+   * name no call.
+   */
+  readonly call?: EventId;
   /** In the order the reply has them. */
   readonly blocks: readonly HistoryBlock[];
   readonly outcome: ReplyOutcome;
@@ -64,8 +72,11 @@ export type Message = UserMessage | AssistantMessage;
 export type History = {
   /** In the order the log recorded them. */
   readonly messages: readonly Message[];
-  /** The reply that is arriving, if one is: what the next `reply` event is folded into. */
-  readonly open: OpenReply | undefined;
+  /**
+   * The replies that are arriving, by the model call they belong to: what the
+   * next `reply` event of that call is folded into.
+   */
+  readonly open: ReadonlyMap<EventId | undefined, OpenReply>;
 };
 
 /** What has to be remembered about a reply between two of its events. */
@@ -77,7 +88,7 @@ type OpenReply = {
   readonly starts: ReadonlyMap<number, EventId>;
 };
 
-export const EMPTY_HISTORY: History = { messages: [], open: undefined };
+export const EMPTY_HISTORY: History = { messages: [], open: new Map() };
 
 /** The history a list of events gives, in one go. */
 export function historyOf(events: readonly AgentEvent[]): History {
@@ -101,20 +112,28 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       return { ...history, messages: [...history.messages, prompt] };
     }
     case "reply": {
-      const open = history.open ?? { id: event.id, draft: EMPTY_DRAFT, starts: new Map() };
+      const call = event.parent;
+      const open = history.open.get(call) ?? {
+        id: event.id,
+        draft: EMPTY_DRAFT,
+        starts: new Map(),
+      };
       const draft = fold(open.draft, event);
       // A block that is in the draft now and was not before was started by this event.
       const starts = new Map(open.starts);
       for (const index of draft.blocks.keys()) if (!starts.has(index)) starts.set(index, event.id);
       const next: OpenReply = { id: open.id, draft, starts };
-      return { messages: withReply(history, next, { status: "arriving" }), open: next };
+      return {
+        messages: withReply(history.messages, next, call, { status: "arriving" }),
+        open: new Map(history.open).set(call, next),
+      };
     }
     case "reply_completed": {
       const { stopReason, usage } = event;
-      return close(history, event.id, { status: "completed", stopReason, usage });
+      return close(history, event, { status: "completed", stopReason, usage });
     }
     case "reply_failed":
-      return close(history, event.id, { status: "failed", error: event.error });
+      return close(history, event, { status: "failed", error: event.error });
     default:
       return history;
   }
@@ -132,21 +151,36 @@ function fold(draft: ReplyDraft, event: Extract<AgentEvent, { kind: "reply" }>):
   }
 }
 
-/** Ends the reply that is arriving. With none arriving, the outcome is a message of its own with no blocks. */
-function close(history: History, id: EventId, outcome: ReplyOutcome): History {
-  const open = history.open ?? { id, draft: EMPTY_DRAFT, starts: new Map() };
-  return { messages: withReply(history, open, outcome), open: undefined };
+/**
+ * Ends the reply that is arriving for the event's call. With none arriving
+ * for it, the outcome is a message of its own with no blocks.
+ */
+function close(history: History, event: AgentEvent, outcome: ReplyOutcome): History {
+  const call = event.parent;
+  const reply = history.open.get(call) ?? { id: event.id, draft: EMPTY_DRAFT, starts: new Map() };
+  const open = new Map(history.open);
+  open.delete(call);
+  return { messages: withReply(history.messages, reply, call, outcome), open };
 }
 
 /** The messages with this reply as it now stands: put in place of its earlier state, or added at the end. */
-function withReply(history: History, reply: OpenReply, outcome: ReplyOutcome): readonly Message[] {
+function withReply(
+  messages: readonly Message[],
+  reply: OpenReply,
+  call: EventId | undefined,
+  outcome: ReplyOutcome,
+): readonly Message[] {
   const blocks = [...reply.draft.blocks]
     .sort(([a], [b]) => a - b)
     // Every block of a draft has a start recorded; the message's id only satisfies the type.
     .map(([index, block]): HistoryBlock => ({ ...block, id: reply.starts.get(index) ?? reply.id }));
-  const message: AssistantMessage = { role: "assistant", id: reply.id, blocks, outcome };
-  if (history.open === undefined) return [...history.messages, message];
-  return history.messages.map((earlier) =>
-    earlier.role === "assistant" && earlier.id === reply.id ? message : earlier,
-  );
+  const message: AssistantMessage = {
+    role: "assistant",
+    id: reply.id,
+    ...(call === undefined ? {} : { call }),
+    blocks,
+    outcome,
+  };
+  const at = messages.findLastIndex((held) => held.role === "assistant" && held.id === reply.id);
+  return at === -1 ? [...messages, message] : messages.with(at, message);
 }

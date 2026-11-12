@@ -46,8 +46,23 @@ export type UsageReport = {
  * What happened. The five `wire_*` kinds mirror the `WireObserver` calls. The
  * four that follow a request name its `wire_request_sent` event as their
  * parent, and so does `context_sent`.
+ *
+ * Everything done to answer a prompt hangs under one `model_call_started`
+ * event, which names the prompt as its parent (ADR-0014): the choice of what
+ * to send, each request sent, each step of the reply, and the reply's outcome.
  */
 export type EventBody =
+  /**
+   * The harness set out to ask a model for a reply. Its parent is the prompt
+   * it serves. What it sends is in the `context_selected` and
+   * `wire_request_sent` events under it; these are the settings it was made with.
+   */
+  | {
+      readonly kind: "model_call_started";
+      readonly model: string;
+      readonly maxTokens: number;
+      readonly thinking: "summarized" | "omitted";
+    }
   /** A request exactly as sent, credentials redacted, so it can be shown or built again. */
   | { readonly kind: "wire_request_sent"; readonly request: WireRequest }
   /**
@@ -75,6 +90,7 @@ export type EventBody =
    * What of the history was chosen for the request about to be made: the ids
    * of the blocks sent, in order, and what was left out, with the reason.
    * Recorded before the request is sent. `context_sent` then says what went out.
+   * Its parent is the model call it was chosen for.
    */
   | {
       readonly kind: "context_selected";

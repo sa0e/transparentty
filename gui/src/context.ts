@@ -15,6 +15,8 @@ import type { ContextItem, ContextSetting } from "../../src/core/context.ts";
 export type SentContext = {
   /** The id of the request's `wire_request_sent` event, which the inspector knows it by too. */
   readonly request: EventId;
+  /** The model call the request was sent for: the parent its event names, if it names one. */
+  readonly call: EventId | undefined;
   readonly sentAt: number;
   readonly settings: readonly ContextSetting[];
   readonly items: readonly ContextItem[];
@@ -29,19 +31,28 @@ export type SentContext = {
   readonly usage: UsageReport | undefined;
 };
 
-export type Contexts = { readonly list: readonly SentContext[] };
+export type Contexts = {
+  readonly list: readonly SentContext[];
+  /** For each request that names one, the model call it was sent for. */
+  readonly calls: ReadonlyMap<EventId, EventId>;
+};
 
-export const EMPTY_CONTEXTS: Contexts = { list: [] };
+export const EMPTY_CONTEXTS: Contexts = { list: [], calls: new Map() };
 
 /** The contexts after one more event. Kinds this panel does not show return them unchanged. */
 export function applyContextEvent(contexts: Contexts, event: AgentEvent): Contexts {
   switch (event.kind) {
+    case "wire_request_sent":
+      if (event.parent === undefined) return contexts;
+      return { ...contexts, calls: new Map(contexts.calls).set(event.id, event.parent) };
     case "context_sent": {
       const { settings, items, unread } = event;
       const characters = items.reduce((sum, item) => sum + item.text.length, 0);
+      // An outline always names its request; one that does not stands for itself.
+      const request = event.parent ?? event.id;
       const sent: SentContext = {
-        // An outline always names its request; one that does not stands for itself.
-        request: event.parent ?? event.id,
+        request,
+        call: contexts.calls.get(request),
         sentAt: event.time,
         settings,
         items,
@@ -49,14 +60,16 @@ export function applyContextEvent(contexts: Contexts, event: AgentEvent): Contex
         characters,
         usage: undefined,
       };
-      return { list: [...contexts.list, sent] };
+      return { ...contexts, list: [...contexts.list, sent] };
     }
     case "reply_completed": {
-      // A reply does not name the request it answers, so it is taken to answer
-      // the newest one. The count of a request that already has one is kept.
-      const newest = contexts.list.at(-1);
-      if (newest === undefined || newest.usage !== undefined) return contexts;
-      return { list: [...contexts.list.slice(0, -1), { ...newest, usage: event.usage }] };
+      // A reply names its model call, and so does a request. The count goes to
+      // the newest request sent for the reply's call: the one that was answered.
+      // The count of a request that already has one is kept.
+      const at = contexts.list.findLastIndex((context) => context.call === event.parent);
+      const answered = contexts.list[at];
+      if (answered === undefined || answered.usage !== undefined) return contexts;
+      return { ...contexts, list: contexts.list.with(at, { ...answered, usage: event.usage }) };
     }
     default:
       return contexts;

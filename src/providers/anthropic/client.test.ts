@@ -149,7 +149,7 @@ describe("AnthropicClient.streamMessage: the request", () => {
     const { fetch, calls } = fakeFetch(() => streamResponse(bodyOf([RECORDING])));
     const controller = new AbortController();
 
-    await collect(clientWith(fetch).streamMessage(REQUEST, controller.signal));
+    await collect(clientWith(fetch).streamMessage(REQUEST, { signal: controller.signal }));
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe("https://api.anthropic.com/v1/messages");
@@ -329,6 +329,33 @@ describe("AnthropicClient.streamMessage: outcomes", () => {
 describe("AnthropicClient.streamMessage: reporting to the wire observer", () => {
   /** The observer's reports as event names, the way most tests here compare them. */
   const names = (reports: Report[]): string[] => reports.map((report) => report.event);
+
+  test("reports to the observer a call brings, and not to the client's own", async () => {
+    const { fetch } = fakeFetch(() => streamResponse(bodyOf([RECORDING])));
+    const own = recordingObserver();
+    const brought = recordingObserver();
+
+    await collect(
+      observedClient(fetch, own.observer).streamMessage(REQUEST, { observer: brought.observer }),
+    );
+
+    expect(own.reports).toEqual([]);
+    expect(names(brought.reports)).toEqual(["sent", "started", "chunk", "ended"]);
+  });
+
+  test("reports a failed call to the observer the call brought", async () => {
+    const { fetch } = fakeFetch(() => {
+      throw new TypeError("fetch failed");
+    });
+    const own = recordingObserver();
+    const brought = recordingObserver();
+    const events = observedClient(fetch, own.observer).streamMessage(REQUEST, brought);
+
+    await rejection(collect(events));
+
+    expect(own.reports).toEqual([]);
+    expect(names(brought.reports)).toEqual(["sent", "failed"]);
+  });
 
   test("reports every piece as it was delivered, then the end", async () => {
     const pieces = inPieces(RECORDING, 500);

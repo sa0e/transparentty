@@ -43,6 +43,22 @@ describe("createWireRecorder", () => {
     ]);
   });
 
+  test("records a request under the event it was made for, and the rest under the request", () => {
+    const log = createEventLog(() => 0);
+    const call = log.append({ kind: "prompt_submitted", text: "hi", source: "client" }).id;
+    const recorder = createWireRecorder(log, undefined, call);
+    const request = requestTo("https://example.test/v1/messages");
+
+    recorder.requestSent(request);
+    recorder.responseEnded(request);
+
+    expect(log.since().map((event) => [event.kind, event.parent])).toEqual([
+      ["prompt_submitted", undefined],
+      ["wire_request_sent", call],
+      ["wire_response_ended", 2],
+    ]);
+  });
+
   test("keeps the request exactly as it was sent", () => {
     const { log, recorder } = setup();
     const request = requestTo("https://example.test/v1/messages");

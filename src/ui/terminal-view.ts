@@ -44,6 +44,7 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
       case "wire_request_failed":
         if (showWire) printWire(event);
         return;
+      case "model_call_started":
       case "context_selected":
       case "context_sent":
         // The terminal shows a request as it was sent (`--wire`), not how it was put together.

@@ -64,7 +64,7 @@ describe("AnthropicProvider", () => {
     const { provider, calls } = setup();
     const { signal } = new AbortController();
 
-    await collect(provider.stream(REQUEST, signal));
+    await collect(provider.stream(REQUEST, { signal }));
 
     expect(calls[0]?.signal).toBe(signal);
   });

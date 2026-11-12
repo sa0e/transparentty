@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "./agent-event.ts";
 import { NetworkError } from "./errors.ts";
 import { createEventLog } from "./event-log.ts";
-import type { ModelRequest, Provider } from "./provider.ts";
+import type { CallOptions, ModelRequest, Provider } from "./provider.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import { createTurns, type Submission, type TurnSettings } from "./turn.ts";
+import { silentWireObserver, type WireObserver } from "./wire-observer.ts";
 
 const SETTINGS: TurnSettings = { model: "m", maxTokens: 100, thinking: "summarized" };
 
@@ -18,7 +19,7 @@ const REPLY: readonly StreamEvent[] = [
   { type: "message_end" },
 ];
 
-type Asked = { readonly request: ModelRequest; readonly signal: AbortSignal | undefined };
+type Asked = { readonly request: ModelRequest } & CallOptions;
 
 /**
  * A provider that answers each call with the next script: events to yield,
@@ -28,9 +29,9 @@ type Asked = { readonly request: ModelRequest; readonly signal: AbortSignal | un
 function standIn(scripts: ReadonlyArray<readonly (StreamEvent | Error)[]>, gate?: Promise<void>) {
   const asked: Asked[] = [];
   const provider: Provider = {
-    async *stream(request, signal) {
+    async *stream(request, options) {
       const script = scripts[asked.length] ?? [];
-      asked.push({ request, signal });
+      asked.push({ request, ...options });
       await gate;
       for (const step of script) {
         if (step instanceof Error) throw step;
@@ -53,7 +54,7 @@ function accepted(submission: Submission) {
 }
 
 describe("createTurns", () => {
-  test("records the prompt, every event of the reply, and its outcome, in that order", async () => {
+  test("records the prompt, the call, every event of the reply, and its outcome, each under the call", async () => {
     const { log, turns } = setup([REPLY]);
 
     const submission = accepted(turns.submit("Say hi", "client"));
@@ -63,13 +64,21 @@ describe("createTurns", () => {
     expect(submission.accepted).toBe(1);
     expect(log.since()).toStrictEqual([
       { id: 1, time: 0, kind: "prompt_submitted", text: "Say hi", source: "client" },
-      { id: 2, time: 0, kind: "context_selected", sent: [1], omitted: [] },
+      { id: 2, time: 0, parent: 1, kind: "model_call_started", ...SETTINGS },
+      { id: 3, time: 0, parent: 2, kind: "context_selected", sent: [1], omitted: [] },
       ...REPLY.map(
-        (event, index): AgentEvent => ({ id: index + 3, time: 0, kind: "reply", event }),
+        (event, index): AgentEvent => ({
+          id: index + 4,
+          time: 0,
+          parent: 2,
+          kind: "reply",
+          event,
+        }),
       ),
       {
-        id: 9,
+        id: 10,
         time: 0,
+        parent: 2,
         kind: "reply_completed",
         stopReason: "end_turn",
         usage: { inputTokens: 3, outputTokens: 1 },
@@ -87,13 +96,14 @@ describe("createTurns", () => {
     ]);
   });
 
-  test("records the prompt and what it chose to send before it returns, and before any reply", () => {
+  test("records the prompt, the call and what it chose to send before it returns, and before any reply", () => {
     const { log, asked, turns } = setup([REPLY]);
 
     turns.submit("Say hi", "client");
 
     expect(log.since().map((event) => event.kind)).toEqual([
       "prompt_submitted",
+      "model_call_started",
       "context_selected",
     ]);
     expect(asked).toHaveLength(1);
@@ -110,11 +120,12 @@ describe("createTurns", () => {
       { role: "assistant", blocks: [{ type: "text", text: "Hi" }] },
       { role: "user", blocks: [{ type: "text", text: "Again" }] },
     ]);
-    expect(log.since().find((event) => event.id === 11)).toStrictEqual({
-      id: 11,
+    expect(log.since().find((event) => event.id === 13)).toStrictEqual({
+      id: 13,
       time: 0,
+      parent: 12,
       kind: "context_selected",
-      sent: [1, 4, 10],
+      sent: [1, 5, 11],
       omitted: [],
     });
   });
@@ -131,8 +142,8 @@ describe("createTurns", () => {
       { role: "user", blocks: [{ type: "text", text: "Again" }] },
     ]);
     expect(log.since().filter((event) => event.kind === "context_selected")[1]).toMatchObject({
-      sent: [1, 7],
-      omitted: [{ id: 3, reason: "failed" }],
+      sent: [1, 8],
+      omitted: [{ id: 4, reason: "failed" }],
     });
   });
 
@@ -159,7 +170,7 @@ describe("createTurns", () => {
 
     const first = accepted(turns.submit("one", "client"));
     expect(turns.submit("two", "client")).toEqual({ refused: "busy" });
-    expect(log.since()).toHaveLength(2);
+    expect(log.since()).toHaveLength(3);
 
     open();
     await first.finished;
@@ -174,13 +185,14 @@ describe("createTurns", () => {
     const end = await accepted(turns.submit("Say hi", "client")).finished;
 
     expect(end).toEqual({ completed: false, error });
-    expect(log.since().map((event) => event.kind)).toEqual([
-      "prompt_submitted",
-      "context_selected",
-      "reply",
-      "reply",
-      "reply",
-      "reply_failed",
+    expect(log.since().map((event) => [event.kind, event.parent])).toEqual([
+      ["prompt_submitted", undefined],
+      ["model_call_started", 1],
+      ["context_selected", 2],
+      ["reply", 2],
+      ["reply", 2],
+      ["reply", 2],
+      ["reply_failed", 2],
     ]);
     expect(log.since().at(-1)).toMatchObject({
       error: { name: "NetworkError", message: "The connection broke" },
@@ -206,7 +218,7 @@ describe("createTurns", () => {
 
     await accepted(turns.submit("Say hi", "client")).finished;
 
-    expect(log.since().slice(2)).toMatchObject([
+    expect(log.since().slice(3)).toMatchObject([
       { kind: "reply", event: { type: "message_start" } },
       { kind: "reply", event: stray },
       { kind: "reply_failed", error: { name: "StreamProtocolError" } },
@@ -245,11 +257,47 @@ describe("createTurns", () => {
     expect(asked.map(({ signal }) => signal)).toEqual(made);
   });
 
-  test("gives no signal when none is configured", async () => {
+  test("gives no signal and no observer when none is configured", async () => {
     const { asked, turns } = setup([REPLY]);
 
     await accepted(turns.submit("Say hi", "client")).finished;
 
     expect(asked[0]?.signal).toBeUndefined();
+    expect(asked[0]?.observer).toBeUndefined();
+  });
+
+  test("asks for one observer per call, by the call's id, and hands it to the provider", async () => {
+    const log = createEventLog(() => 0);
+    const { provider, asked } = standIn([REPLY, REPLY]);
+    const made: Array<{ call: number; observer: WireObserver }> = [];
+    const turns = createTurns({
+      log,
+      provider,
+      settings: SETTINGS,
+      observe: (call) => {
+        const observer = { ...silentWireObserver };
+        made.push({ call, observer });
+        return observer;
+      },
+    });
+
+    await accepted(turns.submit("one", "client")).finished;
+    await accepted(turns.submit("two", "client")).finished;
+
+    const calls = log.since().filter((event) => event.kind === "model_call_started");
+    expect(made.map(({ call }) => call)).toEqual(calls.map((event) => event.id));
+    expect(asked.map(({ observer }) => observer)).toEqual(made.map(({ observer }) => observer));
+    expect(asked[0]?.observer).not.toBe(asked[1]?.observer);
+  });
+
+  test("starts a new call under each prompt", async () => {
+    const { log, turns } = setup([REPLY, REPLY]);
+
+    await accepted(turns.submit("one", "client")).finished;
+    await accepted(turns.submit("two", "client")).finished;
+
+    const prompts = log.since().filter((event) => event.kind === "prompt_submitted");
+    const calls = log.since().filter((event) => event.kind === "model_call_started");
+    expect(calls.map((event) => event.parent)).toEqual(prompts.map((event) => event.id));
   });
 });

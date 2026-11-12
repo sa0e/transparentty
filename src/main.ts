@@ -73,7 +73,6 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const client = new AnthropicClient({
     apiKey: config.apiKey,
     ...(config.baseUrl === undefined ? {} : { baseUrl: config.baseUrl }),
-    observer: createWireRecorder(log, outlineMessagesRequest),
   });
 
   const turns = createTurns({
@@ -85,6 +84,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
       thinking: config.thinkingDisplay,
     },
     signal: () => AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    // One recorder per model call, so each request is recorded under the call it was sent for.
+    observe: (call) => createWireRecorder(log, outlineMessagesRequest, call),
   });
 
   if (!values.serve) {

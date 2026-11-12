@@ -47,6 +47,7 @@ describe("applyContextEvent", () => {
     expect(contexts.list).toStrictEqual([
       {
         request: 1,
+        call: undefined,
         sentAt: 20,
         settings: [{ name: "model", value: '"m"' }],
         items: [
@@ -100,6 +101,39 @@ describe("applyContextEvent", () => {
 
     expect(fold(completed)).toBe(EMPTY_CONTEXTS);
     expect(applyContextEvent(before, { ...REQUEST, id: 9, time: 0 })).toBe(before);
+  });
+
+  test("gives the count to the request of the reply's own call, not to the newest", () => {
+    const contexts = fold(
+      { ...REQUEST, parent: 100 }, // 1
+      outline(1, "a"),
+      { ...REQUEST, parent: 200 }, // 3
+      outline(3, "b"),
+      { ...completed, parent: 100 },
+    );
+
+    expect(contexts.list.map(({ call }) => call)).toEqual([100, 200]);
+    expect(at(contexts, 0).usage).toStrictEqual(USAGE);
+    expect(at(contexts, 1).usage).toBeUndefined();
+  });
+
+  test("gives the count to the last request of a call that was sent twice", () => {
+    const contexts = fold(
+      { ...REQUEST, parent: 100 },
+      outline(1, "a"),
+      { ...REQUEST, parent: 100 },
+      outline(3, "a"),
+      { ...completed, parent: 100 },
+    );
+
+    expect(at(contexts, 0).usage).toBeUndefined();
+    expect(at(contexts, 1).usage).toStrictEqual(USAGE);
+  });
+
+  test("gives no request the count of a reply whose call sent none", () => {
+    const before = fold({ ...REQUEST, parent: 100 }, outline(1, "a"));
+
+    expect(applyContextEvent(before, { ...completed, id: 9, time: 0, parent: 200 })).toBe(before);
   });
 
   test("lets an outline without a parent stand for itself", () => {

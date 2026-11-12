@@ -16,11 +16,17 @@ import {
 const USAGE: UsageReport = { inputTokens: 1, outputTokens: 1 };
 
 /** Numbers bodies as the log would: ids from 1, in order. */
-function log(...bodies: EventBody[]): AgentEvent[] {
+function log(...bodies: Linked[]): AgentEvent[] {
   return bodies.map((body, index) => ({ ...body, id: index + 1, time: 0 }));
 }
 
-function fold(...bodies: EventBody[]): HistoryView {
+/** A body, and the parent its event is to name when it names one. */
+type Linked = EventBody & { parent?: number };
+const under = (parent: number, body: EventBody): Linked => ({ ...body, parent });
+const call = (prompt: number): Linked =>
+  under(prompt, { kind: "model_call_started", model: "m", maxTokens: 1, thinking: "omitted" });
+
+function fold(...bodies: Linked[]): HistoryView {
   return log(...bodies).reduce(applyHistoryViewEvent, EMPTY_HISTORY_VIEW);
 }
 
@@ -41,16 +47,18 @@ const completed: EventBody = { kind: "reply_completed", stopReason: "end_turn", 
 const failed: EventBody = { kind: "reply_failed", error: { name: "NetworkError", message: "cut" } };
 
 /** A prompt whose reply was cut off, then a second prompt and the request built for it. */
-const AFTER_A_FAILURE: EventBody[] = [
+const AFTER_A_FAILURE: Linked[] = [
   prompt("why?"), // 1
-  chose([1]), // 2
-  REQUEST, // 3
-  START, // 4, the reply's id
-  TEXT, // 5
-  failed, // 6
-  prompt("again"), // 7
-  chose([1, 7], [{ id: 4, reason: "failed" }]), // 8
-  REQUEST, // 9
+  call(1), // 2
+  under(2, chose([1])), // 3
+  under(2, REQUEST), // 4
+  under(2, START), // 5, the reply's id
+  under(2, TEXT), // 6
+  under(2, failed), // 7
+  prompt("again"), // 8
+  call(8), // 9
+  under(9, chose([1, 8], [{ id: 5, reason: "failed" }])), // 10
+  under(9, REQUEST), // 11
 ];
 
 function marks(view: HistoryView, chosen?: number): Array<string | undefined> {
@@ -72,12 +80,18 @@ describe("applyHistoryViewEvent", () => {
     expect(view.history).toEqual(historyOf(events));
   });
 
-  test("keeps every choice and the id of every request", () => {
+  test("keeps every choice and every request, each with the call it names", () => {
     const view = fold(...AFTER_A_FAILURE);
 
-    expect(view.choices.map((choice) => choice.id)).toEqual([2, 8]);
-    expect(view.requests).toEqual([3, 9]);
-    expect(view.choices[1]?.omitted.get(4)).toBe("failed");
+    expect(view.choices.map(({ id, call }) => [id, call])).toEqual([
+      [3, 2],
+      [10, 9],
+    ]);
+    expect(view.requests).toEqual([
+      { id: 4, call: 2 },
+      { id: 11, call: 9 },
+    ]);
+    expect(view.choices[1]?.omitted.get(5)).toBe("failed");
   });
 
   test("returns the view it was given for an event that says nothing new", () => {
@@ -92,33 +106,63 @@ describe("shownOf", () => {
   test("shows the newest choice and the request that carried it when none is chosen", () => {
     const shown = shownOf(fold(...AFTER_A_FAILURE), undefined);
 
-    expect(shown.choice?.id).toBe(8);
-    expect(shown).toMatchObject({ request: 9, position: 2, total: 2, previous: 3 });
+    expect(shown.choice?.id).toBe(10);
+    expect(shown).toMatchObject({ request: 11, position: 2, total: 2, previous: 4 });
     expect(shown.next).toBeUndefined();
   });
 
-  test("pairs a chosen request with the last choice recorded before it", () => {
-    const shown = shownOf(fold(...AFTER_A_FAILURE), 3);
+  test("pairs a chosen request with the choice of the same model call", () => {
+    const shown = shownOf(fold(...AFTER_A_FAILURE), 4);
 
-    expect(shown.choice?.id).toBe(2);
-    expect(shown).toMatchObject({ request: 3, position: 1, total: 2, next: 9 });
+    expect(shown.choice?.id).toBe(3);
+    expect(shown).toMatchObject({ request: 4, position: 1, total: 2, next: 11 });
     expect(shown.previous).toBeUndefined();
   });
 
   test("gives a choice no request while none has carried it, and steps back to the newest request", () => {
-    const shown = shownOf(fold(...AFTER_A_FAILURE, prompt("more"), chose([1, 7, 10])), undefined);
+    const more = [prompt("more"), call(12), under(13, chose([1, 8, 12]))];
+    const shown = shownOf(fold(...AFTER_A_FAILURE, ...more), undefined);
 
-    expect(shown.choice?.id).toBe(11);
-    expect(shown).toMatchObject({ position: 0, total: 2, previous: 9 });
+    expect(shown.choice?.id).toBe(14);
+    expect(shown).toMatchObject({ position: 0, total: 2, previous: 11 });
     expect(shown.request).toBeUndefined();
   });
 
-  test("pairs a request sent twice for one choice with that choice both times", () => {
-    const view = fold(prompt("why?"), chose([1]), REQUEST, REQUEST);
+  test("pairs a call sent twice with its one choice both times, and shows the later request", () => {
+    const view = fold(
+      prompt("why?"),
+      call(1),
+      under(2, chose([1])),
+      under(2, REQUEST),
+      under(2, REQUEST),
+    );
 
-    expect(shownOf(view, 3).choice?.id).toBe(2);
-    expect(shownOf(view, 4).choice?.id).toBe(2);
-    expect(shownOf(view, undefined).request).toBe(4);
+    expect(shownOf(view, 4).choice?.id).toBe(3);
+    expect(shownOf(view, 5).choice?.id).toBe(3);
+    expect(shownOf(view, undefined).request).toBe(5);
+  });
+
+  test("pairs by the call and not by order when two calls are mixed", () => {
+    const view = fold(
+      prompt("why?"), // 1
+      call(1), // 2
+      call(1), // 3
+      under(2, chose([1])), // 4
+      under(3, chose([])), // 5
+      under(3, REQUEST), // 6
+      under(2, REQUEST), // 7
+    );
+
+    expect(shownOf(view, 7).choice?.id).toBe(4);
+    expect(shownOf(view, 6).choice?.id).toBe(5);
+    expect(shownOf(view, undefined)).toMatchObject({ request: 6 });
+  });
+
+  test("has no choice for a request that names no call", () => {
+    const shown = shownOf(fold(prompt("why?"), chose([1]), REQUEST), 3);
+
+    expect(shown.choice).toBeUndefined();
+    expect(shown).toMatchObject({ request: 3, position: 1 });
   });
 
   test("has no choice before any was made", () => {
@@ -135,7 +179,7 @@ describe("markOf", () => {
   });
 
   test("marks what entered the history after the choice as newer", () => {
-    expect(marks(fold(...AFTER_A_FAILURE), 3)).toEqual(["sent", "newer", "newer"]);
+    expect(marks(fold(...AFTER_A_FAILURE), 4)).toEqual(["sent", "newer", "newer"]);
   });
 
   test("prefers a block's own reason to its message's", () => {

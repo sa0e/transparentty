@@ -160,6 +160,12 @@ The event log (`agent-event.ts`, `event-log.ts`, `wire-recorder.ts`; [ADR-0008](
 type AgentEvent = EventBody & { id: number; time: number; parent?: number };
 
 type EventBody =
+  | {
+      kind: "model_call_started";
+      model: string;
+      maxTokens: number;
+      thinking: "summarized" | "omitted";
+    }
   | { kind: "wire_request_sent"; request: WireRequest }
   | { kind: "context_sent"; settings: ContextSetting[]; items: ContextItem[]; unread?: string }
   | { kind: "wire_response_started"; status: number; headers: WireHeaders }
@@ -192,7 +198,7 @@ interface EventLog {
 }
 ```
 
-Ids are sequence numbers from 1, and order comes from them. `createWireRecorder` is the `WireObserver` that appends wire reports, each under its request. A reply ends with exactly one of `reply_completed` or `reply_failed`; a `UsageReport` leaves out the counts the provider did not report.
+Ids are sequence numbers from 1, and order comes from them. The log is a tree ([ADR-0014](adr/0014-a-model-call-is-an-event-and-the-log-is-a-tree-under-it.md)): a `model_call_started` event names its prompt as its parent, and everything about the call names the call, which is the choice of context, each request, each step of the reply and its outcome. `createWireRecorder` is the `WireObserver` that appends wire reports, each under its request; one is made per model call, so each request is recorded under its call. A reply ends with exactly one of `reply_completed` or `reply_failed`; a `UsageReport` leaves out the counts the provider did not report.
 
 Commands (`command.ts`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) are what an interface may ask for. They come from another process, so `parseCommand` checks one before anything acts on it:
 
@@ -207,7 +213,7 @@ The history (`core/history.ts`, Milestone 3, [ADR-0013](adr/0013-history-is-work
 - **A reply that failed or was cut off stays in the history as far as it arrived, marked as failed.** The history is the record of what was said. What is sent to a model is decided in a step of its own.
 - **A message and a block are named by the id of the event that started them:** a prompt's `prompt_submitted` event, a reply block's `block_start` event. The ids never change, and they are what a later change to the context will name.
 
-The `Provider` port (`core/provider.ts`) takes a request in the harness's own terms. One turn of a conversation is `core/turn.ts`: it records the prompt, chooses what of the history to send (`selectContext` in `core/selection.ts`) and records that choice as `context_selected`, asks the provider, records the reply's events and its outcome, and refuses a second prompt while one is being answered. Two events now describe every request from two sides: `context_selected` says what was meant, before sending, and `context_sent` says what went out, read back from the bytes. A failed call resolves the turn; it does not throw.
+The `Provider` port (`core/provider.ts`) takes a request in the harness's own terms and, with each call, the signal that can end it and the observer of its traffic. One turn of a conversation is `core/turn.ts`: it records the prompt, records the model call under it, chooses what of the history to send (`selectContext` in `core/selection.ts`) and records that choice as `context_selected`, asks the provider, records the reply's events and its outcome, and refuses a second prompt while one is being answered. Two events now describe every request from two sides: `context_selected` says what was meant, before sending, and `context_sent` says what went out, read back from the bytes. A failed call resolves the turn; it does not throw.
 
 ```ts
 type ModelBlock =
@@ -334,8 +340,8 @@ Milestone 3 was planned on 2026-11-11 ([ADR-0013](adr/0013-history-is-worked-out
 2. Requests that carry the conversation, sent through a `Provider` port in core. What a turn does moves out of `main.ts`. The owner split it in two, to keep a move apart from a change in behaviour:
    - 2a. The `Provider` port, the Anthropic adapter behind it, and the turn in core. Built. Behaviour is unchanged: a request still holds one prompt, and the program's output and its request bytes are identical to before.
    - 2b. The step from history to what is sent, and requests built from it. Built. A reply that failed is never sent, and its prompt is. Also left out: a reply still arriving, a block the harness does not model, a thinking block with no provider data to go back with it, and a message with nothing left to send. Each request gets an event, `context_selected`, that lists what was sent and what was left out, with the reason. One live run on 2026-11-11 confirmed that `claude-opus-5-5` accepts a second turn that replays the first reply's thinking block with its signature.
-3. The history panel, and the context panel showing more than one item. Built. The panel shows every prompt and every block of every reply, and marks each against the request the reader chose, the same choice the inspector and the context panel share. A choice of what to send does not name its request yet, so the two are paired by order until increment 4.
-4. Links: each reply and each request names the prompt it serves. To be designed so that a tree can be read from them later (see "Direction after a look at a flow map" below).
+3. The history panel, and the context panel showing more than one item. Built. The panel shows every prompt and every block of every reply, and marks each against the request the reader chose, the same choice the inspector and the context panel share. A choice of what to send and its request are paired by the model call both name, since increment 4.
+4. Links: each reply and each request names the prompt it serves. Built ([ADR-0014](adr/0014-a-model-call-is-an-event-and-the-log-is-a-tree-under-it.md)). A model call is an event of its own, `model_call_started`, under its prompt, and the choice of context, the requests and the reply hang under the call. The observer of HTTP traffic is given per call. Core's history, the Context panel and the History panel read these links; none of the three pairs events by order any more.
 5. Cancellation: a cancel command, a button, Ctrl-C in the terminal. It replaces the fixed timeout.
 6. Retry and backoff, hand-written, every retry an event.
 
@@ -411,7 +417,7 @@ The status strip also answers a question that was open with the owner: what shou
 
 **Design rules that follow.**
 
-- **Links are designed with the tree in mind.** Increment 4 of Milestone 3 makes each reply and each request name the prompt it serves. It should do so in a way that lets a tree be read from the log (prompt, selection, request, reply), so that tool calls and sub-agents can hang off the same structure later. The envelope already has the field for it, `parent`.
+- **Links are designed with the tree in mind.** Increment 4 of Milestone 3 made each reply and each request name the prompt it serves, through a `model_call_started` event (ADR-0014). The aim was to do so in a way that lets a tree be read from the log (prompt, selection, request, reply), so that tool calls and sub-agents can hang off the same structure later. The envelope already has the field for it, `parent`.
 - **A line in the map opens the exact bytes.** The radar shows a summary of a command. Here a line leads to the request as sent, in the inspector, and to what went to the model, in the context panel. This is where the map would differ.
 - **A destination that is worked out is labelled as a guess.** A shell command can reach anywhere. The radar's "SSH hosts" appears to be read from the text of the command (a guess of ours, from the picture). Only a destination the harness itself connected to is known.
 - **Movement stands for an event.** A dot moves along a line only if it is one real event from the log. There is no animation otherwise.

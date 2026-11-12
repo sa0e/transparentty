@@ -1,4 +1,4 @@
-import type { ModelRequest, Provider } from "../../core/provider.ts";
+import type { CallOptions, ModelRequest, Provider } from "../../core/provider.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import type { AnthropicClient } from "./client.ts";
 import { toMessagesRequest } from "./wire.ts";
@@ -18,7 +18,7 @@ export class AnthropicProvider implements Provider {
    * @throws {UnsendableRequestError} from the iteration, before anything is sent, if the request
    *   holds something that cannot be put on the wire. Otherwise whatever the client throws.
    */
-  async *stream(request: ModelRequest, signal?: AbortSignal): AsyncGenerator<StreamEvent> {
-    yield* this.#client.streamMessage(toMessagesRequest(request), signal);
+  async *stream(request: ModelRequest, options?: CallOptions): AsyncGenerator<StreamEvent> {
+    yield* this.#client.streamMessage(toMessagesRequest(request), options);
   }
 }

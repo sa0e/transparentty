@@ -77,7 +77,7 @@ One event per chunk and per delta makes the log long: a real reply is hundreds t
 ## Consequences
 
 - The core has one record both channels can feed, and it is covered by a test that every event survives a trip through JSON unchanged.
-- **Reply events are not linked to the exchange that produced them.** They are related by order only. Linking them needs the observer to be given per call instead of per client.
+- **Reply events are not linked to the exchange that produced them.** They are related by order only. Linking them needs the observer to be given per call instead of per client. _Changed by [ADR-0014](0014-a-model-call-is-an-event-and-the-log-is-a-tree-under-it.md): the observer is given per call, and a reply's events and its requests name the same model call._
 - **The log grows without limit.** From Milestone 3 each request repeats the whole history, so stored request bodies grow with the square of the number of turns.
 - **An error's stack and an `ApiError`'s body are not in the description.** The body is in the log as the chunks of the response.
 - A listener that throws passes its error to whoever appended; the event is already recorded.
@@ -89,7 +89,7 @@ One event per chunk and per delta makes the log long: a real reply is hundreds t
 
 ## Revisit when
 
-- Retries arrive (Milestone 3): give the observer per call, link reply events and exchanges to the model call they serve, and add the relation from a retry to what it retries.
+- Retries arrive (Milestone 3): give the observer per call, link reply events and exchanges to the model call they serve, and add the relation from a retry to what it retries. _The first two are done in [ADR-0014](0014-a-model-call-is-an-event-and-the-log-is-a-tree-under-it.md); the relation from a retry waits for retry._
 - Sessions are persisted (Milestone 8): decide what bounds the log, whether repeated request bodies are stored once, and how an id is qualified across sessions.
 - The local protocol is built: confirm that `since` and `subscribe` are enough for a client that reconnects. _Confirmed in [ADR-0009](0009-local-protocol-and-its-security-boundary.md) for one run of the agent; a client that reconnects after a restart needs the log to have an identity._
 - A listener needs to append: replace the refusal with queued delivery.

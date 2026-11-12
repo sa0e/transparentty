@@ -284,7 +284,7 @@ describe("markText", () => {
 });
 
 describe("marksLine", () => {
-  const choice = { id: 8, sent: new Set<number>(), omitted: new Map() };
+  const choice = { id: 8, call: 7, sent: new Set<number>(), omitted: new Map() };
   const place = { position: 2, total: 3, previous: undefined, next: undefined };
 
   test("names the request and where it stands", () => {

@@ -17,6 +17,7 @@ import type { EventLog } from "./event-log.ts";
 import { applyHistoryEvent, historyOf } from "./history.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
 import { selectContext } from "./selection.ts";
+import type { WireObserver } from "./wire-observer.ts";
 
 /** What every request of a conversation carries besides its messages. */
 export type TurnSettings = Pick<ModelRequest, "model" | "maxTokens" | "system" | "thinking">;
@@ -48,6 +49,12 @@ export type TurnsOptions = {
   readonly settings: TurnSettings;
   /** Makes the signal that can end one call early. Asked once per turn. */
   readonly signal?: () => AbortSignal;
+  /**
+   * Makes the observer for one model call's HTTP traffic, given the id of the
+   * call's `model_call_started` event. Asked once per call. Without it the
+   * traffic goes unrecorded.
+   */
+  readonly observe?: (call: EventId) => WireObserver;
 };
 
 export function createTurns(options: TurnsOptions): Turns {
@@ -62,23 +69,27 @@ export function createTurns(options: TurnsOptions): Turns {
 
   /**
    * Asks for a reply to the conversation as it stands, the new prompt
-   * included, and records everything about the call.
+   * included, and records everything about the call under one event that
+   * names the prompt.
    */
-  async function answer(): Promise<TurnEnd> {
+  async function answer(prompt: EventId): Promise<TurnEnd> {
+    const { model, maxTokens, thinking } = settings;
+    const call = log.append({ kind: "model_call_started", model, maxTokens, thinking }, prompt).id;
     const { messages, sent, omitted } = selectContext(history);
-    log.append({ kind: "context_selected", sent, omitted });
+    log.append({ kind: "context_selected", sent, omitted }, call);
     const request: ModelRequest = { ...settings, messages };
     try {
       let draft = EMPTY_DRAFT;
-      for await (const event of provider.stream(request, options.signal?.())) {
+      const during = { signal: options.signal?.(), observer: options.observe?.(call) };
+      for await (const event of provider.stream(request, during)) {
         // Recorded before it is folded, so an event that breaks the fold is still on the record.
-        log.append({ kind: "reply", event });
+        log.append({ kind: "reply", event }, call);
         draft = applyStreamEvent(draft, event);
       }
-      log.append(replyCompleted(completeReply(draft)));
+      log.append(replyCompleted(completeReply(draft)), call);
       return { completed: true };
     } catch (error) {
-      log.append({ kind: "reply_failed", error: describeError(error) });
+      log.append({ kind: "reply_failed", error: describeError(error) }, call);
       return { completed: false, error };
     }
   }
@@ -88,7 +99,7 @@ export function createTurns(options: TurnsOptions): Turns {
       if (busy) return { refused: "busy" };
       const { id } = log.append({ kind: "prompt_submitted", text, source });
       busy = true;
-      const finished = answer().finally(() => {
+      const finished = answer(id).finally(() => {
         busy = false;
       });
       return { accepted: id, finished };

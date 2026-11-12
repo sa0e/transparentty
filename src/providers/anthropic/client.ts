@@ -1,4 +1,5 @@
 import { ApiError, NetworkError } from "../../core/errors.ts";
+import type { CallOptions } from "../../core/provider.ts";
 import { createSseParser } from "../../core/sse.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import {
@@ -23,7 +24,10 @@ export type AnthropicClientOptions = {
   /** Scheme and host, without a path. Defaults to the public API. */
   baseUrl?: string;
   fetch?: FetchLike;
-  /** Told about every HTTP exchange. Defaults to an observer that does nothing. */
+  /**
+   * Told about every HTTP exchange of a call that brings no observer of its
+   * own. Defaults to an observer that does nothing.
+   */
   observer?: WireObserver;
 };
 
@@ -55,11 +59,16 @@ export class AnthropicClient {
    */
   async *streamMessage(
     request: MessagesRequest,
-    signal?: AbortSignal,
+    options: CallOptions = {},
   ): AsyncGenerator<StreamEvent> {
-    const { sent, response } = await this.#open({ ...request, stream: true }, signal);
+    const observer = options.observer ?? this.#observer;
+    const { sent, response } = await this.#open(
+      { ...request, stream: true },
+      options.signal,
+      observer,
+    );
     if (!response.ok) {
-      throw toApiError(response, await this.#readWhole(sent, response));
+      throw toApiError(response, await this.#readWhole(sent, response, observer));
     }
 
     const reader = response.body?.getReader();
@@ -78,7 +87,7 @@ export class AnthropicClient {
         // The decoder keeps the bytes of a character split across two pieces.
         const text = decoder.decode(value, { stream: !done });
         if (text !== "") {
-          this.#observer.responseChunk(sent, text);
+          observer.responseChunk(sent, text);
           for (const record of parser.push(text)) yield* toStreamEvents(record);
         }
         if (done) break;
@@ -90,14 +99,14 @@ export class AnthropicClient {
         );
       }
       closed = true;
-      this.#observer.responseEnded(sent);
+      observer.responseEnded(sent);
     } catch (error) {
       closed = true;
-      this.#observer.requestFailed(sent, error);
+      observer.requestFailed(sent, error);
       throw reading ? toNetworkFailure(sent.url, error) : error;
     } finally {
       // Reached with `closed` still false when the caller stops iterating early.
-      if (!closed) this.#observer.requestFailed(sent, new Error(ABANDONED));
+      if (!closed) observer.requestFailed(sent, new Error(ABANDONED));
       await reader?.cancel().catch(() => {});
     }
   }
@@ -106,6 +115,7 @@ export class AnthropicClient {
   async #open(
     request: MessagesRequest,
     signal: AbortSignal | undefined,
+    observer: WireObserver,
   ): Promise<{ sent: WireRequest; response: Response }> {
     const url = `${this.#baseUrl}/v1/messages`;
     const headers = {
@@ -121,12 +131,12 @@ export class AnthropicClient {
       headers: redactHeaders(Object.entries(headers)),
       body,
     };
-    this.#observer.requestSent(sent);
+    observer.requestSent(sent);
 
-    const response = await this.#attempt(sent, () =>
+    const response = await this.#attempt(sent, observer, () =>
       this.#fetch(url, { method: "POST", headers, body, signal: signal ?? null }),
     );
-    this.#observer.responseStarted(sent, {
+    observer.responseStarted(sent, {
       status: response.status,
       headers: redactHeaders(response.headers),
     });
@@ -134,10 +144,10 @@ export class AnthropicClient {
   }
 
   /** Reads a body in one piece, reporting it as a single chunk and then the end. */
-  async #readWhole(sent: WireRequest, response: Response): Promise<string> {
-    const bodyText = await this.#attempt(sent, () => response.text());
-    if (bodyText !== "") this.#observer.responseChunk(sent, bodyText);
-    this.#observer.responseEnded(sent);
+  async #readWhole(sent: WireRequest, response: Response, observer: WireObserver): Promise<string> {
+    const bodyText = await this.#attempt(sent, observer, () => response.text());
+    if (bodyText !== "") observer.responseChunk(sent, bodyText);
+    observer.responseEnded(sent);
     return bodyText;
   }
 
@@ -146,11 +156,11 @@ export class AnthropicClient {
    * the failure is reported to the observer before it reaches the caller, so
    * the exchange never ends off the record.
    */
-  async #attempt<T>(sent: WireRequest, step: () => Promise<T>): Promise<T> {
+  async #attempt<T>(sent: WireRequest, observer: WireObserver, step: () => Promise<T>): Promise<T> {
     try {
       return await step();
     } catch (error) {
-      this.#observer.requestFailed(sent, error);
+      observer.requestFailed(sent, error);
       throw toNetworkFailure(sent.url, error);
     }
   }
