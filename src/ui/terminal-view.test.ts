@@ -198,4 +198,15 @@ describe("createTerminalView and the outline of a request", () => {
 
     expect(written).toEqual([]);
   });
+
+  test.each([false, true])(
+    "prints nothing for what was chosen to send (wire shown: %p)",
+    (showWire) => {
+      const { log, written } = setup(showWire);
+
+      log.append({ kind: "context_selected", sent: [1], omitted: [{ id: 2, reason: "failed" }] });
+
+      expect(written).toEqual([]);
+    },
+  );
 });

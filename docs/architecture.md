@@ -161,6 +161,7 @@ type AgentEvent = EventBody & { id: number; time: number; parent?: number };
 
 type EventBody =
   | { kind: "wire_request_sent"; request: WireRequest }
+  | { kind: "context_sent"; settings: ContextSetting[]; items: ContextItem[]; unread?: string }
   | { kind: "wire_response_started"; status: number; headers: WireHeaders }
   | { kind: "wire_response_chunk"; text: string }
   | { kind: "wire_response_ended" }
@@ -169,6 +170,11 @@ type EventBody =
   | { kind: "reply_completed"; stopReason: string; usage: UsageReport }
   | { kind: "reply_failed"; error: ErrorDescription }
   | { kind: "prompt_submitted"; text: string; source: "command_line" | "client" }
+  | {
+      kind: "context_selected";
+      sent: EventId[];
+      omitted: { id: EventId; reason: OmissionReason }[];
+    }
   | { kind: "server_started"; host: string; port: number }
   | {
       kind: "server_request_refused";
@@ -201,7 +207,7 @@ The history (`core/history.ts`, Milestone 3, [ADR-0013](adr/0013-history-is-work
 - **A reply that failed or was cut off stays in the history as far as it arrived, marked as failed.** The history is the record of what was said. What is sent to a model is decided in a step of its own.
 - **A message and a block are named by the id of the event that started them:** a prompt's `prompt_submitted` event, a reply block's `block_start` event. The ids never change, and they are what a later change to the context will name.
 
-The `Provider` port (`core/provider.ts`) takes a request in the harness's own terms. One turn of a conversation is `core/turn.ts`: it records the prompt, asks the provider, records the reply's events and its outcome, and refuses a second prompt while one is being answered. A failed call resolves the turn; it does not throw.
+The `Provider` port (`core/provider.ts`) takes a request in the harness's own terms. One turn of a conversation is `core/turn.ts`: it records the prompt, chooses what of the history to send (`selectContext` in `core/selection.ts`) and records that choice as `context_selected`, asks the provider, records the reply's events and its outcome, and refuses a second prompt while one is being answered. Two events now describe every request from two sides: `context_selected` says what was meant, before sending, and `context_sent` says what went out, read back from the bytes. A failed call resolves the turn; it does not throw.
 
 ```ts
 type ModelBlock =
@@ -221,6 +227,14 @@ type ModelRequest = {
 interface Provider {
   stream(request: ModelRequest, signal?: AbortSignal): AsyncIterable<StreamEvent>;
 }
+
+// What of the history goes into a request (core/selection.ts), and what was left out and why.
+type OmissionReason = "failed" | "arriving" | "unmodelled" | "unsigned" | "empty";
+type Selection = {
+  messages: ModelMessage[];
+  sent: EventId[];
+  omitted: { id: EventId; reason: OmissionReason }[];
+};
 
 type Submission = { refused: "busy" } | { accepted: EventId; finished: Promise<TurnEnd> };
 type TurnEnd = { completed: true } | { completed: false; error: unknown };
@@ -319,7 +333,7 @@ Milestone 3 was planned on 2026-11-11 ([ADR-0013](adr/0013-history-is-worked-out
 1. History in core: a message type with roles, and the history worked out from the event log. Built; nothing uses it to send yet.
 2. Requests that carry the conversation, sent through a `Provider` port in core. What a turn does moves out of `main.ts`. The owner split it in two, to keep a move apart from a change in behaviour:
    - 2a. The `Provider` port, the Anthropic adapter behind it, and the turn in core. Built. Behaviour is unchanged: a request still holds one prompt, and the program's output and its request bytes are identical to before.
-   - 2b. The step from history to what is sent, and requests built from it. Decided with 2a: a reply that failed is never sent, and its prompt is. Each request gets an event that lists what was sent and what was left out, with the reason.
+   - 2b. The step from history to what is sent, and requests built from it. Built. A reply that failed is never sent, and its prompt is. Also left out: a reply still arriving, a block the harness does not model, a thinking block with no provider data to go back with it, and a message with nothing left to send. Each request gets an event, `context_selected`, that lists what was sent and what was left out, with the reason. One live run on 2026-11-11 confirmed that `claude-opus-5-5` accepts a second turn that replays the first reply's thinking block with its signature.
 3. The history panel, and the context panel showing more than one item.
 4. Links: each reply and each request names the prompt it serves.
 5. Cancellation: a cancel command, a button, Ctrl-C in the terminal. It replaces the fixed timeout.
@@ -362,7 +376,7 @@ The first four have open parts. Named scopes recombine parts that exist elsewher
 - **A change to the context is pending until the user applies it**, and the panel shows the resulting request first.
 - **The context panel shows what was sent, not a reconstruction.** It reads the request from the event log. Sizes per item are estimates unless the provider counts them; the panel says which it shows. Anthropic counts a whole request only, never one item (its documentation, read on 2026-11-11), so the panel gives each item's size in characters and the provider's count for the request.
 - **Control of the context has limits, and the panel shows each one where it applies:**
-  - A thinking block is signed by the provider. It can be dropped but not edited. On current Anthropic models the signature is also tied to everything before the block, so removing or editing an earlier item makes every later thinking block invalid: the reasoning from that item onward is lost, and on newer accounts a request that still carries those blocks is refused (the provider's documentation, read on 2026-11-11; ADR-0013 has the detail). Not yet tested by us.
+  - A thinking block is signed by the provider. It can be dropped but not edited. On current Anthropic models the signature is also tied to everything before the block, so removing or editing an earlier item makes every later thinking block invalid: the reasoning from that item onward is lost, and on newer accounts a request that still carries those blocks is refused (the provider's documentation, read on 2026-11-11; ADR-0013 has the detail). Tested by us on 2026-11-11: a history that is only added to, replayed with its thinking block, is accepted. Not yet tested: any removal or edit.
   - A tool call and its result are a pair, and the provider rejects one without the other. Removing a result means replacing its content with a short note.
   - Editing the model's own words changes what it believes it said. It is allowed, and an edited item stays marked as edited.
   - Every change costs cache from the changed item onward, because caching is a prefix match.

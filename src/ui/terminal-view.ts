@@ -44,8 +44,9 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
       case "wire_request_failed":
         if (showWire) printWire(event);
         return;
+      case "context_selected":
       case "context_sent":
-        // The terminal shows a request as it was sent (`--wire`), not its outline.
+        // The terminal shows a request as it was sent (`--wire`), not how it was put together.
         return;
       case "reply":
         if (showWire) held.push(event.event);

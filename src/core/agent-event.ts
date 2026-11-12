@@ -10,6 +10,7 @@
 import type { RequestOutline } from "./context.ts";
 import { ApiError } from "./errors.ts";
 import type { AssistantReply } from "./reply.ts";
+import type { Omission } from "./selection.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { WireHeaders, WireRequest } from "./wire-observer.ts";
 
@@ -70,6 +71,16 @@ export type EventBody =
   | { readonly kind: "reply_failed"; readonly error: ErrorDescription }
   /** A prompt was taken for a model call, from the command line or from a protocol client. */
   | { readonly kind: "prompt_submitted"; readonly text: string; readonly source: PromptSource }
+  /**
+   * What of the history was chosen for the request about to be made: the ids
+   * of the blocks sent, in order, and what was left out, with the reason.
+   * Recorded before the request is sent. `context_sent` then says what went out.
+   */
+  | {
+      readonly kind: "context_selected";
+      readonly sent: readonly EventId[];
+      readonly omitted: readonly Omission[];
+    }
   /** The local protocol server began listening. Its token is never recorded. */
   | { readonly kind: "server_started"; readonly host: string; readonly port: number }
   /** The server turned a request away before reading anything but its headers. */

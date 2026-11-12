@@ -63,11 +63,12 @@ describe("createTurns", () => {
     expect(submission.accepted).toBe(1);
     expect(log.since()).toStrictEqual([
       { id: 1, time: 0, kind: "prompt_submitted", text: "Say hi", source: "client" },
+      { id: 2, time: 0, kind: "context_selected", sent: [1], omitted: [] },
       ...REPLY.map(
-        (event, index): AgentEvent => ({ id: index + 2, time: 0, kind: "reply", event }),
+        (event, index): AgentEvent => ({ id: index + 3, time: 0, kind: "reply", event }),
       ),
       {
-        id: 8,
+        id: 9,
         time: 0,
         kind: "reply_completed",
         stopReason: "end_turn",
@@ -86,13 +87,67 @@ describe("createTurns", () => {
     ]);
   });
 
-  test("records the prompt before it returns, and asks the provider only after", () => {
+  test("records the prompt and what it chose to send before it returns, and before any reply", () => {
     const { log, asked, turns } = setup([REPLY]);
 
     turns.submit("Say hi", "client");
 
-    expect(log.since().map((event) => event.kind)).toEqual(["prompt_submitted"]);
+    expect(log.since().map((event) => event.kind)).toEqual([
+      "prompt_submitted",
+      "context_selected",
+    ]);
     expect(asked).toHaveLength(1);
+  });
+
+  test("sends the conversation so far with the second prompt", async () => {
+    const { log, asked, turns } = setup([REPLY, REPLY]);
+
+    await accepted(turns.submit("Say hi", "client")).finished;
+    await accepted(turns.submit("Again", "client")).finished;
+
+    expect(asked[1]?.request.messages).toStrictEqual([
+      { role: "user", blocks: [{ type: "text", text: "Say hi" }] },
+      { role: "assistant", blocks: [{ type: "text", text: "Hi" }] },
+      { role: "user", blocks: [{ type: "text", text: "Again" }] },
+    ]);
+    expect(log.since().find((event) => event.id === 11)).toStrictEqual({
+      id: 11,
+      time: 0,
+      kind: "context_selected",
+      sent: [1, 4, 10],
+      omitted: [],
+    });
+  });
+
+  test("leaves a reply that failed out of the next request, sends its prompt, and records both", async () => {
+    const error = new NetworkError("The connection broke", new Error("reset"));
+    const { log, asked, turns } = setup([[...REPLY.slice(0, 3), error], REPLY]);
+
+    await accepted(turns.submit("Say hi", "client")).finished;
+    await accepted(turns.submit("Again", "client")).finished;
+
+    expect(asked[1]?.request.messages).toStrictEqual([
+      { role: "user", blocks: [{ type: "text", text: "Say hi" }] },
+      { role: "user", blocks: [{ type: "text", text: "Again" }] },
+    ]);
+    expect(log.since().filter((event) => event.kind === "context_selected")[1]).toMatchObject({
+      sent: [1, 7],
+      omitted: [{ id: 3, reason: "failed" }],
+    });
+  });
+
+  test("starts from the conversation the log already holds", async () => {
+    const log = createEventLog(() => 0);
+    log.append({ kind: "prompt_submitted", text: "Earlier", source: "client" });
+    const { provider, asked } = standIn([REPLY]);
+    const turns = createTurns({ log, provider, settings: SETTINGS });
+
+    await accepted(turns.submit("Now", "client")).finished;
+
+    expect(asked[0]?.request.messages.map((message) => message.blocks)).toStrictEqual([
+      [{ type: "text", text: "Earlier" }],
+      [{ type: "text", text: "Now" }],
+    ]);
   });
 
   test("refuses a second prompt while the first is being answered, and records nothing for it", async () => {
@@ -104,7 +159,7 @@ describe("createTurns", () => {
 
     const first = accepted(turns.submit("one", "client"));
     expect(turns.submit("two", "client")).toEqual({ refused: "busy" });
-    expect(log.since()).toHaveLength(1);
+    expect(log.since()).toHaveLength(2);
 
     open();
     await first.finished;
@@ -121,6 +176,7 @@ describe("createTurns", () => {
     expect(end).toEqual({ completed: false, error });
     expect(log.since().map((event) => event.kind)).toEqual([
       "prompt_submitted",
+      "context_selected",
       "reply",
       "reply",
       "reply",
@@ -150,7 +206,7 @@ describe("createTurns", () => {
 
     await accepted(turns.submit("Say hi", "client")).finished;
 
-    expect(log.since().slice(1)).toMatchObject([
+    expect(log.since().slice(2)).toMatchObject([
       { kind: "reply", event: { type: "message_start" } },
       { kind: "reply", event: stray },
       { kind: "reply_failed", error: { name: "StreamProtocolError" } },

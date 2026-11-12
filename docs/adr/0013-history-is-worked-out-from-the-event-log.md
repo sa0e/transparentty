@@ -88,7 +88,7 @@ Moving removal out was the owner's call against my recommendation to keep it as 
 ## Revisit when
 
 - The first increment is briefed: what a failed, cut-off or cancelled reply leaves in the history.
-- The live call of the second increment returns: whether a replayed thinking block is accepted as the documentation says.
+- The live call of the second increment returns: whether a replayed thinking block is accepted as the documentation says. Done on 2026-11-11: a second turn that replayed the first reply's thinking block, signature included, was answered with a 200, and the model used the first turn. Nothing was removed or edited in that run, so the rule about invalid blocks is still untried.
 - The second provider is built (Milestone 4): whether the port and the message types fit it.
 - C1 is designed: which of the two ways through the thinking rule the harness takes, how the panel shows the three costs of a removal (what is no longer sent, the cache, the reasoning), and whether a change stays pending until applied.
 - Sessions are persisted (Milestone 8): resuming is loading a log and working out its history, which this design should make small.
