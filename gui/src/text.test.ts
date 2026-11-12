@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Exchange } from "./exchanges.ts";
 import {
+  activityText,
   addressOf,
   blockLabel,
   blockText,
@@ -266,6 +267,7 @@ describe("messageLine", () => {
       { status: "failed", error: { name: "NetworkError", message: "cut" } },
       "Reply · failed: NetworkError, cut",
     ],
+    [{ status: "cancelled", by: 9 }, "Reply · cancelled"],
   ] as const)("says what became of a reply: %j", (outcome, line) => {
     expect(messageLine({ role: "assistant", id: 2, blocks: [], outcome })).toBe(line);
   });
@@ -275,6 +277,7 @@ describe("markText", () => {
   test.each([
     [{ status: "sent" }, "sent"],
     [{ status: "omitted", reason: "failed" }, "left out: the reply failed"],
+    [{ status: "omitted", reason: "cancelled" }, "left out: the reply was cancelled"],
     [{ status: "omitted", reason: "unsigned" }, "left out: no provider data to send back with it"],
     [{ status: "newer" }, "newer than the request"],
     [{ status: "unrecorded" }, "not in the record"],
@@ -315,5 +318,15 @@ describe("tallyText", () => {
     expect(tallyText({ items: 7, sent: 5, omitted: 1, newer: 1 })).toBe(
       "5 of 7 items sent, 1 left out, 1 newer than the request.",
     );
+  });
+});
+
+describe("activityText", () => {
+  test.each([
+    ["idle", "Idle"],
+    ["working", "Working"],
+    ["stopping", "Stopping"],
+  ] as const)("words %s as %s", (status, text) => {
+    expect(activityText(status)).toBe(text);
   });
 });

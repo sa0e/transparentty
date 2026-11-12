@@ -90,7 +90,7 @@ Printing the token contradicts a literal reading of "always redact credentials".
 ## Revisit when
 
 - The GUI's pages have an origin (the next increment): add the allow-list, answer preflights for it, and decide whether the agent serves the pages itself.
-- Cancellation and conversation arrive (Milestone 3): add the commands, replace the `409` with whatever the conversation needs, and link a reply to the prompt that asked for it.
+- Cancellation and conversation arrive (Milestone 3): add the commands, replace the `409` with whatever the conversation needs, and link a reply to the prompt that asked for it. _The link is ADR-0014. The cancel command is [ADR-0015](0015-a-turn-owns-its-stop-and-a-cancelled-reply-is-its-own-outcome.md), which keeps the `409` for a second prompt and adds one for a cancel with nothing to stop._
 - Tools arrive (Milestone 5): the server can then cause shell commands to run. Review the boundary again before that, including whether approval settings may ever be changed through it.
 - Sessions are persisted (Milestone 8): give the log an identity so a stale `Last-Event-ID` is detected.
 - The GUI is packaged: decide how the desktop window receives the token without the user copying it.

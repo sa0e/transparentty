@@ -7,7 +7,8 @@
  *
  * It is the record of what was said, not what is sent to a model. A reply
  * that failed or was cut off stays in it as far as it arrived, marked as
- * failed. Which of these messages go into the next request is decided in a
+ * failed, and one that was cancelled stays the same way, marked as cancelled.
+ * Which of these messages go into the next request is decided in a
  * step of its own.
  *
  * A reply's events name the model call they belong to as their parent
@@ -38,7 +39,9 @@ export type ReplyOutcome =
   | { readonly status: "arriving" }
   | { readonly status: "completed"; readonly stopReason: string; readonly usage: UsageReport }
   /** No whole reply was obtained. The message holds what had arrived, which may be nothing. */
-  | { readonly status: "failed"; readonly error: ErrorDescription };
+  | { readonly status: "failed"; readonly error: ErrorDescription }
+  /** The reply was stopped on request. `by` is the id of the `cancel_requested` event. */
+  | { readonly status: "cancelled"; readonly by: EventId };
 
 /** A prompt. Its id is that of its `prompt_submitted` event, and its one block has the same id. */
 export type UserMessage = {
@@ -50,8 +53,8 @@ export type UserMessage = {
 
 /**
  * A reply, whole or not. Its id is that of the first event recorded for it:
- * its first `reply` event, or its `reply_failed` or `reply_completed` event
- * when nothing arrived before that.
+ * its first `reply` event, or the event of its outcome when nothing arrived
+ * before that.
  */
 export type AssistantMessage = {
   readonly role: "assistant";
@@ -134,6 +137,8 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
     }
     case "reply_failed":
       return close(history, event, { status: "failed", error: event.error });
+    case "reply_cancelled":
+      return close(history, event, { status: "cancelled", by: event.by });
     default:
       return history;
   }

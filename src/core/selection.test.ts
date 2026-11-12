@@ -83,6 +83,25 @@ describe("selectContext", () => {
     expect(selection.omitted).toEqual([{ id: 2, reason: "failed" }]);
   });
 
+  test("leaves a reply that was cancelled out whole and still sends its prompt", () => {
+    const cancelled: EventBody = { kind: "reply_cancelled", by: 5 };
+    const selection = select(
+      prompt("why?"),
+      START,
+      ...text(0, "Bec"),
+      { kind: "cancel_requested", source: "client" }, // 5
+      cancelled,
+      prompt("again"), // 7
+    );
+
+    expect(selection.messages).toStrictEqual([
+      { role: "user", blocks: [{ type: "text", text: "why?" }] },
+      { role: "user", blocks: [{ type: "text", text: "again" }] },
+    ]);
+    expect(selection.sent).toEqual([1, 7]);
+    expect(selection.omitted).toEqual([{ id: 2, reason: "cancelled" }]);
+  });
+
   test("leaves out a reply that failed before anything arrived, named by its failure event", () => {
     expect(select(prompt("why?"), failed, prompt("again")).omitted).toEqual([
       { id: 2, reason: "failed" },

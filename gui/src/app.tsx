@@ -1,10 +1,12 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import type { EventId } from "../../src/core/agent-event.ts";
+import { applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { type ConnectionStatus, followEvents } from "./connection.ts";
 import { count, EMPTY_TALLY } from "./conversation.ts";
 import { createEventStore } from "./event-store.ts";
 import type { Preferences } from "./layout.ts";
 import { SessionContext } from "./session.ts";
+import { activityText } from "./text.ts";
 import { forgetToken, keepToken, type Page, takeToken, watchForToken } from "./token.ts";
 import { useFold } from "./use-fold.ts";
 import { Workspace } from "./workspace.tsx";
@@ -60,6 +62,7 @@ function Session({ token, preferences, onRefused }: SessionProps) {
   const [store] = useState(createEventStore);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const tally = useFold(store, count, EMPTY_TALLY);
+  const activity = statusOf(useFold(store, applyActivityEvent, NO_ACTIVITY));
   const [chosenRequest, chooseRequest] = useState<EventId>();
   // The same object until the reader chooses a request, so panels are not drawn again for nothing.
   const session = useMemo(
@@ -88,6 +91,10 @@ function Session({ token, preferences, onRefused }: SessionProps) {
           status={
             <p className="status">
               <span className={`pill ${status}`}>{STATUS[status]}</span>
+              {/* Without a connection the log may be behind, so nothing is claimed. */}
+              {status === "connected" && (
+                <span className={`pill ${activity}`}>{activityText(activity)}</span>
+              )}
               <span className="facts">
                 {location.host} · {tally.events} events
                 {tally.refused > 0 && ` · ${tally.refused} refused`}

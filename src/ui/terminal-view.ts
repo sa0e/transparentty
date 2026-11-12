@@ -1,6 +1,12 @@
 import type { AgentEvent } from "../core/agent-event.ts";
 import type { StreamEvent } from "../core/stream-event.ts";
-import { formatFailure, formatStopReason, formatUsage } from "./reply-notes.ts";
+import {
+  formatCancelled,
+  formatCancelRequest,
+  formatFailure,
+  formatStopReason,
+  formatUsage,
+} from "./reply-notes.ts";
 import { formatClientPrompt, formatRefusal, formatServerStarted } from "./server-notes.ts";
 import { createStreamRenderer } from "./stream-renderer.ts";
 import { createWirePrinter } from "./wire-printer.ts";
@@ -27,12 +33,20 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
   const printWire = createWirePrinter(notes);
   let renderer = createStreamRenderer({ answer, notes });
   const held: StreamEvent[] = [];
+  /** Whether a client asked for the reply to be stopped, and that has not been said yet. */
+  let clientAskedToStop = false;
 
-  /** Shows what was held back, closes the reply, and gets ready for the next one. */
+  /**
+   * Shows what was held back, closes the reply, and gets ready for the next
+   * one. A client's request to stop is said here and not when it arrives,
+   * which is in the middle of a line of the reply.
+   */
   function endReply(): void {
     for (const event of held.splice(0)) renderer.render(event);
     renderer.end();
     renderer = createStreamRenderer({ answer, notes });
+    if (clientAskedToStop) notes(formatCancelRequest());
+    clientAskedToStop = false;
   }
 
   return (event) => {
@@ -61,6 +75,14 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
       case "reply_failed":
         endReply();
         notes(formatFailure(event.error));
+        return;
+      case "cancel_requested":
+        // An interrupt was typed into this terminal; a client's request was not.
+        clientAskedToStop = event.source === "client";
+        return;
+      case "reply_cancelled":
+        endReply();
+        notes(formatCancelled());
         return;
       case "prompt_submitted":
         // A prompt from the command line is already on the user's screen.

@@ -90,6 +90,22 @@ describe("applyAgentEvent", () => {
     expect(turns[0] && blocksOf(turns[0])).toEqual([{ type: "text", text: "Hel" }]);
   });
 
+  test("keeps what arrived of a reply that was cancelled, and takes the next prompt as a new turn", () => {
+    const { turns } = after(
+      prompt("hi"),
+      START,
+      TEXT,
+      reply({ type: "text_delta", index: 1, text: "Hel" }),
+      { kind: "cancel_requested", source: "client" },
+      { kind: "reply_cancelled", by: 5 },
+      prompt("again"),
+    );
+
+    expect(turns[0]?.outcome).toEqual({ status: "cancelled" });
+    expect(turns[0] && blocksOf(turns[0])).toEqual([{ type: "text", text: "Hel" }]);
+    expect(turns.map((turn) => turn.prompt)).toEqual(["hi", "again"]);
+  });
+
   test("leaves the reply as it was when an event cannot follow what has arrived", () => {
     const { turns } = after(
       prompt("hi"),

@@ -469,6 +469,28 @@ describe("POST /commands", () => {
     expect(await response.json()).toEqual({ problem: "A prompt is already being answered" });
   });
 
+  test("hands a cancel command over like any other", async () => {
+    const { handle, commands } = setup({ accepted: 12 });
+
+    const response = await handle(command('{"kind":"cancel"}'));
+
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ event: 12 });
+    expect(commands).toEqual([{ kind: "cancel" }]);
+  });
+
+  test.each([
+    ["idle", "No reply is being awaited"],
+    ["stopping", "The reply is already being stopped"],
+  ] as const)("answers 409 and says why when a cancel is refused as %s", async (refused, why) => {
+    const { handle } = setup({ refused });
+
+    const response = await handle(command('{"kind":"cancel"}'));
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ problem: why });
+  });
+
   test.each([
     ["text/plain", '{"kind":"prompt","text":"hi"}', 415],
     ["application/json", '{"kind":"prompt",', 400],

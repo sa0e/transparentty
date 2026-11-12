@@ -178,6 +178,22 @@ describe("markOf", () => {
     expect(marks(fold(...AFTER_A_FAILURE))).toEqual(["sent", "omitted: failed", "sent"]);
   });
 
+  test("marks a cancelled reply's block with its message's reason", () => {
+    const view = fold(
+      prompt("why?"), // 1
+      call(1), // 2
+      under(2, START), // 3, the reply's id
+      under(2, TEXT), // 4
+      under(1, { kind: "cancel_requested", source: "client" }), // 5
+      under(2, { kind: "reply_cancelled", by: 5 }),
+      prompt("again"), // 7
+      call(7), // 8
+      under(8, chose([1, 7], [{ id: 3, reason: "cancelled" }])),
+    );
+
+    expect(marks(view)).toEqual(["sent", "omitted: cancelled", "sent"]);
+  });
+
   test("marks what entered the history after the choice as newer", () => {
     expect(marks(fold(...AFTER_A_FAILURE), 4)).toEqual(["sent", "newer", "newer"]);
   });

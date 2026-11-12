@@ -50,6 +50,7 @@ export type UsageReport = {
  * Everything done to answer a prompt hangs under one `model_call_started`
  * event, which names the prompt as its parent (ADR-0014): the choice of what
  * to send, each request sent, each step of the reply, and the reply's outcome.
+ * A request to stop hangs under the prompt, beside the call.
  */
 export type EventBody =
   /**
@@ -84,6 +85,19 @@ export type EventBody =
   | { readonly kind: "reply_completed"; readonly stopReason: string; readonly usage: UsageReport }
   /** No whole reply was obtained: the call failed, or what arrived could not be assembled. */
   | { readonly kind: "reply_failed"; readonly error: ErrorDescription }
+  /**
+   * Someone asked for the reply that is being awaited to be stopped. Its
+   * parent is the prompt whose turn is to stop. What became of the reply is
+   * the outcome under the model call: `reply_cancelled`, or `reply_completed`
+   * when the request came too late to stop anything.
+   */
+  | { readonly kind: "cancel_requested"; readonly source: CancelSource }
+  /**
+   * The reply was stopped because someone asked. `by` names the
+   * `cancel_requested` event. What had arrived is in the `reply` events before
+   * this one. It is not a failure: nothing went wrong.
+   */
+  | { readonly kind: "reply_cancelled"; readonly by: EventId }
   /** A prompt was taken for a model call, from the command line or from a protocol client. */
   | { readonly kind: "prompt_submitted"; readonly text: string; readonly source: PromptSource }
   /**
@@ -112,6 +126,9 @@ export type EventBody =
     };
 
 export type PromptSource = "command_line" | "client";
+
+/** Who asked for a reply to be stopped: a protocol client, or an interrupt (Ctrl-C) in the terminal. */
+export type CancelSource = "client" | "interrupt";
 
 /**
  * Which check a refused request failed: its `Host` header named another

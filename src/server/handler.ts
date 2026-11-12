@@ -11,7 +11,7 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { AgentEvent, RefusalReason } from "../core/agent-event.ts";
-import { type CommandHandler, parseCommand } from "../core/command.ts";
+import { type CommandHandler, parseCommand, type Refusal } from "../core/command.ts";
 import type { EventLog } from "../core/event-log.ts";
 import type { Pages } from "./pages.ts";
 
@@ -173,8 +173,15 @@ async function receiveCommand(request: Request, submit: CommandHandler): Promise
   const outcome = submit(parsed.command);
   return "accepted" in outcome
     ? json(202, { event: outcome.accepted })
-    : problem(409, "A prompt is already being answered");
+    : problem(409, REFUSALS[outcome.refused]);
 }
+
+/** What a client is told when a command is well-formed and cannot be taken now. */
+const REFUSALS: Record<Refusal, string> = {
+  busy: "A prompt is already being answered",
+  idle: "No reply is being awaited",
+  stopping: "The reply is already being stopped",
+};
 
 /** The request's body as text, or `undefined` once it is longer than `limit` characters. */
 async function readText(request: Request, limit: number): Promise<string | undefined> {

@@ -163,6 +163,13 @@ p {
   color: var(--ok-text);
 }
 
+/* Nothing is being awaited: stated, and kept quiet. */
+.pill.idle {
+  background: none;
+  color: var(--text-muted);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
 .facts {
   color: var(--text-muted);
   font: 12px var(--font-mono);

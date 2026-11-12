@@ -29,6 +29,16 @@ export function formatFailure(error: ErrorDescription): string {
   return `${error.message}${cause}\n`;
 }
 
+/** Says that a protocol client asked for the reply to be stopped. */
+export function formatCancelRequest(): string {
+  return "[a client asked to stop the reply]\n";
+}
+
+/** Says that the reply ends here because it was stopped, so what was printed is not all of it. */
+export function formatCancelled(): string {
+  return "[cancelled: the reply was stopped before it ended]\n";
+}
+
 /** Flags a content block the harness received but does not know how to show. */
 export function formatUnrecognizedBlock(wireType: string): string {
   return `[unrecognized content block "${wireType}": run with --wire to see it]\n`;

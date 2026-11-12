@@ -18,6 +18,8 @@ const failed: EventBody = {
   error: { name: "NetworkError", message: "cut off" },
 };
 
+const CANCEL: EventBody = { kind: "cancel_requested", source: "client" };
+
 const START = reply({ type: "message_start", id: "msg_1", model: "m", usage: {} });
 const END = reply({ type: "message_end" });
 const startText = (index: number): EventBody =>
@@ -111,6 +113,22 @@ describe("applyHistoryEvent", () => {
       blocks: [{ id: 3, type: "thinking", text: "Let me th" }],
       outcome: { status: "failed", error: { name: "NetworkError", message: "cut off" } },
     });
+    expect(history.open.size).toBe(0);
+  });
+
+  test("keeps a reply that was cancelled as far as it arrived, and marks it cancelled", () => {
+    const cancelled: EventBody = { kind: "reply_cancelled", by: 5 };
+    const history = historyOf(
+      log(prompt("why?"), START, startText(0), text(0, "Bec"), CANCEL, cancelled),
+    );
+
+    expect(history.messages[1]).toStrictEqual({
+      role: "assistant",
+      id: 2,
+      blocks: [{ id: 3, type: "text", text: "Bec" }],
+      outcome: { status: "cancelled", by: 5 },
+    });
+    expect(history.messages).toHaveLength(2);
     expect(history.open.size).toBe(0);
   });
 
@@ -211,6 +229,7 @@ describe("applyHistoryEvent", () => {
       { kind: "wire_response_ended" },
       { kind: "server_started", host: "127.0.0.1", port: 1 },
       { kind: "context_sent", settings: [], items: [] },
+      CANCEL,
     ];
 
     for (const body of others) {

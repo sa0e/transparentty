@@ -8,17 +8,26 @@
 
 import type { EventId } from "./agent-event.ts";
 
-export type Command = { readonly kind: "prompt"; readonly text: string };
+export type Command =
+  | { readonly kind: "prompt"; readonly text: string }
+  /** Stop the reply that is being awaited. */
+  | { readonly kind: "cancel" };
 
 export type ParsedCommand =
   | { readonly ok: true; readonly command: Command }
   | { readonly ok: false; readonly problem: string };
 
 /** What became of a command: the event that recorded it, or why it was not taken. */
-export type CommandOutcome =
-  | { readonly accepted: EventId }
-  /** A prompt is already being answered. There is no queue yet. */
-  | { readonly refused: "busy" };
+export type CommandOutcome = { readonly accepted: EventId } | { readonly refused: Refusal };
+
+/**
+ * Why a command was not taken.
+ *
+ * - `busy`: a prompt is already being answered. There is no queue yet.
+ * - `idle`: there is no reply to stop.
+ * - `stopping`: the reply was already asked to stop.
+ */
+export type Refusal = "busy" | "idle" | "stopping";
 
 export type CommandHandler = (command: Command) => CommandOutcome;
 
@@ -28,6 +37,7 @@ export function parseCommand(value: unknown): ParsedCommand {
     return { ok: false, problem: "A command must be a JSON object" };
   }
   const { kind, text } = value as { readonly kind?: unknown; readonly text?: unknown };
+  if (kind === "cancel") return { ok: true, command: { kind } };
   if (kind !== "prompt") {
     return { ok: false, problem: `Unknown command kind: ${JSON.stringify(kind) ?? "none"}` };
   }

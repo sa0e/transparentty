@@ -29,17 +29,22 @@ const USAGE = `Usage: bun run start [--wire] <prompt>
   --serve  also listen on a loopback port and serve the graphical interface
            there. The address to open is printed to stderr. Runs until
            interrupted
+
+  Ctrl-C stops a reply that is arriving. With no reply to stop, it ends the
+  program.
 `;
 
-/** Exit codes: 0 success, 1 the request failed, 2 the invocation or configuration was wrong. */
+/**
+ * Exit codes: 0 success, 1 the request failed, 2 the invocation or
+ * configuration was wrong, 130 interrupted, which is what a shell reports for
+ * a program ended by Ctrl-C.
+ */
 const EXIT_FAILED = 1;
 const EXIT_USAGE = 2;
+const EXIT_INTERRUPTED = 130;
 
 /** Where `bun run gui:build` puts the graphical interface's files. */
 const GUI_DIRECTORY = fileURLToPath(new URL("../gui/dist/", import.meta.url));
-
-/** A stopgap so a blocked connection cannot hang forever. It bounds the whole stream; replaced in Milestone 3. */
-const REQUEST_TIMEOUT_MS = 120_000;
 
 const stdout = (text: string): void => {
   process.stdout.write(text);
@@ -83,9 +88,13 @@ async function main(argv: string[], env: Environment): Promise<number> {
       maxTokens: config.maxTokens,
       thinking: config.thinkingDisplay,
     },
-    signal: () => AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     // One recorder per model call, so each request is recorded under the call it was sent for.
     observe: (call) => createWireRecorder(log, outlineMessagesRequest, call),
+  });
+  // Ctrl-C asks the turn to stop, so the stop is on the record like any other.
+  // With nothing to stop, or a stop already asked for, it ends the program.
+  process.on("SIGINT", () => {
+    if ("refused" in turns.cancel("interrupt")) process.exit(EXIT_INTERRUPTED);
   });
 
   if (!values.serve) {
@@ -109,7 +118,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
     {
       log,
       token,
-      submit: (command) => take(command.text, "client"),
+      submit: (command) =>
+        command.kind === "cancel" ? turns.cancel("client") : take(command.text, "client"),
       ...(pages === undefined ? {} : { pages }),
     },
     config.serverPort,
@@ -126,11 +136,12 @@ async function main(argv: string[], env: Environment): Promise<number> {
   return new Promise<never>(() => {}); // the listener keeps the process alive until it is interrupted
 }
 
-/** What a turn's end means for the process: 0, a failed call, or a bug, which is thrown to be seen in full. */
+/** What a turn's end means for the process: 0, stopped on request, a failed call, or a bug, which is thrown to be seen in full. */
 function exitCodeOf(end: TurnEnd): number {
   if (end.completed) return 0;
+  if ("cancelled" in end) return EXIT_INTERRUPTED;
   if (isCallFailure(end.error)) return EXIT_FAILED;
-  throw end.error; // a bug, or the stopgap timeout
+  throw end.error; // a bug
 }
 
 /** A failure of the call that is expected to happen sometimes, and that the log has already shown. */

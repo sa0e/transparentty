@@ -95,6 +95,45 @@ describe("createTerminalView without the wire", () => {
     expect(read("notes")).toBe("The stream broke off (TypeError: terminated)\n");
   });
 
+  test("shows what arrived of a reply that was cancelled, then that it was stopped", () => {
+    const { log, read } = setup(false);
+
+    log.append(TEXT_START);
+    log.append(text("Hel"));
+    log.append({ kind: "cancel_requested", source: "interrupt" });
+    log.append({ kind: "reply_cancelled", by: 3 });
+
+    expect(read("answer")).toBe("Hel\n");
+    expect(read("notes")).toBe("[cancelled: the reply was stopped before it ended]\n");
+  });
+
+  test("says that a client asked for the stop, once the reply has ended and not in the middle of it", () => {
+    const { log, read } = setup(false);
+
+    log.append(TEXT_START);
+    log.append(text("Hel"));
+    log.append({ kind: "cancel_requested", source: "client" });
+    expect(read("notes")).toBe("");
+    log.append({ kind: "reply_cancelled", by: 3 });
+
+    expect(read("answer")).toBe("Hel\n");
+    expect(read("notes")).toBe(
+      "[a client asked to stop the reply]\n[cancelled: the reply was stopped before it ended]\n",
+    );
+  });
+
+  test("says that a client asked for the stop when the reply arrived whole all the same, and says it once", () => {
+    const { log, read } = setup(false);
+
+    log.append({ kind: "cancel_requested", source: "client" });
+    log.append(COMPLETED);
+    log.append(COMPLETED);
+
+    expect(read("notes")).toBe(
+      "[a client asked to stop the reply]\n[tokens] 3 in · 5 out\n[tokens] 3 in · 5 out\n",
+    );
+  });
+
   test("starts the next reply clean", () => {
     const { log, read } = setup(false);
     const unknown = reply({ type: "unrecognized", providerType: "new_thing", raw: {} });

@@ -85,7 +85,7 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
    └ openai-compat/      registry
 ```
 
-The graphical interface (`gui/`, built with `bun run gui:build`; [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md)) is a workspace of five panels the user arranges ([ADR-0011](adr/0011-panel-workspace-with-dockview.md)): a conversation that streams, with a box to send a prompt; an inspector that shows each HTTP exchange as sent and as it arrived; the event log itself; the context of each request, its settings and the items the model was given, with their sizes ([ADR-0012](adr/0012-context-panel-reads-an-outline-the-agent-records.md)); and the history, everything that was said, with what one request did with each item: sent it, left it out and why, or was built before it existed. Each panel is a fold over the same log. The history panel folds with core's own `applyHistoryEvent`, the function the agent builds its requests from. The context panel reads an outline of each request that the agent records as an event; the provider adapter makes it from the bytes that were sent, so the page knows no provider's format. The local protocol server (`src/server/`, started only with `--serve`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) serves that page, sends the event log to it and takes a prompt command. The only web page it accepts requests from is one it served itself. The SSE parser lives in core (`core/sse.ts`), because the provider adapter and the page both use it. The event log is in use: the wire reports reach it through a recorder, the turn (`core/turn.ts`) appends every prompt, every reply event and the reply's outcome, and the terminal interface (`ui/terminal-view.ts`) prints from the log alone. A turn asks for its reply through the `Provider` port (`core/provider.ts`), which the Anthropic adapter implements, and it runs a prompt whether it came from the command line or from a client. `main.ts` only wires these together and decides what a failed turn means for the process. There is no loop over tool calls yet (Milestone 5): a turn is one request and one reply.
+The graphical interface (`gui/`, built with `bun run gui:build`; [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md)) is a workspace of five panels the user arranges ([ADR-0011](adr/0011-panel-workspace-with-dockview.md)): a conversation that streams, with a box to send a prompt and, while a reply is awaited, a button to stop it; an inspector that shows each HTTP exchange as sent and as it arrived; the event log itself; the context of each request, its settings and the items the model was given, with their sizes ([ADR-0012](adr/0012-context-panel-reads-an-outline-the-agent-records.md)); and the history, everything that was said, with what one request did with each item: sent it, left it out and why, or was built before it existed. Each panel is a fold over the same log. The history panel folds with core's own `applyHistoryEvent`, the function the agent builds its requests from. The context panel reads an outline of each request that the agent records as an event; the provider adapter makes it from the bytes that were sent, so the page knows no provider's format. The local protocol server (`src/server/`, started only with `--serve`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) serves that page, sends the event log to it and takes a prompt command. The only web page it accepts requests from is one it served itself. The SSE parser lives in core (`core/sse.ts`), because the provider adapter and the page both use it. The event log is in use: the wire reports reach it through a recorder, the turn (`core/turn.ts`) appends every prompt, every reply event and the reply's outcome, and the terminal interface (`ui/terminal-view.ts`) prints from the log alone. A turn asks for its reply through the `Provider` port (`core/provider.ts`), which the Anthropic adapter implements, and it runs a prompt whether it came from the command line or from a client. `main.ts` only wires these together and decides what a failed turn means for the process. There is no loop over tool calls yet (Milestone 5): a turn is one request and one reply.
 
 **Dependency rule.** `core/` imports nothing outside itself. Every other directory may import `core/`, and none of them import each other. `main.ts` is the only file that knows all the concrete classes; it builds them and hands them to the core by constructor injection ([ADR-0002](adr/0002-ports-and-adapters-with-canonical-messages.md)). The graphical interface lives in `gui/`, outside `src/`, with its own dependencies. Like every other directory it may import `src/core/`, and it imports nothing else from `src/`: the event and command types, the accumulator and the SSE parser.
 
@@ -175,6 +175,8 @@ type EventBody =
   | { kind: "reply"; event: StreamEvent }
   | { kind: "reply_completed"; stopReason: string; usage: UsageReport }
   | { kind: "reply_failed"; error: ErrorDescription }
+  | { kind: "cancel_requested"; source: "client" | "interrupt" }
+  | { kind: "reply_cancelled"; by: EventId }
   | { kind: "prompt_submitted"; text: string; source: "command_line" | "client" }
   | {
       kind: "context_selected";
@@ -198,19 +200,20 @@ interface EventLog {
 }
 ```
 
-Ids are sequence numbers from 1, and order comes from them. The log is a tree ([ADR-0014](adr/0014-a-model-call-is-an-event-and-the-log-is-a-tree-under-it.md)): a `model_call_started` event names its prompt as its parent, and everything about the call names the call, which is the choice of context, each request, each step of the reply and its outcome. `createWireRecorder` is the `WireObserver` that appends wire reports, each under its request; one is made per model call, so each request is recorded under its call. A reply ends with exactly one of `reply_completed` or `reply_failed`; a `UsageReport` leaves out the counts the provider did not report.
+Ids are sequence numbers from 1, and order comes from them. The log is a tree ([ADR-0014](adr/0014-a-model-call-is-an-event-and-the-log-is-a-tree-under-it.md)): a `model_call_started` event names its prompt as its parent, and everything about the call names the call, which is the choice of context, each request, each step of the reply and its outcome. `createWireRecorder` is the `WireObserver` that appends wire reports, each under its request; one is made per model call, so each request is recorded under its call. A request to stop a turn, `cancel_requested`, names the prompt ([ADR-0015](adr/0015-a-turn-owns-its-stop-and-a-cancelled-reply-is-its-own-outcome.md)). A reply ends with exactly one of `reply_completed`, `reply_failed` or `reply_cancelled`; a `UsageReport` leaves out the counts the provider did not report.
 
 Commands (`command.ts`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) are what an interface may ask for. They come from another process, so `parseCommand` checks one before anything acts on it:
 
 ```ts
-type Command = { kind: "prompt"; text: string };
+type Command = { kind: "prompt"; text: string } | { kind: "cancel" };
 
-type CommandOutcome = { accepted: number } | { refused: "busy" }; // accepted: the event that recorded it
+// accepted: the event that recorded it. busy: a prompt is being answered. idle: no reply to stop.
+type CommandOutcome = { accepted: number } | { refused: "busy" | "idle" | "stopping" };
 ```
 
 The history (`core/history.ts`, Milestone 3, [ADR-0013](adr/0013-history-is-worked-out-from-the-event-log.md)) is worked out from the event log by a fold, `applyHistoryEvent`. Two rules were decided with it:
 
-- **A reply that failed or was cut off stays in the history as far as it arrived, marked as failed.** The history is the record of what was said. What is sent to a model is decided in a step of its own.
+- **A reply that failed or was cut off stays in the history as far as it arrived, marked as failed.** One that was cancelled stays the same way, marked as cancelled. The history is the record of what was said. What is sent to a model is decided in a step of its own.
 - **A message and a block are named by the id of the event that started them:** a prompt's `prompt_submitted` event, a reply block's `block_start` event. The ids never change, and they are what a later change to the context will name.
 
 The `Provider` port (`core/provider.ts`) takes a request in the harness's own terms and, with each call, the signal that can end it and the observer of its traffic. One turn of a conversation is `core/turn.ts`: it records the prompt, records the model call under it, chooses what of the history to send (`selectContext` in `core/selection.ts`) and records that choice as `context_selected`, asks the provider, records the reply's events and its outcome, and refuses a second prompt while one is being answered. Two events now describe every request from two sides: `context_selected` says what was meant, before sending, and `context_sent` says what went out, read back from the bytes. A failed call resolves the turn; it does not throw.
@@ -230,12 +233,14 @@ type ModelRequest = {
   messages: ModelMessage[];
 };
 
+type CallOptions = { signal?: AbortSignal; observer?: WireObserver };
+
 interface Provider {
-  stream(request: ModelRequest, signal?: AbortSignal): AsyncIterable<StreamEvent>;
+  stream(request: ModelRequest, options?: CallOptions): AsyncIterable<StreamEvent>;
 }
 
 // What of the history goes into a request (core/selection.ts), and what was left out and why.
-type OmissionReason = "failed" | "arriving" | "unmodelled" | "unsigned" | "empty";
+type OmissionReason = "failed" | "cancelled" | "arriving" | "unmodelled" | "unsigned" | "empty";
 type Selection = {
   messages: ModelMessage[];
   sent: EventId[];
@@ -243,7 +248,16 @@ type Selection = {
 };
 
 type Submission = { refused: "busy" } | { accepted: EventId; finished: Promise<TurnEnd> };
-type TurnEnd = { completed: true } | { completed: false; error: unknown };
+type Cancellation = { accepted: EventId } | { refused: "idle" | "stopping" };
+type TurnEnd =
+  | { completed: true }
+  | { completed: false; cancelled: EventId } // the cancel_requested event
+  | { completed: false; error: unknown };
+
+interface Turns {
+  submit(text: string, source: PromptSource): Submission;
+  cancel(source: "client" | "interrupt"): Cancellation;
+}
 ```
 
 ```ts
@@ -252,7 +266,8 @@ type HistoryBlock = AssistantBlock & { id: EventId };
 type ReplyOutcome =
   | { status: "arriving" }
   | { status: "completed"; stopReason: string; usage: UsageReport }
-  | { status: "failed"; error: ErrorDescription };
+  | { status: "failed"; error: ErrorDescription }
+  | { status: "cancelled"; by: EventId };
 
 type Message =
   | { role: "user"; id: EventId; blocks: HistoryBlock[]; source: PromptSource }
@@ -284,7 +299,7 @@ interface Tool<Input> {
 - **Provider-specific data is opaque to the core.** Thinking signatures and similar fields ride along in `providerMetadata` and are replayed unchanged by the adapter that produced them.
 - **Tool failures are data.** A failing tool returns `isError: true` to the model; it does not throw through the loop.
 - **Model output is untrusted input.** Tool input is validated before execution, and tool-input JSON assembled from a stream is parsed defensively.
-- **One cancellation path.** A single `AbortSignal` per turn reaches `fetch` and every tool.
+- **One cancellation path.** A single `AbortSignal` per turn reaches `fetch` and every tool. The turn owns the switch and records who asked before it sets it off ([ADR-0015](adr/0015-a-turn-owns-its-stop-and-a-cancelled-reply-is-its-own-outcome.md)). Built for the model stream; tools join it in Milestone 5.
 - **Nothing happens off the record.** Any behaviour that changes what the model sees or what runs on the machine emits an event. A feature that cannot be made observable is not finished.
 
 ## Testing strategy
@@ -342,10 +357,12 @@ Milestone 3 was planned on 2026-11-11 ([ADR-0013](adr/0013-history-is-worked-out
    - 2b. The step from history to what is sent, and requests built from it. Built. A reply that failed is never sent, and its prompt is. Also left out: a reply still arriving, a block the harness does not model, a thinking block with no provider data to go back with it, and a message with nothing left to send. Each request gets an event, `context_selected`, that lists what was sent and what was left out, with the reason. One live run on 2026-11-11 confirmed that `claude-opus-5-5` accepts a second turn that replays the first reply's thinking block with its signature.
 3. The history panel, and the context panel showing more than one item. Built. The panel shows every prompt and every block of every reply, and marks each against the request the reader chose, the same choice the inspector and the context panel share. A choice of what to send and its request are paired by the model call both name, since increment 4.
 4. Links: each reply and each request names the prompt it serves. Built ([ADR-0014](adr/0014-a-model-call-is-an-event-and-the-log-is-a-tree-under-it.md)). A model call is an event of its own, `model_call_started`, under its prompt, and the choice of context, the requests and the reply hang under the call. The observer of HTTP traffic is given per call. Core's history, the Context panel and the History panel read these links; none of the three pairs events by order any more.
-5. Cancellation: a cancel command, a button, Ctrl-C in the terminal. It replaces the fixed timeout.
+5. Cancellation: a cancel command, a button, Ctrl-C in the terminal. Built ([ADR-0015](adr/0015-a-turn-owns-its-stop-and-a-cancelled-reply-is-its-own-outcome.md)). A request to stop is an event, `cancel_requested`, and a stopped reply ends as `reply_cancelled`, a third outcome beside completed and failed. It is left out of later requests like a failed one. The fixed timeout is gone, so a stalled connection waits until someone cancels it; a timeout that counts silence is proposed for increment 6. The bar of the page says whether the agent is idle, working or stopping.
 6. Retry and backoff, hand-written, every retry an event.
 
-Removing and restoring items of the context was planned for Milestone 3 and is now a milestone of its own, C1, which follows it. The context has its own milestones, lettered like the interface's.
+Removing and restoring items of the context was planned for Milestone 3 and is now a milestone of its own, C1, which follows it.
+
+**A fork is a piece of its own, not yet placed.** A second prompt while a reply is arriving is refused. That rule is the harness's own: the provider keeps no conversation and would answer two requests at once. On 2026-11-12 the owner asked whether two prompts could go out together with a split in the history. They could, as a fork: a prompt names the event it continues from, and the history is read from a leaf upward, one branch at a time. That changes what ADR-0013 calls the history, so it gets a design discussion of its own after Milestone 3. The tree of ADR-0014 was built with it in mind. It is the first half of "Fork, replay, compare" below. The context has its own milestones, lettered like the interface's.
 
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8. Packaging as a desktop window and themes are later G milestones; themes come last.
 
@@ -406,12 +423,12 @@ What follows was shown to the owner the same day and recorded at their request. 
 
 **What is taken.** Each row is a fold over the event log, like every panel's view model. None needs a record of its own.
 
-| Idea             | What the user sees                                                                                           | Read from                                                                                       | Arrives with (proposed, not agreed)                        |
-| ---------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Status strip     | Whether the agent is working, waiting on the user, or idle                                                   | A prompt with no `reply_completed` or `reply_failed` after it; later, an open permission prompt | Milestone 3, with cancellation; "waiting" with Milestone 7 |
-| Tokens per model | Tokens in and out and the number of calls, per model, in total and for a recent stretch                      | The usage on `reply_completed` and the model named when the reply starts                        | Not placed; small                                          |
-| Destinations     | Each thing that left the agent names where it went, with one line in words where the Events panel shows JSON | The host in the URL of `wire_request_sent`; later, tool calls                                   | Milestone 3, increment 3 or 4                              |
-| The flow map     | A graph: the user, the agent, the destinations, and a line for what passed between them                      | Links between events, and more than one destination                                             | After Milestone 5 or 6, as a G milestone of its own        |
+| Idea             | What the user sees                                                                                           | Read from                                                                | Arrives with (proposed, not agreed)                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Status strip     | Whether the agent is working, waiting on the user, or idle                                                   | A model call with no outcome under it; later, an open permission prompt  | Idle, Working and Stopping are built, with cancellation (Milestone 3, increment 5); "waiting" with Milestone 7 |
+| Tokens per model | Tokens in and out and the number of calls, per model, in total and for a recent stretch                      | The usage on `reply_completed` and the model named when the reply starts | Not placed; small                                                                                              |
+| Destinations     | Each thing that left the agent names where it went, with one line in words where the Events panel shows JSON | The host in the URL of `wire_request_sent`; later, tool calls            | Milestone 3, increment 3 or 4                                                                                  |
+| The flow map     | A graph: the user, the agent, the destinations, and a line for what passed between them                      | Links between events, and more than one destination                      | After Milestone 5 or 6, as a G milestone of its own                                                            |
 
 The status strip also answers a question that was open with the owner: what should show that the agent has stopped.
 

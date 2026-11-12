@@ -235,34 +235,23 @@ describe("createTurns", () => {
     });
   });
 
-  test("asks for one signal per turn and hands it to the provider", async () => {
-    const log = createEventLog(() => 0);
-    const { provider, asked } = standIn([REPLY, REPLY]);
-    const made: AbortSignal[] = [];
-    const turns = createTurns({
-      log,
-      provider,
-      settings: SETTINGS,
-      signal: () => {
-        const { signal } = new AbortController();
-        made.push(signal);
-        return signal;
-      },
-    });
+  test("hands the provider a signal of its own for each turn, which nothing has set off", async () => {
+    const { asked, turns } = setup([REPLY, REPLY]);
 
     await accepted(turns.submit("one", "client")).finished;
     await accepted(turns.submit("two", "client")).finished;
 
-    expect(made).toHaveLength(2);
-    expect(asked.map(({ signal }) => signal)).toEqual(made);
+    const [first, second] = asked.map(({ signal }) => signal);
+    expect(first).toBeInstanceOf(AbortSignal);
+    expect(second).not.toBe(first);
+    expect([first?.aborted, second?.aborted]).toEqual([false, false]);
   });
 
-  test("gives no signal and no observer when none is configured", async () => {
+  test("gives no observer when none is configured", async () => {
     const { asked, turns } = setup([REPLY]);
 
     await accepted(turns.submit("Say hi", "client")).finished;
 
-    expect(asked[0]?.signal).toBeUndefined();
     expect(asked[0]?.observer).toBeUndefined();
   });
 
@@ -299,5 +288,161 @@ describe("createTurns", () => {
     const prompts = log.since().filter((event) => event.kind === "prompt_submitted");
     const calls = log.since().filter((event) => event.kind === "model_call_started");
     expect(calls.map((event) => event.parent)).toEqual(prompts.map((event) => event.id));
+  });
+});
+
+/** The start of a reply: one text block with a first piece in it. */
+const OPENING = REPLY.slice(0, 3);
+
+/** Settles when the signal is set off, or at once if it already was, which is how `fetch` treats one. */
+async function stopped(signal: AbortSignal | undefined): Promise<void> {
+  if (signal === undefined || signal.aborted) return;
+  await new Promise((resolve) => signal.addEventListener("abort", resolve));
+}
+
+/**
+ * A provider whose first reply starts and then waits to be stopped, throwing
+ * what its signal was set off with, as `fetch` does. Later calls get `REPLY`.
+ */
+function stoppable() {
+  const asked: ModelRequest[] = [];
+  const provider: Provider = {
+    async *stream(request, options) {
+      asked.push(request);
+      if (asked.length > 1) return yield* REPLY;
+      yield* OPENING;
+      await stopped(options?.signal);
+      throw options?.signal?.reason;
+    },
+  };
+  const log = createEventLog(() => 0);
+  /** Settles once the opening has been recorded, so the reply is known to be waiting. */
+  const waiting = new Promise<void>((resolve) => {
+    log.subscribe((event) => {
+      if (event.kind === "reply" && event.event.type === "text_delta") resolve();
+    });
+  });
+  return { log, asked, waiting, turns: createTurns({ log, provider, settings: SETTINGS }) };
+}
+
+describe("createTurns, asked to stop", () => {
+  test("stops the reply that is arriving, and records the request under the prompt and the outcome under the call", async () => {
+    const { log, waiting, turns } = stoppable();
+    const submission = accepted(turns.submit("Say hi", "client"));
+    await waiting;
+
+    const cancellation = turns.cancel("client");
+
+    expect(cancellation).toEqual({ accepted: 7 });
+    expect(await submission.finished).toEqual({ completed: false, cancelled: 7 });
+    expect(log.since(6)).toStrictEqual([
+      { id: 7, time: 0, parent: 1, kind: "cancel_requested", source: "client" },
+      { id: 8, time: 0, parent: 2, kind: "reply_cancelled", by: 7 },
+    ]);
+  });
+
+  test("records who asked", async () => {
+    const { log, waiting, turns } = stoppable();
+    const submission = accepted(turns.submit("Say hi", "command_line"));
+    await waiting;
+
+    turns.cancel("interrupt");
+    await submission.finished;
+
+    expect(log.since().find((event) => event.kind === "cancel_requested")).toMatchObject({
+      source: "interrupt",
+    });
+  });
+
+  test("refuses when no prompt is being answered, before one and after one, and records nothing", async () => {
+    const { log, turns } = setup([REPLY]);
+
+    expect(turns.cancel("client")).toEqual({ refused: "idle" });
+    await accepted(turns.submit("Say hi", "client")).finished;
+    const events = log.since().length;
+
+    expect(turns.cancel("client")).toEqual({ refused: "idle" });
+    expect(log.since()).toHaveLength(events);
+  });
+
+  test("refuses a second request to stop the same turn, and records the first only", async () => {
+    const { log, waiting, turns } = stoppable();
+    const submission = accepted(turns.submit("Say hi", "client"));
+    await waiting;
+
+    turns.cancel("client");
+
+    expect(turns.cancel("interrupt")).toEqual({ refused: "stopping" });
+    await submission.finished;
+    expect(log.since().filter((event) => event.kind === "cancel_requested")).toHaveLength(1);
+  });
+
+  test("records a reply that still arrived whole as completed, after the request to stop it", async () => {
+    const gate = Promise.withResolvers<void>();
+    // This stand-in does not look at its signal, like a reply whose last piece was already in.
+    const { log, turns } = setup([REPLY], gate.promise);
+    const submission = accepted(turns.submit("Say hi", "client"));
+
+    expect(turns.cancel("client")).toEqual({ accepted: 4 });
+    gate.resolve();
+
+    expect(await submission.finished).toEqual({ completed: true });
+    expect(log.since().at(-1)).toMatchObject({ kind: "reply_completed", parent: 2 });
+  });
+
+  test("calls the reply cancelled whatever was thrown once it was asked to stop", async () => {
+    const gate = Promise.withResolvers<void>();
+    const { log, turns } = setup([[new NetworkError("cut off", undefined)]], gate.promise);
+    const submission = accepted(turns.submit("Say hi", "client"));
+
+    turns.cancel("client");
+    gate.resolve();
+
+    expect(await submission.finished).toEqual({ completed: false, cancelled: 4 });
+    expect(log.since().map((event) => event.kind)).not.toContain("reply_failed");
+  });
+
+  test("takes the next prompt, and sends it with the earlier prompt and without the stopped reply", async () => {
+    const { log, asked, waiting, turns } = stoppable();
+    const first = accepted(turns.submit("Say hi", "client"));
+    await waiting;
+    turns.cancel("client");
+    await first.finished;
+
+    const second = accepted(turns.submit("Again", "client"));
+
+    expect(await second.finished).toEqual({ completed: true });
+    expect(asked[1]?.messages).toEqual([
+      { role: "user", blocks: [{ type: "text", text: "Say hi" }] },
+      { role: "user", blocks: [{ type: "text", text: "Again" }] },
+    ]);
+    expect(
+      log.since().find((event) => event.kind === "context_selected" && event.id > 8),
+    ).toMatchObject({
+      sent: [1, 9],
+      omitted: [{ id: 4, reason: "cancelled" }],
+    });
+  });
+
+  test("stops nothing of the next turn: its signal is a new one", async () => {
+    const seen: Array<AbortSignal | undefined> = [];
+    const provider: Provider = {
+      async *stream(_request, options) {
+        seen.push(options?.signal);
+        if (seen.length === 1) {
+          await stopped(options?.signal);
+          throw options?.signal?.reason;
+        }
+        yield* REPLY;
+      },
+    };
+    const turns = createTurns({ log: createEventLog(() => 0), provider, settings: SETTINGS });
+    const first = accepted(turns.submit("one", "client"));
+    await Promise.resolve();
+    turns.cancel("client");
+    await first.finished;
+
+    expect(await accepted(turns.submit("two", "client")).finished).toEqual({ completed: true });
+    expect(seen.map((signal) => signal?.aborted)).toEqual([true, false]);
   });
 });

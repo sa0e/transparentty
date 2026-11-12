@@ -25,6 +25,13 @@ describe("parseCommand", () => {
     },
   );
 
+  test("accepts a cancel command, and keeps nothing else that came with it", () => {
+    expect(parseCommand({ kind: "cancel", text: "ignored", extra: 1 })).toStrictEqual({
+      ok: true,
+      command: { kind: "cancel" },
+    });
+  });
+
   test("names the kind it does not know", () => {
     expect(parseCommand({ kind: "shell", text: "rm -rf /" })).toStrictEqual({
       ok: false,

@@ -11,6 +11,7 @@ import type { Message } from "../../src/core/history.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { OmissionReason } from "../../src/core/selection.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
+import type { ActivityStatus } from "./activity.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
 
@@ -142,11 +143,13 @@ export function messageLine(message: Message): string {
   const { outcome } = message;
   if (outcome.status === "arriving") return "Reply · arriving";
   if (outcome.status === "completed") return `Reply · completed, ${outcome.stopReason}`;
+  if (outcome.status === "cancelled") return "Reply · cancelled";
   return `Reply · failed: ${outcome.error.name}, ${outcome.error.message}`;
 }
 
 const REASONS: Record<OmissionReason, string> = {
   failed: "the reply failed",
+  cancelled: "the reply was cancelled",
   arriving: "the reply was still arriving",
   unmodelled: "a kind the harness does not model",
   unsigned: "no provider data to send back with it",
@@ -185,4 +188,15 @@ export function marksLine(shown: Shown): string {
 export function tallyText(tally: Tally): string {
   const { items, sent, omitted, newer } = tally;
   return `${sent} of ${countOf(items, "item")} sent, ${omitted} left out, ${newer} newer than the request.`;
+}
+
+const ACTIVITY: Record<ActivityStatus, string> = {
+  idle: "Idle",
+  working: "Working",
+  stopping: "Stopping",
+};
+
+/** What the agent is doing, in a word, for the bar. */
+export function activityText(status: ActivityStatus): string {
+  return ACTIVITY[status];
 }

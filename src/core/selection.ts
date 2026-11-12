@@ -3,9 +3,9 @@
  * messages go into the next request.
  *
  * The history is the record of what was said. A request holds less: a reply
- * that failed is not sent back, and neither is anything that could not be put
- * on the wire as it was. This step decides, and it also reports what it left
- * out and why, so that the decision can be recorded.
+ * that failed or was cancelled is not sent back, and neither is anything that
+ * could not be put on the wire as it was. This step decides, and it also
+ * reports what it left out and why, so that the decision can be recorded.
  *
  * It leaves nothing out by the user's choice yet. That arrives with milestone
  * C1 and changes this one function (ADR-0013).
@@ -19,6 +19,7 @@ import type { ModelBlock, ModelMessage } from "./provider.ts";
  * Why something in the history is not in the request.
  *
  * - `failed`: the reply was not obtained whole. Its prompt is still sent.
+ * - `cancelled`: the reply was stopped on request. Its prompt is still sent.
  * - `arriving`: the reply's events are still coming in.
  * - `unmodelled`: a block of a kind the harness does not model. Its content
  *   was not kept whole, so it cannot be sent back as it was.
@@ -26,7 +27,13 @@ import type { ModelBlock, ModelMessage } from "./provider.ts";
  *   which the provider that wrote it would refuse.
  * - `empty`: a message with nothing left in it to send.
  */
-export type OmissionReason = "failed" | "arriving" | "unmodelled" | "unsigned" | "empty";
+export type OmissionReason =
+  | "failed"
+  | "cancelled"
+  | "arriving"
+  | "unmodelled"
+  | "unsigned"
+  | "empty";
 
 /** One thing left out. `id` names a block, or a whole message when all of it was left out. */
 export type Omission = { readonly id: EventId; readonly reason: OmissionReason };

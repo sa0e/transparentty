@@ -1,5 +1,6 @@
 import type { ErrorDescription, UsageReport } from "../../src/core/agent-event.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
+import { applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { applyAgentEvent, blocksOf, EMPTY_CONVERSATION, type Turn } from "./conversation.ts";
 import { useFollow } from "./follow.ts";
 import { PromptBox } from "./prompt-box.tsx";
@@ -10,6 +11,7 @@ import { useFold } from "./use-fold.ts";
 export function ConversationPanel() {
   const { store, token } = useSession();
   const conversation = useFold(store, applyAgentEvent, EMPTY_CONVERSATION);
+  const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
   // Keeps the newest text in view until the reader scrolls up to read something earlier.
   const { ref, onScroll } = useFollow<HTMLDivElement>(conversation);
 
@@ -21,7 +23,7 @@ export function ConversationPanel() {
           <TurnView key={turn.id} turn={turn} />
         ))}
       </div>
-      <PromptBox token={token} />
+      <PromptBox token={token} activity={statusOf(activity)} />
     </section>
   );
 }
@@ -55,6 +57,9 @@ function TurnView({ turn }: { turn: Turn }) {
         </p>
       )}
       {outcome.status === "failed" && <p className="problem">{failureLine(outcome.error)}</p>}
+      {outcome.status === "cancelled" && (
+        <p className="note">Cancelled. The reply was stopped before it ended.</p>
+      )}
     </article>
   );
 }

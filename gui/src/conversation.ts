@@ -18,7 +18,9 @@ import type { AssistantBlock } from "../../src/core/reply.ts";
 export type Outcome =
   | { readonly status: "arriving" }
   | { readonly status: "completed"; readonly stopReason: string; readonly usage: UsageReport }
-  | { readonly status: "failed"; readonly error: ErrorDescription };
+  | { readonly status: "failed"; readonly error: ErrorDescription }
+  /** Stopped on request. What had arrived stays in the draft. */
+  | { readonly status: "cancelled" };
 
 /** One prompt and the reply to it, as far as it has arrived. */
 export type Turn = {
@@ -58,6 +60,11 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
       return onOpenTurn(conversation, event.id, (turn) => ({
         ...turn,
         outcome: { status: "failed", error: event.error },
+      }));
+    case "reply_cancelled":
+      return onOpenTurn(conversation, event.id, (turn) => ({
+        ...turn,
+        outcome: { status: "cancelled" },
       }));
     default:
       return conversation;

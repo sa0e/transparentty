@@ -1,11 +1,16 @@
 import { type FormEvent, useState } from "react";
+import type { ActivityStatus } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
 
 /**
- * Sends a prompt as a command. The reply is not this component's business:
- * it arrives as events, and the conversation panel draws it from there.
+ * Sends a prompt as a command, and while a reply is being awaited, the
+ * command that stops it. Neither result is this component's business: both
+ * arrive as events, and the conversation panel draws them from there.
+ *
+ * Which button is shown follows the log (`activity`), not what was clicked
+ * here, so a reply started or stopped from elsewhere changes it just the same.
  */
-export function PromptBox({ token }: { token: string }) {
+export function PromptBox({ token, activity }: { token: string; activity: ActivityStatus }) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string>();
 
@@ -14,6 +19,11 @@ export function PromptBox({ token }: { token: string }) {
     if (text.trim() === "") return;
     const result = await sendCommand(token, { kind: "prompt", text });
     if (result.ok) setText("");
+    setProblem(result.ok ? undefined : result.problem);
+  }
+
+  async function stop(): Promise<void> {
+    const result = await sendCommand(token, { kind: "cancel" });
     setProblem(result.ok ? undefined : result.problem);
   }
 
@@ -27,7 +37,13 @@ export function PromptBox({ token }: { token: string }) {
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
-        <button type="submit">Send</button>
+        {activity === "idle" ? (
+          <button type="submit">Send</button>
+        ) : (
+          <button type="button" onClick={stop} disabled={activity === "stopping"}>
+            {activity === "stopping" ? "Stopping…" : "Stop"}
+          </button>
+        )}
       </div>
     </form>
   );
