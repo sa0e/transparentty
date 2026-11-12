@@ -335,7 +335,7 @@ Milestone 3 was planned on 2026-11-11 ([ADR-0013](adr/0013-history-is-worked-out
    - 2a. The `Provider` port, the Anthropic adapter behind it, and the turn in core. Built. Behaviour is unchanged: a request still holds one prompt, and the program's output and its request bytes are identical to before.
    - 2b. The step from history to what is sent, and requests built from it. Built. A reply that failed is never sent, and its prompt is. Also left out: a reply still arriving, a block the harness does not model, a thinking block with no provider data to go back with it, and a message with nothing left to send. Each request gets an event, `context_selected`, that lists what was sent and what was left out, with the reason. One live run on 2026-11-11 confirmed that `claude-opus-5-5` accepts a second turn that replays the first reply's thinking block with its signature.
 3. The history panel, and the context panel showing more than one item.
-4. Links: each reply and each request names the prompt it serves.
+4. Links: each reply and each request names the prompt it serves. To be designed so that a tree can be read from them later (see "Direction after a look at a flow map" below).
 5. Cancellation: a cancel command, a button, Ctrl-C in the terminal. It replaces the fixed timeout.
 6. Retry and backoff, hand-written, every retry an event.
 
@@ -391,6 +391,33 @@ The first four have open parts. Named scopes recombine parts that exist elsewher
 
 - One GUI attached to agents on several machines. It ships widely, and it is the feature where a mistake is a security hole.
 - The posture of always-on personal agents: a daemon, runs started by inbound messages or schedules, the whole user account in scope, and actions authorized in advance.
+
+## Direction after a look at a flow map
+
+On 2026-11-12 the owner showed a screenshot of the "Agent Radar" tab in GitHub Copilot's desktop app and asked what could be taken from it. The tab answers one question: where is my data going right now? It has a strip of counts (agents working, waiting on the user, sub-agents, background shells, sessions), a graph from the user through the app and the session to the destinations (models, and tools and services), a feed with one row per thing that left the agent, and a box of token counts per model.
+
+What follows was shown to the owner the same day and recorded at their request. These are goals, not designs: each one is designed and confirmed in the milestone that builds it, and none changes the order of the roadmap. Everything said about the radar is read from one still picture. Nobody here has used it.
+
+**What is taken.** Each row is a fold over the event log, like every panel's view model. None needs a record of its own.
+
+| Idea             | What the user sees                                                                                           | Read from                                                                                       | Arrives with (proposed, not agreed)                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Status strip     | Whether the agent is working, waiting on the user, or idle                                                   | A prompt with no `reply_completed` or `reply_failed` after it; later, an open permission prompt | Milestone 3, with cancellation; "waiting" with Milestone 7 |
+| Tokens per model | Tokens in and out and the number of calls, per model, in total and for a recent stretch                      | The usage on `reply_completed` and the model named when the reply starts                        | Not placed; small                                          |
+| Destinations     | Each thing that left the agent names where it went, with one line in words where the Events panel shows JSON | The host in the URL of `wire_request_sent`; later, tool calls                                   | Milestone 3, increment 3 or 4                              |
+| The flow map     | A graph: the user, the agent, the destinations, and a line for what passed between them                      | Links between events, and more than one destination                                             | After Milestone 5 or 6, as a G milestone of its own        |
+
+The status strip also answers a question that was open with the owner: what should show that the agent has stopped.
+
+**Design rules that follow.**
+
+- **Links are designed with the tree in mind.** Increment 4 of Milestone 3 makes each reply and each request name the prompt it serves. It should do so in a way that lets a tree be read from the log (prompt, selection, request, reply), so that tool calls and sub-agents can hang off the same structure later. The envelope already has the field for it, `parent`.
+- **A line in the map opens the exact bytes.** The radar shows a summary of a command. Here a line leads to the request as sent, in the inspector, and to what went to the model, in the context panel. This is where the map would differ.
+- **A destination that is worked out is labelled as a guess.** A shell command can reach anywhere. The radar's "SSH hosts" appears to be read from the text of the command (a guess of ours, from the picture). Only a destination the harness itself connected to is known.
+- **Movement stands for an event.** A dot moves along a line only if it is one real event from the log. There is no animation otherwise.
+- **No graph before there is something to draw.** With one agent and one provider the map is one line. It waits for tools.
+
+**Not taken.** Several apps, sessions or machines in one view: that is the first of the non-goals above.
 
 ## Known weak spots to revisit
 
