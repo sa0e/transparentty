@@ -196,17 +196,33 @@ type Command = { kind: "prompt"; text: string };
 type CommandOutcome = { accepted: number } | { refused: "busy" }; // accepted: the event that recorded it
 ```
 
+The history (`core/history.ts`, Milestone 3, [ADR-0013](adr/0013-history-is-worked-out-from-the-event-log.md)) is worked out from the event log by a fold, `applyHistoryEvent`. Two rules were decided with it:
+
+- **A reply that failed or was cut off stays in the history as far as it arrived, marked as failed.** The history is the record of what was said. What is sent to a model is decided in a step of its own.
+- **A message and a block are named by the id of the event that started them:** a prompt's `prompt_submitted` event, a reply block's `block_start` event. The ids never change, and they are what a later change to the context will name.
+
+```ts
+type HistoryBlock = AssistantBlock & { id: EventId };
+
+type ReplyOutcome =
+  | { status: "arriving" }
+  | { status: "completed"; stopReason: string; usage: UsageReport }
+  | { status: "failed"; error: ErrorDescription };
+
+type Message =
+  | { role: "user"; id: EventId; blocks: HistoryBlock[]; source: PromptSource }
+  | { role: "assistant"; id: EventId; blocks: HistoryBlock[]; outcome: ReplyOutcome };
+```
+
 ### Still provisional
 
-Roles and history arrive in Milestone 3, tool calls in Milestone 5. Tool calls are expected to become a block type with a delta for its input, in the same index-addressed scheme, rather than the separate `tool_call_*` events sketched earlier.
+Messages with roles are built (above). The `Provider` port arrives in Milestone 3, increment 2, and tool calls in Milestone 5. Tool calls are expected to become a block type with a delta for its input, in the same index-addressed scheme, rather than the separate `tool_call_*` events sketched earlier.
 
 ```ts
 type ContentBlock =
   | AssistantBlock
   | { type: "tool_use"; id: string; name: string; input: unknown }
   | { type: "tool_result"; toolUseId: string; content: string; isError: boolean };
-
-type Message = { role: "user" | "assistant"; content: ContentBlock[] };
 
 interface Provider {
   stream(request: ModelRequest, signal: AbortSignal): AsyncIterable<StreamEvent>;
@@ -279,7 +295,7 @@ G1 is complete but for that panel.
 
 Milestone 3 was planned on 2026-11-11 ([ADR-0013](adr/0013-history-is-worked-out-from-the-event-log.md)). Its increments, each with a brief of its own:
 
-1. History in core: a message type with roles, and the history worked out from the event log.
+1. History in core: a message type with roles, and the history worked out from the event log. Built; nothing uses it to send yet.
 2. Requests that carry the conversation, sent through a `Provider` port in core. What a turn does moves out of `main.ts`.
 3. The history panel, and the context panel showing more than one item.
 4. Links: each reply and each request names the prompt it serves.
