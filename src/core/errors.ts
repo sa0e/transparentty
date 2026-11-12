@@ -29,6 +29,14 @@ export class ApiError extends Error {
   readonly requestId: string | undefined;
   /** The raw response body, kept so the failure can be inspected in full. */
   readonly body: string;
+  /**
+   * Whether the same request may succeed if it is sent again: the provider
+   * was overloaded, a limit was hit, something broke on its side. The adapter
+   * that built the error decides, since only it knows its provider's errors.
+   */
+  readonly retryable: boolean;
+  /** How long the provider asked the caller to wait before sending again, in milliseconds, when it said. */
+  readonly retryAfterMs: number | undefined;
 
   constructor(init: {
     status: number | undefined;
@@ -36,12 +44,16 @@ export class ApiError extends Error {
     errorType: string | undefined;
     requestId: string | undefined;
     body: string;
+    retryable?: boolean;
+    retryAfterMs?: number | undefined;
   }) {
     super(init.message);
     this.status = init.status;
     this.errorType = init.errorType;
     this.requestId = init.requestId;
     this.body = init.body;
+    this.retryable = init.retryable ?? false;
+    this.retryAfterMs = init.retryAfterMs;
   }
 }
 

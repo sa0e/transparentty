@@ -24,6 +24,18 @@ const COMPLETED: EventBody = {
 };
 const FAILED: EventBody = { kind: "reply_failed", error: { name: "NetworkError", message: "cut" } };
 const CANCELLED: EventBody = { kind: "reply_cancelled", by: 3 };
+const REQUEST: EventBody = {
+  kind: "wire_request_sent",
+  request: { method: "POST", url: "https://api.example/v1/messages", headers: {}, body: "{}" },
+};
+const RETRY: EventBody = {
+  kind: "retry_scheduled",
+  attempt: 2,
+  maxAttempts: 3,
+  waitMs: 1000,
+  waitFrom: "backoff",
+  error: { name: "NetworkError", message: "refused" },
+};
 
 describe("statusOf", () => {
   test("is idle before anything happened, and after a prompt alone", () => {
@@ -54,6 +66,31 @@ describe("statusOf", () => {
     expect(statusOf(activity)).toBe("working");
   });
 
+  test("is retrying while a call waits to be sent again, and working once the next attempt is sent", () => {
+    const waiting = [PROMPT, call(1), under(2, REQUEST), under(2, RETRY)];
+
+    expect(statusOf(after(...waiting))).toBe("retrying");
+    expect(statusOf(after(...waiting, under(2, REQUEST)))).toBe("working");
+  });
+
+  test.each([
+    ["failed", FAILED],
+    ["cancelled", CANCELLED],
+  ])("is idle once a call that was waiting has %s", (_how, outcome) => {
+    const activity = after(PROMPT, call(1), under(2, RETRY), under(2, outcome));
+
+    expect(statusOf(activity)).toBe("idle");
+    expect(activity.waiting.size).toBe(0);
+  });
+
+  test("is stopping, not retrying, once a waiting call was asked to stop", () => {
+    expect(statusOf(after(PROMPT, call(1), under(2, RETRY), under(1, CANCEL)))).toBe("stopping");
+  });
+
+  test("is working while one of two open calls is on the wire and the other waits", () => {
+    expect(statusOf(after(PROMPT, call(1), call(1), under(3, RETRY)))).toBe("working");
+  });
+
   test("stays working while another call is open, and keeps the calls apart by their links", () => {
     const activity = after(PROMPT, call(1), call(1), under(3, COMPLETED));
 
@@ -71,6 +108,10 @@ describe("applyActivityEvent", () => {
       // An outcome that names no call, and one that names a call that is not open.
       COMPLETED,
       under(9, FAILED),
+      // A request and a retry of a call that is not waiting, or not open.
+      under(2, REQUEST),
+      under(9, RETRY),
+      RETRY,
     ];
 
     for (const body of others) {

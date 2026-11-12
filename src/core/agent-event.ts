@@ -30,6 +30,8 @@ export type ErrorDescription = {
   readonly errorType?: string;
   /** From an `ApiError`: the provider's id for the request. */
   readonly requestId?: string;
+  /** From an `ApiError`: how long the provider asked the caller to wait before sending again. */
+  readonly retryAfterMs?: number;
   readonly cause?: ErrorDescription;
 };
 
@@ -85,6 +87,26 @@ export type EventBody =
   | { readonly kind: "reply_completed"; readonly stopReason: string; readonly usage: UsageReport }
   /** No whole reply was obtained: the call failed, or what arrived could not be assembled. */
   | { readonly kind: "reply_failed"; readonly error: ErrorDescription }
+  /**
+   * An attempt of a model call failed in a way that may pass, before any of a
+   * reply arrived, and the same request will be sent again after a wait. Its
+   * parent is the model call. The attempt that follows is the next
+   * `wire_request_sent` under that call.
+   */
+  | {
+      readonly kind: "retry_scheduled";
+      /** The number of the attempt to come, counted from 1. The first retry is attempt 2. */
+      readonly attempt: number;
+      /** How many attempts the call gets at most. */
+      readonly maxAttempts: number;
+      readonly waitMs: number;
+      /** Who chose the wait: the provider, by asking for it, or the harness, by backing off. */
+      readonly waitFrom: "provider" | "backoff";
+      /** Why the attempt before this one failed. */
+      readonly error: ErrorDescription;
+      /** The `wire_request_sent` event of the attempt that failed, when its traffic was recorded. */
+      readonly after?: EventId;
+    }
   /**
    * Someone asked for the reply that is being awaited to be stopped. Its
    * parent is the prompt whose turn is to stop. What became of the reply is
@@ -178,6 +200,7 @@ export function describeError(error: unknown, causesLeft = MAX_CAUSES): ErrorDes
     ...(api?.status === undefined ? {} : { status: api.status }),
     ...(api?.errorType === undefined ? {} : { errorType: api.errorType }),
     ...(api?.requestId === undefined ? {} : { requestId: api.requestId }),
+    ...(api?.retryAfterMs === undefined ? {} : { retryAfterMs: api.retryAfterMs }),
     ...(error.cause === undefined || causesLeft === 0
       ? {}
       : { cause: describeError(error.cause, causesLeft - 1) }),

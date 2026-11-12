@@ -12,6 +12,7 @@ import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { OmissionReason } from "../../src/core/selection.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { ActivityStatus } from "./activity.ts";
+import type { Retry } from "./conversation.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
 
@@ -193,10 +194,24 @@ export function tallyText(tally: Tally): string {
 const ACTIVITY: Record<ActivityStatus, string> = {
   idle: "Idle",
   working: "Working",
+  retrying: "Retrying",
   stopping: "Stopping",
 };
 
 /** What the agent is doing, in a word, for the bar. */
 export function activityText(status: ActivityStatus): string {
   return ACTIVITY[status];
+}
+
+/** An attempt that failed and why, and when the same request goes out again. */
+export function retryText(retry: Retry): string {
+  const { attempt, maxAttempts, waitMs, waitFrom, error } = retry;
+  const cause = error.cause === undefined ? "" : ` (${error.cause.name}: ${error.cause.message})`;
+  const asked = waitFrom === "provider" ? ", as the provider asked" : "";
+  const why = `${error.message}${cause}`;
+  return (
+    // A provider's message may or may not end its own sentence.
+    `Attempt ${attempt - 1} failed: ${why}${/[.!?]$/.test(why) ? "" : "."} ` +
+    `Trying again after ${(waitMs / 1000).toFixed(1)} s${asked} (attempt ${attempt} of ${maxAttempts}).`
+  );
 }

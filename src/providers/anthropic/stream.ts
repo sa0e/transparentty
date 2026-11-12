@@ -153,8 +153,16 @@ function toStreamError(event: JsonObject, record: SseRecord): ApiError {
     errorType: envelope.errorType,
     requestId: envelope.requestId,
     body: record.data,
+    retryable: PASSING_ERRORS.has(envelope.errorType ?? ""),
   });
 }
+
+/** The error types that say the fault was the provider's or a limit's, not the request's. */
+const PASSING_ERRORS: ReadonlySet<string> = new Set([
+  "overloaded_error",
+  "api_error",
+  "rate_limit_error",
+]);
 
 function unrecognized(providerType: string, raw: JsonObject): StreamEvent {
   return { type: "unrecognized", providerType, raw };

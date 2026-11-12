@@ -5,6 +5,7 @@ import { applyAgentEvent, blocksOf, EMPTY_CONVERSATION, type Turn } from "./conv
 import { useFollow } from "./follow.ts";
 import { PromptBox } from "./prompt-box.tsx";
 import { useSession } from "./session.ts";
+import { retryText } from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
 /** The conversation, drawn from the event log and nothing else, and the box that adds to it. */
@@ -39,6 +40,11 @@ function TurnView({ turn }: { turn: Turn }) {
           <p className="text">{turn.prompt}</p>
         )}
       </Part>
+      {turn.retries.map((retry) => (
+        <p className="note" key={retry.attempt}>
+          {retryText(retry)}
+        </p>
+      ))}
       {blocksOf(turn).map((block, index) => (
         // A reply's blocks never change places, so their position identifies them.
         // biome-ignore lint/suspicious/noArrayIndexKey: see above.

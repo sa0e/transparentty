@@ -106,6 +106,37 @@ describe("applyAgentEvent", () => {
     expect(turns.map((turn) => turn.prompt)).toEqual(["hi", "again"]);
   });
 
+  test("keeps each attempt that failed with its turn, in order, through to the reply", () => {
+    const retry = (attempt: number): EventBody => ({
+      kind: "retry_scheduled",
+      attempt,
+      maxAttempts: 3,
+      waitMs: 1000 * (attempt - 1),
+      waitFrom: "backoff",
+      error: { name: "NetworkError", message: "refused" },
+    });
+    const { turns } = after(prompt("hi"), retry(2), retry(3), START, COMPLETED, prompt("again"));
+
+    expect(turns[0]?.retries).toEqual([
+      {
+        attempt: 2,
+        maxAttempts: 3,
+        waitMs: 1000,
+        waitFrom: "backoff",
+        error: { name: "NetworkError", message: "refused" },
+      },
+      {
+        attempt: 3,
+        maxAttempts: 3,
+        waitMs: 2000,
+        waitFrom: "backoff",
+        error: { name: "NetworkError", message: "refused" },
+      },
+    ]);
+    expect(turns[0]?.outcome.status).toBe("completed");
+    expect(turns[1]?.retries).toEqual([]);
+  });
+
   test("leaves the reply as it was when an event cannot follow what has arrived", () => {
     const { turns } = after(
       prompt("hi"),

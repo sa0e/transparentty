@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "./agent-event.ts";
-import { NetworkError } from "./errors.ts";
+import { ApiError, NetworkError } from "./errors.ts";
 import { createEventLog } from "./event-log.ts";
 import type { CallOptions, ModelRequest, Provider } from "./provider.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import { createTurns, type Submission, type TurnSettings } from "./turn.ts";
 import { silentWireObserver, type WireObserver } from "./wire-observer.ts";
+import { createWireRecorder } from "./wire-recorder.ts";
 
 const SETTINGS: TurnSettings = { model: "m", maxTokens: 100, thinking: "summarized" };
 
@@ -444,5 +445,228 @@ describe("createTurns, asked to stop", () => {
 
     expect(await accepted(turns.submit("two", "client")).finished).toEqual({ completed: true });
     expect(seen.map((signal) => signal?.aborted)).toEqual([true, false]);
+  });
+});
+
+const CUT = new NetworkError("refused", undefined);
+const POLICY = { maxAttempts: 3, firstWaitMs: 1000, jitter: 0.25, longestAskedWaitMs: 60_000 };
+
+function overloaded(retryAfterMs?: number): ApiError {
+  return new ApiError({
+    status: 529,
+    message: "Overloaded",
+    errorType: "overloaded_error",
+    requestId: undefined,
+    body: "",
+    retryable: true,
+    retryAfterMs,
+  });
+}
+
+/** Turns that try again, with waits that are over at once and are written down. */
+function retrying(scripts: ReadonlyArray<readonly (StreamEvent | Error)[]>) {
+  const log = createEventLog(() => 0);
+  const { provider, asked } = standIn(scripts);
+  const waits: number[] = [];
+  const turns = createTurns({
+    log,
+    provider,
+    settings: SETTINGS,
+    retry: {
+      policy: POLICY,
+      wait: async (ms) => {
+        waits.push(ms);
+      },
+      random: () => 0,
+    },
+  });
+  const kinds = () => log.since().map((event) => event.kind);
+  return { log, asked, waits, turns, kinds };
+}
+
+describe("createTurns, with a call that fails", () => {
+  test("sends the same request again after a wait, and records each wait under the call before it begins", async () => {
+    const { log, asked, waits, turns } = retrying([[CUT], [overloaded()], REPLY]);
+
+    const end = await accepted(turns.submit("Say hi", "client")).finished;
+
+    expect(end).toEqual({ completed: true });
+    expect(asked).toHaveLength(3);
+    expect(asked[1]?.request).toBe(asked[0]?.request as ModelRequest);
+    expect(waits).toEqual([1000, 2000]);
+    expect(log.since(3).slice(0, 2)).toStrictEqual([
+      {
+        id: 4,
+        time: 0,
+        parent: 2,
+        kind: "retry_scheduled",
+        attempt: 2,
+        maxAttempts: 3,
+        waitMs: 1000,
+        waitFrom: "backoff",
+        error: { name: "NetworkError", message: "refused" },
+      },
+      {
+        id: 5,
+        time: 0,
+        parent: 2,
+        kind: "retry_scheduled",
+        attempt: 3,
+        maxAttempts: 3,
+        waitMs: 2000,
+        waitFrom: "backoff",
+        error: {
+          name: "ApiError",
+          message: "Overloaded",
+          status: 529,
+          errorType: "overloaded_error",
+        },
+      },
+    ]);
+    expect(log.since().at(-1)).toMatchObject({ kind: "reply_completed", parent: 2 });
+  });
+
+  test("chooses what to send once, however many times it is sent", async () => {
+    const { kinds, turns } = retrying([[CUT], REPLY]);
+
+    await accepted(turns.submit("Say hi", "client")).finished;
+
+    expect(kinds().filter((kind) => kind === "context_selected")).toHaveLength(1);
+    expect(kinds().filter((kind) => kind === "model_call_started")).toHaveLength(1);
+  });
+
+  test("gives up when the attempts are spent, and fails with the last error", async () => {
+    const last = overloaded();
+    const { asked, waits, turns, kinds } = retrying([[CUT], [CUT], [last], REPLY]);
+
+    const end = await accepted(turns.submit("Say hi", "client")).finished;
+
+    expect(end).toEqual({ completed: false, error: last });
+    expect(asked).toHaveLength(3);
+    expect(waits).toHaveLength(2);
+    expect(kinds().slice(-3)).toEqual(["retry_scheduled", "retry_scheduled", "reply_failed"]);
+  });
+
+  test("waits as long as the provider asked, and says who chose the wait", async () => {
+    const { log, waits, turns } = retrying([[overloaded(3000)], REPLY]);
+
+    await accepted(turns.submit("Say hi", "client")).finished;
+
+    expect(waits).toEqual([3000]);
+    expect(log.since().find((event) => event.kind === "retry_scheduled")).toMatchObject({
+      waitMs: 3000,
+      waitFrom: "provider",
+      error: { retryAfterMs: 3000 },
+    });
+  });
+
+  test("does not try again after an error that is not worth it", async () => {
+    const refused = new ApiError({
+      status: 400,
+      message: "Bad request",
+      errorType: "invalid_request_error",
+      requestId: undefined,
+      body: "",
+    });
+    const { asked, waits, turns, kinds } = retrying([[refused], REPLY]);
+
+    const end = await accepted(turns.submit("Say hi", "client")).finished;
+
+    expect(end).toEqual({ completed: false, error: refused });
+    expect(asked).toHaveLength(1);
+    expect(waits).toEqual([]);
+    expect(kinds()).not.toContain("retry_scheduled");
+  });
+
+  test("does not try again once any of the reply has arrived, and keeps what arrived", async () => {
+    const { log, asked, turns, kinds } = retrying([[...REPLY.slice(0, 3), CUT], REPLY]);
+
+    const end = await accepted(turns.submit("Say hi", "client")).finished;
+
+    expect(end).toEqual({ completed: false, error: CUT });
+    expect(asked).toHaveLength(1);
+    expect(kinds()).not.toContain("retry_scheduled");
+    expect(log.since().filter((event) => event.kind === "reply")).toHaveLength(3);
+  });
+
+  test("does not try again when no way to wait was given", async () => {
+    const { asked, turns } = setup([[CUT], REPLY]);
+
+    const end = await accepted(turns.submit("Say hi", "client")).finished;
+
+    expect(end).toEqual({ completed: false, error: CUT });
+    expect(asked).toHaveLength(1);
+  });
+
+  test("names the request that failed, when its traffic is recorded", async () => {
+    const log = createEventLog(() => 0);
+    let calls = 0;
+    const provider: Provider = {
+      async *stream(_request, options) {
+        options?.observer?.requestSent({ method: "POST", url: "u", headers: {}, body: "{}" });
+        calls += 1;
+        if (calls === 1) throw CUT;
+        yield* REPLY;
+      },
+    };
+    const turns = createTurns({
+      log,
+      provider,
+      settings: SETTINGS,
+      observe: (call) => createWireRecorder(log, undefined, call),
+      retry: { policy: POLICY, wait: async () => {}, random: () => 0 },
+    });
+
+    await accepted(turns.submit("Say hi", "client")).finished;
+
+    const requests = log.since().filter((event) => event.kind === "wire_request_sent");
+    expect(requests.map((event) => event.parent)).toEqual([2, 2]);
+    expect(log.since().find((event) => event.kind === "retry_scheduled")).toMatchObject({
+      after: requests[0]?.id,
+    });
+  });
+
+  test("ends a wait at once when asked to stop, and ends the reply as cancelled", async () => {
+    const log = createEventLog(() => 0);
+    const { provider, asked } = standIn([[CUT], REPLY]);
+    const waiting = Promise.withResolvers<void>();
+    const turns = createTurns({
+      log,
+      provider,
+      settings: SETTINGS,
+      retry: {
+        policy: POLICY,
+        // A wait that only a request to stop ends.
+        wait: async (_ms, signal) => {
+          waiting.resolve();
+          await stopped(signal);
+          throw signal.reason;
+        },
+        random: () => 0,
+      },
+    });
+    const submission = accepted(turns.submit("Say hi", "client"));
+    await waiting.promise;
+
+    const cancellation = turns.cancel("client");
+
+    expect(cancellation).toEqual({ accepted: 5 });
+    expect(await submission.finished).toEqual({ completed: false, cancelled: 5 });
+    expect(asked).toHaveLength(1);
+    expect(log.since(3).map((event) => event.kind)).toEqual([
+      "retry_scheduled",
+      "cancel_requested",
+      "reply_cancelled",
+    ]);
+  });
+
+  test("does not try again a call that was stopped", async () => {
+    const { log, waiting, turns } = stoppable();
+    const submission = accepted(turns.submit("Say hi", "client"));
+    await waiting;
+    turns.cancel("client");
+    await submission.finished;
+
+    expect(log.since().map((event) => event.kind)).not.toContain("retry_scheduled");
   });
 });

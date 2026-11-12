@@ -134,6 +134,25 @@ describe("createTerminalView without the wire", () => {
     );
   });
 
+  test("says that an attempt failed and when the next one starts", () => {
+    const { log, read } = setup(false);
+
+    log.append({
+      kind: "retry_scheduled",
+      attempt: 2,
+      maxAttempts: 3,
+      waitMs: 1000,
+      waitFrom: "backoff",
+      error: { name: "ApiError", message: "Anthropic API error 529: Overloaded" },
+    });
+
+    expect(read("answer")).toBe("");
+    expect(read("notes")).toBe(
+      "[attempt 1 failed: Anthropic API error 529: Overloaded]\n" +
+        "[trying again in 1.0 s: attempt 2 of 3]\n",
+    );
+  });
+
   test("starts the next reply clean", () => {
     const { log, read } = setup(false);
     const unknown = reply({ type: "unrecognized", providerType: "new_thing", raw: {} });

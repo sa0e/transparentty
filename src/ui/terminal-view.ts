@@ -4,6 +4,7 @@ import {
   formatCancelled,
   formatCancelRequest,
   formatFailure,
+  formatRetry,
   formatStopReason,
   formatUsage,
 } from "./reply-notes.ts";
@@ -75,6 +76,9 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
       case "reply_failed":
         endReply();
         notes(formatFailure(event.error));
+        return;
+      case "retry_scheduled":
+        notes(formatRetry(event));
         return;
       case "cancel_requested":
         // An interrupt was typed into this terminal; a client's request was not.

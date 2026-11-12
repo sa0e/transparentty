@@ -212,6 +212,18 @@ describe("toStreamEvents: failures", () => {
     });
   });
 
+  test.each([
+    ["overloaded_error", true],
+    ["api_error", true],
+    ["rate_limit_error", true],
+    ["invalid_request_error", false],
+    [undefined, false],
+  ])("marks an error event of type %p as worth another try: %p", (type, retryable) => {
+    const error = thrownBy({ type: "error", error: { type, message: "x" } });
+
+    expect(error).toMatchObject({ retryable });
+  });
+
   test("data that is not JSON, or not an object", () => {
     expect(() => toStreamEvents({ event: "message_start", data: '{"type":' })).toThrow(
       '"message_start" event data is not valid JSON',

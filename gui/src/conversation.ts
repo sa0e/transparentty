@@ -22,6 +22,12 @@ export type Outcome =
   /** Stopped on request. What had arrived stays in the draft. */
   | { readonly status: "cancelled" };
 
+/** An attempt that failed and is to be made again, as its `retry_scheduled` event recorded it. */
+export type Retry = Pick<
+  Extract<AgentEvent, { kind: "retry_scheduled" }>,
+  "attempt" | "maxAttempts" | "waitMs" | "waitFrom" | "error"
+>;
+
 /** One prompt and the reply to it, as far as it has arrived. */
 export type Turn = {
   /** The id of the event that opened the turn. */
@@ -30,6 +36,8 @@ export type Turn = {
   readonly prompt: string | undefined;
   readonly draft: ReplyDraft;
   readonly outcome: Outcome;
+  /** The attempts that failed before the reply, or before the failure that ended the turn. */
+  readonly retries: readonly Retry[];
   /** Stream events the harness could not translate. Counted, so they do not pass unseen. */
   readonly unrecognizedEvents: number;
 };
@@ -61,6 +69,14 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
         ...turn,
         outcome: { status: "failed", error: event.error },
       }));
+    case "retry_scheduled": {
+      const { attempt, maxAttempts, waitMs, waitFrom, error } = event;
+      const retry: Retry = { attempt, maxAttempts, waitMs, waitFrom, error };
+      return onOpenTurn(conversation, event.id, (turn) => ({
+        ...turn,
+        retries: [...turn.retries, retry],
+      }));
+    }
     case "reply_cancelled":
       return onOpenTurn(conversation, event.id, (turn) => ({
         ...turn,
@@ -77,7 +93,14 @@ export function blocksOf(turn: Turn): readonly AssistantBlock[] {
 }
 
 function openTurn(id: EventId, prompt: string | undefined): Turn {
-  return { id, prompt, draft: EMPTY_DRAFT, outcome: { status: "arriving" }, unrecognizedEvents: 0 };
+  return {
+    id,
+    prompt,
+    draft: EMPTY_DRAFT,
+    outcome: { status: "arriving" },
+    retries: [],
+    unrecognizedEvents: 0,
+  };
 }
 
 /** Changes the turn a reply is arriving for, opening one without a prompt if there is none. */

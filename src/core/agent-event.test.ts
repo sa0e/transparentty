@@ -41,6 +41,25 @@ describe("describeError", () => {
     });
   });
 
+  test("adds the wait the provider asked for, when it asked for one", () => {
+    const error = new ApiError({
+      status: 429,
+      message: "Too many requests",
+      errorType: undefined,
+      requestId: undefined,
+      body: "",
+      retryable: true,
+      retryAfterMs: 3000,
+    });
+
+    expect(describeError(error)).toStrictEqual({
+      name: "ApiError",
+      message: "Too many requests",
+      status: 429,
+      retryAfterMs: 3000,
+    });
+  });
+
   test("leaves out the ApiError fields that were not known", () => {
     const error = new ApiError({
       status: undefined,

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { UsageReport } from "../core/agent-event.ts";
 import {
   formatFailure,
+  formatRetry,
   formatStopReason,
   formatUnrecognizedBlock,
   formatUnrecognizedEvents,
@@ -80,5 +81,60 @@ describe("formatFailure", () => {
     };
 
     expect(formatFailure(error)).toBe("Request failed (TypeError: fetch failed)\n");
+  });
+
+  test("adds the wait the provider asked for", () => {
+    const error = {
+      name: "ApiError",
+      message: "Anthropic API error 429: slow down",
+      retryAfterMs: 600_000,
+    };
+
+    expect(formatFailure(error)).toBe(
+      "Anthropic API error 429: slow down The provider asked to wait 600.0 s.\n",
+    );
+  });
+});
+
+describe("formatRetry", () => {
+  const retry = {
+    kind: "retry_scheduled",
+    id: 4,
+    time: 0,
+    attempt: 2,
+    maxAttempts: 3,
+    waitMs: 880,
+    waitFrom: "backoff",
+    error: {
+      name: "NetworkError",
+      message: "Request failed",
+      cause: { name: "Error", message: "refused" },
+    },
+  } as const;
+
+  test("says which attempt failed and why, and when the next one starts", () => {
+    expect(formatRetry(retry)).toBe(
+      "[attempt 1 failed: Request failed (Error: refused)]\n" +
+        "[trying again in 0.9 s: attempt 2 of 3]\n",
+    );
+  });
+
+  test("says so when the provider chose the wait", () => {
+    const asked = {
+      ...retry,
+      attempt: 3,
+      waitMs: 3000,
+      waitFrom: "provider",
+      error: {
+        name: "ApiError",
+        message: "Anthropic API error 429: slow down",
+        retryAfterMs: 3000,
+      },
+    } as const;
+
+    expect(formatRetry(asked)).toBe(
+      "[attempt 2 failed: Anthropic API error 429: slow down]\n" +
+        "[trying again in 3.0 s, as the provider asked: attempt 3 of 3]\n",
+    );
   });
 });

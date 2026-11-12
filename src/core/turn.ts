@@ -10,6 +10,11 @@
  * fails is recorded as `reply_failed` and reported to the caller, who decides
  * what a failure means.
  *
+ * A call that fails before any of its reply arrived, in a way that may pass,
+ * is sent again after a wait (`retry.ts` has the policy). Each wait is
+ * recorded before it begins. Once a reply has started, a failure is final:
+ * the log holds one reply per call.
+ *
  * A turn can be stopped. It owns the switch (an `AbortController`), and the
  * switch's signal goes with every call the turn makes. Whoever wants the turn
  * stopped asks here, so the request is on the record before anything stops.
@@ -26,6 +31,7 @@ import {
 import type { EventLog } from "./event-log.ts";
 import { applyHistoryEvent, historyOf } from "./history.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
+import { decideRetry, type RetryPolicy } from "./retry.ts";
 import { selectContext } from "./selection.ts";
 import type { WireObserver } from "./wire-observer.ts";
 
@@ -87,6 +93,17 @@ export type TurnsOptions = {
    * traffic goes unrecorded.
    */
   readonly observe?: (call: EventId) => WireObserver;
+  /** How a failed call is tried again. Without it, it is not. */
+  readonly retry?: {
+    readonly policy: RetryPolicy;
+    /**
+     * Settles after `ms` milliseconds, or rejects as soon as the signal is
+     * set off. The core does not read the clock, so the wait is handed in.
+     */
+    readonly wait: (ms: number, signal: AbortSignal) => Promise<void>;
+    /** A number from 0 up to, not including, 1, for spreading the waits. */
+    readonly random: () => number;
+  };
 };
 
 export function createTurns(options: TurnsOptions): Turns {
@@ -95,8 +112,13 @@ export function createTurns(options: TurnsOptions): Turns {
   let running: RunningTurn | undefined;
   // The conversation so far, kept up to date with every event the log records.
   let history = historyOf(log.since());
+  // For each call that is being made, the request sent last for it, so a retry can name the attempt it follows.
+  const lastRequest = new Map<EventId, EventId>();
   log.subscribe((event) => {
     history = applyHistoryEvent(history, event);
+    if (event.kind === "wire_request_sent" && event.parent !== undefined) {
+      lastRequest.set(event.parent, event.id);
+    }
   });
 
   /**
@@ -114,16 +136,43 @@ export function createTurns(options: TurnsOptions): Turns {
     const { messages, sent, omitted } = selectContext(history);
     log.append({ kind: "context_selected", sent, omitted }, call);
     const request: ModelRequest = { ...settings, messages };
+    const during = { signal: turn.controller.signal, observer: options.observe?.(call) };
+    /** Whether any event of the reply is in the log. From then on the call is not sent again. */
+    let begun = false;
     try {
-      let draft = EMPTY_DRAFT;
-      const during = { signal: turn.controller.signal, observer: options.observe?.(call) };
-      for await (const event of provider.stream(request, during)) {
-        // Recorded before it is folded, so an event that breaks the fold is still on the record.
-        log.append({ kind: "reply", event }, call);
-        draft = applyStreamEvent(draft, event);
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          let draft = EMPTY_DRAFT;
+          for await (const event of provider.stream(request, during)) {
+            begun = true;
+            // Recorded before it is folded, so an event that breaks the fold is still on the record.
+            log.append({ kind: "reply", event }, call);
+            draft = applyStreamEvent(draft, event);
+          }
+          log.append(replyCompleted(completeReply(draft)), call);
+          return { completed: true };
+        } catch (error) {
+          const { retry } = options;
+          if (retry === undefined || begun || turn.stop !== undefined) throw error;
+          const decision = decideRetry(error, attempt, retry.policy, retry.random);
+          if (!decision.retry) throw error;
+          const after = lastRequest.get(call);
+          log.append(
+            {
+              kind: "retry_scheduled",
+              attempt: attempt + 1,
+              maxAttempts: retry.policy.maxAttempts,
+              waitMs: decision.waitMs,
+              waitFrom: decision.waitFrom,
+              error: describeError(error),
+              ...(after === undefined ? {} : { after }),
+            },
+            call,
+          );
+          // A request to stop ends the wait: it rejects, and the turn ends as cancelled below.
+          await retry.wait(decision.waitMs, turn.controller.signal);
+        }
       }
-      log.append(replyCompleted(completeReply(draft)), call);
-      return { completed: true };
     } catch (error) {
       // The turn knows whether it was asked to stop, so it does not have to
       // recognize the runtime's abort error. Whatever was thrown after that
@@ -134,6 +183,8 @@ export function createTurns(options: TurnsOptions): Turns {
       }
       log.append({ kind: "reply_failed", error: describeError(error) }, call);
       return { completed: false, error };
+    } finally {
+      lastRequest.delete(call);
     }
   }
 

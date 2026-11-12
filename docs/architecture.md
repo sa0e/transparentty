@@ -175,6 +175,15 @@ type EventBody =
   | { kind: "reply"; event: StreamEvent }
   | { kind: "reply_completed"; stopReason: string; usage: UsageReport }
   | { kind: "reply_failed"; error: ErrorDescription }
+  | {
+      kind: "retry_scheduled";
+      attempt: number;
+      maxAttempts: number;
+      waitMs: number;
+      waitFrom: "provider" | "backoff";
+      error: ErrorDescription;
+      after?: EventId; // the request of the attempt that failed
+    }
   | { kind: "cancel_requested"; source: "client" | "interrupt" }
   | { kind: "reply_cancelled"; by: EventId }
   | { kind: "prompt_submitted"; text: string; source: "command_line" | "client" }
@@ -200,7 +209,7 @@ interface EventLog {
 }
 ```
 
-Ids are sequence numbers from 1, and order comes from them. The log is a tree ([ADR-0014](adr/0014-a-model-call-is-an-event-and-the-log-is-a-tree-under-it.md)): a `model_call_started` event names its prompt as its parent, and everything about the call names the call, which is the choice of context, each request, each step of the reply and its outcome. `createWireRecorder` is the `WireObserver` that appends wire reports, each under its request; one is made per model call, so each request is recorded under its call. A request to stop a turn, `cancel_requested`, names the prompt ([ADR-0015](adr/0015-a-turn-owns-its-stop-and-a-cancelled-reply-is-its-own-outcome.md)). A reply ends with exactly one of `reply_completed`, `reply_failed` or `reply_cancelled`; a `UsageReport` leaves out the counts the provider did not report.
+Ids are sequence numbers from 1, and order comes from them. The log is a tree ([ADR-0014](adr/0014-a-model-call-is-an-event-and-the-log-is-a-tree-under-it.md)): a `model_call_started` event names its prompt as its parent, and everything about the call names the call, which is the choice of context, each request, each step of the reply and its outcome. `createWireRecorder` is the `WireObserver` that appends wire reports, each under its request; one is made per model call, so each request is recorded under its call. A call that failed for a passing reason before its reply started is sent again after a wait, recorded as `retry_scheduled` under the call ([ADR-0016](adr/0016-a-call-is-tried-again-only-before-its-reply-starts.md)). A request to stop a turn, `cancel_requested`, names the prompt ([ADR-0015](adr/0015-a-turn-owns-its-stop-and-a-cancelled-reply-is-its-own-outcome.md)). A reply ends with exactly one of `reply_completed`, `reply_failed` or `reply_cancelled`; a `UsageReport` leaves out the counts the provider did not report.
 
 Commands (`command.ts`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) are what an interface may ask for. They come from another process, so `parseCommand` checks one before anything acts on it:
 
@@ -358,7 +367,8 @@ Milestone 3 was planned on 2026-11-11 ([ADR-0013](adr/0013-history-is-worked-out
 3. The history panel, and the context panel showing more than one item. Built. The panel shows every prompt and every block of every reply, and marks each against the request the reader chose, the same choice the inspector and the context panel share. A choice of what to send and its request are paired by the model call both name, since increment 4.
 4. Links: each reply and each request names the prompt it serves. Built ([ADR-0014](adr/0014-a-model-call-is-an-event-and-the-log-is-a-tree-under-it.md)). A model call is an event of its own, `model_call_started`, under its prompt, and the choice of context, the requests and the reply hang under the call. The observer of HTTP traffic is given per call. Core's history, the Context panel and the History panel read these links; none of the three pairs events by order any more.
 5. Cancellation: a cancel command, a button, Ctrl-C in the terminal. Built ([ADR-0015](adr/0015-a-turn-owns-its-stop-and-a-cancelled-reply-is-its-own-outcome.md)). A request to stop is an event, `cancel_requested`, and a stopped reply ends as `reply_cancelled`, a third outcome beside completed and failed. It is left out of later requests like a failed one. The fixed timeout is gone, so a stalled connection waits until someone cancels it; a timeout that counts silence is proposed for increment 6. The bar of the page says whether the agent is idle, working or stopping.
-6. Retry and backoff, hand-written, every retry an event.
+6. Retry and backoff, hand-written, every retry an event. Built ([ADR-0016](adr/0016-a-call-is-tried-again-only-before-its-reply-starts.md)). A call is sent again only before its reply starts, three times at most, waiting about one second and then two, or as long as the provider asks up to a minute. The adapter says what is worth another try, core holds the policy and the loop, and `main.ts` hands in the wait. Each wait is a `retry_scheduled` event that names the request that failed.
+   - 6b. A timeout that counts silence, so a stalled connection becomes one more failure. Not built; the owner placed it here on 2026-11-12.
 
 Removing and restoring items of the context was planned for Milestone 3 and is now a milestone of its own, C1, which follows it.
 
@@ -423,12 +433,12 @@ What follows was shown to the owner the same day and recorded at their request. 
 
 **What is taken.** Each row is a fold over the event log, like every panel's view model. None needs a record of its own.
 
-| Idea             | What the user sees                                                                                           | Read from                                                                | Arrives with (proposed, not agreed)                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Status strip     | Whether the agent is working, waiting on the user, or idle                                                   | A model call with no outcome under it; later, an open permission prompt  | Idle, Working and Stopping are built, with cancellation (Milestone 3, increment 5); "waiting" with Milestone 7 |
-| Tokens per model | Tokens in and out and the number of calls, per model, in total and for a recent stretch                      | The usage on `reply_completed` and the model named when the reply starts | Not placed; small                                                                                              |
-| Destinations     | Each thing that left the agent names where it went, with one line in words where the Events panel shows JSON | The host in the URL of `wire_request_sent`; later, tool calls            | Milestone 3, increment 3 or 4                                                                                  |
-| The flow map     | A graph: the user, the agent, the destinations, and a line for what passed between them                      | Links between events, and more than one destination                      | After Milestone 5 or 6, as a G milestone of its own                                                            |
+| Idea             | What the user sees                                                                                           | Read from                                                                | Arrives with (proposed, not agreed)                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Status strip     | Whether the agent is working, waiting on the user, or idle                                                   | A model call with no outcome under it; later, an open permission prompt  | Idle, Working, Retrying and Stopping are built, with cancellation and retry (Milestone 3, increments 5 and 6); "waiting" with Milestone 7 |
+| Tokens per model | Tokens in and out and the number of calls, per model, in total and for a recent stretch                      | The usage on `reply_completed` and the model named when the reply starts | Not placed; small                                                                                                                         |
+| Destinations     | Each thing that left the agent names where it went, with one line in words where the Events panel shows JSON | The host in the URL of `wire_request_sent`; later, tool calls            | Milestone 3, increment 3 or 4                                                                                                             |
+| The flow map     | A graph: the user, the agent, the destinations, and a line for what passed between them                      | Links between events, and more than one destination                      | After Milestone 5 or 6, as a G milestone of its own                                                                                       |
 
 The status strip also answers a question that was open with the owner: what should show that the agent has stopped.
 

@@ -221,6 +221,54 @@ describe("AnthropicClient.streamMessage: outcomes", () => {
     });
   });
 
+  test.each([
+    [429, true],
+    [500, true],
+    [502, true],
+    [529, true],
+    [400, false],
+    [401, false],
+    [403, false],
+    [404, false],
+    [413, false],
+  ])("marks an error with status %i as worth another try: %p", async (status, retryable) => {
+    const { fetch } = fakeFetch(() => jsonResponse({ type: "error" }, { status }));
+
+    const error = await rejection(collect(clientWith(fetch).streamMessage(REQUEST)));
+
+    expect(error).toMatchObject({ status, retryable });
+  });
+
+  test.each([
+    ["3", 3000],
+    ["0", 0],
+    ["1.5", 1500],
+    [" 12 ", 12_000],
+    ["Wed, 21 Oct 2026 07:28:00 GMT", undefined],
+    ["soon", undefined],
+    ["-1", undefined],
+    ["", undefined],
+  ])(
+    "reads a retry-after header of %p as a wait of %p milliseconds",
+    async (value, retryAfterMs) => {
+      const { fetch } = fakeFetch(() =>
+        jsonResponse({ type: "error" }, { status: 429, headers: { "retry-after": value } }),
+      );
+
+      const error = await rejection(collect(clientWith(fetch).streamMessage(REQUEST)));
+
+      expect((error as ApiError).retryAfterMs).toBe(retryAfterMs);
+    },
+  );
+
+  test("knows of no wait when the response names none", async () => {
+    const { fetch } = fakeFetch(() => jsonResponse({ type: "error" }, { status: 529 }));
+
+    const error = await rejection(collect(clientWith(fetch).streamMessage(REQUEST)));
+
+    expect((error as ApiError).retryAfterMs).toBeUndefined();
+  });
+
   test("still produces an ApiError when the error body is not the documented JSON", async () => {
     const { fetch } = fakeFetch(
       () =>

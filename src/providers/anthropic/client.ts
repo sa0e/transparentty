@@ -192,7 +192,22 @@ function toApiError(response: Response, bodyText: string): ApiError {
     errorType: envelope.errorType,
     requestId: envelope.requestId ?? response.headers.get("request-id") ?? undefined,
     body: bodyText,
+    // A limit that was hit and a fault on the provider's side may pass. Any
+    // other 4xx says the request itself is wrong, and it would be wrong again.
+    retryable: response.status === 429 || response.status >= 500,
+    retryAfterMs: readRetryAfter(response.headers.get("retry-after")),
   });
+}
+
+/**
+ * The wait a `retry-after` header asks for, in milliseconds. The API gives it
+ * in seconds. The header's other form, a date, is not read: it would need the
+ * clock, and the API does not send it.
+ */
+function readRetryAfter(value: string | null): number | undefined {
+  if (value === null || value.trim() === "") return undefined;
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds * 1000) : undefined;
 }
 
 function jsonOrUndefined(text: string): unknown {

@@ -1,4 +1,4 @@
-import type { ErrorDescription, UsageReport } from "../core/agent-event.ts";
+import type { AgentEvent, ErrorDescription, UsageReport } from "../core/agent-event.ts";
 
 /**
  * Notes printed around a model's reply: the things that are part of the
@@ -23,10 +23,36 @@ export function formatStopReason(stopReason: string): string {
   return `[the model stopped with reason: ${stopReason}]\n`;
 }
 
-/** One line saying why no reply was obtained, with the underlying cause when there is one. */
+/**
+ * One line saying why no reply was obtained, with the underlying cause when
+ * there is one, and the wait the provider asked for when it asked for one.
+ */
 export function formatFailure(error: ErrorDescription): string {
+  const asked =
+    error.retryAfterMs === undefined
+      ? ""
+      : ` The provider asked to wait ${seconds(error.retryAfterMs)}.`;
+  return `${reason(error)}${asked}\n`;
+}
+
+/** What went wrong, and what was behind it when that is known. */
+function reason(error: ErrorDescription): string {
   const cause = error.cause === undefined ? "" : ` (${error.cause.name}: ${error.cause.message})`;
-  return `${error.message}${cause}\n`;
+  return `${error.message}${cause}`;
+}
+
+function seconds(ms: number): string {
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
+/** Says that an attempt failed and why, and when the same request goes out again. */
+export function formatRetry(retry: Extract<AgentEvent, { kind: "retry_scheduled" }>): string {
+  const { attempt, maxAttempts, waitMs, waitFrom, error } = retry;
+  const why = waitFrom === "provider" ? ", as the provider asked" : "";
+  return (
+    `[attempt ${attempt - 1} failed: ${reason(error)}]\n` +
+    `[trying again in ${seconds(waitMs)}${why}: attempt ${attempt} of ${maxAttempts}]\n`
+  );
 }
 
 /** Says that a protocol client asked for the reply to be stopped. */

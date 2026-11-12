@@ -18,9 +18,11 @@ export type Activity = {
   readonly open: ReadonlySet<EventId>;
   /** Whether a stop was asked for while a call was open, and one still is. */
   readonly stopping: boolean;
+  /** The open calls that are waiting to be sent again: nothing of theirs is on the wire. */
+  readonly waiting: ReadonlySet<EventId>;
 };
 
-export const NO_ACTIVITY: Activity = { open: new Set(), stopping: false };
+export const NO_ACTIVITY: Activity = { open: new Set(), stopping: false, waiting: new Set() };
 
 /** The activity after one more event. An event that says nothing new returns the activity it was given. */
 export function applyActivityEvent(activity: Activity, event: AgentEvent): Activity {
@@ -31,13 +33,25 @@ export function applyActivityEvent(activity: Activity, event: AgentEvent): Activ
       return activity.open.size === 0 || activity.stopping
         ? activity
         : { ...activity, stopping: true };
+    case "retry_scheduled":
+      return event.parent === undefined || !activity.open.has(event.parent)
+        ? activity
+        : { ...activity, waiting: new Set(activity.waiting).add(event.parent) };
+    case "wire_request_sent":
+      // The next attempt is on its way, so the wait is over.
+      return event.parent === undefined || !activity.waiting.has(event.parent)
+        ? activity
+        : { ...activity, waiting: without(activity.waiting, event.parent) };
     case "reply_completed":
     case "reply_failed":
     case "reply_cancelled": {
       if (event.parent === undefined || !activity.open.has(event.parent)) return activity;
-      const open = new Set(activity.open);
-      open.delete(event.parent);
-      return { open, stopping: activity.stopping && open.size > 0 };
+      const open = without(activity.open, event.parent);
+      return {
+        open,
+        stopping: activity.stopping && open.size > 0,
+        waiting: without(activity.waiting, event.parent),
+      };
     }
     default:
       return activity;
@@ -47,11 +61,21 @@ export function applyActivityEvent(activity: Activity, event: AgentEvent): Activ
 /**
  * - `idle`: no model call is open. A prompt can be sent.
  * - `working`: a reply is being awaited or is arriving. It can be stopped.
+ * - `retrying`: an attempt failed and the call is waiting to be sent again.
+ *   Nothing is arriving. It can be stopped.
  * - `stopping`: it was asked to stop, and its outcome is not in the log yet.
  */
-export type ActivityStatus = "idle" | "working" | "stopping";
+export type ActivityStatus = "idle" | "working" | "retrying" | "stopping";
 
 export function statusOf(activity: Activity): ActivityStatus {
   if (activity.open.size === 0) return "idle";
-  return activity.stopping ? "stopping" : "working";
+  if (activity.stopping) return "stopping";
+  // With several calls open, one that is on the wire makes the agent working.
+  return activity.waiting.size === activity.open.size ? "retrying" : "working";
+}
+
+function without(set: ReadonlySet<EventId>, id: EventId): ReadonlySet<EventId> {
+  const rest = new Set(set);
+  rest.delete(id);
+  return rest;
 }

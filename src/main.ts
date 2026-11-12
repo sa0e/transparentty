@@ -2,6 +2,7 @@
 // and the only file that touches `process`.
 
 import { randomBytes } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { ConfigError, type Environment, loadConfig } from "./config/config.ts";
@@ -9,6 +10,7 @@ import type { PromptSource } from "./core/agent-event.ts";
 import type { CommandOutcome } from "./core/command.ts";
 import { ApiError, NetworkError, StreamProtocolError } from "./core/errors.ts";
 import { createEventLog } from "./core/event-log.ts";
+import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
 import { createTurns, type TurnEnd } from "./core/turn.ts";
 import { createWireRecorder } from "./core/wire-recorder.ts";
 import { AnthropicClient } from "./providers/anthropic/client.ts";
@@ -90,6 +92,12 @@ async function main(argv: string[], env: Environment): Promise<number> {
     },
     // One recorder per model call, so each request is recorded under the call it was sent for.
     observe: (call) => createWireRecorder(log, outlineMessagesRequest, call),
+    retry: {
+      policy: DEFAULT_RETRY_POLICY,
+      // A timer that the turn's signal ends early, so a request to stop does not wait out a retry.
+      wait: (ms, signal) => sleep(ms, undefined, { signal }),
+      random: Math.random,
+    },
   });
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.
   // With nothing to stop, or a stop already asked for, it ends the program.

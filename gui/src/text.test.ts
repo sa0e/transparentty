@@ -19,6 +19,7 @@ import {
   readableBody,
   requestText,
   responseText,
+  retryText,
   sizeText,
   tallyText,
 } from "./text.ts";
@@ -325,8 +326,43 @@ describe("activityText", () => {
   test.each([
     ["idle", "Idle"],
     ["working", "Working"],
+    ["retrying", "Retrying"],
     ["stopping", "Stopping"],
   ] as const)("words %s as %s", (status, text) => {
     expect(activityText(status)).toBe(text);
+  });
+});
+
+describe("retryText", () => {
+  const retry = {
+    attempt: 2,
+    maxAttempts: 3,
+    waitMs: 880,
+    waitFrom: "backoff",
+    error: { name: "ApiError", message: "Anthropic API error 529: Overloaded." },
+  } as const;
+
+  test("says which attempt failed and why, and when the next one starts", () => {
+    expect(retryText(retry)).toBe(
+      "Attempt 1 failed: Anthropic API error 529: Overloaded. Trying again after 0.9 s (attempt 2 of 3).",
+    );
+  });
+
+  test("adds the cause, and says so when the provider chose the wait", () => {
+    const asked = {
+      ...retry,
+      attempt: 3,
+      waitMs: 3000,
+      waitFrom: "provider",
+      error: {
+        name: "NetworkError",
+        message: "No response.",
+        cause: { name: "Error", message: "refused" },
+      },
+    } as const;
+
+    expect(retryText(asked)).toBe(
+      "Attempt 2 failed: No response. (Error: refused). Trying again after 3.0 s, as the provider asked (attempt 3 of 3).",
+    );
   });
 });
