@@ -1,7 +1,7 @@
 import { ApiError } from "../../core/errors.ts";
 import type { CallOptions } from "../../core/provider.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
-import { silentWireObserver, type WireObserver } from "../../core/wire-observer.ts";
+import { silentWireObserver } from "../../core/wire-observer.ts";
 import {
   type FetchLike,
   isPassingStatus,
@@ -24,11 +24,6 @@ export type AnthropicClientOptions = {
   /** Scheme and host, without a path. Defaults to the public API. */
   baseUrl?: string;
   fetch?: FetchLike;
-  /**
-   * Told about every HTTP exchange of a call that brings no observer of its
-   * own. Defaults to an observer that does nothing.
-   */
-  observer?: WireObserver;
 };
 
 /**
@@ -41,19 +36,18 @@ export class AnthropicClient {
   readonly #apiKey: string;
   readonly #baseUrl: string;
   readonly #fetch: FetchLike;
-  readonly #observer: WireObserver;
 
   constructor(options: AnthropicClientOptions) {
     this.#apiKey = options.apiKey;
     this.#baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.#fetch = options.fetch ?? fetch;
-    this.#observer = options.observer ?? silentWireObserver;
   }
 
   /**
    * Sends one request, with `stream: true` added, and yields the reply's events
    * as they arrive. Nothing is sent until the first event is asked for, and every
-   * failure is thrown from the iteration.
+   * failure is thrown from the iteration. The exchange is reported to the
+   * observer the call brings, and to nobody when it brings none.
    *
    * A reply cut off between two events is not detected here: the events simply
    * stop, without a `message_end`. Whoever assembles them finds that out.
@@ -76,7 +70,7 @@ export class AnthropicClient {
       },
       body: JSON.stringify({ ...request, stream: true }),
       signal: options.signal,
-      observer: options.observer ?? this.#observer,
+      observer: options.observer ?? silentWireObserver,
       toEvents: toStreamEvents,
       toError: toApiError,
     });

@@ -45,7 +45,7 @@ Shown in the brief and not objected to:
 
 How it was carried out, reported after the code and not discussed before it:
 
-6. **The client keeps an observer of its own**, used by a call that brings none. Nothing in the program gives it one any more.
+6. **The client keeps an observer of its own**, used by a call that brings none. Nothing in the program gives it one any more. _Removed by the owner's choice at Milestone 4 increment 5 (2026-11-13), from both clients: an observer comes only with a call, and a call that brings none reports to nobody. The contract suite checks that every adapter reports to the call's observer._
 7. **Core's history holds the replies that are arriving in a map, by call.** A reply whose events name no call is kept under no call, so a log without links reads as it did before.
 8. **A request and a choice belong together when they name the same call.** A request that names no call has no choice the log can point to, and the History panel says so.
 9. **A reply's token count goes to the newest request of the reply's call**, which is the one that was answered.

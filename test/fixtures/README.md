@@ -17,6 +17,8 @@ The OpenAI-compatible recordings were made on 2026-11-13 with `scripts/probe-ope
 
 `fake-clock.ts` is not a recording but a helper: a clock and a wait that a test moves by hand, for code that is handed its time from outside (`src/core/silence.ts`, the turn's retries).
 
+`wire.ts` is a helper as well: stand-ins for `fetch`, response bodies cut into pieces, and an observer that keeps every report, shared by the tests of the stream code, of each client and of the contract suite.
+
 `conversation.ts` is a helper too: it builds an event log the way the turn does, recording each call's choice before its reply, with turns that can be asked, failed, and have items removed and restored.
 
 When adding a recording, strip anything secret or account-specific first. Record only the body; response headers carry account identifiers.

@@ -1,41 +1,31 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "../../core/accumulator.ts";
-import { ApiError, NetworkError, StreamProtocolError } from "../../core/errors.ts";
-import type { StreamEvent } from "../../core/stream-event.ts";
 import {
-  REDACTED,
-  type WireObserver,
-  type WireRequest,
-  type WireResponseStart,
-} from "../../core/wire-observer.ts";
+  bodyOf,
+  collect,
+  fakeFetch,
+  jsonResponse,
+  names,
+  recording,
+  recordingObserver,
+  rejection,
+  streamResponse,
+} from "../../../test/fixtures/wire.ts";
+import { ApiError } from "../../core/errors.ts";
+import type { StreamEvent } from "../../core/stream-event.ts";
+import { REDACTED } from "../../core/wire-observer.ts";
 import { ANTHROPIC_VERSION, AnthropicClient, type FetchLike } from "./client.ts";
 import type { MessagesRequest } from "./wire.ts";
+
+// What is Anthropic's own: its address, headers, error envelope and in-stream
+// error. Sending, reading the stream and reporting it are tested once, beside
+// the shared code (`../sse-stream.test.ts`); what every adapter must do is
+// checked by the contract suite (`../contract.test.ts`).
 
 const REQUEST: MessagesRequest = {
   model: "claude-opus-5-5",
   max_tokens: 1024,
   messages: [{ role: "user", content: "Say hi" }],
 };
-
-type RecordedCall = { url: string; init: RequestInit };
-
-/** A fetch stand-in that records what it was asked and answers with a canned result. */
-function fakeFetch(respond: () => Response | Promise<Response>) {
-  const calls: RecordedCall[] = [];
-  const fetch: FetchLike = async (url, init) => {
-    calls.push({ url, init });
-    return respond();
-  };
-  return { fetch, calls };
-}
-
-function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
-  return new Response(JSON.stringify(body), {
-    headers: { "content-type": "application/json" },
-    ...init,
-  });
-}
 
 function clientWith(fetch: FetchLike, baseUrl?: string): AnthropicClient {
   return new AnthropicClient({
@@ -45,59 +35,7 @@ function clientWith(fetch: FetchLike, baseUrl?: string): AnthropicClient {
   });
 }
 
-/** Awaits a promise that is expected to reject and returns what it rejected with. */
-async function rejection(promise: Promise<unknown>): Promise<unknown> {
-  try {
-    await promise;
-  } catch (error) {
-    return error;
-  }
-  throw new Error("expected the promise to reject");
-}
-
-const RECORDING = readFileSync(
-  new URL("../../../test/fixtures/anthropic/stream-thinking-summarized.sse", import.meta.url),
-  "utf8",
-);
-
-/**
- * A response body delivered one piece per read, cut wherever the test says.
- * An `Error` among the pieces breaks the body off at that point.
- */
-function bodyOf(
-  pieces: readonly (string | Uint8Array | Error)[],
-  onCancel: () => void = () => {},
-): ReadableStream<Uint8Array> {
-  const encoder = new TextEncoder();
-  let next = 0;
-  return new ReadableStream<Uint8Array>({
-    pull(controller) {
-      const piece = pieces[next];
-      next += 1;
-      if (piece === undefined) controller.close();
-      else if (piece instanceof Error) controller.error(piece);
-      else controller.enqueue(typeof piece === "string" ? encoder.encode(piece) : piece);
-    },
-    cancel: onCancel,
-  });
-}
-
-function streamResponse(body: ReadableStream<Uint8Array>): Response {
-  return new Response(body, { headers: { "content-type": "text/event-stream; charset=utf-8" } });
-}
-
-/** Cuts text into pieces of `size` characters. */
-function inPieces(text: string, size: number): string[] {
-  const pieces: string[] = [];
-  for (let at = 0; at < text.length; at += size) pieces.push(text.slice(at, at + size));
-  return pieces;
-}
-
-async function collect(events: AsyncIterable<StreamEvent>): Promise<StreamEvent[]> {
-  const collected: StreamEvent[] = [];
-  for await (const event of events) collected.push(event);
-  return collected;
-}
+const RECORDING = recording("anthropic/stream-thinking-summarized.sse");
 
 /** One complete SSE record carrying the given event. */
 function record(data: { type: string }): string {
@@ -110,41 +48,7 @@ const TEXT_DELTA = {
   delta: { type: "text_delta", text: "né ✓" },
 };
 
-type Report =
-  | { event: "sent"; request: WireRequest }
-  | { event: "started"; request: WireRequest; response: WireResponseStart }
-  | { event: "chunk"; request: WireRequest; text: string }
-  | { event: "ended"; request: WireRequest }
-  | { event: "failed"; request: WireRequest; error: unknown };
-
-function recordingObserver() {
-  const reports: Report[] = [];
-  const observer: WireObserver = {
-    requestSent: (request) => reports.push({ event: "sent", request }),
-    responseStarted: (request, response) => reports.push({ event: "started", request, response }),
-    responseChunk: (request, text) => reports.push({ event: "chunk", request, text }),
-    responseEnded: (request) => reports.push({ event: "ended", request }),
-    requestFailed: (request, error) => reports.push({ event: "failed", request, error }),
-  };
-  return { observer, reports };
-}
-
-function observedClient(fetch: FetchLike, observer: WireObserver): AnthropicClient {
-  return new AnthropicClient({ apiKey: "test-key", fetch, observer });
-}
-
 describe("AnthropicClient.streamMessage: the request", () => {
-  test("sends nothing until the first event is asked for", async () => {
-    const { fetch, calls } = fakeFetch(() => streamResponse(bodyOf([RECORDING])));
-
-    const events = clientWith(fetch).streamMessage(REQUEST);
-    expect(calls).toHaveLength(0);
-
-    await events.next();
-    expect(calls).toHaveLength(1);
-    await events.return(undefined);
-  });
-
   test("POSTs the same request with stream: true added", async () => {
     const { fetch, calls } = fakeFetch(() => streamResponse(bodyOf([RECORDING])));
     const controller = new AbortController();
@@ -175,32 +79,6 @@ describe("AnthropicClient.streamMessage: the base URL", () => {
 });
 
 describe("AnthropicClient.streamMessage: outcomes", () => {
-  test("yields the recorded reply, however the body is cut into pieces", async () => {
-    for (const size of [1, 7, 64, RECORDING.length]) {
-      const { fetch } = fakeFetch(() => streamResponse(bodyOf(inPieces(RECORDING, size))));
-
-      const events = await collect(clientWith(fetch).streamMessage(REQUEST));
-      const reply = completeReply(events.reduce(applyStreamEvent, EMPTY_DRAFT));
-
-      expect(reply.id).toBe("msg_01RecordedStream");
-      expect(reply.blocks.at(-1)).toEqual({ type: "text", text: "Hello there, how are you?" });
-      expect(reply.stopReason).toBe("end_turn");
-    }
-  });
-
-  test("keeps a character whose bytes are split across two pieces", async () => {
-    const bytes = new TextEncoder().encode(record(TEXT_DELTA));
-
-    for (let cut = 1; cut < bytes.length; cut += 1) {
-      const pieces = [bytes.slice(0, cut), bytes.slice(cut)];
-      const { fetch } = fakeFetch(() => streamResponse(bodyOf(pieces)));
-
-      const events = await collect(clientWith(fetch).streamMessage(REQUEST));
-
-      expect(events).toEqual([{ type: "text_delta", index: 0, text: "né ✓" }]);
-    }
-  });
-
   test("turns the API's error envelope into an ApiError", async () => {
     const envelope = {
       type: "error",
@@ -219,54 +97,6 @@ describe("AnthropicClient.streamMessage: outcomes", () => {
       message: "Anthropic API error 429: Too many requests",
       body: JSON.stringify(envelope),
     });
-  });
-
-  test.each([
-    [429, true],
-    [500, true],
-    [502, true],
-    [529, true],
-    [400, false],
-    [401, false],
-    [403, false],
-    [404, false],
-    [413, false],
-  ])("marks an error with status %i as worth another try: %p", async (status, retryable) => {
-    const { fetch } = fakeFetch(() => jsonResponse({ type: "error" }, { status }));
-
-    const error = await rejection(collect(clientWith(fetch).streamMessage(REQUEST)));
-
-    expect(error).toMatchObject({ status, retryable });
-  });
-
-  test.each([
-    ["3", 3000],
-    ["0", 0],
-    ["1.5", 1500],
-    [" 12 ", 12_000],
-    ["Wed, 21 Oct 2026 07:28:00 GMT", undefined],
-    ["soon", undefined],
-    ["-1", undefined],
-    ["", undefined],
-  ])(
-    "reads a retry-after header of %p as a wait of %p milliseconds",
-    async (value, retryAfterMs) => {
-      const { fetch } = fakeFetch(() =>
-        jsonResponse({ type: "error" }, { status: 429, headers: { "retry-after": value } }),
-      );
-
-      const error = await rejection(collect(clientWith(fetch).streamMessage(REQUEST)));
-
-      expect((error as ApiError).retryAfterMs).toBe(retryAfterMs);
-    },
-  );
-
-  test("knows of no wait when the response names none", async () => {
-    const { fetch } = fakeFetch(() => jsonResponse({ type: "error" }, { status: 529 }));
-
-    const error = await rejection(collect(clientWith(fetch).streamMessage(REQUEST)));
-
-    expect((error as ApiError).retryAfterMs).toBeUndefined();
   });
 
   test("still produces an ApiError when the error body is not the documented JSON", async () => {
@@ -299,21 +129,6 @@ describe("AnthropicClient.streamMessage: outcomes", () => {
     expect(String(error)).not.toContain("test-key");
   });
 
-  test("wraps a failed connection in a NetworkError and lets cancellation through", async () => {
-    const cause = new TypeError("fetch failed");
-    const abort = new DOMException("The operation was aborted.", "AbortError");
-    const failing = fakeFetch(() => Promise.reject(cause));
-    const cancelled = fakeFetch(() => Promise.reject(abort));
-
-    const error = await rejection(collect(clientWith(failing.fetch).streamMessage(REQUEST)));
-
-    expect(error).toBeInstanceOf(NetworkError);
-    expect((error as NetworkError).cause).toBe(cause);
-    expect(await rejection(collect(clientWith(cancelled.fetch).streamMessage(REQUEST)))).toBe(
-      abort,
-    );
-  });
-
   test("throws the provider's mid-stream error after the events before it", async () => {
     const overloaded = {
       type: "error",
@@ -334,98 +149,34 @@ describe("AnthropicClient.streamMessage: outcomes", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: undefined, errorType: "overloaded_error" });
   });
-
-  test("treats a body that ends in the middle of an event as a network failure", async () => {
-    const cutOff = record(TEXT_DELTA) + record(TEXT_DELTA).slice(0, 40);
-    const { fetch } = fakeFetch(() => streamResponse(bodyOf([cutOff])));
-
-    const error = await rejection(collect(clientWith(fetch).streamMessage(REQUEST)));
-
-    expect(error).toBeInstanceOf(NetworkError);
-    expect(String(error)).toContain("ended in the middle of an event");
-  });
-
-  test("leaves a body that ends between events, without message_stop, to the accumulator", async () => {
-    const withoutEnd = RECORDING.slice(0, RECORDING.indexOf("event: message_stop"));
-    const { fetch } = fakeFetch(() => streamResponse(bodyOf([withoutEnd])));
-
-    const events = await collect(clientWith(fetch).streamMessage(REQUEST));
-
-    expect(events.at(-1)?.type).toBe("message_delta");
-    expect(() => completeReply(events.reduce(applyStreamEvent, EMPTY_DRAFT))).toThrow(
-      StreamProtocolError,
-    );
-  });
-
-  test("wraps a body that breaks off while being read, keeping the cause", async () => {
-    const cause = new TypeError("terminated");
-    const { fetch } = fakeFetch(() => streamResponse(bodyOf([record(TEXT_DELTA), cause])));
-
-    const error = await rejection(collect(clientWith(fetch).streamMessage(REQUEST)));
-
-    expect(error).toBeInstanceOf(NetworkError);
-    expect((error as NetworkError).cause).toBe(cause);
-  });
-
-  test("yields nothing for a success response that has no body", async () => {
-    const { fetch } = fakeFetch(() => new Response(null, { status: 200 }));
-
-    expect(await collect(clientWith(fetch).streamMessage(REQUEST))).toEqual([]);
-  });
 });
 
 describe("AnthropicClient.streamMessage: reporting to the wire observer", () => {
-  /** The observer's reports as event names, the way most tests here compare them. */
-  const names = (reports: Report[]): string[] => reports.map((report) => report.event);
-
-  test("reports to the observer a call brings, and not to the client's own", async () => {
+  test("reports to the observer the call brings", async () => {
     const { fetch } = fakeFetch(() => streamResponse(bodyOf([RECORDING])));
-    const own = recordingObserver();
-    const brought = recordingObserver();
+    const { observer, reports } = recordingObserver();
 
-    await collect(
-      observedClient(fetch, own.observer).streamMessage(REQUEST, { observer: brought.observer }),
-    );
+    await collect(clientWith(fetch).streamMessage(REQUEST, { observer }));
 
-    expect(own.reports).toEqual([]);
-    expect(names(brought.reports)).toEqual(["sent", "started", "chunk", "ended"]);
+    expect(names(reports)).toEqual(["sent", "started", "chunk", "ended"]);
   });
 
   test("reports a failed call to the observer the call brought", async () => {
     const { fetch } = fakeFetch(() => {
       throw new TypeError("fetch failed");
     });
-    const own = recordingObserver();
-    const brought = recordingObserver();
-    const events = observedClient(fetch, own.observer).streamMessage(REQUEST, brought);
-
-    await rejection(collect(events));
-
-    expect(own.reports).toEqual([]);
-    expect(names(brought.reports)).toEqual(["sent", "failed"]);
-  });
-
-  test("reports every piece as it was delivered, then the end", async () => {
-    const pieces = inPieces(RECORDING, 500);
-    const { fetch } = fakeFetch(() => streamResponse(bodyOf(pieces)));
     const { observer, reports } = recordingObserver();
 
-    await collect(observedClient(fetch, observer).streamMessage(REQUEST));
+    await rejection(collect(clientWith(fetch).streamMessage(REQUEST, { observer })));
 
-    expect(names(reports)).toEqual(["sent", "started", ...pieces.map(() => "chunk"), "ended"]);
-    expect(reports.flatMap((report) => (report.event === "chunk" ? [report.text] : []))).toEqual(
-      pieces,
-    );
-    expect(reports[1]).toMatchObject({
-      response: { status: 200, headers: { "content-type": "text/event-stream; charset=utf-8" } },
-    });
+    expect(names(reports)).toEqual(["sent", "failed"]);
   });
 
   test("reports the request as sent, with the API key redacted", async () => {
     const { fetch } = fakeFetch(() => streamResponse(bodyOf([RECORDING])));
     const { observer, reports } = recordingObserver();
 
-    await collect(observedClient(fetch, observer).streamMessage(REQUEST));
+    await collect(clientWith(fetch).streamMessage(REQUEST, { observer }));
 
     expect(reports[0]?.request).toEqual({
       method: "POST",
@@ -438,127 +189,5 @@ describe("AnthropicClient.streamMessage: reporting to the wire observer", () => 
       body: JSON.stringify({ ...REQUEST, stream: true }),
     });
     expect(JSON.stringify(reports)).not.toContain("test-key");
-  });
-
-  test("pairs every report with its request by passing the same object", async () => {
-    const { fetch } = fakeFetch(() => streamResponse(bodyOf(inPieces(RECORDING, 500))));
-    const { observer, reports } = recordingObserver();
-
-    await collect(observedClient(fetch, observer).streamMessage(REQUEST));
-
-    expect(reports.length).toBeGreaterThan(3);
-    for (const report of reports) {
-      expect(report.request).toBe(reports[0]?.request as WireRequest);
-    }
-  });
-
-  test("reports a piece before the events it completes are handed out", async () => {
-    const { fetch } = fakeFetch(() => streamResponse(bodyOf([record(TEXT_DELTA)])));
-    const { observer, reports } = recordingObserver();
-
-    const events = observedClient(fetch, observer).streamMessage(REQUEST);
-    await events.next();
-
-    expect(names(reports)).toEqual(["sent", "started", "chunk"]);
-    await events.return(undefined);
-  });
-
-  test("reports an error response in full, to its end, before the call throws", async () => {
-    const { fetch } = fakeFetch(() => new Response("<html>Bad Gateway</html>", { status: 502 }));
-    const { observer, reports } = recordingObserver();
-
-    await rejection(collect(observedClient(fetch, observer).streamMessage(REQUEST)));
-
-    expect(names(reports)).toEqual(["sent", "started", "chunk", "ended"]);
-    expect(reports[1]).toMatchObject({ response: { status: 502 } });
-    expect(reports[2]).toMatchObject({ text: "<html>Bad Gateway</html>" });
-  });
-
-  test("reports no chunk for an error response without a body", async () => {
-    const { fetch } = fakeFetch(() => new Response(null, { status: 500 }));
-    const { observer, reports } = recordingObserver();
-
-    await rejection(collect(observedClient(fetch, observer).streamMessage(REQUEST)));
-
-    expect(names(reports)).toEqual(["sent", "started", "ended"]);
-  });
-
-  test("reports an error body that breaks off as a failure after the response started", async () => {
-    const cause = new TypeError("terminated");
-    const { fetch } = fakeFetch(() => new Response(bodyOf(['{"type":', cause]), { status: 500 }));
-    const { observer, reports } = recordingObserver();
-
-    const error = await rejection(collect(observedClient(fetch, observer).streamMessage(REQUEST)));
-
-    expect(names(reports)).toEqual(["sent", "started", "failed"]);
-    expect(reports[2]).toMatchObject({ error: cause });
-    expect(error).toBeInstanceOf(NetworkError);
-    expect((error as NetworkError).cause).toBe(cause);
-  });
-
-  test("reports a failed connection, and a cancelled call, so nothing ends off the record", async () => {
-    for (const cause of [
-      new TypeError("fetch failed"),
-      new DOMException("The operation was aborted.", "AbortError"),
-    ]) {
-      const { fetch } = fakeFetch(() => Promise.reject(cause));
-      const { observer, reports } = recordingObserver();
-
-      await rejection(collect(observedClient(fetch, observer).streamMessage(REQUEST)));
-
-      expect(names(reports)).toEqual(["sent", "failed"]);
-      expect(reports[1]).toMatchObject({ error: cause });
-    }
-  });
-
-  test("reports a mid-stream error as the reason reading stopped", async () => {
-    const overloaded = {
-      type: "error",
-      error: { type: "overloaded_error", message: "Overloaded" },
-    };
-    const { fetch } = fakeFetch(() => streamResponse(bodyOf([record(overloaded)])));
-    const { observer, reports } = recordingObserver();
-
-    const error = await rejection(collect(observedClient(fetch, observer).streamMessage(REQUEST)));
-
-    expect(names(reports)).toEqual(["sent", "started", "chunk", "failed"]);
-    expect(reports.at(-1)).toMatchObject({ error });
-  });
-
-  test("reports a body cut off mid-event as a failure, never as ended", async () => {
-    const { fetch } = fakeFetch(() => streamResponse(bodyOf(["event: content_bl"])));
-    const { observer, reports } = recordingObserver();
-
-    await rejection(collect(observedClient(fetch, observer).streamMessage(REQUEST)));
-
-    expect(names(reports)).toEqual(["sent", "started", "chunk", "failed"]);
-  });
-
-  test("reports a body that breaks off with the original cause", async () => {
-    const cause = new TypeError("terminated");
-    const { fetch } = fakeFetch(() => streamResponse(bodyOf([record(TEXT_DELTA), cause])));
-    const { observer, reports } = recordingObserver();
-
-    await rejection(collect(observedClient(fetch, observer).streamMessage(REQUEST)));
-
-    expect(names(reports)).toEqual(["sent", "started", "chunk", "failed"]);
-    expect(reports.at(-1)).toMatchObject({ error: cause });
-  });
-
-  test("reports a caller that stops early, and cancels the rest of the body", async () => {
-    let cancelled = false;
-    const body = bodyOf([record(TEXT_DELTA), record(TEXT_DELTA)], () => {
-      cancelled = true;
-    });
-    const { fetch } = fakeFetch(() => streamResponse(body));
-    const { observer, reports } = recordingObserver();
-
-    for await (const _event of observedClient(fetch, observer).streamMessage(REQUEST)) break;
-
-    expect(names(reports)).toEqual(["sent", "started", "chunk", "failed"]);
-    expect(reports.at(-1)).toMatchObject({
-      error: { message: "the caller stopped reading before the response ended" },
-    });
-    expect(cancelled).toBe(true);
   });
 });

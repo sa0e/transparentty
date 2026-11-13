@@ -1,7 +1,7 @@
 import { ApiError } from "../../core/errors.ts";
 import type { CallOptions } from "../../core/provider.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
-import { silentWireObserver, type WireObserver } from "../../core/wire-observer.ts";
+import { silentWireObserver } from "../../core/wire-observer.ts";
 import {
   type FetchLike,
   isPassingStatus,
@@ -18,8 +18,6 @@ export type OpenAiCompatibleClientOptions = {
   /** Sent as a bearer token when given. A local server may need none. */
   apiKey?: string;
   fetch?: FetchLike;
-  /** Told about every HTTP exchange of a call that brings no observer of its own. */
-  observer?: WireObserver;
 };
 
 /**
@@ -32,13 +30,11 @@ export class OpenAiCompatibleClient {
   readonly #baseUrl: string;
   readonly #apiKey: string | undefined;
   readonly #fetch: FetchLike;
-  readonly #observer: WireObserver;
 
   constructor(options: OpenAiCompatibleClientOptions) {
     this.#baseUrl = options.baseUrl.replace(/\/+$/, "");
     this.#apiKey = options.apiKey;
     this.#fetch = options.fetch ?? fetch;
-    this.#observer = options.observer ?? silentWireObserver;
   }
 
   /**
@@ -59,7 +55,7 @@ export class OpenAiCompatibleClient {
       },
       body: JSON.stringify({ ...request, stream: true }),
       signal: options.signal,
-      observer: options.observer ?? this.#observer,
+      observer: options.observer ?? silentWireObserver,
       toEvents: createChunkFold(),
       toError: toApiError,
     });

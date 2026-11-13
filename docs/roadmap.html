@@ -206,9 +206,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 4 · Second provider, four increments done.</strong> The program now talks to your local endpoint. Its reasoning is never sent back, and the page folds it away once written. The program has no provider of its own any more, only a list of the ones set up. Two increments are left; the next is the contract suite.</p>
+      <p><strong>Milestone 4 · Second provider, five increments done.</strong> The program talks to your local endpoint, and both adapters now pass one contract suite: they report every exchange, never leak a key, say what may be tried again, and show everything they sent. One increment is left: choosing the provider per conversation.</p>
     </div>
-    <p class="next">next: brief increment 5<br>the contract suite</p>
+    <p class="next">next: brief increment 6<br>a provider per conversation</p>
   </div>
 
   <section aria-labelledby="map">
@@ -242,7 +242,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
       <h2 id="now">Now: Milestone 4 · Second provider</h2>
-      <span class="pill now">4 of 6 done</span>
+      <span class="pill now">5 of 6 done</span>
     </div>
     <p class="lede">Your aim from 2026-11-12: nothing in the program specific to one provider, and your local OpenAI-compatible endpoint as the second. Each conversation names its provider, so one beginning can be answered by Anthropic on one side of a split and by your local model on the other.</p>
     <ol class="steps">
@@ -289,23 +289,24 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">The program can talk to your local endpoint. Its reasoning streams in small text and folds away once written, and it is never sent back: the desk says so. As you asked, the program names no provider or model of its own; it keeps a list of the ones set up, each with its own model, and the first answers until step 6.</p>
           <p class="how">Tried against your endpoint: two prompts, the second sent without the first reply's reasoning. Tool calls are kept whole until Milestone 5, as you chose.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">2008cdf</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">5</span>
         <div class="body">
           <h3>The contract suite</h3>
-          <p class="gets">One set of tests every adapter must pass: it reports its traffic, hides credentials, says what may be tried again, and its request reader names every field.</p>
+          <p class="gets">One set of tests every adapter must pass: it reports its traffic, hides its key (found by its text, so a header nobody knew about would be caught), says what may be tried again, and its request reader gives back everything it sent. Nothing you see changes.</p>
+          <p class="how">One file with a row per adapter, as you chose. Shown to catch three deliberate breaks of your endpoint's adapter.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">6</span>
         <div class="body">
           <h3>A provider per conversation</h3>
           <p class="gets">A split can name another provider and model. Reasoning goes back only to the provider that wrote it. The page shows and chooses each conversation's provider.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
     </ol>
   </section>
