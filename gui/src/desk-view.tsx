@@ -7,6 +7,7 @@ import {
   type Chain,
   type ChainNode,
   type Change,
+  canSplitAfter,
   chainOf,
   costOf,
   type DeskItem,
@@ -49,7 +50,7 @@ import { useFold } from "./use-fold.ts";
  * answered, which is the nearest thing to a size in tokens there is.
  */
 export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) {
-  const { store, token, chosenConversation } = useSession();
+  const { store, token, chosenConversation, chooseConversation } = useSession();
   const view = useFold(store, applyDeskEvent, EMPTY_DESK_VIEW);
   const conversation = shownConversation(view.history, chosenConversation);
   const desk = deskOf(view, conversation);
@@ -67,6 +68,22 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
   const choose = (id: EventId): void => setOpen(id === open ? undefined : id);
 
   /** Sends a change to the agent, one command per item. The desk changes when the events arrive. */
+  /**
+   * Starts a conversation that takes over this one up to the item, and shows
+   * it. The page moves to it once its event has arrived.
+   */
+  async function split(after: EventId): Promise<void> {
+    setHeld(undefined);
+    const where = conversation === undefined ? {} : { conversation };
+    const result = await sendCommand(token, { kind: "fork", after, ...where });
+    if (!result.ok) {
+      setProblem(result.problem);
+      return;
+    }
+    setProblem(undefined);
+    chooseConversation(result.events[0]);
+  }
+
   async function make(change: Change): Promise<void> {
     setHeld(undefined);
     for (const item of change.items) {
@@ -146,7 +163,12 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
       )}
       {chain !== undefined && (
         <ChainView chain={chain} fates={fates} onChoose={setOpen}>
-          <Actions chain={chain} turn={turnOf(view, chain.item.id, conversation)} ask={ask} />
+          <Actions
+            chain={chain}
+            turn={turnOf(view, chain.item.id, conversation)}
+            ask={ask}
+            split={() => void split(chain.item.id)}
+          />
         </ChainView>
       )}
     </>
@@ -196,8 +218,13 @@ function Tile(props: {
  * put it back when the user threw it away, and throw away the whole turn it
  * belongs to. An item a rule left off has no button of its own.
  */
-function Actions(props: { chain: Chain; turn: readonly EventId[]; ask: (change: Change) => void }) {
-  const { chain, turn, ask } = props;
+function Actions(props: {
+  chain: Chain;
+  turn: readonly EventId[];
+  ask: (change: Change) => void;
+  split: () => void;
+}) {
+  const { chain, turn, ask, split } = props;
   const { id, off } = chain.item;
   return (
     <>
@@ -215,6 +242,11 @@ function Actions(props: { chain: Chain; turn: readonly EventId[]; ask: (change: 
       {turn.length > 1 && (
         <button type="button" onClick={() => ask({ kind: "remove", items: turn })}>
           Throw away this turn
+        </button>
+      )}
+      {canSplitAfter(chain.item) && (
+        <button type="button" onClick={split}>
+          Split after this
         </button>
       )}
     </>

@@ -3,6 +3,7 @@ import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
 import { conversation } from "../../test/fixtures/conversation.ts";
 import {
   applyDeskEvent,
+  canSplitAfter,
   chainOf,
   costOf,
   type Desk,
@@ -523,5 +524,22 @@ describe("deskOf, with a conversation split from the first", () => {
     expect(pilesOf(made)).toEqual({ you: [two] });
     expect(offReasons(made)).toEqual({ [one]: "removed" });
     expect(pilesOf(desk(events))).toEqual({ you: [one] });
+  });
+});
+
+describe("canSplitAfter", () => {
+  test("allows a split after any item but one of a reply still arriving", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    c.remove(one.text);
+    const made = desk(c.events);
+    const item = made.off.find(({ id }) => id === one.text);
+    const prompt = made.piles.flatMap(({ items }) => items).find(({ id }) => id === one.prompt);
+    if (item === undefined || prompt === undefined) throw new Error("expected both items");
+
+    expect(canSplitAfter({ ...prompt, off: undefined })).toBe(true);
+    expect(canSplitAfter({ ...item, off: "removed" })).toBe(true);
+    expect(canSplitAfter({ ...item, off: "failed" })).toBe(true);
+    expect(canSplitAfter({ ...item, off: "arriving" })).toBe(false);
   });
 });

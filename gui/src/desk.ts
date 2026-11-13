@@ -172,6 +172,16 @@ function total(items: readonly DeskItem[]): number {
 export type ChainNode = DeskItem & { readonly off: OmissionReason | undefined };
 
 /**
+ * Whether a conversation can be split after this item. Not after an item of
+ * a reply still arriving: the agent refuses it, since what the split takes
+ * over would still be changing. Anything else can, an item off the desk
+ * included; the new conversation then starts with it off.
+ */
+export function canSplitAfter(node: ChainNode): boolean {
+  return node.off !== "arriving";
+}
+
+/**
  * Where one item sits in the conversation, by what was in view when things
  * were written. Both sides are in the order the items are sent.
  */
