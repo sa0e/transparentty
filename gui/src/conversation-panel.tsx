@@ -1,36 +1,77 @@
+import { Fragment } from "react";
 import type { ErrorDescription, UsageReport } from "../../src/core/agent-event.ts";
+import { applyHistoryEvent, EMPTY_HISTORY, lineOf } from "../../src/core/history.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
-import { applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
-import { applyAgentEvent, blocksOf, EMPTY_CONVERSATION, type Turn } from "./conversation.ts";
+import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
+import {
+  applyAgentEvent,
+  blocksOf,
+  EMPTY_CONVERSATION,
+  type Turn,
+  turnsIn,
+} from "./conversation.ts";
+import { inConversation, shownConversation } from "./conversations.ts";
 import { useFollow } from "./follow.ts";
 import { PromptBox } from "./prompt-box.tsx";
 import { useSession } from "./session.ts";
-import { retryText } from "./text.ts";
+import { retryText, takenOverText } from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
-/** The conversation, drawn from the event log and nothing else, and the box that adds to it. */
+/**
+ * The conversation the reader chose, drawn from the event log and nothing
+ * else, and the box that adds to it.
+ */
 export function ConversationPanel() {
-  const { store, token } = useSession();
+  const { store, token, chosenConversation } = useSession();
   const conversation = useFold(store, applyAgentEvent, EMPTY_CONVERSATION);
+  const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
+  const shown = shownConversation(history, chosenConversation);
+  const turns = turnsIn(conversation, lineOf(history, shown), shown);
+  const from = shown === undefined ? undefined : history.conversations.get(shown);
+  // Where what was said in this conversation begins: after the last turn it took over.
+  const ownFrom = turns.findIndex(({ takenOver }) => !takenOver);
+  const splitAt = from === undefined ? -1 : ownFrom === -1 ? turns.length : ownFrom;
+  // Its own calls only, so a reply arriving in another conversation does not turn Send into Stop.
+  const here = statusOf(activityOf(activity, inConversation(history, shown)));
   // Keeps the newest text in view until the reader scrolls up to read something earlier.
-  const { ref, onScroll } = useFollow<HTMLDivElement>(conversation);
+  const { ref, onScroll } = useFollow<HTMLDivElement>(turns);
 
   return (
     <section className="panel" aria-label="Conversation">
       <div className="conversation" ref={ref} onScroll={onScroll}>
-        {conversation.turns.length === 0 && <p className="empty">Send a prompt to start.</p>}
-        {conversation.turns.map((turn) => (
-          <TurnView key={turn.id} turn={turn} />
+        {turns.length === 0 && from === undefined && (
+          <p className="empty">Send a prompt to start.</p>
+        )}
+        {turns.map(({ turn, reply }, at) => (
+          <Fragment key={turn.id}>
+            {at === splitAt && from !== undefined && (
+              <p className="note split">{takenOverText(from)}</p>
+            )}
+            <TurnView turn={turn} reply={reply} />
+          </Fragment>
         ))}
+        {splitAt === turns.length && from !== undefined && (
+          <p className="note split">{takenOverText(from)}</p>
+        )}
       </div>
-      <PromptBox token={token} activity={statusOf(activity)} />
+      <PromptBox token={token} activity={here} conversation={shown} />
     </section>
   );
 }
 
-function TurnView({ turn }: { turn: Turn }) {
+/** A turn: its prompt, and its reply unless the line it is shown in left the reply out. */
+function TurnView({ turn, reply }: { turn: Turn; reply: boolean }) {
   const { outcome } = turn;
+  if (!reply) {
+    return (
+      <article className="turn">
+        <Part label="You">
+          <p className="text">{turn.prompt}</p>
+        </Part>
+      </article>
+    );
+  }
   return (
     <article className="turn">
       <Part label="You">

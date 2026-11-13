@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
+import { historyOf, lineOf } from "../../src/core/history.ts";
 import type { StreamEvent } from "../../src/core/stream-event.ts";
 import {
   applyAgentEvent,
@@ -8,6 +9,7 @@ import {
   count,
   EMPTY_CONVERSATION,
   EMPTY_TALLY,
+  turnsIn,
 } from "./conversation.ts";
 
 /** Folds bodies into a conversation, numbering them as a log would. */
@@ -216,5 +218,69 @@ describe("count", () => {
       events: 3,
       refused: 2,
     });
+  });
+});
+
+describe("applyAgentEvent, with replies of two calls arriving at once", () => {
+  /** Numbers bodies as a log would, each with the parent given beside it. */
+  const linked = (...entries: Array<[EventBody, number?]>): AgentEvent[] =>
+    entries.map(([body, parent], index) => ({
+      ...body,
+      id: index + 1,
+      time: 0,
+      ...(parent === undefined ? {} : { parent }),
+    }));
+  const CALL: EventBody = {
+    kind: "model_call_started",
+    model: "m",
+    maxTokens: 1,
+    thinking: "omitted",
+    reasoning: "bound",
+  };
+  const text = (piece: string): EventBody => reply({ type: "text_delta", index: 1, text: piece });
+  const events = linked(
+    [{ kind: "conversation_started" }], // 1
+    [prompt("one"), 1], // 2
+    [{ kind: "conversation_started", from: { conversation: 1, after: 2 }, removed: [] }], // 3
+    [prompt("two"), 3], // 4
+    [CALL, 2], // 5
+    [CALL, 4], // 6
+    [START, 5],
+    [START, 6],
+    [TEXT, 5],
+    [TEXT, 6],
+    [text("A"), 5],
+    [text("B"), 6],
+    [COMPLETED, 6],
+  );
+
+  test("gives each reply to the turn of its own call", () => {
+    const { turns } = events.reduce(applyAgentEvent, EMPTY_CONVERSATION);
+
+    expect(turns.map((turn) => [turn.id, turn.call, turn.outcome.status])).toEqual([
+      [2, 5, "arriving"],
+      [4, 6, "completed"],
+    ]);
+    expect(
+      turns.map((turn) => blocksOf(turn).map((block) => block.type === "text" && block.text)),
+    ).toEqual([["A"], ["B"]]);
+  });
+
+  test("shows a split's line: the prompt it took over without the reply it did not, then its own", () => {
+    const conversation = events.reduce(applyAgentEvent, EMPTY_CONVERSATION);
+    const history = historyOf(events);
+
+    expect(
+      turnsIn(conversation, lineOf(history, 3), 3).map(({ turn, reply, takenOver }) => [
+        turn.id,
+        reply,
+        takenOver,
+      ]),
+    ).toEqual([
+      [2, false, true],
+      [4, true, false],
+    ]);
+    expect(turnsIn(conversation, lineOf(history, 1), 1).map(({ turn }) => turn.id)).toEqual([2]);
+    expect(turnsIn(conversation, lineOf(history, undefined), undefined)).toHaveLength(2);
   });
 });

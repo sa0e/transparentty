@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { EventId } from "../../src/core/agent-event.ts";
+import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
 import {
   applyContextEvent,
   contextOf,
@@ -7,6 +8,7 @@ import {
   placeOf,
   type SentContext,
 } from "./context.ts";
+import { inConversation, shownConversation } from "./conversations.ts";
 import { DeskView } from "./desk-view.tsx";
 import { useSession } from "./session.ts";
 import { clock, countOf, firstLine, inputTokensText, itemLabel, sizeText } from "./text.ts";
@@ -19,8 +21,12 @@ import { useFold } from "./use-fold.ts";
  * and every item, with its size.
  */
 export function ContextPanel() {
-  const { store, chosenRequest, chooseRequest } = useSession();
-  const contexts = useFold(store, applyContextEvent, EMPTY_CONTEXTS);
+  const { store, chosenRequest, chooseRequest, chosenConversation } = useSession();
+  const all = useFold(store, applyContextEvent, EMPTY_CONTEXTS);
+  const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
+  // Only the requests of the conversation the reader chose, so Previous and Next stay in it.
+  const inIt = inConversation(history, shownConversation(history, chosenConversation));
+  const contexts = { ...all, list: all.list.filter((context) => inIt(context.call)) };
   const newest = contexts.list.at(-1);
 
   // With no request chosen the panel stands at the desk: what will be sent next.

@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import type { EventId } from "../../src/core/agent-event.ts";
 import type { HistoryBlock, Message } from "../../src/core/history.ts";
+import { shownConversation } from "./conversations.ts";
 import {
   applyHistoryViewEvent,
   EMPTY_HISTORY_VIEW,
@@ -33,12 +34,13 @@ import { useFold } from "./use-fold.ts";
  * panel, and the newest until they choose.
  */
 export function HistoryPanel() {
-  const { store, chosenRequest, chooseRequest } = useSession();
+  const { store, chosenRequest, chooseRequest, chosenConversation } = useSession();
   const view = useFold(store, applyHistoryViewEvent, EMPTY_HISTORY_VIEW);
   const [open, setOpen] = useState<EventId>();
-  const line = shownLineOf(view);
+  const conversation = shownConversation(view.history, chosenConversation);
+  const line = shownLineOf(view, conversation);
   const { messages } = line;
-  const shown = shownOf(view, chosenRequest);
+  const shown = shownOf(view, chosenRequest, conversation);
   const { choice } = shown;
   const tally = tallyOf(line, choice);
   const whole = wholeOf(messages, open);

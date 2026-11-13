@@ -64,10 +64,16 @@ function Session({ token, preferences, onRefused }: SessionProps) {
   const tally = useFold(store, count, EMPTY_TALLY);
   const activity = statusOf(useFold(store, applyActivityEvent, NO_ACTIVITY));
   const [chosenRequest, chooseRequest] = useState<EventId>();
-  // The same object until the reader chooses a request, so panels are not drawn again for nothing.
+  const [chosenConversation, setConversation] = useState<EventId>();
+  // A request of the conversation left behind would mean nothing in the one chosen.
+  const chooseConversation = useCallback((conversation: EventId | undefined) => {
+    setConversation(conversation);
+    chooseRequest(undefined);
+  }, []);
+  // The same object until the reader chooses something, so panels are not drawn again for nothing.
   const session = useMemo(
-    () => ({ store, token, chosenRequest, chooseRequest }),
-    [store, token, chosenRequest],
+    () => ({ store, token, chosenRequest, chooseRequest, chosenConversation, chooseConversation }),
+    [store, token, chosenRequest, chosenConversation, chooseConversation],
   );
 
   // Runs after the session first appears, and its returned function when it goes away.

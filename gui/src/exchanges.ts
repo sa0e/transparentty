@@ -26,6 +26,8 @@ export type ResponseStart = {
 export type Exchange = {
   /** The id of the `wire_request_sent` event, which the events that follow name as their parent. */
   readonly id: EventId;
+  /** The model call it was sent for: the parent its event names, if it names one. */
+  readonly call: EventId | undefined;
   readonly sentAt: number;
   /** The request exactly as sent. Its credentials were redacted before it reached the log. */
   readonly request: WireRequest;
@@ -50,7 +52,10 @@ export const EMPTY_EXCHANGES: Exchanges = { list: [], strays: 0 };
 export function applyWireEvent(exchanges: Exchanges, event: AgentEvent): Exchanges {
   switch (event.kind) {
     case "wire_request_sent":
-      return { ...exchanges, list: [...exchanges.list, open(event.id, event.time, event.request)] };
+      return {
+        ...exchanges,
+        list: [...exchanges.list, open(event.id, event.parent, event.time, event.request)],
+      };
     case "wire_response_started": {
       const { status, headers, time } = event;
       return change(exchanges, event.parent, (exchange) => ({
@@ -79,9 +84,15 @@ export function applyWireEvent(exchanges: Exchanges, event: AgentEvent): Exchang
   }
 }
 
-function open(id: EventId, sentAt: number, request: WireRequest): Exchange {
+function open(
+  id: EventId,
+  call: EventId | undefined,
+  sentAt: number,
+  request: WireRequest,
+): Exchange {
   return {
     id,
+    call,
     sentAt,
     request,
     response: undefined,

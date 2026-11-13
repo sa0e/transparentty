@@ -13,6 +13,7 @@ import type { OmissionReason } from "../../src/core/selection.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { ActivityStatus } from "./activity.ts";
 import type { Retry } from "./conversation.ts";
+import type { ConversationRow } from "./conversations.ts";
 import type { ChainNode, Change, Cost, Desk, DeskItem, Fate, ItemKind, Pile } from "./desk.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
@@ -113,6 +114,22 @@ export function firstLine(text: string): string {
 /** A count with its noun: `1 item`, `2 items`. */
 export function countOf(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/**
+ * A conversation's name in the list: its number, and where it began. A split
+ * shown under its origin needs only the item; one shown at the top names both.
+ */
+export function conversationLabel(row: ConversationRow): string {
+  const { id, from, depth } = row;
+  if (from === undefined) return `${id} · from the start`;
+  const of = depth === 0 ? ` of ${from.conversation}` : "";
+  return `${id} · after item ${from.after}${of}`;
+}
+
+/** Where the part of a split's own begins, in the conversation it shows. */
+export function takenOverText(from: { conversation: number; after: number }): string {
+  return `Taken over from conversation ${from.conversation}, up to item ${from.after}. What follows was said here.`;
 }
 
 /** What the provider counted of a request, with what it read from and wrote to its cache when it said. */

@@ -16,6 +16,14 @@ export type Session = {
    */
   readonly chosenRequest: EventId | undefined;
   readonly chooseRequest: (request: EventId | undefined) => void;
+  /**
+   * The conversation the reader chose to look at, by the id of its
+   * `conversation_started` event. Every panel but Events shows that one.
+   * `undefined` means the first. Like the chosen request it stays in the page.
+   */
+  readonly chosenConversation: EventId | undefined;
+  /** Chooses a conversation, and its newest request with it. */
+  readonly chooseConversation: (conversation: EventId | undefined) => void;
 };
 
 /**

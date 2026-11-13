@@ -489,4 +489,39 @@ describe("deskOf, with a conversation split from the first", () => {
 
     expect(pilesOf(desk(events))).toEqual({ you: [one], reply: [said] });
   });
+
+  test("shows a split's own desk when it is the conversation asked for, with its own removals", () => {
+    const events: AgentEvent[] = [];
+    const add = (body: EventBody, parent?: number): number => {
+      const id = events.length + 1;
+      events.push({ ...body, id, time: 0, ...(parent === undefined ? {} : { parent }) });
+      return id;
+    };
+    const first = add({ kind: "conversation_started" });
+    const one = add({ kind: "prompt_submitted", text: "one", source: "client" }, first);
+    add(
+      {
+        kind: "model_call_started",
+        model: "m",
+        maxTokens: 1,
+        thinking: "omitted",
+        reasoning: "free",
+      },
+      one,
+    );
+    const split = add({
+      kind: "conversation_started",
+      from: { conversation: first, after: one },
+      removed: [],
+    });
+    const two = add({ kind: "prompt_submitted", text: "elsewhere", source: "client" }, split);
+    add({ kind: "context_item_removed", item: one }, split);
+
+    const made = deskOf(view(events), split);
+    if (made === undefined) throw new Error("There is no desk yet");
+
+    expect(pilesOf(made)).toEqual({ you: [two] });
+    expect(offReasons(made)).toEqual({ [one]: "removed" });
+    expect(pilesOf(desk(events))).toEqual({ you: [one] });
+  });
 });

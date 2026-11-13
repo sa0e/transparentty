@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import type { EventId, UsageReport } from "../../src/core/agent-event.ts";
 import { sendCommand } from "./connection.ts";
+import { shownConversation } from "./conversations.ts";
 import {
   applyDeskEvent,
   type Chain,
@@ -48,9 +49,10 @@ import { useFold } from "./use-fold.ts";
  * answered, which is the nearest thing to a size in tokens there is.
  */
 export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) {
-  const { store, token } = useSession();
+  const { store, token, chosenConversation } = useSession();
   const view = useFold(store, applyDeskEvent, EMPTY_DESK_VIEW);
-  const desk = deskOf(view);
+  const conversation = shownConversation(view.history, chosenConversation);
+  const desk = deskOf(view, conversation);
   const [open, setOpen] = useState<EventId>();
   const [held, setHeld] = useState<Change>();
   const [problem, setProblem] = useState<string>();
@@ -58,9 +60,9 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
   if (desk === undefined || desk.items + desk.off.length === 0) {
     return <p className="empty pad">Nothing is on the desk yet. Send a prompt to start.</p>;
   }
-  const chain = open === undefined ? undefined : chainOf(view, desk, open);
+  const chain = open === undefined ? undefined : chainOf(view, desk, open, conversation);
   // Worked out again on every draw, so what is shown follows the log while a change is held.
-  const cost = held === undefined ? undefined : costOf(view, held);
+  const cost = held === undefined ? undefined : costOf(view, held, conversation);
   const fates = held === undefined || cost === undefined ? undefined : fatesOf(held, cost);
   const choose = (id: EventId): void => setOpen(id === open ? undefined : id);
 
@@ -68,7 +70,8 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
   async function make(change: Change): Promise<void> {
     setHeld(undefined);
     for (const item of change.items) {
-      const result = await sendCommand(token, { kind: change.kind, item });
+      const where = conversation === undefined ? {} : { conversation };
+      const result = await sendCommand(token, { kind: change.kind, item, ...where });
       if (!result.ok) {
         setProblem(result.problem);
         return;
@@ -79,7 +82,7 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
 
   /** Makes a change at once when it costs nothing else, and holds it for a yes when it does. */
   function ask(change: Change): void {
-    if (costOf(view, change).lost.length === 0) void make(change);
+    if (costOf(view, change, conversation).lost.length === 0) void make(change);
     else setHeld(change);
   }
 
@@ -143,7 +146,7 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
       )}
       {chain !== undefined && (
         <ChainView chain={chain} fates={fates} onChoose={setOpen}>
-          <Actions chain={chain} turn={turnOf(view, chain.item.id)} ask={ask} />
+          <Actions chain={chain} turn={turnOf(view, chain.item.id, conversation)} ask={ask} />
         </ChainView>
       )}
     </>

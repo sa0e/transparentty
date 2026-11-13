@@ -109,23 +109,23 @@ export type Desk = {
 };
 
 /**
- * The line the desk shows: the first conversation's, where a prompt from the
- * page goes. Another conversation is not drawn until the page can choose one.
+ * The line the desk shows: the conversation the reader chose, or the first,
+ * where a prompt that names none goes.
  */
-function shownLine(view: DeskView): History {
-  return lineOf(view.history, firstConversation(view.history));
+function shownLine(view: DeskView, conversation?: EventId): History {
+  return lineOf(view.history, conversation ?? firstConversation(view.history));
 }
 
 /** What was thrown away in that conversation, and what each call sent. */
-function shownEdits(view: DeskView): ContextEdits {
-  return editsIn(view.edits, firstConversation(view.history));
+function shownEdits(view: DeskView, conversation?: EventId): ContextEdits {
+  return editsIn(view.edits, conversation ?? firstConversation(view.history));
 }
 
 /** The desk as it stands. `undefined` until a model has been asked once: before that there is no policy to apply. */
-export function deskOf(view: DeskView): Desk | undefined {
+export function deskOf(view: DeskView, conversation?: EventId): Desk | undefined {
   const { reasoning } = view;
-  const history = shownLine(view);
-  const edits = shownEdits(view);
+  const history = shownLine(view, conversation);
+  const edits = shownEdits(view, conversation);
   if (reasoning === undefined) return undefined;
   const selection = selectContext(history, { ...edits, reasoning });
   const sent = new Set(selection.sent);
@@ -193,7 +193,12 @@ export type Chain = {
  * before it. What was written with an item is then every item that has it on
  * that list. Nothing here is worked out from the order of events.
  */
-export function chainOf(view: DeskView, desk: Desk, id: EventId): Chain | undefined {
+export function chainOf(
+  view: DeskView,
+  desk: Desk,
+  id: EventId,
+  conversation?: EventId,
+): Chain | undefined {
   const nodes = new Map<EventId, ChainNode>();
   for (const item of desk.piles.flatMap(({ items }) => items))
     nodes.set(item.id, { ...item, off: undefined });
@@ -203,7 +208,7 @@ export function chainOf(view: DeskView, desk: Desk, id: EventId): Chain | undefi
 
   // For every item of the history, in its order, the ids of what was in view when it was written.
   const inView = new Map<EventId, readonly EventId[]>();
-  for (const message of shownLine(view).messages) {
+  for (const message of shownLine(view, conversation).messages) {
     const call = message.role === "user" ? view.calls.get(message.id) : message.call;
     const sent = (call === undefined ? undefined : view.edits.sentByCall.get(call)) ?? [];
     message.blocks.forEach((block, at) => {
@@ -257,10 +262,10 @@ export type Cost = {
  * things stand, and with the change applied. Nothing is recorded or sent.
  * It is the agent's own selection, so the answer is what will happen.
  */
-export function costOf(view: DeskView, change: Change): Cost {
+export function costOf(view: DeskView, change: Change, conversation?: EventId): Cost {
   const { reasoning } = view;
-  const history = shownLine(view);
-  const edits = shownEdits(view);
+  const history = shownLine(view, conversation);
+  const edits = shownEdits(view, conversation);
   if (reasoning === undefined) return { lost: [], regained: [] };
   const removed = new Set(edits.removed);
   for (const item of change.items) {
@@ -298,8 +303,8 @@ export function fatesOf(change: Change, cost: Cost): ReadonlyMap<EventId, Fate> 
  * prompt and every block of its reply, leaving out what is already thrown
  * away and what is never sent, such as the blocks of a failed reply.
  */
-export function turnOf(view: DeskView, id: EventId): readonly EventId[] {
-  const { messages } = shownLine(view);
+export function turnOf(view: DeskView, id: EventId, conversation?: EventId): readonly EventId[] {
+  const { messages } = shownLine(view, conversation);
   const holder = messages.find(({ blocks }) => blocks.some((block) => block.id === id));
   if (holder === undefined) return [];
   // A turn is a prompt and the call made for it. A reply names its call; a prompt's is looked up.
@@ -313,7 +318,7 @@ export function turnOf(view: DeskView, id: EventId): readonly EventId[] {
         : call !== undefined && message.call === call && message.outcome.status === "completed",
     )
     .flatMap(({ blocks }) => blocks.map((block) => block.id))
-    .filter((item) => !shownEdits(view).removed.has(item));
+    .filter((item) => !shownEdits(view, conversation).removed.has(item));
 }
 
 /** The text a block holds. A block the harness does not model holds none it can show a size for. */

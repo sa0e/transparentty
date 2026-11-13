@@ -23,6 +23,7 @@ describe("applyWireEvent", () => {
     expect(list).toEqual([
       {
         id: 1,
+        call: undefined,
         sentAt: 100,
         request: REQUEST,
         response: undefined,

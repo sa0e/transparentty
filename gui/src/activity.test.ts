@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
-import { type Activity, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
+import {
+  type Activity,
+  activityOf,
+  applyActivityEvent,
+  NO_ACTIVITY,
+  statusOf,
+} from "./activity.ts";
 
 /** A body, and the parent its event is to name when it names one. */
 type Linked = EventBody & { parent?: number };
@@ -124,5 +130,28 @@ describe("applyActivityEvent", () => {
       expect(applyActivityEvent(working, { ...body, id: 9, time: 0 })).toBe(working);
     }
     expect(applyActivityEvent(NO_ACTIVITY, { ...CANCEL, id: 1, time: 0 })).toBe(NO_ACTIVITY);
+  });
+});
+
+describe("statusOf, with calls in more than one conversation", () => {
+  test("is stopping only for the call whose prompt was asked to stop", () => {
+    // Two prompts, a call each; the second prompt is asked to stop.
+    const activity = after(PROMPT, call(1), PROMPT, call(3), under(3, CANCEL));
+
+    expect([...activity.stopping]).toEqual([4]);
+    expect(statusOf(activity)).toBe("working");
+    expect(statusOf(activityOf(activity, (id) => id === 4))).toBe("stopping");
+    expect(statusOf(activityOf(activity, (id) => id === 2))).toBe("working");
+  });
+
+  test("is stopping for every open call when the request to stop names no prompt", () => {
+    expect(statusOf(after(PROMPT, call(1), PROMPT, call(3), CANCEL))).toBe("stopping");
+  });
+
+  test("keeps only the calls asked for, and is idle with none", () => {
+    const activity = after(PROMPT, call(1), under(2, RETRY));
+
+    expect(statusOf(activityOf(activity, () => false))).toBe("idle");
+    expect(statusOf(activityOf(activity, () => true))).toBe("retrying");
   });
 });

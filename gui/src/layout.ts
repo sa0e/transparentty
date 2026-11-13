@@ -8,19 +8,27 @@
  * (`TRANSPARENTTY_SERVER_PORT`).
  */
 
-export type PanelId = "conversation" | "inspector" | "events" | "context" | "history";
+export type PanelId =
+  | "conversation"
+  | "inspector"
+  | "events"
+  | "context"
+  | "history"
+  | "conversations";
 
 /** Where a panel is put when it is opened: next to another one, if that one is open. */
 export type Placement = {
   readonly beside: PanelId;
   /** `within` makes it a tab behind the other panel. */
-  readonly direction: "right" | "below" | "within";
+  readonly direction: "left" | "right" | "below" | "within";
 };
 
 export type PanelDescription = {
   readonly id: PanelId;
   readonly title: string;
   readonly opensAt?: Placement;
+  /** How wide it starts, in pixels, when it opens beside another. The library chooses otherwise. */
+  readonly width?: number;
 };
 
 /** In the order they are opened for the default arrangement. */
@@ -31,6 +39,13 @@ export const PANELS: readonly PanelDescription[] = [
   { id: "context", title: "Context", opensAt: { beside: "inspector", direction: "within" } },
   // Behind the conversation, so that it can stand beside the context: what was said, and what was sent.
   { id: "history", title: "History", opensAt: { beside: "conversation", direction: "within" } },
+  // A narrow column at the left: the list that chooses what the others show.
+  {
+    id: "conversations",
+    title: "Conversations",
+    opensAt: { beside: "conversation", direction: "left" },
+    width: 220,
+  },
 ];
 
 /** The part of the browser's `localStorage` this needs, so tests can pass a stand-in. */

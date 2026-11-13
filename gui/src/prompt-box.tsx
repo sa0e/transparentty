@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import type { EventId } from "../../src/core/agent-event.ts";
 import type { ActivityStatus } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
 
@@ -9,21 +10,33 @@ import { sendCommand } from "./connection.ts";
  *
  * Which button is shown follows the log (`activity`), not what was clicked
  * here, so a reply started or stopped from elsewhere changes it just the same.
+ *
+ * Both go to the conversation the panel shows. `undefined` names none, which
+ * the agent takes to be the first for a prompt and every reply for a stop.
  */
-export function PromptBox({ token, activity }: { token: string; activity: ActivityStatus }) {
+export function PromptBox({
+  token,
+  activity,
+  conversation,
+}: {
+  token: string;
+  activity: ActivityStatus;
+  conversation: EventId | undefined;
+}) {
+  const where = conversation === undefined ? {} : { conversation };
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string>();
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
     if (text.trim() === "") return;
-    const result = await sendCommand(token, { kind: "prompt", text });
+    const result = await sendCommand(token, { kind: "prompt", text, ...where });
     if (result.ok) setText("");
     setProblem(result.ok ? undefined : result.problem);
   }
 
   async function stop(): Promise<void> {
-    const result = await sendCommand(token, { kind: "cancel" });
+    const result = await sendCommand(token, { kind: "cancel", ...where });
     setProblem(result.ok ? undefined : result.problem);
   }
 

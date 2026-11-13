@@ -1,0 +1,77 @@
+/**
+ * The conversations of the log, for the panel that lists them and for every
+ * panel that shows one of them (ADR-0021).
+ *
+ * Which conversation the page shows is the reader's choice, like the chosen
+ * request: it is how the log is looked at, so it is not an event. Everything
+ * here is worked out from core's history.
+ *
+ * Like the other view models these are pure functions and hold no display text.
+ */
+
+import type { ConversationOrigin, EventId } from "../../src/core/agent-event.ts";
+import { firstConversation, type History } from "../../src/core/history.ts";
+
+/** One conversation as the list shows it. */
+export type ConversationRow = {
+  readonly id: EventId;
+  /** Where it was split from. `undefined` for one that began from nothing. */
+  readonly from: ConversationOrigin | undefined;
+  /** How many splits deep it is: 0 for one that began from nothing. */
+  readonly depth: number;
+  /** How many prompts were said in it, not counting those it took over. */
+  readonly prompts: number;
+  /** Whether a reply is being awaited in it. */
+  readonly arriving: boolean;
+};
+
+/**
+ * The conversations as a tree laid out in rows: each one, then the splits of
+ * it under it, oldest first. `open` are the model calls without an outcome.
+ */
+export function rowsOf(history: History, open: ReadonlySet<EventId>): readonly ConversationRow[] {
+  const { conversations, callsIn, messages } = history;
+  const busy = new Set([...open].flatMap((call) => callsIn.get(call) ?? []));
+  const rows: ConversationRow[] = [];
+  const add = (id: EventId, from: ConversationOrigin | undefined, depth: number): void => {
+    const prompts = messages.filter(
+      (message) => message.role === "user" && message.conversation === id,
+    );
+    rows.push({ id, from, depth, prompts: prompts.length, arriving: busy.has(id) });
+    for (const [split, origin] of conversations) {
+      if (origin?.conversation === id && split > id) add(split, origin, depth + 1);
+    }
+  };
+  // An origin the log does not hold, or a later one, leaves a conversation at the top.
+  for (const [id, from] of conversations) {
+    const held =
+      from !== undefined && conversations.has(from.conversation) && from.conversation < id;
+    if (!held) add(id, from, 0);
+  }
+  return rows;
+}
+
+/**
+ * The conversation the page shows: the one chosen, while the log holds it, or
+ * else the first, which is where a prompt that names none goes.
+ */
+export function shownConversation(
+  history: History,
+  chosen: EventId | undefined,
+): EventId | undefined {
+  return chosen !== undefined && history.conversations.has(chosen)
+    ? chosen
+    : firstConversation(history);
+}
+
+/**
+ * Whether a model call belongs to the conversation shown. With none shown, as
+ * in a log made before conversations existed, every call does.
+ */
+export function inConversation(
+  history: History,
+  conversation: EventId | undefined,
+): (call: EventId | undefined) => boolean {
+  if (conversation === undefined) return () => true;
+  return (call) => call !== undefined && history.callsIn.get(call) === conversation;
+}

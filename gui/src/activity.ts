@@ -16,23 +16,41 @@ import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
 export type Activity = {
   /** The model calls that have started and have no outcome yet. */
   readonly open: ReadonlySet<EventId>;
-  /** Whether a stop was asked for while a call was open, and one still is. */
-  readonly stopping: boolean;
+  /** The open calls that were asked to stop. */
+  readonly stopping: ReadonlySet<EventId>;
   /** The open calls that are waiting to be sent again: nothing of theirs is on the wire. */
   readonly waiting: ReadonlySet<EventId>;
+  /** The prompt each open call answers, which is what a request to stop names. */
+  readonly promptOf: ReadonlyMap<EventId, EventId | undefined>;
 };
 
-export const NO_ACTIVITY: Activity = { open: new Set(), stopping: false, waiting: new Set() };
+export const NO_ACTIVITY: Activity = {
+  open: new Set(),
+  stopping: new Set(),
+  waiting: new Set(),
+  promptOf: new Map(),
+};
 
 /** The activity after one more event. An event that says nothing new returns the activity it was given. */
 export function applyActivityEvent(activity: Activity, event: AgentEvent): Activity {
   switch (event.kind) {
     case "model_call_started":
-      return { ...activity, open: new Set(activity.open).add(event.id) };
-    case "cancel_requested":
-      return activity.open.size === 0 || activity.stopping
+      return {
+        ...activity,
+        open: new Set(activity.open).add(event.id),
+        promptOf: new Map(activity.promptOf).set(event.id, event.parent),
+      };
+    case "cancel_requested": {
+      // A request to stop names a prompt; one that names none is taken to be about every open call.
+      const asked = [...activity.open].filter(
+        (call) =>
+          !activity.stopping.has(call) &&
+          (event.parent === undefined || activity.promptOf.get(call) === event.parent),
+      );
+      return asked.length === 0
         ? activity
-        : { ...activity, stopping: true };
+        : { ...activity, stopping: new Set([...activity.stopping, ...asked]) };
+    }
     case "retry_scheduled":
       return event.parent === undefined || !activity.open.has(event.parent)
         ? activity
@@ -45,12 +63,15 @@ export function applyActivityEvent(activity: Activity, event: AgentEvent): Activ
     case "reply_completed":
     case "reply_failed":
     case "reply_cancelled": {
-      if (event.parent === undefined || !activity.open.has(event.parent)) return activity;
-      const open = without(activity.open, event.parent);
+      const call = event.parent;
+      if (call === undefined || !activity.open.has(call)) return activity;
+      const promptOf = new Map(activity.promptOf);
+      promptOf.delete(call);
       return {
-        open,
-        stopping: activity.stopping && open.size > 0,
-        waiting: without(activity.waiting, event.parent),
+        open: without(activity.open, call),
+        stopping: without(activity.stopping, call),
+        waiting: without(activity.waiting, call),
+        promptOf,
       };
     }
     default:
@@ -63,15 +84,26 @@ export function applyActivityEvent(activity: Activity, event: AgentEvent): Activ
  * - `working`: a reply is being awaited or is arriving. It can be stopped.
  * - `retrying`: an attempt failed and the call is waiting to be sent again.
  *   Nothing is arriving. It can be stopped.
- * - `stopping`: it was asked to stop, and its outcome is not in the log yet.
+ * - `stopping`: every open call was asked to stop, and none has its outcome in the log yet.
  */
 export type ActivityStatus = "idle" | "working" | "retrying" | "stopping";
 
 export function statusOf(activity: Activity): ActivityStatus {
   if (activity.open.size === 0) return "idle";
-  if (activity.stopping) return "stopping";
+  if (activity.stopping.size === activity.open.size) return "stopping";
   // With several calls open, one that is on the wire makes the agent working.
   return activity.waiting.size === activity.open.size ? "retrying" : "working";
+}
+
+/** The same activity with only the calls `keep` says yes to: one conversation's, say. */
+export function activityOf(activity: Activity, keep: (call: EventId) => boolean): Activity {
+  const only = (set: ReadonlySet<EventId>) => new Set([...set].filter(keep));
+  return {
+    open: only(activity.open),
+    stopping: only(activity.stopping),
+    waiting: only(activity.waiting),
+    promptOf: new Map([...activity.promptOf].filter(([call]) => keep(call))),
+  };
 }
 
 function without(set: ReadonlySet<EventId>, id: EventId): ReadonlySet<EventId> {

@@ -8,6 +8,7 @@ import {
 import { type FunctionComponent, type ReactNode, useState } from "react";
 import { ContextPanel } from "./context-panel.tsx";
 import { ConversationPanel } from "./conversation-panel.tsx";
+import { ConversationsPanel } from "./conversations-panel.tsx";
 import { EventsPanel } from "./events-panel.tsx";
 import { HistoryPanel } from "./history-panel.tsx";
 import { InspectorPanel } from "./inspector-panel.tsx";
@@ -28,6 +29,7 @@ const COMPONENTS: Record<PanelId, FunctionComponent> = {
   events: EventsPanel,
   context: ContextPanel,
   history: HistoryPanel,
+  conversations: ConversationsPanel,
 };
 
 /**
@@ -121,10 +123,10 @@ function arrange(dock: DockviewApi, saved: unknown): void {
 }
 
 function openPanel(dock: DockviewApi, panel: PanelDescription): void {
-  const { id, title, opensAt } = panel;
+  const { id, title, opensAt, width } = panel;
   // Its usual neighbour may have been closed; then the library chooses the place.
   const neighbour = opensAt === undefined ? undefined : dock.getPanel(opensAt.beside);
-  dock.addPanel({
+  const added = dock.addPanel({
     id,
     component: id,
     title,
@@ -136,6 +138,8 @@ function openPanel(dock: DockviewApi, panel: PanelDescription): void {
           inactive: opensAt.direction === "within",
         }),
   });
+  // The library shares the room out evenly; a panel with a width of its own takes it afterwards.
+  if (width !== undefined) added.group.api.setSize({ width });
 }
 
 /** What the docking area shows when every panel is closed. */

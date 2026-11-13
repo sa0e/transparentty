@@ -1,0 +1,104 @@
+import { describe, expect, test } from "bun:test";
+import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
+import { historyOf } from "../../src/core/history.ts";
+import { inConversation, rowsOf, shownConversation } from "./conversations.ts";
+import { conversationLabel } from "./text.ts";
+
+/** Numbers bodies as the log would, each with the parent given beside it. */
+function log(...entries: Array<[EventBody, number?]>): AgentEvent[] {
+  return entries.map(([body, parent], index) => ({
+    ...body,
+    id: index + 1,
+    time: 0,
+    ...(parent === undefined ? {} : { parent }),
+  }));
+}
+
+const started: EventBody = { kind: "conversation_started" };
+const split = (conversation: number, after: number): EventBody => ({
+  kind: "conversation_started",
+  from: { conversation, after },
+  removed: [],
+});
+const prompt = (text: string): EventBody => ({ kind: "prompt_submitted", text, source: "client" });
+const CALL: EventBody = {
+  kind: "model_call_started",
+  model: "m",
+  maxTokens: 1,
+  thinking: "omitted",
+  reasoning: "bound",
+};
+
+/** The first conversation with one prompt, a split of it, a split of that, and a second split of the first. */
+const TREE = log(
+  [started], // 1
+  [prompt("one"), 1], // 2
+  [split(1, 2)], // 3
+  [prompt("in 3"), 3], // 4
+  [split(3, 4)], // 5
+  [split(1, 2)], // 6
+  [prompt("again in 3"), 3], // 7
+  [CALL, 7], // 8: a call made for the prompt said in 3
+);
+
+describe("rowsOf", () => {
+  test("lays the conversations out as a tree, a split under its origin, oldest first", () => {
+    const rows = rowsOf(historyOf(TREE), new Set());
+
+    expect(rows.map(({ id, depth }) => [id, depth])).toEqual([
+      [1, 0],
+      [3, 1],
+      [5, 2],
+      [6, 1],
+    ]);
+  });
+
+  test("counts the prompts said in each, not those it took over, and says where a reply is arriving", () => {
+    const rows = rowsOf(historyOf(TREE), new Set([8]));
+
+    expect(rows.map(({ id, prompts, arriving }) => [id, prompts, arriving])).toEqual([
+      [1, 1, false],
+      [3, 2, true],
+      [5, 0, false],
+      [6, 0, false],
+    ]);
+  });
+
+  test("puts a split whose origin the log does not hold at the top", () => {
+    const rows = rowsOf(historyOf(log([split(9, 2)])), new Set());
+
+    expect(rows.map(({ id, depth }) => [id, depth])).toEqual([[1, 0]]);
+    expect(rows.map(conversationLabel)).toEqual(["1 · after item 2 of 9"]);
+  });
+
+  test("names each one by its number and where it began", () => {
+    expect(rowsOf(historyOf(TREE), new Set()).map(conversationLabel)).toEqual([
+      "1 · from the start",
+      "3 · after item 2",
+      "5 · after item 4",
+      "6 · after item 2",
+    ]);
+  });
+});
+
+describe("shownConversation", () => {
+  test("is the one chosen while the log holds it, and the first otherwise", () => {
+    const history = historyOf(TREE);
+
+    expect(shownConversation(history, 3)).toBe(3);
+    expect(shownConversation(history, undefined)).toBe(1);
+    expect(shownConversation(history, 42)).toBe(1);
+    expect(shownConversation(historyOf([]), 3)).toBeUndefined();
+  });
+});
+
+describe("inConversation", () => {
+  test("says which calls belong to a conversation, and lets every call through when none is shown", () => {
+    const history = historyOf(TREE);
+
+    expect(inConversation(history, 3)(8)).toBe(true);
+    expect(inConversation(history, 1)(8)).toBe(false);
+    expect(inConversation(history, 1)(undefined)).toBe(false);
+    expect(inConversation(history, undefined)(undefined)).toBe(true);
+  });
+});

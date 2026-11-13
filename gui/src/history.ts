@@ -95,8 +95,17 @@ export type Shown = {
  * A call that is sent more than once has several requests and one choice. A
  * request that names no call has no choice the log can point to.
  */
-export function shownOf(view: HistoryView, chosen: EventId | undefined): Shown {
-  const { choices, requests } = view;
+export function shownOf(
+  view: HistoryView,
+  chosen: EventId | undefined,
+  conversation?: EventId,
+): Shown {
+  // Only the choices and requests of the conversation shown; with none shown, all of them.
+  const inIt = (call: EventId | undefined) =>
+    conversation === undefined ||
+    (call !== undefined && view.history.callsIn.get(call) === conversation);
+  const choices = view.choices.filter(({ call }) => inIt(call));
+  const requests = view.requests.filter(({ call }) => inIt(call));
   const newest = choices.at(-1);
   const request =
     chosen === undefined
@@ -119,11 +128,11 @@ export function shownOf(view: HistoryView, chosen: EventId | undefined): Shown {
 }
 
 /**
- * The line the panel lists: the first conversation's, where a prompt from the
- * page goes. Another conversation is not listed until the page can choose one.
+ * The line the panel lists: the conversation the reader chose, or the first,
+ * where a prompt that names none goes.
  */
-export function shownLineOf(view: HistoryView): History {
-  return lineOf(view.history, firstConversation(view.history));
+export function shownLineOf(view: HistoryView, conversation?: EventId): History {
+  return lineOf(view.history, conversation ?? firstConversation(view.history));
 }
 
 /** What a choice did with one thing in the history. */

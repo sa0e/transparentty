@@ -668,3 +668,55 @@ button:disabled {
   border-color: var(--ok-text);
   color: var(--ok-text);
 }
+
+/* The list of conversations: a split sits under the one it was split from, one step in per level. */
+.conversations {
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+}
+
+.conversations li {
+  padding-inline-start: calc(var(--depth, 0) * 14px);
+}
+
+.conversations button {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+
+.conversations button[aria-pressed="true"] {
+  background: var(--chosen-surface);
+}
+
+.conversations .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A reply is arriving in that conversation. */
+.conversations .arriving {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok-text);
+}
+
+/* Where what was said in a split begins, after what it took over. */
+.note.split {
+  margin: 4px 0 12px;
+  padding: 4px 0;
+  border-top: 1px dashed var(--border);
+}

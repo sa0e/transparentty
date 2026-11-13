@@ -1,26 +1,30 @@
 import type { ErrorDescription } from "../../src/core/agent-event.ts";
+import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
+import { inConversation, shownConversation } from "./conversations.ts";
 import { applyWireEvent, EMPTY_EXCHANGES, type Exchange } from "./exchanges.ts";
 import { useSession } from "./session.ts";
 import { addressOf, elapsedOf, requestText, responseText, sizeText } from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
- * Every HTTP exchange with a provider: a row each, and below them the chosen
- * one in full, the request as it was sent and the response as it arrived.
- * It is what `--wire` prints in the terminal.
+ * Every HTTP exchange with a provider in the conversation the reader chose: a
+ * row each, and below them the chosen one in full, the request as it was sent
+ * and the response as it arrived. It is what `--wire` prints in the terminal.
  */
 export function InspectorPanel() {
-  const { store, chosenRequest, chooseRequest } = useSession();
+  const { store, chosenRequest, chooseRequest, chosenConversation } = useSession();
   const exchanges = useFold(store, applyWireEvent, EMPTY_EXCHANGES);
+  const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
+  const inIt = inConversation(history, shownConversation(history, chosenConversation));
+  const list = exchanges.list.filter((exchange) => inIt(exchange.call));
   // The newest exchange is shown until the reader chooses one, here or in the context panel.
-  const shown =
-    exchanges.list.find((exchange) => exchange.id === chosenRequest) ?? exchanges.list.at(-1);
+  const shown = list.find((exchange) => exchange.id === chosenRequest) ?? list.at(-1);
 
   return (
     <section className="panel" aria-label="Inspector">
-      {exchanges.list.length === 0 && <p className="empty pad">No request has been sent yet.</p>}
+      {list.length === 0 && <p className="empty pad">No request has been sent yet.</p>}
       <ul className="rows exchanges">
-        {exchanges.list.map((exchange) => (
+        {list.map((exchange) => (
           <li key={exchange.id}>
             <button
               type="button"

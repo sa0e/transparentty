@@ -9,6 +9,7 @@ import {
   type HistoryView,
   markOf,
   markOfEmpty,
+  shownLineOf,
   shownOf,
   tallyOf,
 } from "./history.ts";
@@ -271,5 +272,38 @@ describe("tallyOf", () => {
     const view = fold(prompt("why?"));
 
     expect(tallyOf(view.history, undefined)).toEqual({ items: 1, sent: 0, omitted: 0, newer: 0 });
+  });
+});
+
+describe("shownOf, with more than one conversation", () => {
+  const started: EventBody = { kind: "conversation_started" };
+  /** A request in the first conversation, a split of it, and a request in the split. */
+  const TWO = [
+    started, // 1
+    under(1, prompt("one")), // 2
+    call(2), // 3
+    under(3, chose([2])), // 4
+    under(3, REQUEST), // 5
+    { kind: "conversation_started", from: { conversation: 1, after: 2 }, removed: [] } as Linked, // 6
+    under(6, prompt("two")), // 7
+    call(7), // 8
+    under(8, chose([2, 7])), // 9
+    under(8, REQUEST), // 10
+  ];
+
+  test("marks against the newest request of the conversation shown, and counts only its requests", () => {
+    const view = fold(...TWO);
+
+    expect(shownOf(view, undefined, 1)).toMatchObject({ request: 5, position: 1, total: 1 });
+    expect(shownOf(view, undefined, 6)).toMatchObject({ request: 10, position: 1, total: 1 });
+    expect(shownOf(view, undefined, 6).choice?.id).toBe(9);
+    expect(shownOf(view, undefined).total).toBe(2);
+  });
+
+  test("lists the line of the conversation shown", () => {
+    const view = fold(...TWO);
+
+    expect(shownLineOf(view, 6).messages.map(({ id }) => id)).toEqual([2, 7]);
+    expect(shownLineOf(view).messages.map(({ id }) => id)).toEqual([2]);
   });
 });

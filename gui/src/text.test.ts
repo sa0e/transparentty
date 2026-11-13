@@ -44,6 +44,7 @@ const REQUEST = {
 function exchange(end: Exchange["end"]): Exchange {
   return {
     id: 1,
+    call: undefined,
     sentAt: 1000,
     request: REQUEST,
     response: undefined,
