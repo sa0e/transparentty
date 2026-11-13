@@ -422,6 +422,15 @@ C1 comes before the fork, and hands the removed set to the selection as an input
 
 What a prompt names was decided with orchestration in view, so that a worker's conversation needs no second answer (see "Direction: a boss and its workers" below). Nothing of orchestration is built in C2. Also outside it: starting again with another model, comparing two sides, joining two sides back together, deleting or naming a side, and keeping any of it across a restart.
 
+**Milestone 4, the second provider, is planned and not started.** Its design discussion was held on 2026-11-13 ([ADR-0022](adr/0022-a-second-provider-chosen-per-conversation.md)). The second provider is the owner's OpenAI-compatible endpoint, and the aim is their own: nothing in the program specific to one provider. The adapter works out where the parts of a reply begin, as an explicit fold, so core's stream stays strict; an adapter keeps no hidden memory. A conversation names its provider and model, so one beginning can be answered by two providers; reasoning goes back only to the provider that wrote it. Each adapter keeps its own settings, and a model call records them. Whether the local endpoint's reasoning is sent back is decided by measuring what the server counts. Its increments, each with a brief of its own:
+
+1. A second probe of the local endpoint that keeps the raw chunks: where a reply starts, the order of reasoning and text, the input counts with and without earlier reasoning, tool calls, two requests at once. A script, no product code.
+2. Core made neutral, with Anthropic's behaviour unchanged: a neutral stop reason beside the provider's own word, the model that answered recorded, the thinking setting moved into the Anthropic adapter, a reply without token counts completed and marked as not counted, and the reasoning rules renamed (`while_unchanged`, `always`). Proven by identical captures.
+3. The part of the Anthropic client that is not Anthropic's, sending a request and reading its event stream, moved out to be shared. A move, proven by identical captures.
+4. The OpenAI-compatible adapter: its wire format, its stream translation as a fold, its request reader, its rule for reasoning, its configuration and limit on silence, with a recording from increment 1 as its fixture. Tried against the local endpoint.
+5. A contract suite that both adapters pass.
+6. The provider per conversation: a conversation names its provider and model, a split can name others, reasoning written by another provider is left out, and the page shows and chooses a conversation's provider.
+
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8. Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
 ## Direction after the landscape check
@@ -527,7 +536,7 @@ This is a direction, not a plan. Nothing of it is built, it has no milestone, an
 **Proposed, not decided.**
 
 - Design the fork and this together. Both need a prompt to say which conversation it belongs to, and deciding that once is cheaper than deciding it for the fork and again here. _Decided in part on 2026-11-12 ([ADR-0021](adr/0021-a-prompt-names-its-conversation-and-a-fork-starts-one.md)): a prompt names its conversation, for a fork and for a worker alike, and only the fork is built. A worker as a conversation that starts from nothing, under the tool call that made it, is a sketch there and not a design._
-- Let it shape Milestones 4 and 5 without building it: a provider per agent, and a tool call's parent chosen with workers in view.
+- Let it shape Milestones 4 and 5 without building it: a provider per agent, and a tool call's parent chosen with workers in view. _Decided in part on 2026-11-13 ([ADR-0022](adr/0022-a-second-provider-chosen-per-conversation.md)): a conversation names its provider and model, built in Milestone 4._
 - Pull subagents forward, to after tools and a first step of permissions. Sessions, caching and compaction are not needed for it.
 - Start small: one worker at a time on the local model, with no tools of its own, and its conversation shown as a desk of its own. Then several at once, then tools for workers, then new directions to a worker that is still there.
 
