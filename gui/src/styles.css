@@ -384,7 +384,18 @@ p {
   padding-left: 10px;
   border-left: 2px solid var(--border);
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: 13px;
+}
+
+/* A piece of reasoning: open while it is written, then folded to its heading. */
+.reasoning summary {
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.reasoning[open] summary {
+  margin-bottom: 4px;
 }
 
 .note,

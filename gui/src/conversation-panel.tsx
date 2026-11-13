@@ -14,7 +14,7 @@ import { inConversation, shownConversation } from "./conversations.ts";
 import { useFollow } from "./follow.ts";
 import { PromptBox } from "./prompt-box.tsx";
 import { useSession } from "./session.ts";
-import { retryText, takenOverText } from "./text.ts";
+import { reasoningLabel, retryText, takenOverText } from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
@@ -86,10 +86,10 @@ function TurnView({ turn, reply }: { turn: Turn; reply: boolean }) {
           {retryText(retry)}
         </p>
       ))}
-      {blocksOf(turn).map((block, index) => (
+      {blocksOf(turn).map((block, index, all) => (
         // A reply's blocks never change places, so their position identifies them.
         // biome-ignore lint/suspicious/noArrayIndexKey: see above.
-        <BlockView key={index} block={block} />
+        <BlockView key={index} block={block} writing={isWriting(turn, index, all.length)} />
       ))}
       {turn.unrecognizedEvents > 0 && (
         <p className="note">
@@ -113,8 +113,19 @@ function TurnView({ turn, reply }: { turn: Turn; reply: boolean }) {
   );
 }
 
-/** Text is always given to React as text, never as markup, so nothing in a reply can run. */
-function BlockView({ block }: { block: AssistantBlock }) {
+/** Whether a block is the one the reply is writing into now: the last of a reply still arriving. */
+function isWriting(turn: Turn, index: number, count: number): boolean {
+  return turn.outcome.status === "arriving" && index === count - 1;
+}
+
+/**
+ * Text is always given to React as text, never as markup, so nothing in a
+ * reply can run. Reasoning is set smaller, and open only while it is being
+ * written: once the model moves on it folds away, and the reader can open it
+ * again. `open` is set only when `writing` changes, so a block the reader
+ * opened stays open.
+ */
+function BlockView({ block, writing }: { block: AssistantBlock; writing: boolean }) {
   switch (block.type) {
     case "text":
       return (
@@ -124,13 +135,14 @@ function BlockView({ block }: { block: AssistantBlock }) {
       );
     case "thinking":
       return (
-        <Part label="Thinking">
+        <details className="reasoning" open={writing}>
+          <summary>{reasoningLabel(block.text, writing)}</summary>
           <p className="text thinking">
             {block.text === ""
               ? "The provider returned no summary of the reasoning."
               : block.text.trimEnd()}
           </p>
-        </Part>
+        </details>
       );
     case "unrecognized":
       return <p className="note">Unrecognized content block “{block.providerType}”.</p>;

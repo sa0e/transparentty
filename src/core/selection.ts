@@ -33,6 +33,7 @@ import { judgeReasoning, type ReasoningPolicy } from "./reasoning.ts";
  *   with it, under a provider whose policy needs it.
  * - `unbound`: reasoning that no longer fits, because what stands before it
  *   is not what stood there when it was written.
+ * - `not_sent_back`: reasoning, under a provider that never takes it back.
  * - `empty`: a message with nothing left in it to send.
  */
 export type OmissionReason =
@@ -43,6 +44,7 @@ export type OmissionReason =
   | "unmodelled"
   | "unsigned"
   | "unbound"
+  | "not_sent_back"
   | "empty";
 
 /** One thing left out. `id` names a block, or a whole message when all of it was left out. */

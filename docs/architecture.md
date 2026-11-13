@@ -167,7 +167,7 @@ type EventBody =
       model: string;
       maxTokens: number;
       settings: Record<string, string>; // the adapter's own, such as Anthropic's thinking display
-      reasoning: "while_unchanged" | "always"; // the provider's rule for reasoning that is sent back
+      reasoning: "while_unchanged" | "always" | "never"; // the provider's rule for reasoning that is sent back
     }
   | { kind: "wire_request_sent"; request: WireRequest }
   | { kind: "context_sent"; settings: ContextSetting[]; items: ContextItem[]; unread?: string }
@@ -262,7 +262,7 @@ type CallOptions = { signal?: AbortSignal; observer?: WireObserver };
 
 // What a provider does with reasoning that is sent back (core/reasoning.ts). The core holds
 // each rule as a pure function; an adapter only says which one is its provider's.
-type ReasoningPolicy = "while_unchanged" | "always";
+type ReasoningPolicy = "while_unchanged" | "always" | "never";
 
 interface Provider {
   name: string;
@@ -280,6 +280,7 @@ type OmissionReason =
   | "unmodelled"
   | "unsigned"
   | "unbound" // it cannot go back as it is
+  | "not_sent_back" // this provider never takes reasoning back
   | "empty";
 
 // What the log holds, beside the history, that decides what is sent.
@@ -431,12 +432,12 @@ C1 comes before the fork, and hands the removed set to the selection as an input
 
 What a prompt names was decided with orchestration in view, so that a worker's conversation needs no second answer (see "Direction: a boss and its workers" below). Nothing of orchestration is built in C2. Also outside it: starting again with another model, comparing two sides, joining two sides back together, deleting or naming a side, and keeping any of it across a restart.
 
-**Milestone 4, the second provider, is planned and not started.** Its design discussion was held on 2026-11-13 ([ADR-0022](adr/0022-a-second-provider-chosen-per-conversation.md)). The second provider is the owner's OpenAI-compatible endpoint, and the aim is their own: nothing in the program specific to one provider. The adapter works out where the parts of a reply begin, as an explicit fold, so core's stream stays strict; an adapter keeps no hidden memory. A conversation names its provider and model, so one beginning can be answered by two providers; reasoning goes back only to the provider that wrote it. Each adapter keeps its own settings, and a model call records them. Whether the local endpoint's reasoning is sent back is decided by measuring what the server counts. Its increments, each with a brief of its own:
+**Milestone 4, the second provider, is in progress.** Its design discussion was held on 2026-11-13 ([ADR-0022](adr/0022-a-second-provider-chosen-per-conversation.md)). The second provider is the owner's OpenAI-compatible endpoint, and the aim is their own: nothing in the program specific to one provider. The adapter works out where the parts of a reply begin, as an explicit fold, so core's stream stays strict; an adapter keeps no hidden memory. A conversation names its provider and model, so one beginning can be answered by two providers; reasoning goes back only to the provider that wrote it. Each adapter keeps its own settings, and a model call records them. Whether the local endpoint's reasoning is sent back is decided by measuring what the server counts. Its increments, each with a brief of its own:
 
 1. A second probe of the local endpoint that keeps the raw chunks: where a reply starts, the order of reasoning and text, the input counts with and without earlier reasoning, tool calls, two requests at once. A script, no product code.
 2. Core made neutral, with Anthropic's behaviour unchanged. Built: a neutral stop reason beside the provider's own word, the model that answered recorded, the thinking setting moved into the Anthropic adapter, a reply without token counts completed and marked as not counted, and the reasoning rules renamed (`while_unchanged`, `always`). Proven by identical captures.
 3. The part of the Anthropic client that is not Anthropic's, sending a request and reading its event stream, moved out to be shared. A move, proven by identical captures. Built: `src/providers/sse-stream.ts` sends, reads the stream and reports to the wire observer; an adapter brings its address, headers, body, record mapping (asked for per call, so it can be a fold) and its own reading of an error response.
-4. The OpenAI-compatible adapter: its wire format, its stream translation as a fold, its request reader, its rule for reasoning, its configuration and limit on silence, with a recording from increment 1 as its fixture. Tried against the local endpoint.
+4. The OpenAI-compatible adapter: its wire format, its stream translation as a fold, its request reader, its rule for reasoning, its configuration and limit on silence, with a recording from increment 1 as its fixture. Tried against the local endpoint. Built: `src/providers/openai-compatible/`. Its rule is `never`, so the selection leaves earlier reasoning out with the reason `not_sent_back`; a tool call is kept whole as an unrecognized event until Milestone 5. The owner changed the configuration: the program names no provider and no model, it has a list of the providers whose settings are present, each with its own model (`ANTHROPIC_MODEL`, `OPENAI_MODEL`), and until increment 6 the first in the list answers. The page folds a reply's reasoning into a small block once it is written.
 5. A contract suite that both adapters pass.
 6. The provider per conversation: a conversation names its provider and model, a split can name others, reasoning written by another provider is left out, and the page shows and chooses a conversation's provider.
 

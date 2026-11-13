@@ -11,22 +11,53 @@ export const DEFAULT_MODEL = "claude-opus-5-5";
 /** The most a single reply may generate, thinking included. Room for a full answer. */
 const DEFAULT_MAX_TOKENS = 16_000;
 
-/** How long a call may receive nothing before it is ended, unless configured otherwise. */
-const DEFAULT_SILENCE_SECONDS = 60;
+/**
+ * How long a call may receive nothing before it is ended, per provider,
+ * unless configured otherwise. A local model may load before its first byte.
+ */
+const DEFAULT_SILENCE_SECONDS = { anthropic: 60, "openai-compatible": 300 } as const;
 
 /**
- * Whether to ask the model for a readable summary of its reasoning.
+ * Whether to ask Anthropic's model for a readable summary of its reasoning.
  * `omitted` sends no thinking setting at all and accepts the provider's default.
  */
 export type ThinkingDisplay = "summarized" | "omitted";
 
+/**
+ * A provider the program can use, with what it needs. The program itself
+ * names no provider and no model (ADR-0022, as the owner corrected it): a
+ * provider is in the list when its own settings are present, and each brings
+ * its own model.
+ */
+export type ProviderConfig =
+  | {
+      readonly kind: "anthropic";
+      readonly apiKey: string;
+      /** Overrides the public endpoint, e.g. to point at a proxy. */
+      readonly baseUrl?: string;
+      readonly model: string;
+      readonly thinkingDisplay: ThinkingDisplay;
+      /** Absent when the limit on silence is switched off. */
+      readonly silenceLimitMs?: number;
+    }
+  | {
+      readonly kind: "openai-compatible";
+      /** Up to and including the version, e.g. `http://host:8080/v1`. */
+      readonly baseUrl: string;
+      /** A local server may need none. */
+      readonly apiKey?: string;
+      readonly model: string;
+      readonly silenceLimitMs?: number;
+    };
+
 export type Config = {
-  apiKey: string;
-  model: string;
+  /**
+   * The providers whose settings are present, in the list's order: Anthropic,
+   * then an OpenAI-compatible endpoint. Never empty. Until a conversation can
+   * choose its own (Milestone 4 increment 6), the first answers.
+   */
+  providers: readonly [ProviderConfig, ...ProviderConfig[]];
   maxTokens: number;
-  thinkingDisplay: ThinkingDisplay;
-  /** Overrides the provider's public endpoint, e.g. to point at a proxy. */
-  baseUrl?: string;
   /**
    * The token a client of the local protocol server must present. When it is
    * not set, a new one is made for every run and shown on the terminal.
@@ -37,11 +68,6 @@ export type Config = {
    * set, the operating system chooses a free one for every run.
    */
   serverPort?: number;
-  /**
-   * How long a call to the provider may receive nothing before it is ended as
-   * failed, in milliseconds. Absent when the limit is switched off.
-   */
-  silenceLimitMs?: number;
 };
 
 export type Environment = Readonly<Record<string, string | undefined>>;
@@ -51,26 +77,82 @@ export class ConfigError extends Error {
   override readonly name = "ConfigError";
 }
 
+/** Variables that belonged to the program and now belong to a provider. Set, they are refused with their new name. */
+const MOVED: Readonly<Record<string, string>> = {
+  TRANSPARENTTY_MODEL: "ANTHROPIC_MODEL",
+  TRANSPARENTTY_THINKING: "ANTHROPIC_THINKING",
+};
+
 export function loadConfig(env: Environment): Config {
-  const apiKey = read(env, "ANTHROPIC_API_KEY");
-  if (apiKey === undefined) {
+  for (const [old, now] of Object.entries(MOVED)) {
+    if (read(env, old) !== undefined) {
+      throw new ConfigError(
+        `${old} is now ${now}: the model and its settings belong to a provider.`,
+      );
+    }
+  }
+  const providers = [readAnthropic(env), readOpenAiCompatible(env)].filter(
+    (provider) => provider !== undefined,
+  );
+  const [first, ...others] = providers;
+  if (first === undefined) {
+    throw new ConfigError(
+      "No provider is set up. Set ANTHROPIC_API_KEY for Anthropic, or OPENAI_BASE_URL and OPENAI_MODEL for an OpenAI-compatible endpoint. Copy .env.example to .env to start.",
+    );
+  }
+  const serverToken = readServerToken(env);
+  const serverPort = readServerPort(env);
+  return {
+    providers: [first, ...others],
+    maxTokens: DEFAULT_MAX_TOKENS,
+    ...(serverToken === undefined ? {} : { serverToken }),
+    ...(serverPort === undefined ? {} : { serverPort }),
+  };
+}
+
+/**
+ * Anthropic's settings, for a script that only ever talks to Anthropic.
+ *
+ * @throws {ConfigError} if Anthropic is not in the list.
+ */
+export function anthropicOf(config: Config): Extract<ProviderConfig, { kind: "anthropic" }> {
+  const found = config.providers.find((provider) => provider.kind === "anthropic");
+  if (found?.kind !== "anthropic") {
     throw new ConfigError(
       "ANTHROPIC_API_KEY is not set. Copy .env.example to .env and add your key.",
     );
   }
-  const baseUrl = read(env, "ANTHROPIC_BASE_URL");
-  const serverToken = readServerToken(env);
-  const serverPort = readServerPort(env);
-  const silenceLimitMs = readSilenceLimit(env);
+  return found;
+}
 
+/** Anthropic is in the list when its key is set. */
+function readAnthropic(env: Environment): ProviderConfig | undefined {
+  const apiKey = read(env, "ANTHROPIC_API_KEY");
+  if (apiKey === undefined) return undefined;
+  const baseUrl = read(env, "ANTHROPIC_BASE_URL");
+  const silenceLimitMs = readSilenceLimit(env, DEFAULT_SILENCE_SECONDS.anthropic);
   return {
+    kind: "anthropic",
     apiKey,
-    model: read(env, "TRANSPARENTTY_MODEL") ?? DEFAULT_MODEL,
-    maxTokens: DEFAULT_MAX_TOKENS,
-    thinkingDisplay: readThinkingDisplay(env),
     ...(baseUrl === undefined ? {} : { baseUrl }),
-    ...(serverToken === undefined ? {} : { serverToken }),
-    ...(serverPort === undefined ? {} : { serverPort }),
+    model: read(env, "ANTHROPIC_MODEL") ?? DEFAULT_MODEL,
+    thinkingDisplay: readThinkingDisplay(env),
+    ...(silenceLimitMs === undefined ? {} : { silenceLimitMs }),
+  };
+}
+
+/** An OpenAI-compatible endpoint is in the list when its address and its model are both set. */
+function readOpenAiCompatible(env: Environment): ProviderConfig | undefined {
+  const baseUrl = read(env, "OPENAI_BASE_URL");
+  const model = read(env, "OPENAI_MODEL");
+  if (baseUrl === undefined || model === undefined) return undefined;
+  const apiKey = read(env, "OPENAI_API_KEY");
+  const silenceLimitMs = readSilenceLimit(env, DEFAULT_SILENCE_SECONDS["openai-compatible"]);
+  return {
+    kind: "openai-compatible",
+    baseUrl,
+    ...(apiKey === undefined ? {} : { apiKey }),
+    model,
     ...(silenceLimitMs === undefined ? {} : { silenceLimitMs }),
   };
 }
@@ -103,12 +185,12 @@ function readServerPort(env: Environment): number | undefined {
 }
 
 /**
- * The limit on silence is on unless switched off with 0. A provider that is
- * slow to its first byte, such as a model that loads first, needs a longer one.
+ * The limit on silence is on unless switched off with 0. Each provider has
+ * its default; `TRANSPARENTTY_SILENCE_SECONDS`, when set, holds for every one.
  */
-function readSilenceLimit(env: Environment): number | undefined {
+function readSilenceLimit(env: Environment, defaultSeconds: number): number | undefined {
   const value = read(env, "TRANSPARENTTY_SILENCE_SECONDS");
-  const seconds = value === undefined ? DEFAULT_SILENCE_SECONDS : Number(value);
+  const seconds = value === undefined ? defaultSeconds : Number(value);
   if (value !== undefined && !(/^\d+(\.\d+)?$/.test(value) && Number.isFinite(seconds))) {
     throw new ConfigError(
       "TRANSPARENTTY_SILENCE_SECONDS must be a number of seconds, 0 or more. 0 switches the limit off.",
@@ -119,11 +201,9 @@ function readSilenceLimit(env: Environment): number | undefined {
 
 /** Summaries are on unless switched off: showing the model's reasoning is the default. */
 function readThinkingDisplay(env: Environment): ThinkingDisplay {
-  const value = read(env, "TRANSPARENTTY_THINKING") ?? "summarized";
+  const value = read(env, "ANTHROPIC_THINKING") ?? "summarized";
   if (value !== "summarized" && value !== "omitted") {
-    throw new ConfigError(
-      `TRANSPARENTTY_THINKING must be "summarized" or "omitted", not "${value}".`,
-    );
+    throw new ConfigError(`ANTHROPIC_THINKING must be "summarized" or "omitted", not "${value}".`);
   }
   return value;
 }

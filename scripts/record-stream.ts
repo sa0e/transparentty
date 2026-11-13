@@ -10,7 +10,7 @@
 // saved text themselves, at every offset.
 
 import { writeFile } from "node:fs/promises";
-import { loadConfig } from "../src/config/config.ts";
+import { anthropicOf, loadConfig } from "../src/config/config.ts";
 import { ANTHROPIC_VERSION } from "../src/providers/anthropic/client.ts";
 import { toMessagesRequest } from "../src/providers/anthropic/wire.ts";
 
@@ -42,7 +42,9 @@ if (outputPath === undefined) {
   process.exit(2);
 }
 
-const config = loadConfig(process.env);
+const loaded = loadConfig(process.env);
+// These scripts only ever talk to Anthropic.
+const config = { ...anthropicOf(loaded), maxTokens: loaded.maxTokens };
 const request = {
   ...toMessagesRequest(
     {

@@ -1,17 +1,59 @@
 import { describe, expect, test } from "bun:test";
-import { ConfigError, DEFAULT_MODEL, loadConfig } from "./config.ts";
+import { anthropicOf, ConfigError, DEFAULT_MODEL, loadConfig } from "./config.ts";
 
 describe("loadConfig", () => {
-  test("needs only an API key and fills in defaults for the rest", () => {
+  test("needs only Anthropic's key, and fills in Anthropic's defaults", () => {
     const config = loadConfig({ ANTHROPIC_API_KEY: "test-key" });
 
     expect(config).toEqual({
-      apiKey: "test-key",
-      model: DEFAULT_MODEL,
+      providers: [
+        {
+          kind: "anthropic",
+          apiKey: "test-key",
+          model: DEFAULT_MODEL,
+          thinkingDisplay: "summarized",
+          silenceLimitMs: 60_000,
+        },
+      ],
       maxTokens: 16_000,
-      thinkingDisplay: "summarized",
-      silenceLimitMs: 60_000,
     });
+  });
+
+  test("lists an OpenAI-compatible endpoint when its address and model are set, after Anthropic", () => {
+    const config = loadConfig({
+      ANTHROPIC_API_KEY: "k",
+      OPENAI_BASE_URL: "http://192.0.2.1:8080/v1",
+      OPENAI_MODEL: "local-model",
+    });
+
+    expect(config.providers.map(({ kind }) => kind)).toEqual(["anthropic", "openai-compatible"]);
+    expect(config.providers[1]).toEqual({
+      kind: "openai-compatible",
+      baseUrl: "http://192.0.2.1:8080/v1",
+      model: "local-model",
+      silenceLimitMs: 300_000,
+    });
+  });
+
+  test("needs no Anthropic key when an OpenAI-compatible endpoint is set, and sends its key when given", () => {
+    const config = loadConfig({
+      OPENAI_BASE_URL: "http://192.0.2.1:8080/v1",
+      OPENAI_MODEL: "local-model",
+      OPENAI_API_KEY: "local-key",
+    });
+
+    expect(config.providers).toEqual([
+      expect.objectContaining({ kind: "openai-compatible", apiKey: "local-key" }),
+    ]);
+  });
+
+  test("leaves out an OpenAI-compatible endpoint that has an address but no model", () => {
+    const config = loadConfig({
+      ANTHROPIC_API_KEY: "k",
+      OPENAI_BASE_URL: "https://api.openai.com/v1",
+    });
+
+    expect(config.providers.map(({ kind }) => kind)).toEqual(["anthropic"]);
   });
 
   test.each([
@@ -20,11 +62,16 @@ describe("loadConfig", () => {
     ["0", undefined],
     ["0.0", undefined],
   ])(
-    "reads a silence limit of %p seconds as %p milliseconds, and 0 as no limit",
+    "reads a silence limit of %p seconds as %p milliseconds for every provider, and 0 as no limit",
     (value, limit) => {
-      const config = loadConfig({ ANTHROPIC_API_KEY: "k", TRANSPARENTTY_SILENCE_SECONDS: value });
+      const config = loadConfig({
+        ANTHROPIC_API_KEY: "k",
+        OPENAI_BASE_URL: "http://192.0.2.1/v1",
+        OPENAI_MODEL: "m",
+        TRANSPARENTTY_SILENCE_SECONDS: value,
+      });
 
-      expect(config.silenceLimitMs).toBe(limit);
+      expect(config.providers.map(({ silenceLimitMs }) => silenceLimitMs)).toEqual([limit, limit]);
     },
   );
 
@@ -34,45 +81,56 @@ describe("loadConfig", () => {
     ).toThrow("TRANSPARENTTY_SILENCE_SECONDS must be a number of seconds, 0 or more.");
   });
 
-  test("lets thinking summaries be switched off", () => {
-    const config = loadConfig({ ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_THINKING: "omitted" });
+  test("lets Anthropic's thinking summaries be switched off", () => {
+    const config = loadConfig({ ANTHROPIC_API_KEY: "test-key", ANTHROPIC_THINKING: "omitted" });
 
-    expect(config.thinkingDisplay).toBe("omitted");
+    expect(anthropicOf(config).thinkingDisplay).toBe("omitted");
   });
 
   test("rejects an unknown thinking display, naming the allowed values", () => {
-    const env = { ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_THINKING: "verbose" };
+    const env = { ANTHROPIC_API_KEY: "test-key", ANTHROPIC_THINKING: "verbose" };
 
     expect(() => loadConfig(env)).toThrow(ConfigError);
     expect(() => loadConfig(env)).toThrow('must be "summarized" or "omitted", not "verbose"');
   });
 
-  test("takes the model and base URL from the environment when given", () => {
+  test("takes Anthropic's model and base URL from the environment when given", () => {
     const config = loadConfig({
       ANTHROPIC_API_KEY: "test-key",
-      TRANSPARENTTY_MODEL: "claude-haiku-5-5",
+      ANTHROPIC_MODEL: "claude-haiku-5-5",
       ANTHROPIC_BASE_URL: "http://localhost:8080",
     });
 
-    expect(config.model).toBe("claude-haiku-5-5");
-    expect(config.baseUrl).toBe("http://localhost:8080");
+    expect(anthropicOf(config)).toMatchObject({
+      model: "claude-haiku-5-5",
+      baseUrl: "http://localhost:8080",
+    });
+  });
+
+  test.each([
+    ["TRANSPARENTTY_MODEL", "ANTHROPIC_MODEL"],
+    ["TRANSPARENTTY_THINKING", "ANTHROPIC_THINKING"],
+  ])("refuses %s, which is now %s, naming the new name", (old, now) => {
+    expect(() => loadConfig({ ANTHROPIC_API_KEY: "k", [old]: "x" })).toThrow(
+      `${old} is now ${now}`,
+    );
   });
 
   test("trims surrounding whitespace from values", () => {
     const config = loadConfig({ ANTHROPIC_API_KEY: "  test-key\n" });
 
-    expect(config.apiKey).toBe("test-key");
+    expect(anthropicOf(config).apiKey).toBe("test-key");
   });
 
   test("treats blank optional values as absent", () => {
     const config = loadConfig({
       ANTHROPIC_API_KEY: "test-key",
-      TRANSPARENTTY_MODEL: "  ",
+      ANTHROPIC_MODEL: "  ",
       ANTHROPIC_BASE_URL: "",
     });
 
-    expect(config.model).toBe(DEFAULT_MODEL);
-    expect(Object.keys(config)).not.toContain("baseUrl");
+    expect(anthropicOf(config).model).toBe(DEFAULT_MODEL);
+    expect(Object.keys(anthropicOf(config))).not.toContain("baseUrl");
   });
 
   test("takes a fixed server token when it is long enough", () => {
@@ -119,11 +177,20 @@ describe("loadConfig", () => {
   });
 
   test.each([
-    ["missing", {}],
-    ["empty", { ANTHROPIC_API_KEY: "" }],
-    ["blank", { ANTHROPIC_API_KEY: "   " }],
-  ])("rejects a %s API key with an actionable message", (_label, env) => {
+    ["nothing", {}],
+    ["an empty key", { ANTHROPIC_API_KEY: "" }],
+    ["a blank key", { ANTHROPIC_API_KEY: "   " }],
+    ["an address without a model", { OPENAI_BASE_URL: "https://api.openai.com/v1" }],
+  ])("refuses a configuration with %s, saying what each provider needs", (_label, env) => {
     expect(() => loadConfig(env)).toThrow(ConfigError);
-    expect(() => loadConfig(env)).toThrow("ANTHROPIC_API_KEY is not set");
+    expect(() => loadConfig(env)).toThrow(
+      "No provider is set up. Set ANTHROPIC_API_KEY for Anthropic, or OPENAI_BASE_URL and OPENAI_MODEL",
+    );
+  });
+
+  test("says Anthropic's key is missing to a script that needs Anthropic", () => {
+    const config = loadConfig({ OPENAI_BASE_URL: "http://192.0.2.1/v1", OPENAI_MODEL: "m" });
+
+    expect(() => anthropicOf(config)).toThrow("ANTHROPIC_API_KEY is not set");
   });
 });

@@ -127,6 +127,14 @@ export function conversationLabel(row: ConversationRow): string {
   return `${id} · after item ${from.after}${of}`;
 }
 
+/** The line that heads a piece of reasoning in the conversation, and stays when it is folded away. */
+export function reasoningLabel(text: string, writing: boolean): string {
+  if (writing) return "Reasoning…";
+  return text === ""
+    ? "Reasoning · none shown"
+    : `Reasoning · ${countOf(text.length, "character")}`;
+}
+
 /** Where the part of a split's own begins, in the conversation it shows. */
 export function takenOverText(from: { conversation: number; after: number }): string {
   return `Taken over from conversation ${from.conversation}, up to item ${from.after}. What follows was said here.`;
@@ -178,6 +186,7 @@ const REASONS: Record<OmissionReason, string> = {
   unbound: "its reasoning no longer fits what is sent",
   unmodelled: "a kind the harness does not model",
   unsigned: "no provider data to send back with it",
+  not_sent_back: "never sent back to this provider",
   empty: "nothing left of it to send",
 };
 
@@ -276,6 +285,7 @@ const OFF: Record<OmissionReason, string> = {
   unbound: "its reasoning no longer fits",
   unmodelled: "a kind the harness does not model",
   unsigned: "no provider data to send back with it",
+  not_sent_back: "never sent back to this provider",
   empty: "nothing left of it",
 };
 

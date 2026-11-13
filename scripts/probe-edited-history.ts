@@ -15,7 +15,7 @@
 // Set ANTHROPIC_BASE_URL to send everything to a stand-in instead.
 
 import { writeFile } from "node:fs/promises";
-import { loadConfig } from "../src/config/config.ts";
+import { anthropicOf, loadConfig } from "../src/config/config.ts";
 import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "../src/core/accumulator.ts";
 import type { ModelMessage } from "../src/core/provider.ts";
 import { ANTHROPIC_VERSION, AnthropicClient } from "../src/providers/anthropic/client.ts";
@@ -43,7 +43,9 @@ if (outputPath === undefined) {
   process.exit(2);
 }
 
-const config = loadConfig(process.env);
+const loaded = loadConfig(process.env);
+// These scripts only ever talk to Anthropic.
+const config = { ...anthropicOf(loaded), maxTokens: loaded.maxTokens };
 const baseUrl = config.baseUrl ?? DEFAULT_BASE_URL;
 const client = new AnthropicClient({ apiKey: config.apiKey, baseUrl });
 log(`sending to ${baseUrl}, model ${config.model}`);

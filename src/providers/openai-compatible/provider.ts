@@ -1,0 +1,28 @@
+import type { CallOptions, ModelRequest, Provider } from "../../core/provider.ts";
+import type { StreamEvent } from "../../core/stream-event.ts";
+import type { OpenAiCompatibleClient } from "./client.ts";
+import { toChatRequest } from "./wire.ts";
+
+/**
+ * An OpenAI-compatible Chat Completions endpoint behind the core's `Provider`
+ * port (ADR-0022). The owner's is a server on their local network.
+ */
+export class OpenAiCompatibleProvider implements Provider {
+  readonly name = "openai-compatible";
+  /**
+   * Its earlier reasoning is never sent back: the server drops it before the
+   * model sees it, measured on 2026-11-13.
+   */
+  readonly reasoning = "never";
+  /** It has no settings of its own yet. */
+  readonly settings = {};
+  readonly #client: OpenAiCompatibleClient;
+
+  constructor(client: OpenAiCompatibleClient) {
+    this.#client = client;
+  }
+
+  async *stream(request: ModelRequest, options?: CallOptions): AsyncGenerator<StreamEvent> {
+    yield* this.#client.streamChat(toChatRequest(request), options);
+  }
+}

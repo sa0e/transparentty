@@ -91,4 +91,8 @@ describe("judgeReasoning, for a provider whose reasoning is free", () => {
     expect(judgeReasoning("always", worst)).toBeUndefined();
     expect(judgeReasoning("always", SIGNED)).toBeUndefined();
   });
+
+  test("never sends reasoning back under never, however well it fits", () => {
+    expect(judgeReasoning("never", SIGNED)).toBe("not_sent_back");
+  });
 });

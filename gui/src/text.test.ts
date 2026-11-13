@@ -26,6 +26,7 @@ import {
   offText,
   pileText,
   readableBody,
+  reasoningLabel,
   requestText,
   responseText,
   retryText,
@@ -557,5 +558,13 @@ describe("fateText", () => {
     ["returning", "would come back"],
   ] as const)("words %s as %s", (fate, words) => {
     expect(fateText(fate)).toBe(words);
+  });
+});
+
+describe("reasoningLabel", () => {
+  test("says reasoning is being written, and once folded how long it is", () => {
+    expect(reasoningLabel("Hm.", true)).toBe("Reasoning…");
+    expect(reasoningLabel("x".repeat(7932), false)).toBe("Reasoning · 7932 characters");
+    expect(reasoningLabel("", false)).toBe("Reasoning · none shown");
   });
 });

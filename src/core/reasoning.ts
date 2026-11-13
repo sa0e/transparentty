@@ -12,12 +12,15 @@
  *   data. Anthropic's rule, tried against its API on 2026-11-12
  *   (`docs/research/2026-11-12-edited-history-probe.md`).
  * - `always`: reasoning may always be sent back.
+ * - `never`: reasoning is never sent back. The OpenAI-compatible endpoint's
+ *   server drops it anyway, measured on 2026-11-13
+ *   (`docs/research/2026-11-13-openai-compatible-second-probe.md`).
  *
  * The names say whether reasoning is sent back, not what it costs. They were
  * `bound` and `free` until Milestone 4 (ADR-0022), and the owner read "free"
  * as "costs nothing".
  */
-export type ReasoningPolicy = "while_unchanged" | "always";
+export type ReasoningPolicy = "while_unchanged" | "always" | "never";
 
 /**
  * What stands before a piece of reasoning, by the ids of the blocks: the
@@ -32,8 +35,9 @@ export type Before<Id> = { readonly plain: readonly Id[]; readonly thinking: rea
  * - `unsigned`: it has none of the provider's data that must go back with it.
  * - `unbound`: what stands before it is no longer what stood there when it
  *   was written.
+ * - `not_sent_back`: its provider never takes reasoning back.
  */
-export type ReasoningVerdict = "unsigned" | "unbound" | undefined;
+export type ReasoningVerdict = "unsigned" | "unbound" | "not_sent_back" | undefined;
 
 export type ReasoningQuestion<Id> = {
   /** Whether the block carries data of its provider. */
@@ -58,6 +62,7 @@ const RULES: Record<ReasoningPolicy, <Id>(question: ReasoningQuestion<Id>) => Re
     return fits ? undefined : "unbound";
   },
   always: () => undefined,
+  never: () => "not_sent_back",
 };
 
 /** Applies a provider's policy to one piece of reasoning. */

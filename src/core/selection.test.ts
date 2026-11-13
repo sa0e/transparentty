@@ -349,7 +349,19 @@ describe("selectContext, with items the user removed", () => {
     expect(messages).toHaveLength(1);
   });
 
-  test("does not apply the binding rule for a provider whose reasoning is free", () => {
+  test("leaves every piece of reasoning out for a provider that never takes it back, and sends the rest", () => {
+    const c = conversation("never");
+    const one = c.turn("why?");
+    const two = c.turn("again");
+
+    expect(c.next().sent).toEqual([one.prompt, one.text, two.prompt, two.text]);
+    expect(c.next().omitted).toEqual([
+      { id: one.thinking, reason: "not_sent_back" },
+      { id: two.thinking, reason: "not_sent_back" },
+    ]);
+  });
+
+  test("does not apply the binding rule for a provider whose reasoning may always go back", () => {
     const c = conversation("always");
     const one = c.turn("why?");
     const two = c.turn("again");
