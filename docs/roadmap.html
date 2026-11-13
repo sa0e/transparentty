@@ -206,9 +206,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 4 · Second provider, all six increments built.</strong> Each conversation names who answers it: start one from the Conversations panel, or split one from the desk, and choose Anthropic or your local model. Reasoning goes back only to the model that wrote it. The milestone is yours to close.</p>
+      <p><strong>Milestone 4 is closed.</strong> Your local model answers beside Anthropic, each conversation names who answers it, and every adapter passes one contract suite. Next is Milestone 5, tools and the agent loop, which starts with a design discussion.</p>
     </div>
-    <p class="next">next: close Milestone 4<br>then Milestone 5, tools</p>
+    <p class="next">next: Milestone 5<br>its design discussion</p>
   </div>
 
   <section aria-labelledby="map">
@@ -226,8 +226,8 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">3</span><span class="name">Conversation</span><span class="what">Memory, stop, retry</span></li>
       <li class="station done"><span class="id">C1</span><span class="name">Remove and restore</span><span class="what">Throw items off the desk</span></li>
       <li class="station done"><span class="id">C2</span><span class="name">Fork</span><span class="what">Split a conversation in two</span></li>
-      <li class="station now"><span class="id">4 · here</span><span class="name">Second provider</span><span class="what">Your local endpoint</span></li>
-      <li class="station"><span class="id">5</span><span class="name">Tools and the loop</span><span class="what">The model asks for tools</span></li>
+      <li class="station done"><span class="id">4</span><span class="name">Second provider</span><span class="what">Your local endpoint</span></li>
+      <li class="station now"><span class="id">5 · here</span><span class="name">Tools and the loop</span><span class="what">The model asks for tools</span></li>
       <li class="station"><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read, edit, run</span></li>
       <li class="station"><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules between model and tools</span></li>
       <li class="station"><span class="id">8</span><span class="name">Sessions</span><span class="what">Save and resume</span></li>
@@ -241,73 +241,19 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Now: Milestone 4 · Second provider</h2>
-      <span class="pill now">6 of 6 built</span>
+      <h2 id="now">Next: Milestone 5 · Tools and the agent loop</h2>
+      <span class="pill plan">not started</span>
     </div>
-    <p class="lede">Your aim from 2026-11-12: nothing in the program specific to one provider, and your local OpenAI-compatible endpoint as the second. Each conversation names its provider, so one beginning can be answered by Anthropic on one side of a split and by your local model on the other.</p>
+    <p class="lede">The model asks for a tool, the harness runs it and answers, and the loop goes on until the model is done. It brings the next layer of context control: editing and trimming an item. Nothing is designed yet.</p>
     <ol class="steps">
-      <li class="step">
+      <li class="step next-up">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">Your five choices: the adapter works out where reasoning ends and the answer begins; the provider is chosen per conversation; each adapter keeps its own settings; whether your model's reasoning is sent back is measured; the reasoning rules get plain names.</p>
-          <p class="how">ADR-0022. No code.</p>
+          <p class="gets">What a tool call is in the log and what it names as its parent, how the model's input is checked before a tool runs, and what your local model's tool calls, kept whole until now, become.</p>
+          <p class="how">An ADR and a list of steps, no code, as for every milestone so far.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">461155a</span></div>
-      </li>
-      <li class="step">
-        <span class="num">1</span>
-        <div class="body">
-          <h3>A second probe of your endpoint</h3>
-          <p class="gets">Your server drops earlier reasoning, so it is never sent back. Only the first chunk marks a reply's start, and reasoning comes before the text. A tool call works both ways. Two requests are answered together.</p>
-          <p class="how">A script, free and local. Its two recordings are the new adapter's test fixtures.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">853d129</span></div>
-      </li>
-      <li class="step">
-        <span class="num">2</span>
-        <div class="body">
-          <h3>Core made neutral</h3>
-          <p class="gets">Nothing you see changes with Anthropic. Underneath: one word for "finished" that is nobody's own, the model that answered recorded, Anthropic's thinking setting moved into its adapter, a reply without token counts no longer failing, and the reasoning rules renamed.</p>
-          <p class="how">Proven by identical captures. You chose the four words end, length, refused, other, and "not counted by the provider" where counts are missing.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">378a60c</span></div>
-      </li>
-      <li class="step">
-        <span class="num">3</span>
-        <div class="body">
-          <h3>The shared part of the client moved out</h3>
-          <p class="gets">Sending a request and reading its event stream, made usable by both providers. Nothing you see changes.</p>
-          <p class="how">A move, proven by identical captures and the client's 30 tests unchanged. Each adapter still words its own errors, as you chose.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">4d74290</span></div>
-      </li>
-      <li class="step">
-        <span class="num">4</span>
-        <div class="body">
-          <h3>The OpenAI-compatible adapter</h3>
-          <p class="gets">The program can talk to your local endpoint. Its reasoning streams in small text and folds away once written, and it is never sent back: the desk says so. As you asked, the program names no provider or model of its own; it keeps a list of the ones set up, each with its own model, and the first answers until step 6.</p>
-          <p class="how">Tried against your endpoint: two prompts, the second sent without the first reply's reasoning. Tool calls are kept whole until Milestone 5, as you chose.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">2008cdf</span></div>
-      </li>
-      <li class="step">
-        <span class="num">5</span>
-        <div class="body">
-          <h3>The contract suite</h3>
-          <p class="gets">One set of tests every adapter must pass: it reports its traffic, hides its key (found by its text, so a header nobody knew about would be caught), says what may be tried again, and its request reader gives back everything it sent. Nothing you see changes.</p>
-          <p class="how">One file with a row per adapter, as you chose. Shown to catch three deliberate breaks of your endpoint's adapter.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">b5468f2</span></div>
-      </li>
-      <li class="step">
-        <span class="num">6</span>
-        <div class="body">
-          <h3>A provider per conversation</h3>
-          <p class="gets">Each conversation names who answers it, shown under its row. "New conversation" and "Split after this" each have an "answered by" list. Reasoning goes back only to the model that wrote it; the rest is left out as "written by another model".</p>
-          <p class="how">Tried live: Anthropic, a split to your local model, and a split back, where Anthropic took its own reasoning back. "New conversation" was added after you looked for the choice; both lists need OPENAI_MODEL set.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
     </ol>
   </section>
@@ -334,17 +280,6 @@ footer { color: var(--muted); font-size: 0.8rem; }
         <ul class="inc">
           <li><span class="n">1</span><span>Project tooling: typecheck, lint, tests in one command. <span class="c">203e869</span></span></li>
           <li><span class="n">2</span><span>Architecture document, ports and adapters, ADRs 1 to 5. <span class="c">7e3eff5</span></span></li>
-        </ul>
-      </details>
-      <details class="card">
-        <summary><span class="id">C2</span><span class="title">Fork</span><span class="count">5 steps</span><span class="sum">A conversation splits in two; both sides answered at once, each with its own desk.</span></summary>
-        <ul class="inc">
-          <li><span class="n">plan</span><span>A prompt names its conversation (ADR-0021). <span class="c">39e6dbb</span></span></li>
-          <li><span class="n">1</span><span>Conversations in the log; requests built from one line. <span class="c">83fd201</span></span></li>
-          <li><span class="n">2</span><span>The split in core; two replies at once; tried live. <span class="c">7891b87</span></span></li>
-          <li><span class="n">3</span><span>A desk per conversation. <span class="c">d62b154</span></span></li>
-          <li><span class="n">4a</span><span>The Conversations panel; the page follows the chosen side. <span class="c">73c9ebf</span></span></li>
-          <li><span class="n">4b</span><span>Split after this, from the page. <span class="c">a6d5eab</span></span></li>
         </ul>
       </details>
       <details class="card">
@@ -404,6 +339,29 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">4b</span><span>Throw away and Put back, warned first. <span class="c">0f07741</span></span></li>
         </ul>
       </details>
+      <details class="card">
+        <summary><span class="id">C2</span><span class="title">Fork</span><span class="count">5 steps</span><span class="sum">A conversation splits in two; both sides answered at once, each with its own desk.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>A prompt names its conversation (ADR-0021). <span class="c">39e6dbb</span></span></li>
+          <li><span class="n">1</span><span>Conversations in the log; requests built from one line. <span class="c">83fd201</span></span></li>
+          <li><span class="n">2</span><span>The split in core; two replies at once; tried live. <span class="c">7891b87</span></span></li>
+          <li><span class="n">3</span><span>A desk per conversation. <span class="c">d62b154</span></span></li>
+          <li><span class="n">4a</span><span>The Conversations panel; the page follows the chosen side. <span class="c">73c9ebf</span></span></li>
+          <li><span class="n">4b</span><span>Split after this, from the page. <span class="c">a6d5eab</span></span></li>
+        </ul>
+      </details>
+      <details class="card">
+        <summary><span class="id">4</span><span class="title">Second provider</span><span class="count">6 steps</span><span class="sum">Your local model beside Anthropic; each conversation names who answers it.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>A second provider, chosen per conversation (ADR-0022). <span class="c">461155a</span></span></li>
+          <li><span class="n">1</span><span>A second probe of your endpoint: its reasoning is never sent back. <span class="c">853d129</span></span></li>
+          <li><span class="n">2</span><span>Core made neutral about providers. <span class="c">378a60c</span></span></li>
+          <li><span class="n">3</span><span>The shared part of the HTTP client moved out. <span class="c">4d74290</span></span></li>
+          <li><span class="n">4</span><span>The OpenAI-compatible adapter; reasoning folds away. <span class="c">2008cdf</span></span></li>
+          <li><span class="n">5</span><span>One contract suite for every adapter. <span class="c">b5468f2</span></span></li>
+          <li><span class="n">6</span><span>A provider per conversation; New conversation. <span class="c">3498837</span></span></li>
+        </ul>
+      </details>
     </div>
   </section>
 
@@ -411,7 +369,6 @@ footer { color: var(--muted); font-size: 0.8rem; }
     <h2 id="ahead">Ahead</h2>
     <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; nothing here is designed yet.</p>
     <ul class="ahead">
-      <li><span class="id">5</span><span class="name">Tools and the agent loop</span><span class="what">The model asks for a tool, the harness runs it and answers.</span><span class="waits">Brings the next layer of context control: edit and trim an item.</span></li>
       <li><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read and edit files, run shell commands.</span></li>
       <li><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules with ids between the model and its tools, each decision on the record.</span></li>
       <li><span class="id">8</span><span class="name">Sessions</span><span class="what">The log kept on disk; a session resumed.</span></li>
@@ -439,7 +396,8 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <section aria-labelledby="ideas">
     <h2 id="ideas">Recorded, not placed on the map</h2>
     <ul class="ahead">
-      <li><span class="id">your idea</span><span class="name">A boss and its workers</span><span class="what">A main agent on Anthropic that starts and directs agents on your local model.</span><span class="waits">C2 already decided what a worker's conversation is named. Needs Milestones 4 and 5 first.</span></li>
+      <li><span class="id">your idea</span><span class="name">A boss and its workers</span><span class="what">A main agent on Anthropic that starts and directs agents on your local model.</span><span class="waits">C2 decided what a worker's conversation is named, and Milestone 4 lets each conversation name its provider. Needs Milestone 5 first.</span></li>
+      <li><span class="id">your note</span><span class="name">Agent definitions</span><span class="what">Agents you keep, each with a purpose and a memory of its own, managed in a panel.</span><span class="waits">In your ideas file since 2026-11-13; not discussed yet.</span></li>
       <li><span class="id">your request</span><span class="name">A pass over the look</span><span class="what">Making the page pretty, after the functionality.</span><span class="waits">Not started until you ask.</span></li>
       <li><span class="id">direction</span><span class="name">Flow map</span><span class="what">A status strip, tokens per model, and a graph of where data goes.</span><span class="waits">The status word (Idle, Working, Retrying, Stopping) is built.</span></li>
     </ul>
