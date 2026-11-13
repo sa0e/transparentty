@@ -8,6 +8,13 @@ The streaming recording was made on 2026-11-11 with `scripts/record-stream.ts`, 
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | `anthropic/stream-thinking-summarized.sse` | `stream: true` with summarized thinking: a thinking block then a text block, one `ping`, and usage reported twice. |
 
+The OpenAI-compatible recordings were made on 2026-11-13 with `scripts/probe-openai-second.ts`, from the owner's local endpoint and the first model it lists (Milestone 4, increment 1). The endpoint's ids for a completion and for a tool call were replaced with placeholders. Each is the response body as one piece of text.
+
+| File                                     | What it shows                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `openai-compatible/stream-reasoning.sse` | "Say hi in five words." with token counts asked for: reasoning in `reasoning_content`, then the answer       |
+| `openai-compatible/stream-tool-call.sse` | "What time is it in Oslo? Use the tool." with one made-up tool, `get_time`: the call as the model streams it |
+
 `fake-clock.ts` is not a recording but a helper: a clock and a wait that a test moves by hand, for code that is handed its time from outside (`src/core/silence.ts`, the turn's retries).
 
 `conversation.ts` is a helper too: it builds an event log the way the turn does, recording each call's choice before its reply, with turns that can be asked, failed, and have items removed and restored.

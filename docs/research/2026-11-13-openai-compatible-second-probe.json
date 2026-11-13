@@ -1,0 +1,616 @@
+{
+  "host": "a host on the local network (192.168.1.0/24)",
+  "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+  "modelsListed": 5,
+  "toolCall": {
+    "name": "get_time",
+    "arguments": "{\"city\":\"Oslo\"}"
+  },
+  "twoAtOnce": "at the same time",
+  "sent": [
+    {
+      "id": "<redacted>",
+      "sends": "Say hi in five words.",
+      "asks": "Where does a reply start, and where do its parts change?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 4000,
+        "stream_options": {
+          "include_usage": true
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Say hi in five words."
+          }
+        ]
+      },
+      "status": 200,
+      "runs": [
+        {
+          "shape": "role",
+          "count": 1
+        },
+        {
+          "shape": "reasoning_content",
+          "count": 2489
+        },
+        {
+          "shape": "content",
+          "count": 7
+        },
+        {
+          "shape": "finish:stop",
+          "count": 1
+        },
+        {
+          "shape": "usage",
+          "count": 1
+        }
+      ],
+      "done": true,
+      "finishReason": "stop",
+      "textLengths": {
+        "content": 22,
+        "reasoning_content": 7932
+      },
+      "text": "Hi, how are you today?",
+      "usage": {
+        "prompt_tokens": 16,
+        "completion_tokens": 2596,
+        "total_tokens": 2612,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "timing": {
+        "sent": 0,
+        "firstByte": 2030,
+        "end": 12399
+      }
+    },
+    {
+      "id": "<redacted>",
+      "sends": "What is a monad? Answer in one sentence.",
+      "asks": "A first turn with reasoning, to send back",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 4000,
+        "stream_options": {
+          "include_usage": true
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          }
+        ]
+      },
+      "status": 200,
+      "runs": [
+        {
+          "shape": "role",
+          "count": 1
+        },
+        {
+          "shape": "reasoning_content",
+          "count": 383
+        },
+        {
+          "shape": "content",
+          "count": 37
+        },
+        {
+          "shape": "finish:stop",
+          "count": 1
+        },
+        {
+          "shape": "usage",
+          "count": 1
+        }
+      ],
+      "done": true,
+      "finishReason": "stop",
+      "textLengths": {
+        "content": 225,
+        "reasoning_content": 1776
+      },
+      "text": "A monad is a functional programming construct that wraps values in a computational context and provides a standardized way to chain operations together while safely managing side effects, state, or other contextual behaviors.",
+      "usage": {
+        "prompt_tokens": 21,
+        "completion_tokens": 441,
+        "total_tokens": 462,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "timing": {
+        "sent": 12405,
+        "firstByte": 5,
+        "end": 1749
+      }
+    },
+    {
+      "id": "<redacted>",
+      "sends": "turn 1 with its reasoning sent back, then the second prompt",
+      "asks": "How many input tokens does the server count?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 16,
+        "stream_options": {
+          "include_usage": true
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": "A monad is a functional programming construct that wraps values in a computational context and provides a standardized way to chain operations together while safely managing side effects, state, or other contextual behaviors.",
+            "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - **Question:** \"What is a monad?\"\n   - **Constraint:** \"Answer in one sentence.\"\n\n2.  **Identify Key Concepts:**\n   - Monad is a concept from functional programming (originally from category theory)\n   - It's used to handle side effects, state, computation sequencing, etc.\n   - Formally: a type constructor plus two operations (bind/flatMap and unit/pure) satisfying certain laws\n   - Commonly explained as \"a design pattern\" or \"a structure for composing computations\"\n   - Need to capture the essence concisely in one sentence\n\n3.  **Draft - Mental Refinement:**\n   - A monad is a functional programming construct that wraps values and provides a standardized way to sequence operations while handling context like state, errors, or side effects.\n   - Check constraint: One sentence? Yes.\n   - Accurate? Yes, captures both the technical essence (wrapping values, sequencing) and purpose (handling context/effects).\n   - Could be more precise: A monad is a design pattern in functional programming that encapsulates computation steps into a composable structure, enabling consistent handling of side effects, state, or asynchronous operations while preserving referential transparency.\n   - Still one sentence? Yes.\n   - Maybe too long/technical? Let's aim for clarity + precision.\n\n4.  **Final Polish (One Sentence):**\n   A monad is a functional programming construct that wraps values in a context and provides a standardized way to chain operations together while safely managing side effects, state, or other computational contexts.\n\n5.  **Verify Constraints:**\n   - Answers \"What is a monad?\" Yes.\n   - Exactly one sentence? Yes.\n   - Accurate and concise? Yes.\n\n   Ready. Output matches the refined version.✅"
+          },
+          {
+            "role": "user",
+            "content": "Is every functor a monad? Answer in one sentence, with one example."
+          }
+        ]
+      },
+      "status": 200,
+      "runs": [
+        {
+          "shape": "role",
+          "count": 1
+        },
+        {
+          "shape": "reasoning_content",
+          "count": 16
+        },
+        {
+          "shape": "finish:length",
+          "count": 1
+        },
+        {
+          "shape": "usage",
+          "count": 1
+        }
+      ],
+      "done": true,
+      "finishReason": "length",
+      "textLengths": {
+        "content": 0,
+        "reasoning_content": 55
+      },
+      "text": "",
+      "usage": {
+        "prompt_tokens": 84,
+        "completion_tokens": 16,
+        "total_tokens": 100,
+        "prompt_tokens_details": {
+          "cached_tokens": 17,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "timing": {
+        "sent": 14156,
+        "firstByte": 6,
+        "end": 124
+      }
+    },
+    {
+      "id": "<redacted>",
+      "sends": "the same, without the reasoning",
+      "asks": "Is the input count lower? If not, the server drops the reasoning.",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 16,
+        "stream_options": {
+          "include_usage": true
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is a monad? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": "A monad is a functional programming construct that wraps values in a computational context and provides a standardized way to chain operations together while safely managing side effects, state, or other contextual behaviors."
+          },
+          {
+            "role": "user",
+            "content": "Is every functor a monad? Answer in one sentence, with one example."
+          }
+        ]
+      },
+      "status": 200,
+      "runs": [
+        {
+          "shape": "role",
+          "count": 1
+        },
+        {
+          "shape": "reasoning_content",
+          "count": 16
+        },
+        {
+          "shape": "finish:length",
+          "count": 1
+        },
+        {
+          "shape": "usage",
+          "count": 1
+        }
+      ],
+      "done": true,
+      "finishReason": "length",
+      "textLengths": {
+        "content": 0,
+        "reasoning_content": 55
+      },
+      "text": "",
+      "usage": {
+        "prompt_tokens": 84,
+        "completion_tokens": 16,
+        "total_tokens": 100,
+        "prompt_tokens_details": {
+          "cached_tokens": 80,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "timing": {
+        "sent": 14281,
+        "firstByte": 4,
+        "end": 81
+      }
+    },
+    {
+      "id": "<redacted>",
+      "sends": "What time is it in Oslo? Use the tool.",
+      "asks": "What does a tool call look like in the stream?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 4000,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "get_time",
+              "description": "The current local time in a city.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string",
+                    "description": "The city's name in English"
+                  }
+                },
+                "required": ["city"]
+              }
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo? Use the tool."
+          }
+        ]
+      },
+      "status": 200,
+      "runs": [
+        {
+          "shape": "role",
+          "count": 1
+        },
+        {
+          "shape": "reasoning_content",
+          "count": 428
+        },
+        {
+          "shape": "tool_calls",
+          "count": 6
+        },
+        {
+          "shape": "finish:tool_calls",
+          "count": 1
+        },
+        {
+          "shape": "usage",
+          "count": 1
+        }
+      ],
+      "done": true,
+      "finishReason": "tool_calls",
+      "textLengths": {
+        "reasoning_content": 1635,
+        "content": 0
+      },
+      "text": "",
+      "usage": {
+        "completion_tokens": 471,
+        "prompt_tokens": 291,
+        "total_tokens": 762,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timing": {
+        "sent": 14363,
+        "firstByte": 69,
+        "end": 1901
+      }
+    },
+    {
+      "id": "<redacted>",
+      "sends": "the tool call answered with a made-up result",
+      "asks": "Does the endpoint take a tool result, and does the model answer with it?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 4000,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "get_time",
+              "description": "The current local time in a city.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string",
+                    "description": "The city's name in English"
+                  }
+                },
+                "required": ["city"]
+              }
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo? Use the tool."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "<redacted>",
+                "type": "function",
+                "function": {
+                  "name": "get_time",
+                  "arguments": "{\"city\":\"Oslo\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "<redacted>",
+            "content": "{\"city\":\"Oslo\",\"time\":\"14:05\"}"
+          }
+        ]
+      },
+      "status": 200,
+      "runs": [
+        {
+          "shape": "role",
+          "count": 1
+        },
+        {
+          "shape": "reasoning_content",
+          "count": 50
+        },
+        {
+          "shape": "content",
+          "count": 12
+        },
+        {
+          "shape": "finish:stop",
+          "count": 1
+        },
+        {
+          "shape": "usage",
+          "count": 1
+        }
+      ],
+      "done": true,
+      "finishReason": "stop",
+      "textLengths": {
+        "reasoning_content": 197,
+        "content": 30
+      },
+      "text": "It is currently 14:05 in Oslo.",
+      "usage": {
+        "completion_tokens": 69,
+        "prompt_tokens": 349,
+        "total_tokens": 418,
+        "prompt_tokens_details": {
+          "cached_tokens": 287
+        }
+      },
+      "timing": {
+        "sent": 16266,
+        "firstByte": 51,
+        "end": 317
+      }
+    },
+    {
+      "id": "<redacted>",
+      "sends": "Count from 1 to 20, separated by spaces.",
+      "asks": "Are two requests answered together, or one after the other?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 300,
+        "stream_options": {
+          "include_usage": true
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Count from 1 to 20, separated by spaces."
+          }
+        ]
+      },
+      "status": 200,
+      "runs": [
+        {
+          "shape": "role",
+          "count": 1
+        },
+        {
+          "shape": "reasoning_content",
+          "count": 278
+        },
+        {
+          "shape": "content",
+          "count": 7
+        },
+        {
+          "shape": "finish:length",
+          "count": 1
+        },
+        {
+          "shape": "usage",
+          "count": 1
+        }
+      ],
+      "done": true,
+      "finishReason": "length",
+      "textLengths": {
+        "content": 7,
+        "reasoning_content": 715
+      },
+      "text": "1 2 3 4",
+      "usage": {
+        "prompt_tokens": 23,
+        "completion_tokens": 300,
+        "total_tokens": 323,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "timing": {
+        "sent": 16584,
+        "firstByte": 4,
+        "end": 1429
+      }
+    },
+    {
+      "id": "<redacted>",
+      "sends": "Count from 1 to 20, separated by spaces.",
+      "asks": "Are two requests answered together, or one after the other?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 300,
+        "stream_options": {
+          "include_usage": true
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Count from 1 to 20, separated by spaces."
+          }
+        ]
+      },
+      "status": 200,
+      "runs": [
+        {
+          "shape": "role",
+          "count": 1
+        },
+        {
+          "shape": "reasoning_content",
+          "count": 283
+        },
+        {
+          "shape": "content",
+          "count": 1
+        },
+        {
+          "shape": "finish:length",
+          "count": 1
+        },
+        {
+          "shape": "usage",
+          "count": 1
+        }
+      ],
+      "done": true,
+      "finishReason": "length",
+      "textLengths": {
+        "content": 1,
+        "reasoning_content": 764
+      },
+      "text": "1",
+      "usage": {
+        "prompt_tokens": 23,
+        "completion_tokens": 300,
+        "total_tokens": 323,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "timing": {
+        "sent": 16584,
+        "firstByte": 3,
+        "end": 1532
+      }
+    }
+  ]
+}
