@@ -274,7 +274,10 @@ describe("messageLine", () => {
 
   test.each([
     [{ status: "arriving" }, "Reply · arriving"],
-    [{ status: "completed", stopReason: "end_turn", usage }, "Reply · completed, end_turn"],
+    [
+      { status: "completed", stop: "end", stopReason: "end_turn", usage },
+      "Reply · completed, end_turn",
+    ],
     [
       { status: "failed", error: { name: "NetworkError", message: "cut" } },
       "Reply · failed: NetworkError, cut",
@@ -449,6 +452,12 @@ describe("deskLine", () => {
   test("says how much is on the desk, and the provider's last count", () => {
     expect(deskLine(desk, { inputTokens: 912, outputTokens: 64 })).toBe(
       "6 items, 3959 characters on the desk. The provider counted 912 input tokens for the last request it answered.",
+    );
+  });
+
+  test("says so when the provider counted nothing for the last request", () => {
+    expect(deskLine(desk, {})).toBe(
+      "6 items, 3959 characters on the desk. The provider did not count the tokens of the last request it answered.",
     );
   });
 

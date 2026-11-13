@@ -26,7 +26,9 @@ const THINKING = reply({ type: "block_start", index: 0, block: { type: "thinking
 const TEXT = reply({ type: "block_start", index: 1, block: { type: "text", text: "" } });
 const COMPLETED: EventBody = {
   kind: "reply_completed",
+  stop: "end",
   stopReason: "end_turn",
+  model: "m",
   usage: { inputTokens: 3, outputTokens: 5 },
 };
 
@@ -73,6 +75,7 @@ describe("applyAgentEvent", () => {
 
     expect(completed?.outcome).toEqual({
       status: "completed",
+      stop: "end",
       stopReason: "end_turn",
       usage: { inputTokens: 3, outputTokens: 5 },
     });
@@ -234,8 +237,9 @@ describe("applyAgentEvent, with replies of two calls arriving at once", () => {
     kind: "model_call_started",
     model: "m",
     maxTokens: 1,
-    thinking: "omitted",
-    reasoning: "bound",
+    provider: "test",
+    settings: {},
+    reasoning: "while_unchanged",
   };
   const text = (piece: string): EventBody => reply({ type: "text_delta", index: 1, text: piece });
   const events = linked(

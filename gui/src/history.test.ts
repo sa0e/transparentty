@@ -29,8 +29,9 @@ const call = (prompt: number): Linked =>
     kind: "model_call_started",
     model: "m",
     maxTokens: 1,
-    thinking: "omitted",
-    reasoning: "bound",
+    provider: "test",
+    settings: {},
+    reasoning: "while_unchanged",
   });
 
 function fold(...bodies: Linked[]): HistoryView {
@@ -50,7 +51,13 @@ const REQUEST: EventBody = {
 const reply = (event: StreamEvent): EventBody => ({ kind: "reply", event });
 const START = reply({ type: "message_start", id: "msg_1", model: "m", usage: {} });
 const TEXT = reply({ type: "block_start", index: 0, block: { type: "text", text: "Bec" } });
-const completed: EventBody = { kind: "reply_completed", stopReason: "end_turn", usage: USAGE };
+const completed: EventBody = {
+  kind: "reply_completed",
+  stop: "end",
+  stopReason: "end_turn",
+  model: "m",
+  usage: USAGE,
+};
 const failed: EventBody = { kind: "reply_failed", error: { name: "NetworkError", message: "cut" } };
 
 /** A prompt whose reply was cut off, then a second prompt and the request built for it. */

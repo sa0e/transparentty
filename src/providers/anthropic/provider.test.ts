@@ -14,7 +14,6 @@ const RECORDING = readFileSync(
 const REQUEST: ModelRequest = {
   model: "claude-opus-5-5",
   maxTokens: 1024,
-  thinking: "summarized",
   messages: [{ role: "user", blocks: [{ type: "text", text: "Say hi" }] }],
 };
 
@@ -25,7 +24,12 @@ function setup() {
     calls.push(init);
     return new Response(RECORDING, { headers: { "content-type": "text/event-stream" } });
   };
-  return { provider: new AnthropicProvider(new AnthropicClient({ apiKey: "k", fetch })), calls };
+  return {
+    provider: new AnthropicProvider(new AnthropicClient({ apiKey: "k", fetch }), {
+      thinking: "summarized",
+    }),
+    calls,
+  };
 }
 
 async function collect(events: AsyncIterable<StreamEvent>): Promise<StreamEvent[]> {
@@ -36,7 +40,7 @@ async function collect(events: AsyncIterable<StreamEvent>): Promise<StreamEvent[
 
 describe("AnthropicProvider", () => {
   test("says that its provider binds reasoning to the conversation it was written in", () => {
-    expect(setup().provider.reasoning).toBe("bound");
+    expect(setup().provider.reasoning).toBe("while_unchanged");
   });
 
   test("sends the request in the wire format and yields the reply's events", async () => {

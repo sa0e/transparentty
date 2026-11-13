@@ -181,7 +181,7 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
           return;
         case "reply_completed":
           endReply();
-          if (event.stopReason !== "end_turn") notes(formatStopReason(event.stopReason));
+          if (event.stop !== "end") notes(formatStopReason(event.stopReason));
           notes(formatUsage(event.usage));
           return;
         case "reply_failed":

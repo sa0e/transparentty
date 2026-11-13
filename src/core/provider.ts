@@ -29,11 +29,6 @@ export type ModelRequest = {
   /** The most tokens the reply may have. */
   readonly maxTokens: number;
   readonly system?: string;
-  /**
-   * `summarized` asks for a readable summary of the model's reasoning.
-   * `omitted` asks for nothing and leaves the provider's default in force.
-   */
-  readonly thinking: "summarized" | "omitted";
   /** The conversation to answer, oldest first. */
   readonly messages: readonly ModelMessage[];
 };
@@ -51,6 +46,13 @@ export type CallOptions = {
 };
 
 export interface Provider {
+  /** The provider's name, recorded with every model call: `anthropic`, say. */
+  readonly name: string;
+  /**
+   * The adapter's own settings, which core passes through unread and records
+   * with every model call (ADR-0022). Anthropic's thinking display is one.
+   */
+  readonly settings: Readonly<Record<string, string>>;
   /**
    * What this provider does with reasoning that is sent back to it. The core
    * holds the rules; the adapter only says which one is its provider's.

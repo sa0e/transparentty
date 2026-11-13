@@ -8,7 +8,7 @@
  */
 
 import { ApiError } from "../../core/errors.ts";
-import type { AssistantBlock } from "../../core/reply.ts";
+import type { AssistantBlock, StopKind } from "../../core/reply.ts";
 import type { SseRecord } from "../../core/sse.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import { isRecord, type JsonObject } from "../json.ts";
@@ -57,7 +57,7 @@ export function toStreamEvents(record: SseRecord): StreamEvent[] {
       return [
         {
           type: "message_delta",
-          ...(typeof stopReason === "string" ? { stopReason } : {}),
+          ...(typeof stopReason === "string" ? { stop: stopKindOf(stopReason), stopReason } : {}),
           usage: usage === undefined ? {} : parseUsageUpdate(usage, event),
         },
       ];
@@ -68,6 +68,24 @@ export function toStreamEvents(record: SseRecord): StreamEvent[] {
       throw toStreamError(event, record);
     default:
       return [unrecognized(typeof type === "string" ? type : record.event, event)];
+  }
+}
+
+/**
+ * Anthropic's word for why a reply stopped, in core's words. Anything it does
+ * not name here, such as `stop_sequence`, `pause_turn` or `tool_use`, is
+ * `other`, and the word itself is kept beside it.
+ */
+export function stopKindOf(stopReason: string): StopKind {
+  switch (stopReason) {
+    case "end_turn":
+      return "end";
+    case "max_tokens":
+      return "length";
+    case "refusal":
+      return "refused";
+    default:
+      return "other";
   }
 }
 

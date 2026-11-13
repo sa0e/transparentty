@@ -9,7 +9,7 @@
  */
 
 import { StreamProtocolError } from "./errors.ts";
-import type { AssistantBlock, AssistantReply } from "./reply.ts";
+import type { AssistantBlock, AssistantReply, StopKind } from "./reply.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import { mergeUsage, type UsageUpdate } from "./usage.ts";
 
@@ -22,6 +22,7 @@ export type ReplyDraft = {
   /** The indexes of blocks that have started and not yet stopped. */
   readonly openBlocks: ReadonlySet<number>;
   readonly usage: UsageUpdate;
+  readonly stop: StopKind | undefined;
   readonly stopReason: string | undefined;
   /** Whether `message_end` has arrived. Nothing may follow it. */
   readonly ended: boolean;
@@ -33,6 +34,7 @@ export const EMPTY_DRAFT: ReplyDraft = {
   blocks: new Map(),
   openBlocks: new Set(),
   usage: {},
+  stop: undefined,
   stopReason: undefined,
   ended: false,
 };
@@ -87,7 +89,12 @@ export function applyStreamEvent(draft: ReplyDraft, event: StreamEvent): ReplyDr
     }
     case "message_delta": {
       const usage = mergeUsage(draft.usage, event.usage);
-      return { ...draft, stopReason: event.stopReason ?? draft.stopReason, usage };
+      return {
+        ...draft,
+        stop: event.stop ?? draft.stop,
+        stopReason: event.stopReason ?? draft.stopReason,
+        usage,
+      };
     }
     case "message_end": {
       const [stillOpen] = draft.openBlocks;
@@ -104,26 +111,25 @@ export function applyStreamEvent(draft: ReplyDraft, event: StreamEvent): ReplyDr
  * blocks in index order.
  *
  * @throws {StreamProtocolError} if the reply never ended, or ended without a
- *   stop reason or its token counts.
+ *   stop reason. Token counts the provider did not report stay unreported.
  */
 export function completeReply(draft: ReplyDraft): AssistantReply {
-  const { id, model, stopReason, usage } = draft;
+  const { id, model, stop, stopReason, usage } = draft;
   if (id === undefined || model === undefined || !draft.ended) {
     throw new StreamProtocolError("the stream stopped before message_end");
   }
-  if (stopReason === undefined) {
+  if (stop === undefined || stopReason === undefined) {
     throw new StreamProtocolError("the reply ended without a stop reason");
   }
+  // A reply that arrived whole is not lost for want of its counts; they stay "not reported".
   const { inputTokens, outputTokens } = usage;
-  if (inputTokens === undefined || outputTokens === undefined) {
-    throw new StreamProtocolError("the reply ended without input and output token counts");
-  }
   const blocks = [...draft.blocks].sort(([a], [b]) => a - b).map(([, block]) => block);
 
   return {
     id,
     model,
     blocks,
+    stop,
     stopReason,
     usage: {
       inputTokens,

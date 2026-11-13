@@ -7,9 +7,9 @@
  */
 export type Usage = {
   /** Input tokens processed at the normal rate, excluding anything read from or written to the cache. */
-  inputTokens: number;
+  inputTokens: number | undefined;
   /** All tokens the model generated, including any spent on thinking. */
-  outputTokens: number;
+  outputTokens: number | undefined;
   /** The part of `outputTokens` spent on reasoning the user may never see. */
   thinkingTokens: number | undefined;
   /** Input tokens served from the prompt cache. */

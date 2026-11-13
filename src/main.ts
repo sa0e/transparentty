@@ -86,12 +86,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const wait = (ms: number, signal: AbortSignal): Promise<void> => sleep(ms, undefined, { signal });
   const turns = createTurns({
     log,
-    provider: new AnthropicProvider(client),
-    settings: {
-      model: config.model,
-      maxTokens: config.maxTokens,
-      thinking: config.thinkingDisplay,
-    },
+    provider: new AnthropicProvider(client, { thinking: config.thinkingDisplay }),
+    settings: { model: config.model, maxTokens: config.maxTokens },
     // One recorder per model call, so each request is recorded under the call it was sent for.
     observe: (call) => createWireRecorder(log, outlineMessagesRequest, call),
     retry: { policy: DEFAULT_RETRY_POLICY, wait, random: Math.random },

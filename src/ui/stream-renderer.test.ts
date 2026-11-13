@@ -176,7 +176,7 @@ describe("createStreamRenderer: what it cannot show", () => {
     const silent: StreamEvent[] = [
       { type: "message_start", id: "msg_1", model: "m", usage: { inputTokens: 1 } },
       { type: "block_metadata", index: 0, providerMetadata: { signature: "sig" } },
-      { type: "message_delta", stopReason: "end_turn", usage: { outputTokens: 2 } },
+      { type: "message_delta", stop: "end", stopReason: "end_turn", usage: { outputTokens: 2 } },
       { type: "message_end" },
     ];
 

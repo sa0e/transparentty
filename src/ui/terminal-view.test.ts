@@ -15,7 +15,9 @@ const REQUEST: WireRequest = {
 const STREAM = { status: 200, headers: { "content-type": "text/event-stream" } };
 const COMPLETED: EventBody = {
   kind: "reply_completed",
+  stop: "end",
   stopReason: "end_turn",
+  model: "m",
   usage: { inputTokens: 3, outputTokens: 5 },
 };
 
@@ -70,7 +72,7 @@ describe("createTerminalView without the wire", () => {
   test("states the stop reason when the model did not simply finish its turn", () => {
     const { log, read } = setup(false);
 
-    log.append({ ...COMPLETED, stopReason: "max_tokens" });
+    log.append({ ...COMPLETED, stop: "length", stopReason: "max_tokens" });
 
     expect(read("notes")).toBe(
       "[the model stopped with reason: max_tokens]\n[tokens] 3 in · 5 out\n",
@@ -287,8 +289,9 @@ describe("createTerminalView with more than one conversation", () => {
     kind: "model_call_started",
     model: "m",
     maxTokens: 1,
-    thinking: "omitted",
-    reasoning: "bound",
+    provider: "test",
+    settings: {},
+    reasoning: "while_unchanged",
   };
 
   /** A log with the first conversation and a split of it, and a function to start a call in either. */

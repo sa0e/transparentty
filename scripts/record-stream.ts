@@ -44,12 +44,14 @@ if (outputPath === undefined) {
 
 const config = loadConfig(process.env);
 const request = {
-  ...toMessagesRequest({
-    model: config.model,
-    maxTokens: config.maxTokens,
-    thinking: config.thinkingDisplay,
-    messages: [{ role: "user", blocks: [{ type: "text", text: prompt }] }],
-  }),
+  ...toMessagesRequest(
+    {
+      model: config.model,
+      maxTokens: config.maxTokens,
+      messages: [{ role: "user", blocks: [{ type: "text", text: prompt }] }],
+    },
+    { thinking: config.thinkingDisplay },
+  ),
   stream: true,
 };
 

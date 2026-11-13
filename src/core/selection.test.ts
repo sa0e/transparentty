@@ -22,7 +22,13 @@ function log(...bodies: EventBody[]): AgentEvent[] {
 
 const prompt = (text: string): EventBody => ({ kind: "prompt_submitted", text, source: "client" });
 const reply = (event: StreamEvent): EventBody => ({ kind: "reply", event });
-const completed: EventBody = { kind: "reply_completed", stopReason: "end_turn", usage: USAGE };
+const completed: EventBody = {
+  kind: "reply_completed",
+  stop: "end",
+  stopReason: "end_turn",
+  model: "m",
+  usage: USAGE,
+};
 const failed: EventBody = { kind: "reply_failed", error: { name: "NetworkError", message: "cut" } };
 
 const START = reply({ type: "message_start", id: "msg_1", model: "m", usage: {} });
@@ -40,7 +46,7 @@ const thinking = (index: number, providerMetadata?: unknown): EventBody[] => [
 ];
 
 function select(...bodies: EventBody[]) {
-  return selectContext(historyOf(log(...bodies)), { ...NO_EDITS, reasoning: "bound" });
+  return selectContext(historyOf(log(...bodies)), { ...NO_EDITS, reasoning: "while_unchanged" });
 }
 
 describe("selectContext", () => {
@@ -344,7 +350,7 @@ describe("selectContext, with items the user removed", () => {
   });
 
   test("does not apply the binding rule for a provider whose reasoning is free", () => {
-    const c = conversation("free");
+    const c = conversation("always");
     const one = c.turn("why?");
     const two = c.turn("again");
     c.remove(one.prompt, one.thinking, one.text);
@@ -367,8 +373,10 @@ describe("selectContext, with reasoning whose origin the log does not record", (
     const history = historyOf(log(...unlinked, prompt("again")));
     const removed = new Set([10]);
 
-    expect(selectContext(history, { ...NO_EDITS, reasoning: "bound" }).sent).toContain(3);
-    expect(selectContext(history, { ...NO_EDITS, removed, reasoning: "bound" }).omitted).toEqual([
+    expect(selectContext(history, { ...NO_EDITS, reasoning: "while_unchanged" }).sent).toContain(3);
+    expect(
+      selectContext(history, { ...NO_EDITS, removed, reasoning: "while_unchanged" }).omitted,
+    ).toEqual([
       { id: 3, reason: "unbound" },
       { id: 10, reason: "removed" },
     ]);
@@ -379,8 +387,8 @@ describe("selectContext, with reasoning whose origin the log does not record", (
       log(prompt("why?"), START, ...thinking(0), ...text(1, "Because."), END, completed),
     );
 
-    expect(selectContext(history, { ...NO_EDITS, reasoning: "free" }).sent).toEqual([1, 3, 5]);
-    expect(selectContext(history, { ...NO_EDITS, reasoning: "bound" }).omitted).toEqual([
+    expect(selectContext(history, { ...NO_EDITS, reasoning: "always" }).sent).toEqual([1, 3, 5]);
+    expect(selectContext(history, { ...NO_EDITS, reasoning: "while_unchanged" }).omitted).toEqual([
       { id: 3, reason: "unsigned" },
     ]);
   });

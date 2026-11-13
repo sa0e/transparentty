@@ -7,13 +7,17 @@
  * with every model call, so an interface can apply the same rule to a request
  * that has not been made yet (ADR-0019).
  *
- * - `bound`: a piece of reasoning fits only the conversation it was written
- *   in. It must go back with the provider's own data, and it stops fitting
- *   when what stood before it has changed. Anthropic's rule, tried against
- *   its API on 2026-11-12 (`docs/research/2026-11-12-edited-history-probe.md`).
- * - `free`: reasoning may always go back.
+ * - `while_unchanged`: reasoning is sent back only while what stood before
+ *   it when it was written is unchanged, and only with the provider's own
+ *   data. Anthropic's rule, tried against its API on 2026-11-12
+ *   (`docs/research/2026-11-12-edited-history-probe.md`).
+ * - `always`: reasoning may always be sent back.
+ *
+ * The names say whether reasoning is sent back, not what it costs. They were
+ * `bound` and `free` until Milestone 4 (ADR-0022), and the owner read "free"
+ * as "costs nothing".
  */
-export type ReasoningPolicy = "bound" | "free";
+export type ReasoningPolicy = "while_unchanged" | "always";
 
 /**
  * What stands before a piece of reasoning, by the ids of the blocks: the
@@ -43,7 +47,7 @@ export type ReasoningQuestion<Id> = {
 };
 
 const RULES: Record<ReasoningPolicy, <Id>(question: ReasoningQuestion<Id>) => ReasoningVerdict> = {
-  bound({ hasProviderData, whenWritten, now, anythingRemoved }) {
+  while_unchanged({ hasProviderData, whenWritten, now, anythingRemoved }) {
     if (!hasProviderData) return "unsigned";
     // Without a record of what it was written with, it is taken to fit only an untouched conversation.
     if (whenWritten === undefined) return anythingRemoved ? "unbound" : undefined;
@@ -53,7 +57,7 @@ const RULES: Record<ReasoningPolicy, <Id>(question: ReasoningQuestion<Id>) => Re
     const fits = same(now.plain, whenWritten.plain) && endsWith(whenWritten.thinking, now.thinking);
     return fits ? undefined : "unbound";
   },
-  free: () => undefined,
+  always: () => undefined,
 };
 
 /** Applies a provider's policy to one piece of reasoning. */

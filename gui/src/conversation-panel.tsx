@@ -101,7 +101,7 @@ function TurnView({ turn, reply }: { turn: Turn; reply: boolean }) {
       )}
       {outcome.status === "completed" && (
         <p className="facts">
-          {outcome.stopReason !== "end_turn" && `Stopped: ${outcome.stopReason} · `}
+          {outcome.stop !== "end" && `Stopped: ${outcome.stopReason} · `}
           {usageLine(outcome.usage)}
         </p>
       )}
@@ -147,8 +147,10 @@ function Part({ label, children }: { label: string; children: React.ReactNode })
 }
 
 function usageLine(usage: UsageReport): string {
-  const thinking = usage.thinkingTokens === undefined ? "" : ` (${usage.thinkingTokens} thinking)`;
-  return `${usage.inputTokens} in · ${usage.outputTokens} out${thinking}`;
+  const { inputTokens, outputTokens, thinkingTokens } = usage;
+  if (inputTokens === undefined && outputTokens === undefined) return "not counted by the provider";
+  const thinking = thinkingTokens === undefined ? "" : ` (${thinkingTokens} thinking)`;
+  return `${inputTokens ?? "?"} in · ${outputTokens ?? "?"} out${thinking}`;
 }
 
 function failureLine(error: ErrorDescription): string {

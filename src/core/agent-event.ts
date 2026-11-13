@@ -10,7 +10,7 @@
 import type { RequestOutline } from "./context.ts";
 import { ApiError } from "./errors.ts";
 import type { ReasoningPolicy } from "./reasoning.ts";
-import type { AssistantReply } from "./reply.ts";
+import type { AssistantReply, StopKind } from "./reply.ts";
 import type { Omission } from "./selection.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { WireHeaders, WireRequest } from "./wire-observer.ts";
@@ -36,10 +36,13 @@ export type ErrorDescription = {
   readonly cause?: ErrorDescription;
 };
 
-/** A finished reply's token counts. A count the provider did not report is absent, never 0. */
+/**
+ * A finished reply's token counts. A count the provider did not report is
+ * absent, never 0. A provider may report none at all (ADR-0022).
+ */
 export type UsageReport = {
-  readonly inputTokens: number;
-  readonly outputTokens: number;
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
   readonly thinkingTokens?: number;
   readonly cacheReadTokens?: number;
   readonly cacheWriteTokens?: number;
@@ -75,9 +78,12 @@ export type EventBody =
    */
   | {
       readonly kind: "model_call_started";
+      /** Which provider was asked, as its adapter names itself. */
+      readonly provider: string;
       readonly model: string;
       readonly maxTokens: number;
-      readonly thinking: "summarized" | "omitted";
+      /** The adapter's own settings it made this call with, such as Anthropic's thinking display (ADR-0022). */
+      readonly settings: Readonly<Record<string, string>>;
       /** How the provider asked treats reasoning that is sent back, as its adapter said. */
       readonly reasoning: ReasoningPolicy;
     }
@@ -99,7 +105,15 @@ export type EventBody =
   /** One step of a reply arriving, as the provider adapter translated it. */
   | { readonly kind: "reply"; readonly event: StreamEvent }
   /** The reply arrived whole. Its content is in the `reply` events before this one. */
-  | { readonly kind: "reply_completed"; readonly stopReason: string; readonly usage: UsageReport }
+  | {
+      readonly kind: "reply_completed";
+      /** Why the reply stopped, in core's words and in the provider's own. */
+      readonly stop: StopKind;
+      readonly stopReason: string;
+      /** The model that answered, as the provider named it, which need not be the one asked for. */
+      readonly model: string;
+      readonly usage: UsageReport;
+    }
   /** No whole reply was obtained: the call failed, or what arrived could not be assembled. */
   | { readonly kind: "reply_failed"; readonly error: ErrorDescription }
   /**
@@ -211,10 +225,12 @@ export function replyCompleted(reply: AssistantReply): EventBody {
     reply.usage;
   return {
     kind: "reply_completed",
+    stop: reply.stop,
     stopReason: reply.stopReason,
+    model: reply.model,
     usage: {
-      inputTokens,
-      outputTokens,
+      ...(inputTokens === undefined ? {} : { inputTokens }),
+      ...(outputTokens === undefined ? {} : { outputTokens }),
       ...(thinkingTokens === undefined ? {} : { thinkingTokens }),
       ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
       ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),

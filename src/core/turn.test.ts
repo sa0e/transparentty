@@ -9,7 +9,7 @@ import { createTurns, type Submission, type TurnSettings } from "./turn.ts";
 import { silentWireObserver, type WireObserver } from "./wire-observer.ts";
 import { createWireRecorder } from "./wire-recorder.ts";
 
-const SETTINGS: TurnSettings = { model: "m", maxTokens: 100, thinking: "summarized" };
+const SETTINGS: TurnSettings = { model: "m", maxTokens: 100 };
 
 /** A whole reply of one text block. */
 const REPLY: readonly StreamEvent[] = [
@@ -17,7 +17,7 @@ const REPLY: readonly StreamEvent[] = [
   { type: "block_start", index: 0, block: { type: "text", text: "" } },
   { type: "text_delta", index: 0, text: "Hi" },
   { type: "block_stop", index: 0 },
-  { type: "message_delta", stopReason: "end_turn", usage: { outputTokens: 1 } },
+  { type: "message_delta", stop: "end", stopReason: "end_turn", usage: { outputTokens: 1 } },
   { type: "message_end" },
 ];
 
@@ -31,7 +31,9 @@ type Asked = { readonly request: ModelRequest } & CallOptions;
 function standIn(scripts: ReadonlyArray<readonly (StreamEvent | Error)[]>, gate?: Promise<void>) {
   const asked: Asked[] = [];
   const provider: Provider = {
-    reasoning: "bound",
+    name: "test",
+    settings: { thinking: "summarized" },
+    reasoning: "while_unchanged",
     async *stream(request, options) {
       const script = scripts[asked.length] ?? [];
       asked.push({ request, ...options });
@@ -68,7 +70,16 @@ describe("createTurns", () => {
     expect(log.since()).toStrictEqual([
       { id: 1, time: 0, kind: "conversation_started" },
       { id: 2, time: 0, parent: 1, kind: "prompt_submitted", text: "Say hi", source: "client" },
-      { id: 3, time: 0, parent: 2, kind: "model_call_started", ...SETTINGS, reasoning: "bound" },
+      {
+        id: 3,
+        time: 0,
+        parent: 2,
+        kind: "model_call_started",
+        provider: "test",
+        ...SETTINGS,
+        settings: { thinking: "summarized" },
+        reasoning: "while_unchanged",
+      },
       { id: 4, time: 0, parent: 3, kind: "context_selected", sent: [2], omitted: [] },
       ...REPLY.map(
         (event, index): AgentEvent => ({
@@ -84,7 +95,9 @@ describe("createTurns", () => {
         time: 0,
         parent: 3,
         kind: "reply_completed",
+        stop: "end",
         stopReason: "end_turn",
+        model: "m",
         usage: { inputTokens: 3, outputTokens: 1 },
       },
     ]);
@@ -334,7 +347,9 @@ async function stopped(signal: AbortSignal | undefined): Promise<void> {
 function stoppable() {
   const asked: ModelRequest[] = [];
   const provider: Provider = {
-    reasoning: "bound",
+    name: "test",
+    settings: { thinking: "summarized" },
+    reasoning: "while_unchanged",
     async *stream(request, options) {
       asked.push(request);
       if (asked.length > 1) return yield* REPLY;
@@ -455,7 +470,9 @@ describe("createTurns, asked to stop", () => {
   test("stops nothing of the next turn: its signal is a new one", async () => {
     const seen: Array<AbortSignal | undefined> = [];
     const provider: Provider = {
-      reasoning: "bound",
+      name: "test",
+      settings: { thinking: "summarized" },
+      reasoning: "while_unchanged",
       async *stream(_request, options) {
         seen.push(options?.signal);
         if (seen.length === 1) {
@@ -630,7 +647,9 @@ describe("createTurns, with a call that fails", () => {
     const log = createEventLog(() => 0);
     let calls = 0;
     const provider: Provider = {
-      reasoning: "bound",
+      name: "test",
+      settings: { thinking: "summarized" },
+      reasoning: "while_unchanged",
       async *stream(_request, options) {
         options?.observer?.requestSent({ method: "POST", url: "u", headers: {}, body: "{}" });
         calls += 1;
@@ -712,7 +731,9 @@ function watched(quiet: number, before: readonly StreamEvent[] = []) {
   const log = createEventLog(() => 0);
   const signals: Array<AbortSignal | undefined> = [];
   const provider: Provider = {
-    reasoning: "bound",
+    name: "test",
+    settings: { thinking: "summarized" },
+    reasoning: "while_unchanged",
     async *stream(_request, options) {
       signals.push(options?.signal);
       if (signals.length > quiet) return yield* REPLY;
@@ -791,7 +812,9 @@ describe("createTurns, with a call that goes quiet", () => {
     const clock = fakeClock();
     const log = createEventLog(() => 0);
     const provider: Provider = {
-      reasoning: "bound",
+      name: "test",
+      settings: { thinking: "summarized" },
+      reasoning: "while_unchanged",
       async *stream() {
         for (const event of REPLY) {
           await clock.wait(LIMIT - 1, new AbortController().signal);
@@ -841,7 +864,7 @@ describe("createTurns, with items removed from what is sent", () => {
     await accepted(turns.submit("Say hi", "client")).finished;
 
     expect(log.since().find((event) => event.kind === "model_call_started")).toMatchObject({
-      reasoning: "bound",
+      reasoning: "while_unchanged",
     });
   });
 
@@ -949,7 +972,9 @@ function heldOpen() {
   const asked: Asked[] = [];
   const finishers: Array<() => void> = [];
   const provider: Provider = {
-    reasoning: "bound",
+    name: "test",
+    settings: { thinking: "summarized" },
+    reasoning: "while_unchanged",
     async *stream(request, options) {
       asked.push({ request, ...options });
       const done = Promise.withResolvers<void>();

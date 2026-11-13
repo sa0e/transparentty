@@ -24,6 +24,11 @@ describe("formatUsage", () => {
     );
   });
 
+  test("says the provider counted nothing when it reported no count, and marks one it left out", () => {
+    expect(formatUsage({})).toBe("[tokens] not counted by the provider\n");
+    expect(formatUsage({ outputTokens: 26 })).toBe("[tokens] ? in · 26 out\n");
+  });
+
   test("leaves out what the provider did not report instead of printing zeros", () => {
     const usage: UsageReport = { inputTokens: 15, outputTokens: 26 };
 

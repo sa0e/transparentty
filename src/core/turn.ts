@@ -58,7 +58,7 @@ import { type SilenceOptions, watchForSilence } from "./silence.ts";
 import type { WireObserver } from "./wire-observer.ts";
 
 /** What every request of a conversation carries besides its messages. */
-export type TurnSettings = Pick<ModelRequest, "model" | "maxTokens" | "system" | "thinking">;
+export type TurnSettings = Pick<ModelRequest, "model" | "maxTokens" | "system">;
 
 /** How a turn ended. `error` is what was thrown, untouched, so the caller can tell a bug from a failed call. */
 export type TurnEnd =
@@ -207,10 +207,17 @@ export function createTurns(options: TurnsOptions): Turns {
    * names the prompt.
    */
   async function answer(turn: RunningTurn): Promise<TurnEnd> {
-    const { model, maxTokens, thinking } = settings;
-    const { reasoning } = provider;
+    const { model, maxTokens } = settings;
+    const { name, settings: adapterSettings, reasoning } = provider;
     const started = log.append(
-      { kind: "model_call_started", model, maxTokens, thinking, reasoning },
+      {
+        kind: "model_call_started",
+        provider: name,
+        model,
+        maxTokens,
+        settings: adapterSettings,
+        reasoning,
+      },
       turn.prompt,
     );
     const call = started.id;

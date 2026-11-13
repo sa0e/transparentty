@@ -31,7 +31,7 @@ import type {
   PromptSource,
   UsageReport,
 } from "./agent-event.ts";
-import type { AssistantBlock } from "./reply.ts";
+import type { AssistantBlock, StopKind } from "./reply.ts";
 
 /**
  * One piece of a message. Its `id` is the id of the event that started it: a
@@ -43,7 +43,12 @@ export type HistoryBlock = AssistantBlock & { readonly id: EventId };
 /** What became of a reply. `arriving` means its events are still coming in. */
 export type ReplyOutcome =
   | { readonly status: "arriving" }
-  | { readonly status: "completed"; readonly stopReason: string; readonly usage: UsageReport }
+  | {
+      readonly status: "completed";
+      readonly stop: StopKind;
+      readonly stopReason: string;
+      readonly usage: UsageReport;
+    }
   /** No whole reply was obtained. The message holds what had arrived, which may be nothing. */
   | { readonly status: "failed"; readonly error: ErrorDescription }
   /** The reply was stopped on request. `by` is the id of the `cancel_requested` event. */
@@ -170,8 +175,8 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       };
     }
     case "reply_completed": {
-      const { stopReason, usage } = event;
-      return close(history, event, { status: "completed", stopReason, usage });
+      const { stop, stopReason, usage } = event;
+      return close(history, event, { status: "completed", stop, stopReason, usage });
     }
     case "reply_failed":
       return close(history, event, { status: "failed", error: event.error });

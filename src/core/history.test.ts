@@ -12,7 +12,13 @@ function log(...bodies: Array<EventBody & { parent?: number }>): AgentEvent[] {
 
 const prompt = (text: string): EventBody => ({ kind: "prompt_submitted", text, source: "client" });
 const reply = (event: StreamEvent): EventBody => ({ kind: "reply", event });
-const completed: EventBody = { kind: "reply_completed", stopReason: "end_turn", usage: USAGE };
+const completed: EventBody = {
+  kind: "reply_completed",
+  stop: "end",
+  stopReason: "end_turn",
+  model: "m",
+  usage: USAGE,
+};
 const failed: EventBody = {
   kind: "reply_failed",
   error: { name: "NetworkError", message: "cut off" },
@@ -61,7 +67,7 @@ describe("applyHistoryEvent", () => {
         startText(1), // 8
         text(1, "Because."),
         stop(1),
-        reply({ type: "message_delta", stopReason: "end_turn", usage: USAGE }),
+        reply({ type: "message_delta", stop: "end", stopReason: "end_turn", usage: USAGE }),
         END,
         completed, // 13
       ),
@@ -74,7 +80,7 @@ describe("applyHistoryEvent", () => {
         { id: 3, type: "thinking", text: "Because.", providerMetadata: { signature: "sig" } },
         { id: 8, type: "text", text: "Because." },
       ],
-      outcome: { status: "completed", stopReason: "end_turn", usage: USAGE },
+      outcome: { status: "completed", stop: "end", stopReason: "end_turn", usage: USAGE },
     });
     expect(history.open.size).toBe(0);
   });
@@ -197,7 +203,7 @@ describe("applyHistoryEvent", () => {
         role: "assistant",
         id: 1,
         blocks: [],
-        outcome: { status: "completed", stopReason: "end_turn", usage: USAGE },
+        outcome: { status: "completed", stop: "end", stopReason: "end_turn", usage: USAGE },
       },
     ]);
   });
@@ -269,8 +275,9 @@ describe("applyHistoryEvent, with events that name their model call", () => {
     kind: "model_call_started",
     model: "m",
     maxTokens: 1,
-    thinking: "omitted",
-    reasoning: "bound",
+    provider: "test",
+    settings: {},
+    reasoning: "while_unchanged",
   };
 
   test("gives a reply the call its events name", () => {
@@ -283,7 +290,7 @@ describe("applyHistoryEvent, with events that name their model call", () => {
       id: 3,
       call: 2,
       blocks: [],
-      outcome: { status: "completed", stopReason: "end_turn", usage: USAGE },
+      outcome: { status: "completed", stop: "end", stopReason: "end_turn", usage: USAGE },
     });
   });
 
@@ -335,8 +342,9 @@ describe("lineOf", () => {
     kind: "model_call_started",
     model: "m",
     maxTokens: 100,
-    thinking: "summarized",
-    reasoning: "bound",
+    provider: "test",
+    settings: {},
+    reasoning: "while_unchanged",
   };
   const under = (body: EventBody, parent: number) => ({ ...body, parent });
   /** One conversation with a prompt, a reply and a second prompt; then a split after the reply, and a prompt on each side. */

@@ -117,7 +117,7 @@ describe("a reply event", () => {
     { type: "block_start", index: 1, block: { type: "text", text: "" } },
     { type: "text_delta", index: 1, text: "hi" },
     { type: "block_stop", index: 1 },
-    { type: "message_delta", stopReason: "end_turn", usage: { outputTokens: 2 } },
+    { type: "message_delta", stop: "end", stopReason: "end_turn", usage: { outputTokens: 2 } },
     { type: "message_end" },
     { type: "unrecognized", providerType: "new_thing", raw: { type: "new_thing", n: 1 } },
   ];
@@ -139,6 +139,7 @@ describe("replyCompleted", () => {
     id: "msg_1",
     model: "a-model",
     blocks: [{ type: "text", text: "hi" }],
+    stop: "end",
     stopReason: "end_turn",
     usage: {
       inputTokens: 15,
@@ -152,7 +153,9 @@ describe("replyCompleted", () => {
   test("states why the reply stopped and the counts that were reported, zero included", () => {
     expect(replyCompleted(reply)).toStrictEqual({
       kind: "reply_completed",
+      stop: "end",
       stopReason: "end_turn",
+      model: "a-model",
       usage: { inputTokens: 15, outputTokens: 26, thinkingTokens: 13, cacheReadTokens: 0 },
     });
   });
@@ -165,7 +168,9 @@ describe("replyCompleted", () => {
 
     expect(body).toStrictEqual({
       kind: "reply_completed",
+      stop: "end",
       stopReason: "end_turn",
+      model: "a-model",
       usage: { inputTokens: 15, outputTokens: 26 },
     });
     expect(JSON.parse(JSON.stringify(body))).toStrictEqual(body);

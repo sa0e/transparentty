@@ -136,8 +136,9 @@ type AssistantReply = {
   id: string;
   model: string;
   blocks: AssistantBlock[];
-  stopReason: string; // the provider's own word until Milestone 4 normalizes it
-  usage: Usage;
+  stop: StopKind; // "end" | "length" | "refused" | "other": no provider's own word (ADR-0022)
+  stopReason: string; // the provider's own word, kept beside it
+  usage: Usage; // a count the provider did not report is undefined, never 0
 };
 
 type StreamEvent =
@@ -147,7 +148,7 @@ type StreamEvent =
   | { type: "thinking_delta"; index: number; text: string }
   | { type: "block_metadata"; index: number; providerMetadata: unknown }
   | { type: "block_stop"; index: number }
-  | { type: "message_delta"; stopReason?: string; usage: UsageUpdate }
+  | { type: "message_delta"; stop?: StopKind; stopReason?: string; usage: UsageUpdate }
   | { type: "message_end" }
   | { type: "unrecognized"; providerType: string; raw: unknown };
 ```
@@ -162,10 +163,11 @@ type AgentEvent = EventBody & { id: number; time: number; parent?: number };
 type EventBody =
   | {
       kind: "model_call_started";
+      provider: string; // the provider asked, as its adapter names itself
       model: string;
       maxTokens: number;
-      thinking: "summarized" | "omitted";
-      reasoning: "bound" | "free"; // the provider's rule for reasoning that is sent back
+      settings: Record<string, string>; // the adapter's own, such as Anthropic's thinking display
+      reasoning: "while_unchanged" | "always"; // the provider's rule for reasoning that is sent back
     }
   | { kind: "wire_request_sent"; request: WireRequest }
   | { kind: "context_sent"; settings: ContextSetting[]; items: ContextItem[]; unread?: string }
@@ -174,7 +176,13 @@ type EventBody =
   | { kind: "wire_response_ended" }
   | { kind: "wire_request_failed"; error: ErrorDescription }
   | { kind: "reply"; event: StreamEvent }
-  | { kind: "reply_completed"; stopReason: string; usage: UsageReport }
+  | {
+      kind: "reply_completed";
+      stop: StopKind;
+      stopReason: string;
+      model: string;
+      usage: UsageReport;
+    }
   | { kind: "reply_failed"; error: ErrorDescription }
   | {
       kind: "retry_scheduled";
@@ -247,17 +255,18 @@ type ModelRequest = {
   model: string;
   maxTokens: number;
   system?: string;
-  thinking: "summarized" | "omitted";
-  messages: ModelMessage[];
+  messages: ModelMessage[]; // a provider's own settings live in its adapter (ADR-0022)
 };
 
 type CallOptions = { signal?: AbortSignal; observer?: WireObserver };
 
 // What a provider does with reasoning that is sent back (core/reasoning.ts). The core holds
 // each rule as a pure function; an adapter only says which one is its provider's.
-type ReasoningPolicy = "bound" | "free";
+type ReasoningPolicy = "while_unchanged" | "always";
 
 interface Provider {
+  name: string;
+  settings: Record<string, string>;
   reasoning: ReasoningPolicy;
   stream(request: ModelRequest, options?: CallOptions): AsyncIterable<StreamEvent>;
 }
@@ -300,7 +309,7 @@ type HistoryBlock = AssistantBlock & { id: EventId };
 
 type ReplyOutcome =
   | { status: "arriving" }
-  | { status: "completed"; stopReason: string; usage: UsageReport }
+  | { status: "completed"; stop: StopKind; stopReason: string; usage: UsageReport }
   | { status: "failed"; error: ErrorDescription }
   | { status: "cancelled"; by: EventId };
 
@@ -425,7 +434,7 @@ What a prompt names was decided with orchestration in view, so that a worker's c
 **Milestone 4, the second provider, is planned and not started.** Its design discussion was held on 2026-11-13 ([ADR-0022](adr/0022-a-second-provider-chosen-per-conversation.md)). The second provider is the owner's OpenAI-compatible endpoint, and the aim is their own: nothing in the program specific to one provider. The adapter works out where the parts of a reply begin, as an explicit fold, so core's stream stays strict; an adapter keeps no hidden memory. A conversation names its provider and model, so one beginning can be answered by two providers; reasoning goes back only to the provider that wrote it. Each adapter keeps its own settings, and a model call records them. Whether the local endpoint's reasoning is sent back is decided by measuring what the server counts. Its increments, each with a brief of its own:
 
 1. A second probe of the local endpoint that keeps the raw chunks: where a reply starts, the order of reasoning and text, the input counts with and without earlier reasoning, tool calls, two requests at once. A script, no product code.
-2. Core made neutral, with Anthropic's behaviour unchanged: a neutral stop reason beside the provider's own word, the model that answered recorded, the thinking setting moved into the Anthropic adapter, a reply without token counts completed and marked as not counted, and the reasoning rules renamed (`while_unchanged`, `always`). Proven by identical captures.
+2. Core made neutral, with Anthropic's behaviour unchanged. Built: a neutral stop reason beside the provider's own word, the model that answered recorded, the thinking setting moved into the Anthropic adapter, a reply without token counts completed and marked as not counted, and the reasoning rules renamed (`while_unchanged`, `always`). Proven by identical captures.
 3. The part of the Anthropic client that is not Anthropic's, sending a request and reading its event stream, moved out to be shared. A move, proven by identical captures.
 4. The OpenAI-compatible adapter: its wire format, its stream translation as a fold, its request reader, its rule for reasoning, its configuration and limit on silence, with a recording from increment 1 as its fixture. Tried against the local endpoint.
 5. A contract suite that both adapters pass.

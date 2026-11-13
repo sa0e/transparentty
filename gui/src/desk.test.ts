@@ -134,10 +134,10 @@ describe("deskOf", () => {
 
 describe("applyDeskEvent", () => {
   test("takes the provider's policy from the newest model call", () => {
-    const c = conversation("free");
+    const c = conversation("always");
     c.turn("why?");
 
-    expect(view(c.events).reasoning).toBe("free");
+    expect(view(c.events).reasoning).toBe("always");
   });
 
   test("returns the view it was given for an event that says nothing new", () => {
@@ -473,8 +473,9 @@ describe("deskOf, with a conversation split from the first", () => {
         kind: "model_call_started",
         model: "m",
         maxTokens: 1,
-        thinking: "omitted",
-        reasoning: "free",
+        provider: "test",
+        settings: {},
+        reasoning: "always",
       },
       one,
     );
@@ -484,7 +485,7 @@ describe("deskOf, with a conversation split from the first", () => {
     add({ kind: "reply", event: { type: "block_stop", index: 0 } }, call);
     add({ kind: "reply", event: { type: "message_end" } }, call);
     const usage = { inputTokens: 1, outputTokens: 1 };
-    add({ kind: "reply_completed", stopReason: "end_turn", usage }, call);
+    add({ kind: "reply_completed", stop: "end", stopReason: "end_turn", model: "m", usage }, call);
     const split = add({ kind: "conversation_started", from: { conversation: first, after: said } });
     add({ kind: "prompt_submitted", text: "elsewhere", source: "client" }, split);
 
@@ -505,8 +506,9 @@ describe("deskOf, with a conversation split from the first", () => {
         kind: "model_call_started",
         model: "m",
         maxTokens: 1,
-        thinking: "omitted",
-        reasoning: "free",
+        provider: "test",
+        settings: {},
+        reasoning: "always",
       },
       one,
     );

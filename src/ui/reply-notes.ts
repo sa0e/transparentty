@@ -5,10 +5,18 @@ import type { AgentEvent, ErrorDescription, EventId, UsageReport } from "../core
  * response but not part of the answer, and would otherwise pass unseen.
  */
 
-/** One line stating what a response cost, including the share spent on thinking. */
+/**
+ * One line stating what a response cost, including the share spent on
+ * thinking. A provider may count nothing; then the line says so, and a count
+ * it left out is a question mark, never 0.
+ */
 export function formatUsage(usage: UsageReport): string {
+  const { inputTokens, outputTokens } = usage;
+  if (inputTokens === undefined && outputTokens === undefined) {
+    return "[tokens] not counted by the provider\n";
+  }
   const thinking = usage.thinkingTokens === undefined ? "" : ` (${usage.thinkingTokens} thinking)`;
-  const parts = [`${usage.inputTokens} in`, `${usage.outputTokens} out${thinking}`];
+  const parts = [`${inputTokens ?? "?"} in`, `${outputTokens ?? "?"} out${thinking}`];
 
   if (usage.cacheReadTokens !== undefined || usage.cacheWriteTokens !== undefined) {
     const read = usage.cacheReadTokens ?? "n/a";

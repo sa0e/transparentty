@@ -132,9 +132,13 @@ export function takenOverText(from: { conversation: number; after: number }): st
   return `Taken over from conversation ${from.conversation}, up to item ${from.after}. What follows was said here.`;
 }
 
-/** What the provider counted of a request, with what it read from and wrote to its cache when it said. */
-export function inputTokensText(usage: UsageReport): string {
+/**
+ * What the provider counted of a request, with what it read from and wrote to
+ * its cache when it said. `undefined` when it counted no input tokens.
+ */
+export function inputTokensText(usage: UsageReport): string | undefined {
   const { inputTokens, cacheReadTokens, cacheWriteTokens } = usage;
+  if (inputTokens === undefined) return undefined;
   const cache = [
     ...(cacheReadTokens === undefined ? [] : [`${cacheReadTokens} read from its cache`]),
     ...(cacheWriteTokens === undefined ? [] : [`${cacheWriteTokens} written to its cache`]),
@@ -286,9 +290,13 @@ export function deskLine(
   lastUsage: UsageReport | undefined,
 ): string {
   const held = `${countOf(desk.items, "item")}, ${countOf(desk.characters, "character")} on the desk.`;
-  return lastUsage === undefined
-    ? `${held} No request has been answered yet, so there is no count in tokens.`
-    : `${held} The provider counted ${inputTokensText(lastUsage)} for the last request it answered.`;
+  const counted = lastUsage === undefined ? undefined : inputTokensText(lastUsage);
+  if (lastUsage === undefined) {
+    return `${held} No request has been answered yet, so there is no count in tokens.`;
+  }
+  return counted === undefined
+    ? `${held} The provider did not count the tokens of the last request it answered.`
+    : `${held} The provider counted ${counted} for the last request it answered.`;
 }
 
 /** A node of a chain: its id, what it is, and why it is off the desk when it is. */

@@ -13,12 +13,14 @@ function sent(body: unknown) {
 
 describe("outlineMessagesRequest", () => {
   test("reads the request the harness builds today: its settings, and the prompt as one item", () => {
-    const request = toMessagesRequest({
-      model: "m",
-      maxTokens: 4096,
-      thinking: "summarized",
-      messages: [{ role: "user", blocks: [{ type: "text", text: "Say hi in five words" }] }],
-    });
+    const request = toMessagesRequest(
+      {
+        model: "m",
+        maxTokens: 4096,
+        messages: [{ role: "user", blocks: [{ type: "text", text: "Say hi in five words" }] }],
+      },
+      { thinking: "summarized" },
+    );
 
     expect(outlineMessagesRequest(sent({ ...request, stream: true }))).toStrictEqual({
       settings: [

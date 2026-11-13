@@ -20,7 +20,7 @@ import type { StreamEvent } from "../../src/core/stream-event.ts";
 
 const reply = (event: StreamEvent): EventBody => ({ kind: "reply", event });
 
-export function conversation(reasoning: ReasoningPolicy = "bound") {
+export function conversation(reasoning: ReasoningPolicy = "while_unchanged") {
   const events: AgentEvent[] = [];
   const add = (body: EventBody, parent?: number): number => {
     const id = events.length + 1;
@@ -39,7 +39,14 @@ export function conversation(reasoning: ReasoningPolicy = "bound") {
   function ask(said: string): { asked: number; call: number } {
     const asked = add({ kind: "prompt_submitted", text: said, source: "client" });
     const call = add(
-      { kind: "model_call_started", model: "m", maxTokens: 1, thinking: "summarized", reasoning },
+      {
+        kind: "model_call_started",
+        model: "m",
+        maxTokens: 1,
+        provider: "test",
+        settings: {},
+        reasoning,
+      },
       asked,
     );
     const { sent, omitted } = next();
@@ -78,7 +85,9 @@ export function conversation(reasoning: ReasoningPolicy = "bound") {
       add(
         {
           kind: "reply_completed",
+          stop: "end",
           stopReason: "end_turn",
+          model: "m",
           usage: { inputTokens: 1, outputTokens: 1 },
         },
         call,

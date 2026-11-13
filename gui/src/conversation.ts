@@ -19,11 +19,16 @@ import type {
   UsageReport,
 } from "../../src/core/agent-event.ts";
 import type { History } from "../../src/core/history.ts";
-import type { AssistantBlock } from "../../src/core/reply.ts";
+import type { AssistantBlock, StopKind } from "../../src/core/reply.ts";
 
 export type Outcome =
   | { readonly status: "arriving" }
-  | { readonly status: "completed"; readonly stopReason: string; readonly usage: UsageReport }
+  | {
+      readonly status: "completed";
+      readonly stop: StopKind;
+      readonly stopReason: string;
+      readonly usage: UsageReport;
+    }
   | { readonly status: "failed"; readonly error: ErrorDescription }
   /** Stopped on request. What had arrived stays in the draft. */
   | { readonly status: "cancelled" };
@@ -82,10 +87,10 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
         unrecognizedEvents: turn.unrecognizedEvents + (event.event.type === "unrecognized" ? 1 : 0),
       }));
     case "reply_completed": {
-      const { stopReason, usage } = event;
+      const { stop, stopReason, usage } = event;
       return onTurn(conversation, event, (turn) => ({
         ...turn,
-        outcome: { status: "completed", stopReason, usage },
+        outcome: { status: "completed", stop, stopReason, usage },
       }));
     }
     case "reply_failed":

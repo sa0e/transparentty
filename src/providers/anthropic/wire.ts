@@ -48,18 +48,28 @@ export class UnsendableRequestError extends Error {
 }
 
 /**
+ * This adapter's own settings, which core passes through unread (ADR-0022).
+ * `thinking: "summarized"` asks for a readable summary of the model's
+ * reasoning; `"omitted"` sends no thinking field at all, which leaves the
+ * provider's default in force and works on every model.
+ */
+export type AnthropicSettings = { readonly thinking: "summarized" | "omitted" };
+
+/**
  * Turns a request in the harness's terms into the body of a Messages API
- * request. `thinking: "omitted"` sends no thinking field at all, which leaves
- * the provider's default in force and works on every model.
+ * request, with this adapter's settings.
  *
  * @throws {UnsendableRequestError} if a thinking block does not carry a signature of this provider.
  */
-export function toMessagesRequest(request: ModelRequest): MessagesRequest {
+export function toMessagesRequest(
+  request: ModelRequest,
+  settings: AnthropicSettings,
+): MessagesRequest {
   return {
     model: request.model,
     max_tokens: request.maxTokens,
     ...(request.system === undefined ? {} : { system: request.system }),
-    ...(request.thinking === "summarized" ? { thinking: SUMMARIZED_THINKING } : {}),
+    ...(settings.thinking === "summarized" ? { thinking: SUMMARIZED_THINKING } : {}),
     messages: request.messages.map(toWireMessage),
   };
 }

@@ -4,7 +4,7 @@ import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "../../core/accumul
 import { ApiError } from "../../core/errors.ts";
 import { createSseParser } from "../../core/sse.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
-import { toStreamEvents } from "./stream.ts";
+import { stopKindOf, toStreamEvents } from "./stream.ts";
 import { MalformedResponseError } from "./wire.ts";
 
 /** Maps one event, given as the object its `data:` line would carry. */
@@ -58,6 +58,7 @@ describe("toStreamEvents: the recorded stream", () => {
         },
         { type: "text", text: "Hello there, how are you?" },
       ],
+      stop: "end",
       stopReason: "end_turn",
       usage: {
         inputTokens: 15,
@@ -149,7 +150,7 @@ describe("toStreamEvents: each event", () => {
       usage: { output_tokens: 12 },
     });
 
-    expect(event).toMatchObject({ type: "message_delta", stopReason: "end_turn" });
+    expect(event).toMatchObject({ type: "message_delta", stop: "end", stopReason: "end_turn" });
     expect(event).toHaveProperty("usage.outputTokens", 12);
     expect(event).toHaveProperty("usage.inputTokens", undefined);
   });
@@ -249,5 +250,15 @@ describe("toStreamEvents: failures", () => {
       'Malformed Messages API response: content[0] is a text block without "text"',
       'Malformed Messages API response: "usage" is not an object',
     ]);
+  });
+});
+
+describe("stopKindOf", () => {
+  test("puts Anthropic's words for why a reply stopped in core's words", () => {
+    expect(
+      ["end_turn", "max_tokens", "refusal", "stop_sequence", "pause_turn", "tool_use"].map(
+        stopKindOf,
+      ),
+    ).toEqual(["end", "length", "refused", "other", "other", "other"]);
   });
 });

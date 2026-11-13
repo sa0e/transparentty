@@ -63,12 +63,10 @@ async function answer(messages: ModelMessage[], prompt: string): Promise<Answere
     ...messages,
     { role: "user", blocks: [{ type: "text", text: prompt }] },
   ];
-  const request = toMessagesRequest({
-    model: config.model,
-    maxTokens: config.maxTokens,
-    thinking: "summarized",
-    messages: asked,
-  });
+  const request = toMessagesRequest(
+    { model: config.model, maxTokens: config.maxTokens, messages: asked },
+    { thinking: "summarized" },
+  );
   let draft = EMPTY_DRAFT;
   for await (const event of client.streamMessage(request, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -90,7 +88,7 @@ async function answer(messages: ModelMessage[], prompt: string): Promise<Answere
     prompt,
     thinking: { type: "thinking", thinking: thinking.text, signature },
     text: words.text,
-    tokens: { input: usage.inputTokens, output: usage.outputTokens },
+    tokens: { input: usage.inputTokens ?? 0, output: usage.outputTokens ?? 0 },
     reply: {
       role: "assistant",
       blocks: [

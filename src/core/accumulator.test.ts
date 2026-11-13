@@ -11,6 +11,7 @@ const START: StreamEvent = {
 };
 const DELTA: StreamEvent = {
   type: "message_delta",
+  stop: "end",
   stopReason: "end_turn",
   usage: { outputTokens: 24, thinkingTokens: 13 },
 };
@@ -63,6 +64,7 @@ describe("accumulating a reply", () => {
         },
         { type: "text", text: "Hello there" },
       ],
+      stop: "end",
       stopReason: "end_turn",
       usage: {
         inputTokens: 15,
@@ -235,7 +237,7 @@ describe("message_delta", () => {
     const reply = completeReply(
       fold([
         START,
-        { type: "message_delta", stopReason: "end_turn", usage: {} },
+        { type: "message_delta", stop: "end", stopReason: "end_turn", usage: {} },
         { type: "message_delta", usage: { outputTokens: 24 } },
         { type: "message_delta", usage: { outputTokens: 30, thinkingTokens: 13 } },
         END,
@@ -249,8 +251,8 @@ describe("message_delta", () => {
   test("a later stop reason replaces an earlier one", () => {
     const draft = fold([
       START,
-      { type: "message_delta", stopReason: "pause_turn", usage: {} },
-      { type: "message_delta", stopReason: "end_turn", usage: {} },
+      { type: "message_delta", stop: "other", stopReason: "pause_turn", usage: {} },
+      { type: "message_delta", stop: "end", stopReason: "end_turn", usage: {} },
     ]);
 
     expect(draft.stopReason).toBe("end_turn");
@@ -276,12 +278,28 @@ describe("completeReply", () => {
     );
   });
 
-  test("rejects a reply whose token counts were never reported", () => {
+  test("completes a reply whose token counts were never reported, and leaves them unreported", () => {
+    const start: StreamEvent = { type: "message_start", id: "msg_1", model: "m", usage: {} };
+    const delta: StreamEvent = {
+      type: "message_delta",
+      stop: "end",
+      stopReason: "end_turn",
+      usage: {},
+    };
+
+    const reply = completeReply(fold([start, delta, END]));
+
+    expect(reply.usage.inputTokens).toBeUndefined();
+    expect(reply.usage.outputTokens).toBeUndefined();
+    expect(reply.stop).toBe("end");
+  });
+
+  test("still rejects a reply that never said why it stopped", () => {
     const start: StreamEvent = { type: "message_start", id: "msg_1", model: "m", usage: {} };
     const delta: StreamEvent = { type: "message_delta", stopReason: "end_turn", usage: {} };
 
     expect(() => completeReply(fold([start, delta, END]))).toThrow(
-      "the reply ended without input and output token counts",
+      "the reply ended without a stop reason",
     );
   });
 });

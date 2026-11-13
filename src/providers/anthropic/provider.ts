@@ -1,22 +1,25 @@
 import type { CallOptions, ModelRequest, Provider } from "../../core/provider.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import type { AnthropicClient } from "./client.ts";
-import { toMessagesRequest } from "./wire.ts";
+import { type AnthropicSettings, toMessagesRequest } from "./wire.ts";
 
 /**
  * Anthropic's Messages API behind the core's `Provider` port: a request in
  * the harness's terms goes in, and the client's stream of events comes out.
  */
 export class AnthropicProvider implements Provider {
+  readonly name = "anthropic";
   /**
    * A thinking block's signature ties it to the conversation it was written
    * in, and the API refuses one whose earlier conversation has changed.
    */
-  readonly reasoning = "bound";
+  readonly reasoning = "while_unchanged";
+  readonly settings: AnthropicSettings;
   readonly #client: AnthropicClient;
 
-  constructor(client: AnthropicClient) {
+  constructor(client: AnthropicClient, settings: AnthropicSettings) {
     this.#client = client;
+    this.settings = settings;
   }
 
   /**
@@ -24,6 +27,6 @@ export class AnthropicProvider implements Provider {
    *   holds something that cannot be put on the wire. Otherwise whatever the client throws.
    */
   async *stream(request: ModelRequest, options?: CallOptions): AsyncGenerator<StreamEvent> {
-    yield* this.#client.streamMessage(toMessagesRequest(request), options);
+    yield* this.#client.streamMessage(toMessagesRequest(request, this.settings), options);
   }
 }

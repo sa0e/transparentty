@@ -183,7 +183,7 @@ function Held({ context }: { context: SentContext }) {
         {countOf(items.length, "item")}, {countOf(characters, "character")}.{" "}
         {usage === undefined
           ? "The provider reports its own count with the reply; none has arrived for this request."
-          : `The provider counted ${inputTokensText(usage)} for the whole request, reported with the reply.`}
+          : countedText(inputTokensText(usage))}
       </p>
       {/* Text is always given to React as text, never as markup, so nothing in an item can run. */}
       {whole !== undefined && (
@@ -196,4 +196,11 @@ function Held({ context }: { context: SentContext }) {
       )}
     </>
   );
+}
+
+/** What the provider said it counted for a whole request, or that it counted nothing. */
+function countedText(counted: string | undefined): string {
+  return counted === undefined
+    ? "The provider did not count this request's tokens."
+    : `The provider counted ${counted} for the whole request, reported with the reply.`;
 }

@@ -12,7 +12,7 @@
  * also decides their order in the finished reply.
  */
 
-import type { AssistantBlock } from "./reply.ts";
+import type { AssistantBlock, StopKind } from "./reply.ts";
 import type { UsageUpdate } from "./usage.ts";
 
 export type StreamEvent =
@@ -34,7 +34,13 @@ export type StreamEvent =
    * the usage counts it reports. Providers may send several (the stop reason
    * in one, usage in another), so each is merged into what is already known.
    */
-  | { readonly type: "message_delta"; readonly stopReason?: string; readonly usage: UsageUpdate }
+  | {
+      readonly type: "message_delta";
+      /** Why the reply stopped, in core's words and in the provider's, when this event says. */
+      readonly stop?: StopKind;
+      readonly stopReason?: string;
+      readonly usage: UsageUpdate;
+    }
   /** The provider declared the reply finished. Always last; a stream without it was cut off. */
   | { readonly type: "message_end" }
   /**

@@ -32,7 +32,13 @@ function outline(parent: number, ...texts: string[]): EventBody & { parent: numb
   };
 }
 
-const completed: EventBody = { kind: "reply_completed", stopReason: "end_turn", usage: USAGE };
+const completed: EventBody = {
+  kind: "reply_completed",
+  stop: "end",
+  stopReason: "end_turn",
+  model: "m",
+  usage: USAGE,
+};
 
 function at(contexts: Contexts, index: number): SentContext {
   const context = contexts.list[index];

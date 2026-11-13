@@ -25,8 +25,9 @@ const CALL: EventBody = {
   kind: "model_call_started",
   model: "m",
   maxTokens: 1,
-  thinking: "omitted",
-  reasoning: "bound",
+  provider: "test",
+  settings: {},
+  reasoning: "while_unchanged",
 };
 
 /** The first conversation with one prompt, a split of it, a split of that, and a second split of the first. */

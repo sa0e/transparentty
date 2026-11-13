@@ -25,13 +25,16 @@ const call = (prompt: number): Linked =>
     kind: "model_call_started",
     model: "m",
     maxTokens: 1,
-    thinking: "omitted",
-    reasoning: "bound",
+    provider: "test",
+    settings: {},
+    reasoning: "while_unchanged",
   });
 const CANCEL: EventBody = { kind: "cancel_requested", source: "client" };
 const COMPLETED: EventBody = {
   kind: "reply_completed",
+  stop: "end",
   stopReason: "end_turn",
+  model: "m",
   usage: { inputTokens: 1, outputTokens: 1 },
 };
 const FAILED: EventBody = { kind: "reply_failed", error: { name: "NetworkError", message: "cut" } };
