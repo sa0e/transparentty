@@ -7,6 +7,7 @@ import {
   type Mark,
   markOf,
   markOfEmpty,
+  shownLineOf,
   shownOf,
   tallyOf,
 } from "./history.ts";
@@ -35,10 +36,11 @@ export function HistoryPanel() {
   const { store, chosenRequest, chooseRequest } = useSession();
   const view = useFold(store, applyHistoryViewEvent, EMPTY_HISTORY_VIEW);
   const [open, setOpen] = useState<EventId>();
-  const { messages } = view.history;
+  const line = shownLineOf(view);
+  const { messages } = line;
   const shown = shownOf(view, chosenRequest);
   const { choice } = shown;
-  const tally = tallyOf(view.history, choice);
+  const tally = tallyOf(line, choice);
   const whole = wholeOf(messages, open);
 
   if (messages.length === 0) {

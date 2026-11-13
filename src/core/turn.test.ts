@@ -361,7 +361,7 @@ describe("createTurns, asked to stop", () => {
 
     const cancellation = turns.cancel("client");
 
-    expect(cancellation).toEqual({ accepted: 8 });
+    expect(cancellation).toEqual({ accepted: [8] });
     expect(await submission.finished).toEqual({ completed: false, cancelled: 8 });
     expect(log.since(7)).toStrictEqual([
       { id: 8, time: 0, parent: 2, kind: "cancel_requested", source: "client" },
@@ -411,7 +411,7 @@ describe("createTurns, asked to stop", () => {
     const { log, turns } = setup([REPLY], gate.promise);
     const submission = accepted(turns.submit("Say hi", "client"));
 
-    expect(turns.cancel("client")).toEqual({ accepted: 5 });
+    expect(turns.cancel("client")).toEqual({ accepted: [5] });
     gate.resolve();
 
     expect(await submission.finished).toEqual({ completed: true });
@@ -679,7 +679,7 @@ describe("createTurns, with a call that fails", () => {
 
     const cancellation = turns.cancel("client");
 
-    expect(cancellation).toEqual({ accepted: 6 });
+    expect(cancellation).toEqual({ accepted: [6] });
     expect(await submission.finished).toEqual({ completed: false, cancelled: 6 });
     expect(asked).toHaveLength(1);
     expect(log.since(4).map((event) => event.kind)).toEqual([
@@ -938,5 +938,151 @@ describe("createTurns, with items removed from what is sent", () => {
     expect(asked[0]?.request.messages).toEqual([
       { role: "user", blocks: [{ type: "text", text: "now" }] },
     ]);
+  });
+});
+
+/**
+ * A provider whose every call starts a reply and then waits, until the test
+ * lets it finish (`finish`, by the number of the call) or its signal is set off.
+ */
+function heldOpen() {
+  const asked: Asked[] = [];
+  const finishers: Array<() => void> = [];
+  const provider: Provider = {
+    reasoning: "bound",
+    async *stream(request, options) {
+      asked.push({ request, ...options });
+      const done = Promise.withResolvers<void>();
+      finishers.push(done.resolve);
+      yield* OPENING;
+      await Promise.race([done.promise, stopped(options?.signal)]);
+      if (options?.signal?.aborted) throw options.signal.reason;
+      yield* REPLY.slice(OPENING.length);
+    },
+  };
+  const log = createEventLog(() => 0);
+  const turns = createTurns({ log, provider, settings: SETTINGS });
+  const finish = (call: number) => finishers[call]?.();
+  return { log, asked, finish, turns };
+}
+
+/** What each message of a request says, block by block. */
+const said = (request: ModelRequest | undefined) =>
+  request?.messages.map(({ blocks }) => blocks.map(({ text }) => text));
+
+/** The id of the newest block of a reply: what a removal or a split names. */
+const newestReplyBlock = (log: ReturnType<typeof createEventLog>) =>
+  log.since().findLast((event) => event.kind === "reply" && event.event.type === "block_start")
+    ?.id as number;
+
+describe("createTurns, with more than one conversation", () => {
+  test("starts a conversation after an item, and sends its prompts with the line it took over and nothing said since", async () => {
+    const { log, asked, turns } = setup([REPLY, REPLY, REPLY, REPLY]);
+    await accepted(turns.submit("one", "client")).finished;
+    const after = newestReplyBlock(log);
+    await accepted(turns.submit("two", "client")).finished;
+
+    const fork = turns.fork(after);
+    if (!("accepted" in fork)) throw new Error("expected the split to be taken");
+    expect(log.since().at(-1)).toStrictEqual({
+      id: fork.accepted,
+      time: 0,
+      kind: "conversation_started",
+      from: { conversation: 1, after },
+    });
+    await accepted(turns.submit("two, another way", "client", fork.accepted)).finished;
+    await accepted(turns.submit("three", "client")).finished;
+
+    expect(said(asked[2]?.request)).toEqual([["one"], ["Hi"], ["two, another way"]]);
+    expect(said(asked[3]?.request)).toEqual([["one"], ["Hi"], ["two"], ["Hi"], ["three"]]);
+  });
+
+  test("answers two conversations at once, and refuses a second prompt in each while its reply arrives", async () => {
+    const { log, asked, finish, turns } = heldOpen();
+    const opening = accepted(turns.submit("one", "client"));
+    await settled();
+    finish(0);
+    await opening.finished;
+    const fork = turns.fork(newestReplyBlock(log));
+    if (!("accepted" in fork)) throw new Error("expected the split to be taken");
+
+    const first = accepted(turns.submit("two", "client"));
+    const second = accepted(turns.submit("two, another way", "client", fork.accepted));
+    await settled();
+
+    expect(asked).toHaveLength(3);
+    expect(turns.submit("again", "client")).toEqual({ refused: "busy" });
+    expect(turns.submit("again", "client", fork.accepted)).toEqual({ refused: "busy" });
+    finish(2);
+    finish(1);
+    expect(await second.finished).toEqual({ completed: true });
+    expect(await first.finished).toEqual({ completed: true });
+    const calls = log.since().filter((event) => event.kind === "model_call_started");
+    const outcomes = log.since().filter((event) => event.kind === "reply_completed");
+    // The second call's reply ended first, and each outcome hangs under its own call.
+    expect(outcomes.map((event) => event.parent)).toEqual([
+      calls[0]?.id,
+      calls[2]?.id,
+      calls[1]?.id,
+    ]);
+  });
+
+  test("stops every reply that is arriving when no conversation is named, and only one when it is", async () => {
+    const { log, finish, turns } = heldOpen();
+    const opening = accepted(turns.submit("one", "client"));
+    await settled();
+    finish(0);
+    await opening.finished;
+    const fork = turns.fork(newestReplyBlock(log));
+    if (!("accepted" in fork)) throw new Error("expected the split to be taken");
+
+    const a = accepted(turns.submit("two", "client"));
+    const b = accepted(turns.submit("two, another way", "client", fork.accepted));
+    await settled();
+    const one = turns.cancel("client", fork.accepted);
+    await b.finished;
+    const c = accepted(turns.submit("two again", "client", fork.accepted));
+    await settled();
+    const every = turns.cancel("interrupt");
+
+    expect(one).toMatchObject({ accepted: [expect.any(Number)] });
+    expect(every).toMatchObject({ accepted: [expect.any(Number), expect.any(Number)] });
+    expect(await a.finished).toMatchObject({ completed: false, cancelled: expect.any(Number) });
+    expect(await c.finished).toMatchObject({ completed: false, cancelled: expect.any(Number) });
+    const stops = log.since().filter((event) => event.kind === "cancel_requested");
+    expect(stops.map((event) => event.parent)).toEqual([b.accepted, a.accepted, c.accepted]);
+    expect(turns.cancel("client")).toEqual({ refused: "idle" });
+  });
+
+  test("refuses what names no conversation, no item or a reply still arriving, and records nothing", async () => {
+    const { log, turns } = heldOpen();
+    const arriving = accepted(turns.submit("one", "client"));
+    await settled();
+    const before = log.since().length;
+
+    expect(turns.submit("hi", "client", 99)).toEqual({ refused: "unknown_conversation" });
+    expect(turns.cancel("client", 99)).toEqual({ refused: "unknown_conversation" });
+    expect(turns.fork(99)).toEqual({ refused: "unknown_item" });
+    expect(turns.fork(3)).toEqual({ refused: "unknown_item" }); // the model call, not an item
+    expect(turns.fork(newestReplyBlock(log))).toEqual({ refused: "arriving" });
+    expect(log.since()).toHaveLength(before);
+
+    turns.cancel("client");
+    await arriving.finished;
+    expect(turns.cancel("client", 1)).toEqual({ refused: "idle" });
+  });
+
+  test("lets a split start after a prompt, and takes over the whole message of a block it names", async () => {
+    const { log, asked, turns } = setup([REPLY, REPLY]);
+    await accepted(turns.submit("one", "client")).finished;
+
+    const fork = turns.fork(2);
+    if (!("accepted" in fork)) throw new Error("expected the split to be taken");
+    await accepted(turns.submit("also", "client", fork.accepted)).finished;
+
+    expect(said(asked[1]?.request)).toEqual([["one"], ["also"]]);
+    expect(log.since().find((event) => event.id === fork.accepted)).toMatchObject({
+      from: { conversation: 1, after: 2 },
+    });
   });
 });

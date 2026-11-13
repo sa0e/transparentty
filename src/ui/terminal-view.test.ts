@@ -281,3 +281,93 @@ describe("createTerminalView and the outline of a request", () => {
     },
   );
 });
+
+describe("createTerminalView with more than one conversation", () => {
+  const CALL: EventBody = {
+    kind: "model_call_started",
+    model: "m",
+    maxTokens: 1,
+    thinking: "omitted",
+    reasoning: "bound",
+  };
+
+  /** A log with the first conversation and a split of it, and a function to start a call in either. */
+  function split() {
+    const view = setup(false);
+    const { log } = view;
+    const first = log.append({ kind: "conversation_started" }).id;
+    const other = log.append({
+      kind: "conversation_started",
+      from: { conversation: first, after: 7 },
+    }).id;
+    const ask = (text: string, conversation: number) => {
+      const prompt = log.append({ kind: "prompt_submitted", text, source: "client" }, conversation);
+      return log.append(CALL, prompt.id).id;
+    };
+    return { ...view, first, other, ask };
+  }
+
+  test("prints one reply as it arrives and the other whole once it has ended, headed by its conversation", () => {
+    const { log, read, written, first, other, ask } = split();
+    const a = ask("two", first);
+    const b = ask("two, another way", other);
+
+    log.append(TEXT_START, a);
+    log.append(text("Alpha "), a);
+    log.append(TEXT_START, b);
+    log.append(text("Beta"), b);
+    log.append(COMPLETED, b);
+    expect(read("answer")).toBe("Alpha ");
+
+    log.append(text("done"), a);
+    log.append(COMPLETED, a);
+
+    // Both streams reach the same screen, so the order across them is what the reader sees.
+    expect(written.map(([, piece]) => piece).join("")).toBe(
+      [
+        "[a client started conversation 2 after item 7 of conversation 1]",
+        "[prompt from a client] two",
+        "[prompt from a client, conversation 2] two, another way",
+        "Alpha done",
+        "[tokens] 3 in · 5 out",
+        "[conversation 2]",
+        "Beta",
+        "[tokens] 3 in · 5 out",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("holds a note that arrives while a reply prints until that reply has ended", () => {
+    const { log, read, first, other, ask } = split();
+    const a = ask("two", first);
+    log.append(TEXT_START, a);
+    log.append(text("Alpha"), a);
+
+    log.append({ kind: "prompt_submitted", text: "late", source: "client" }, other);
+    log.append({ kind: "context_item_removed", item: 7 });
+    expect(read("notes")).not.toContain("late");
+
+    log.append(COMPLETED, a);
+    expect(read("notes")).toEndWith(
+      "[tokens] 3 in · 5 out\n[prompt from a client, conversation 2] late\n[a client removed item 7 from what is sent to the model]\n",
+    );
+  });
+
+  test("names the conversation of a call that failed before its reply began, once it may print", () => {
+    const { log, read, first, other, ask } = split();
+    const a = ask("two", first);
+    const b = ask("two, another way", other);
+    log.append(TEXT_START, a);
+    log.append(text("Alpha"), a);
+
+    log.append({ kind: "reply_failed", error: { name: "NetworkError", message: "refused" } }, b);
+    expect(read("notes")).not.toContain("refused");
+    log.append(COMPLETED, a);
+
+    expect(read("notes")).toContain("[conversation 2]\n");
+    expect(read("notes").indexOf("[conversation 2]")).toBeLessThan(
+      read("notes").indexOf("refused"),
+    );
+  });
+});

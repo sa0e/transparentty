@@ -1,8 +1,9 @@
-import type { AgentEvent } from "../core/agent-event.ts";
+import type { AgentEvent, EventId } from "../core/agent-event.ts";
 import type { StreamEvent } from "../core/stream-event.ts";
 import {
   formatCancelled,
   formatCancelRequest,
+  formatConversation,
   formatFailure,
   formatRetry,
   formatStopReason,
@@ -13,9 +14,13 @@ import {
   formatContextEdit,
   formatRefusal,
   formatServerStarted,
+  formatSplit,
 } from "./server-notes.ts";
 import { createStreamRenderer } from "./stream-renderer.ts";
 import { createWirePrinter } from "./wire-printer.ts";
+
+/** Stands for "no reply" where `undefined` already means a reply whose events name no call. */
+const NONE = Symbol("none");
 
 export type TerminalViewOptions = {
   /** Receives the answer and nothing else, so it can be piped. */
@@ -33,86 +38,188 @@ export type TerminalViewOptions = {
  * With the wire shown, the raw stream is already printing as it arrives, so
  * the rendered reply waits for the reply's end instead of landing between two
  * chunks.
+ *
+ * There is one screen and replies of several conversations can arrive at once
+ * (ADR-0021). One reply prints as it arrives. Everything else that arrives
+ * meanwhile, a second reply or a note, waits and is printed in the order of
+ * the log once that reply has ended. A reply in another conversation than the
+ * first is headed by a line that names it. The wire is printed at once.
  */
 export function createTerminalView(options: TerminalViewOptions): (event: AgentEvent) => void {
-  const { answer, notes, showWire } = options;
-  const printWire = createWirePrinter(notes);
-  let renderer = createStreamRenderer({ answer, notes });
-  const held: StreamEvent[] = [];
-  /** Whether a client asked for the reply to be stopped, and that has not been said yet. */
-  let clientAskedToStop = false;
+  const { notes } = options;
+  const print = createPrinter(options);
+  /** The first conversation, whose replies need no heading. */
+  let first: EventId | undefined;
+  /** Where each prompt was said, which call answers each prompt, and which prompt each call answers. */
+  const conversationOf = new Map<EventId, EventId>();
+  const callFor = new Map<EventId, EventId>();
+  const promptOf = new Map<EventId, EventId>();
+  /** The calls whose heading has been printed. */
+  const headed = new Set<EventId>();
+  /** The reply that prints as it arrives, by its call. A reply whose events name no call has `undefined`. */
+  let live: { readonly call: EventId | undefined } | undefined;
+  /** What arrived while that reply was printing, in the order of the log. */
+  let waiting: AgentEvent[] = [];
 
-  /**
-   * Shows what was held back, closes the reply, and gets ready for the next
-   * one. A client's request to stop is said here and not when it arrives,
-   * which is in the middle of a line of the reply.
-   */
-  function endReply(): void {
-    for (const event of held.splice(0)) renderer.render(event);
-    renderer.end();
-    renderer = createStreamRenderer({ answer, notes });
-    if (clientAskedToStop) notes(formatCancelRequest());
-    clientAskedToStop = false;
+  /** The call an event is about, or `NONE` for a note that belongs to no reply. */
+  function callOf(event: AgentEvent): EventId | undefined | typeof NONE {
+    switch (event.kind) {
+      case "reply":
+      case "reply_completed":
+      case "reply_failed":
+      case "reply_cancelled":
+      case "retry_scheduled":
+        return event.parent;
+      case "cancel_requested": {
+        const call = event.parent === undefined ? undefined : callFor.get(event.parent);
+        // A request to stop for a prompt not seen here is taken to be about the reply printing.
+        return call ?? (live === undefined ? NONE : live.call);
+      }
+      default:
+        return NONE;
+    }
+  }
+
+  /** Prints the event now, or holds it until the reply printing has ended. */
+  function route(event: AgentEvent): void {
+    const call = callOf(event);
+    if (live !== undefined && (call === NONE || call !== live.call)) {
+      waiting.push(event);
+      return;
+    }
+    if (call !== NONE) {
+      heading(call);
+      // The first piece of a reply that nothing held back makes it the one that prints.
+      if (live === undefined && event.kind === "reply") live = { call };
+    }
+    print(event);
+    if (
+      event.kind === "reply_completed" ||
+      event.kind === "reply_failed" ||
+      event.kind === "reply_cancelled"
+    ) {
+      live = undefined;
+      const held = waiting;
+      waiting = [];
+      for (const later of held) route(later);
+    }
+  }
+
+  /** Names the conversation before the first thing printed about a call in another than the first. */
+  function heading(call: EventId | undefined): void {
+    if (call === undefined || headed.has(call)) return;
+    headed.add(call);
+    const prompt = promptOf.get(call);
+    const conversation = prompt === undefined ? undefined : conversationOf.get(prompt);
+    if (conversation !== undefined && conversation !== first)
+      notes(formatConversation(conversation));
   }
 
   return (event) => {
-    switch (event.kind) {
-      case "wire_request_sent":
-      case "wire_response_started":
-      case "wire_response_chunk":
-      case "wire_response_ended":
-      case "wire_request_failed":
-        if (showWire) printWire(event);
-        return;
-      case "conversation_started":
-        // With one conversation there is nothing to tell them apart by.
-        return;
-      case "model_call_started":
-      case "context_selected":
-      case "context_sent":
-        // The terminal shows a request as it was sent (`--wire`), not how it was put together.
-        return;
-      case "reply":
-        if (showWire) held.push(event.event);
-        else renderer.render(event.event);
-        return;
-      case "reply_completed":
-        endReply();
-        if (event.stopReason !== "end_turn") notes(formatStopReason(event.stopReason));
-        notes(formatUsage(event.usage));
-        return;
-      case "reply_failed":
-        endReply();
-        notes(formatFailure(event.error));
-        return;
-      case "retry_scheduled":
-        notes(formatRetry(event));
-        return;
-      case "cancel_requested":
-        // An interrupt was typed into this terminal; a client's request was not.
-        clientAskedToStop = event.source === "client";
-        return;
-      case "reply_cancelled":
-        endReply();
-        notes(formatCancelled());
-        return;
-      case "prompt_submitted":
-        // A prompt from the command line is already on the user's screen.
-        if (event.source === "client") notes(formatClientPrompt(event.text));
-        return;
-      case "context_item_removed":
-      case "context_item_restored":
-        notes(formatContextEdit(event));
-        return;
-      case "server_started":
-        notes(formatServerStarted(event.host, event.port));
-        return;
-      case "server_request_refused":
-        notes(formatRefusal(event));
-        return;
-      default:
-        // A kind added to `AgentEvent` without a case here fails the typecheck.
-        event satisfies never;
+    // What places later events is learned when an event arrives, not when it is printed.
+    if (event.kind === "conversation_started" && first === undefined) first = event.id;
+    if (event.kind === "prompt_submitted" && event.parent !== undefined) {
+      conversationOf.set(event.id, event.parent);
     }
+    if (event.kind === "model_call_started" && event.parent !== undefined) {
+      callFor.set(event.parent, event.id);
+      promptOf.set(event.id, event.parent);
+    }
+    if (event.kind.startsWith("wire_")) {
+      print(event);
+      return;
+    }
+    route(event);
   };
+
+  /** Prints one event of a reply or one note, as if it were the only reply there is. */
+  function createPrinter({
+    answer,
+    notes,
+    showWire,
+  }: TerminalViewOptions): (event: AgentEvent) => void {
+    const printWire = createWirePrinter(notes);
+    let renderer = createStreamRenderer({ answer, notes });
+    const held: StreamEvent[] = [];
+    /** Whether a client asked for the reply to be stopped, and that has not been said yet. */
+    let clientAskedToStop = false;
+
+    /**
+     * Shows what was held back, closes the reply, and gets ready for the next
+     * one. A client's request to stop is said here and not when it arrives,
+     * which is in the middle of a line of the reply.
+     */
+    function endReply(): void {
+      for (const event of held.splice(0)) renderer.render(event);
+      renderer.end();
+      renderer = createStreamRenderer({ answer, notes });
+      if (clientAskedToStop) notes(formatCancelRequest());
+      clientAskedToStop = false;
+    }
+
+    return (event) => {
+      switch (event.kind) {
+        case "wire_request_sent":
+        case "wire_response_started":
+        case "wire_response_chunk":
+        case "wire_response_ended":
+        case "wire_request_failed":
+          if (showWire) printWire(event);
+          return;
+        case "conversation_started":
+          // The first one is where every prompt goes that names none; only a split is news.
+          if (event.from !== undefined) notes(formatSplit(event.id, event.from));
+          return;
+        case "model_call_started":
+        case "context_selected":
+        case "context_sent":
+          // The terminal shows a request as it was sent (`--wire`), not how it was put together.
+          return;
+        case "reply":
+          if (showWire) held.push(event.event);
+          else renderer.render(event.event);
+          return;
+        case "reply_completed":
+          endReply();
+          if (event.stopReason !== "end_turn") notes(formatStopReason(event.stopReason));
+          notes(formatUsage(event.usage));
+          return;
+        case "reply_failed":
+          endReply();
+          notes(formatFailure(event.error));
+          return;
+        case "retry_scheduled":
+          notes(formatRetry(event));
+          return;
+        case "cancel_requested":
+          // An interrupt was typed into this terminal; a client's request was not.
+          clientAskedToStop = event.source === "client";
+          return;
+        case "reply_cancelled":
+          endReply();
+          notes(formatCancelled());
+          return;
+        case "prompt_submitted":
+          // A prompt from the command line is already on the user's screen.
+          if (event.source === "client") {
+            const elsewhere = event.parent !== undefined && event.parent !== first;
+            notes(formatClientPrompt(event.text, elsewhere ? event.parent : undefined));
+          }
+          return;
+        case "context_item_removed":
+        case "context_item_restored":
+          notes(formatContextEdit(event));
+          return;
+        case "server_started":
+          notes(formatServerStarted(event.host, event.port));
+          return;
+        case "server_request_refused":
+          notes(formatRefusal(event));
+          return;
+        default:
+          // A kind added to `AgentEvent` without a case here fails the typecheck.
+          event satisfies never;
+      }
+    };
+  }
 }

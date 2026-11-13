@@ -171,18 +171,21 @@ async function receiveCommand(request: Request, submit: CommandHandler): Promise
   if (!parsed.ok) return problem(400, parsed.problem);
 
   const outcome = submit(parsed.command);
-  return "accepted" in outcome
-    ? json(202, { event: outcome.accepted })
-    : problem(409, REFUSALS[outcome.refused]);
+  if ("refused" in outcome) return problem(409, REFUSALS[outcome.refused]);
+  const { accepted } = outcome;
+  // A stop can be recorded by several events, one per reply it stops.
+  return json(202, typeof accepted === "number" ? { event: accepted } : { events: accepted });
 }
 
 /** What a client is told when a command is well-formed and cannot be taken now. */
 const REFUSALS: Record<Refusal, string> = {
-  busy: "A prompt is already being answered",
+  busy: "A prompt is already being answered in that conversation",
   idle: "No reply is being awaited",
   stopping: "The reply is already being stopped",
   unknown_item: "The history holds no item with that id",
   no_change: "The item is already in that state",
+  unknown_conversation: "The log holds no conversation with that id",
+  arriving: "The reply that holds that item is still arriving",
 };
 
 /** The request's body as text, or `undefined` once it is longer than `limit` characters. */

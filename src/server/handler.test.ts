@@ -466,17 +466,32 @@ describe("POST /commands", () => {
     const response = await handle(command('{"kind":"prompt","text":"hi"}'));
 
     expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({ problem: "A prompt is already being answered" });
+    expect(await response.json()).toEqual({
+      problem: "A prompt is already being answered in that conversation",
+    });
   });
 
-  test("hands a cancel command over like any other", async () => {
-    const { handle, commands } = setup({ accepted: 12 });
+  test("hands a cancel command over like any other, and answers with every stop it recorded", async () => {
+    const { handle, commands } = setup({ accepted: [12, 13] });
 
     const response = await handle(command('{"kind":"cancel"}'));
 
     expect(response.status).toBe(202);
-    expect(await response.json()).toEqual({ event: 12 });
+    expect(await response.json()).toEqual({ events: [12, 13] });
     expect(commands).toEqual([{ kind: "cancel" }]);
+  });
+
+  test("hands a fork command over with the item it names, and a prompt with its conversation", async () => {
+    const { handle, commands } = setup({ accepted: 32 });
+
+    const fork = await handle(command('{"kind":"fork","after":21}'));
+    await handle(command('{"kind":"prompt","text":"hi","conversation":32}'));
+
+    expect(await fork.json()).toEqual({ event: 32 });
+    expect(commands).toEqual([
+      { kind: "fork", after: 21 },
+      { kind: "prompt", text: "hi", conversation: 32 },
+    ]);
   });
 
   test.each([
@@ -484,6 +499,8 @@ describe("POST /commands", () => {
     ["stopping", "The reply is already being stopped"],
     ["unknown_item", "The history holds no item with that id"],
     ["no_change", "The item is already in that state"],
+    ["unknown_conversation", "The log holds no conversation with that id"],
+    ["arriving", "The reply that holds that item is still arriving"],
   ] as const)("answers 409 and says why when a cancel is refused as %s", async (refused, why) => {
     const { handle } = setup({ refused });
 

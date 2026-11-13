@@ -89,8 +89,12 @@ function sleep(milliseconds: number): Promise<void> {
 }
 
 export type CommandResult =
-  /** Taken. `event` is the id of the event that recorded it; the result arrives as events. */
-  { readonly ok: true; readonly event: EventId } | { readonly ok: false; readonly problem: string };
+  /**
+   * Taken. `events` are the ids of the events that recorded it: one, or for a
+   * stop one per reply it stops. The result arrives as events.
+   */
+  | { readonly ok: true; readonly events: readonly EventId[] }
+  | { readonly ok: false; readonly problem: string };
 
 /** Sends one command with `POST /commands` and says whether the agent took it. */
 export async function sendCommand(
@@ -112,9 +116,13 @@ export async function sendCommand(
 
   const answer = (await response.json().catch(() => ({}))) as {
     readonly event?: unknown;
+    readonly events?: unknown;
     readonly problem?: unknown;
   };
-  if (response.ok && typeof answer.event === "number") return { ok: true, event: answer.event };
+  const events = typeof answer.event === "number" ? [answer.event] : answer.events;
+  if (response.ok && Array.isArray(events) && events.every((id) => typeof id === "number")) {
+    return { ok: true, events };
+  }
   return {
     ok: false,
     problem: typeof answer.problem === "string" ? answer.problem : `HTTP ${response.status}`,

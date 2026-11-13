@@ -1,4 +1,4 @@
-import type { AgentEvent, ErrorDescription, UsageReport } from "../core/agent-event.ts";
+import type { AgentEvent, ErrorDescription, EventId, UsageReport } from "../core/agent-event.ts";
 
 /**
  * Notes printed around a model's reply: the things that are part of the
@@ -56,6 +56,11 @@ export function formatRetry(retry: Extract<AgentEvent, { kind: "retry_scheduled"
 }
 
 /** Says that a protocol client asked for the reply to be stopped. */
+/** Heads a reply, or what is printed about a call, in another conversation than the first. */
+export function formatConversation(conversation: EventId): string {
+  return `[conversation ${conversation}]\n`;
+}
+
 export function formatCancelRequest(): string {
   return "[a client asked to stop the reply]\n";
 }

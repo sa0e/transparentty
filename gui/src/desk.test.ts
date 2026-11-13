@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { AgentEvent } from "../../src/core/agent-event.ts";
+import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
 import { conversation } from "../../test/fixtures/conversation.ts";
 import {
   applyDeskEvent,
@@ -454,5 +454,39 @@ describe("fatesOf", () => {
       [65, "falling"],
       [29, "returning"],
     ]);
+  });
+});
+
+describe("deskOf, with a conversation split from the first", () => {
+  test("shows the first conversation's line, where a prompt from the page goes, and nothing said in the split", () => {
+    const events: AgentEvent[] = [];
+    const add = (body: EventBody, parent?: number): number => {
+      const id = events.length + 1;
+      events.push({ ...body, id, time: 0, ...(parent === undefined ? {} : { parent }) });
+      return id;
+    };
+    const first = add({ kind: "conversation_started" });
+    const one = add({ kind: "prompt_submitted", text: "one", source: "client" }, first);
+    const call = add(
+      {
+        kind: "model_call_started",
+        model: "m",
+        maxTokens: 1,
+        thinking: "omitted",
+        reasoning: "free",
+      },
+      one,
+    );
+    const block = { type: "text", text: "Hi" } as const;
+    add({ kind: "reply", event: { type: "message_start", id: "m1", model: "m", usage: {} } }, call);
+    const said = add({ kind: "reply", event: { type: "block_start", index: 0, block } }, call);
+    add({ kind: "reply", event: { type: "block_stop", index: 0 } }, call);
+    add({ kind: "reply", event: { type: "message_end" } }, call);
+    const usage = { inputTokens: 1, outputTokens: 1 };
+    add({ kind: "reply_completed", stopReason: "end_turn", usage }, call);
+    const split = add({ kind: "conversation_started", from: { conversation: first, after: said } });
+    add({ kind: "prompt_submitted", text: "elsewhere", source: "client" }, split);
+
+    expect(pilesOf(desk(events))).toEqual({ you: [one], reply: [said] });
   });
 });

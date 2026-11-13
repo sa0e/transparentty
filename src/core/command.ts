@@ -9,30 +9,47 @@
 import type { EventId } from "./agent-event.ts";
 
 export type Command =
-  | { readonly kind: "prompt"; readonly text: string }
-  /** Stop the reply that is being awaited. */
-  | { readonly kind: "cancel" }
+  /** A prompt, said in the conversation it names, or in the first one when it names none. */
+  | { readonly kind: "prompt"; readonly text: string; readonly conversation?: EventId }
+  /** Stop the reply that is being awaited in the conversation it names, or every one when it names none. */
+  | { readonly kind: "cancel"; readonly conversation?: EventId }
   /** Take an item of the history out of what is sent, or put it back. `item` is a block's id. */
   | { readonly kind: "remove"; readonly item: EventId }
-  | { readonly kind: "restore"; readonly item: EventId };
+  | { readonly kind: "restore"; readonly item: EventId }
+  /** Start a conversation that takes over another one's line up to the message that holds `after`, a block's id. */
+  | { readonly kind: "fork"; readonly after: EventId };
 
 export type ParsedCommand =
   | { readonly ok: true; readonly command: Command }
   | { readonly ok: false; readonly problem: string };
 
-/** What became of a command: the event that recorded it, or why it was not taken. */
-export type CommandOutcome = { readonly accepted: EventId } | { readonly refused: Refusal };
+/**
+ * What became of a command: the events that recorded it, or why it was not
+ * taken. A stop that names no conversation can be recorded by several.
+ */
+export type CommandOutcome =
+  | { readonly accepted: EventId | readonly EventId[] }
+  | { readonly refused: Refusal };
 
 /**
  * Why a command was not taken.
  *
- * - `busy`: a prompt is already being answered. There is no queue yet.
+ * - `busy`: a prompt is already being answered in that conversation. There is no queue yet.
  * - `idle`: there is no reply to stop.
  * - `stopping`: the reply was already asked to stop.
  * - `unknown_item`: the history holds no item with that id.
  * - `no_change`: the item is already removed, or is not removed and so cannot be restored.
+ * - `unknown_conversation`: the log holds no conversation with that id.
+ * - `arriving`: the reply that holds the item is still arriving, so a split after it would have no fixed beginning.
  */
-export type Refusal = "busy" | "idle" | "stopping" | "unknown_item" | "no_change";
+export type Refusal =
+  | "busy"
+  | "idle"
+  | "stopping"
+  | "unknown_item"
+  | "no_change"
+  | "unknown_conversation"
+  | "arriving";
 
 export type CommandHandler = (command: Command) => CommandOutcome;
 
@@ -41,19 +58,35 @@ export function parseCommand(value: unknown): ParsedCommand {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return { ok: false, problem: "A command must be a JSON object" };
   }
-  const { kind, text, item } = value as {
+  const { kind, text, item, after, conversation } = value as {
     readonly kind?: unknown;
     readonly text?: unknown;
     readonly item?: unknown;
+    readonly after?: unknown;
+    readonly conversation?: unknown;
   };
-  if (kind === "cancel") return { ok: true, command: { kind } };
+  if (conversation !== undefined && !isEventId(conversation)) {
+    return {
+      ok: false,
+      problem: 'A command\'s "conversation", when given, must be the id of a conversation',
+    };
+  }
+  const where = conversation === undefined ? {} : { conversation };
+  if (kind === "cancel") return { ok: true, command: { kind, ...where } };
   if (kind === "remove" || kind === "restore") {
-    // An item is named by the id of an event, a whole number from 1.
-    return typeof item === "number" && Number.isInteger(item) && item > 0
+    return isEventId(item)
       ? { ok: true, command: { kind, item } }
       : {
           ok: false,
           problem: `A ${kind} command needs an "item": the id of an item of the history`,
+        };
+  }
+  if (kind === "fork") {
+    return isEventId(after)
+      ? { ok: true, command: { kind, after } }
+      : {
+          ok: false,
+          problem: 'A fork command needs an "after": the id of an item of the history',
         };
   }
   if (kind !== "prompt") {
@@ -62,5 +95,10 @@ export function parseCommand(value: unknown): ParsedCommand {
   if (typeof text !== "string" || text.trim() === "") {
     return { ok: false, problem: 'A prompt command needs a non-empty "text" string' };
   }
-  return { ok: true, command: { kind, text } };
+  return { ok: true, command: { kind, text, ...where } };
+}
+
+/** An event is named by its id, a whole number from 1. */
+function isEventId(value: unknown): value is EventId {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
 }

@@ -1,4 +1,4 @@
-import type { AgentEvent } from "../core/agent-event.ts";
+import type { AgentEvent, ConversationOrigin, EventId } from "../core/agent-event.ts";
 
 /**
  * Notes about the local protocol server: that it is listening, what it
@@ -37,8 +37,15 @@ export function formatRefusal(refusal: Refusal): string {
   return `[refused ${refusal.method} ${visible(refusal.path)}${from}: ${REASONS[refusal.reason]}${more}]\n`;
 }
 
-export function formatClientPrompt(text: string): string {
-  return `[prompt from a client] ${text}\n`;
+/** A prompt a client sent. `conversation` is given when it was said in another than the first. */
+export function formatClientPrompt(text: string, conversation?: EventId): string {
+  const where = conversation === undefined ? "" : `, conversation ${conversation}`;
+  return `[prompt from a client${where}] ${text}\n`;
+}
+
+/** Says that a client started a conversation that takes over the beginning of another. */
+export function formatSplit(conversation: EventId, from: ConversationOrigin): string {
+  return `[a client started conversation ${conversation} after item ${from.after} of conversation ${from.conversation}]\n`;
 }
 
 /** Says that a client took an item out of what is sent to the model, or put it back. */

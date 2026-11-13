@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { ConfigError, type Environment, loadConfig } from "./config/config.ts";
-import type { PromptSource } from "./core/agent-event.ts";
+import type { EventId, PromptSource } from "./core/agent-event.ts";
 import type { CommandOutcome } from "./core/command.ts";
 import { ApiError, NetworkError, SilenceError, StreamProtocolError } from "./core/errors.ts";
 import { createEventLog } from "./core/event-log.ts";
@@ -111,8 +111,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
     return exitCodeOf(await submission.finished);
   }
 
-  function take(text: string, source: PromptSource): CommandOutcome {
-    const submission = turns.submit(text, source);
+  function take(text: string, source: PromptSource, conversation?: EventId): CommandOutcome {
+    const submission = turns.submit(text, source, conversation);
     if ("refused" in submission) return submission;
     // Not awaited: the reply arrives as events. An unexpected failure still ends the program.
     void submission.finished.then(exitCodeOf);
@@ -129,9 +129,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
       submit(command) {
         switch (command.kind) {
           case "prompt":
-            return take(command.text, "client");
+            return take(command.text, "client", command.conversation);
           case "cancel":
-            return turns.cancel("client");
+            return turns.cancel("client", command.conversation);
+          case "fork":
+            return turns.fork(command.after);
           case "remove":
             return turns.remove(command.item);
           case "restore":

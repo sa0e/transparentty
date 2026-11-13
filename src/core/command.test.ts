@@ -32,6 +32,35 @@ describe("parseCommand", () => {
     });
   });
 
+  test("keeps the conversation a prompt or a cancel names", () => {
+    expect(parseCommand({ kind: "prompt", text: "hi", conversation: 32 })).toStrictEqual({
+      ok: true,
+      command: { kind: "prompt", text: "hi", conversation: 32 },
+    });
+    expect(parseCommand({ kind: "cancel", conversation: 32 })).toStrictEqual({
+      ok: true,
+      command: { kind: "cancel", conversation: 32 },
+    });
+  });
+
+  test.each(["32", 0, 1.5, null])("refuses a conversation that is %p", (conversation) => {
+    expect(parseCommand({ kind: "prompt", text: "hi", conversation })).toStrictEqual({
+      ok: false,
+      problem: 'A command\'s "conversation", when given, must be the id of a conversation',
+    });
+  });
+
+  test("accepts a fork command that names the item to start after", () => {
+    expect(parseCommand({ kind: "fork", after: 21, text: "ignored" })).toStrictEqual({
+      ok: true,
+      command: { kind: "fork", after: 21 },
+    });
+    expect(parseCommand({ kind: "fork" })).toStrictEqual({
+      ok: false,
+      problem: 'A fork command needs an "after": the id of an item of the history',
+    });
+  });
+
   test.each(["remove", "restore"] as const)("accepts a %s command that names an item", (kind) => {
     expect(parseCommand({ kind, item: 26, extra: 1 })).toStrictEqual({
       ok: true,

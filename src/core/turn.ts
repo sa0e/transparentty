@@ -7,8 +7,10 @@
  * (`history.ts`), and what of it is sent is chosen by `selectContext`.
  *
  * A prompt is said in a conversation, which is an event of its own
- * (ADR-0021). There is one for now: the first the log holds, or one started
- * here when it holds none.
+ * (ADR-0021): the first the log holds, or one started here when it holds
+ * none, or one split from another (`fork`). Each conversation answers one
+ * prompt at a time, and several conversations can be answered at once, each
+ * turn with its own switch, retries and watch for silence.
  *
  * Nothing here prints or decides what the process does next. A turn that
  * fails is recorded as `reply_failed` and reported to the caller, who decides
@@ -36,7 +38,7 @@ import {
   replyCompleted,
 } from "./agent-event.ts";
 import type { EventLog } from "./event-log.ts";
-import { applyHistoryEvent, historyOf, lineOf } from "./history.ts";
+import { applyHistoryEvent, firstConversation, historyOf, lineOf } from "./history.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
 import { decideRetry, type RetryPolicy } from "./retry.ts";
 import { applyEditEvent, type ContextEdits, NO_EDITS, selectContext } from "./selection.ts";
@@ -55,8 +57,11 @@ export type TurnEnd =
 
 /** What became of a prompt that was handed in. */
 export type Submission =
-  /** A prompt is already being answered. There is no queue yet. */
-  | { readonly refused: "busy" }
+  /**
+   * `busy`: a prompt is already being answered in that conversation; there is
+   * no queue yet. `unknown_conversation`: the log holds no such conversation.
+   */
+  | { readonly refused: "busy" | "unknown_conversation" }
   | {
       /** The id of the `prompt_submitted` event. */
       readonly accepted: EventId;
@@ -64,21 +69,46 @@ export type Submission =
       readonly finished: Promise<TurnEnd>;
     };
 
-/** What became of a request to stop the turn that is being answered. */
+/** What became of a request to stop. */
 export type Cancellation =
-  /** The id of the `cancel_requested` event. The turn ends soon after; its outcome is in the log. */
+  /**
+   * The ids of the `cancel_requested` events, one per turn asked to stop. Each
+   * turn ends soon after; its outcome is in the log.
+   */
+  | { readonly accepted: readonly EventId[] }
+  /**
+   * `idle`: no prompt is being answered there. `stopping`: every turn there was
+   * already asked to stop. `unknown_conversation`: the log holds no such conversation.
+   */
+  | { readonly refused: "idle" | "stopping" | "unknown_conversation" };
+
+/** What became of a request to split a conversation. */
+export type Fork =
+  /** The id of the `conversation_started` event: the new conversation. */
   | { readonly accepted: EventId }
-  /** `idle`: no prompt is being answered. `stopping`: this turn was already asked to stop. */
-  | { readonly refused: "idle" | "stopping" };
+  /**
+   * `unknown_item`: the history holds no such item in any conversation.
+   * `arriving`: the reply that holds it is still arriving.
+   */
+  | { readonly refused: "unknown_item" | "arriving" };
 
 export type Turns = {
-  /** Takes a prompt and starts answering it, unless one is being answered already. */
-  submit(text: string, source: PromptSource): Submission;
   /**
-   * Asks the turn that is being answered to stop, and records who asked. The
-   * reply ends as `reply_cancelled`, unless it had already arrived whole.
+   * Takes a prompt, said in the conversation named or else the first one, and
+   * starts answering it, unless one is being answered there already.
    */
-  cancel(source: CancelSource): Cancellation;
+  submit(text: string, source: PromptSource, conversation?: EventId): Submission;
+  /**
+   * Asks the turn being answered in the conversation named to stop, or every
+   * turn being answered when none is named, and records who asked. A reply
+   * ends as `reply_cancelled`, unless it had already arrived whole.
+   */
+  cancel(source: CancelSource, conversation?: EventId): Cancellation;
+  /**
+   * Starts a conversation that takes over the line of the one `after` was said
+   * in, up to and including the message that holds it. `after` is a block's id.
+   */
+  fork(after: EventId): Fork;
   /**
    * Takes an item of the history out of what is sent, or puts it back, and
    * records that. It shapes the next request that is built; a call that is
@@ -134,8 +164,8 @@ export type TurnsOptions = {
 
 export function createTurns(options: TurnsOptions): Turns {
   const { log, provider, settings } = options;
-  // One prompt at a time: a second one has nowhere to wait.
-  let running: RunningTurn | undefined;
+  // One prompt at a time in each conversation: a second one has nowhere to wait.
+  const running = new Map<EventId, RunningTurn>();
   // The conversation so far, kept up to date with every event the log records.
   let history = historyOf(log.since());
   // What the user removed, and what each call sent: the rest of what decides the next request.
@@ -149,9 +179,8 @@ export function createTurns(options: TurnsOptions): Turns {
       lastRequest.set(event.parent, event.id);
     }
   });
-  // Every prompt is said in a conversation. Nothing can start a second one yet.
-  const [first] = history.conversations.keys();
-  const conversation = first ?? log.append({ kind: "conversation_started" }).id;
+  // Every prompt is said in a conversation, and one that names none in the first.
+  const first = firstConversation(history) ?? log.append({ kind: "conversation_started" }).id;
 
   /**
    * Asks for a reply to the conversation as it stands, the new prompt
@@ -236,8 +265,9 @@ export function createTurns(options: TurnsOptions): Turns {
   }
 
   return {
-    submit(text, source) {
-      if (running !== undefined) return { refused: "busy" };
+    submit(text, source, conversation = first) {
+      if (!history.conversations.has(conversation)) return { refused: "unknown_conversation" };
+      if (running.has(conversation)) return { refused: "busy" };
       const { id } = log.append({ kind: "prompt_submitted", text, source }, conversation);
       const turn: RunningTurn = {
         prompt: id,
@@ -245,19 +275,40 @@ export function createTurns(options: TurnsOptions): Turns {
         controller: new AbortController(),
         stop: undefined,
       };
-      running = turn;
+      running.set(conversation, turn);
       const finished = answer(turn).finally(() => {
-        running = undefined;
+        running.delete(conversation);
       });
       return { accepted: id, finished };
     },
-    cancel(source) {
-      if (running === undefined) return { refused: "idle" };
-      if (running.stop !== undefined) return { refused: "stopping" };
-      // Recorded before the switch is thrown, so the log has the request before its effects.
-      running.stop = log.append({ kind: "cancel_requested", source }, running.prompt).id;
-      running.controller.abort();
-      return { accepted: running.stop };
+    cancel(source, conversation) {
+      if (conversation !== undefined && !history.conversations.has(conversation)) {
+        return { refused: "unknown_conversation" };
+      }
+      const asked =
+        conversation === undefined
+          ? [...running.values()]
+          : [running.get(conversation)].filter((turn) => turn !== undefined);
+      if (asked.length === 0) return { refused: "idle" };
+      const toStop = asked.filter((turn) => turn.stop === undefined);
+      if (toStop.length === 0) return { refused: "stopping" };
+      // Every request is recorded before any switch is thrown, so the log has the requests before their effects.
+      const accepted = toStop.map((turn) => {
+        const { id } = log.append({ kind: "cancel_requested", source }, turn.prompt);
+        turn.stop = id;
+        return id;
+      });
+      for (const turn of toStop) turn.controller.abort();
+      return { accepted };
+    },
+    fork(after) {
+      const message = history.messages.find(({ blocks }) => blocks.some(({ id }) => id === after));
+      if (message?.conversation === undefined) return { refused: "unknown_item" };
+      if (message.role === "assistant" && message.outcome.status === "arriving") {
+        return { refused: "arriving" };
+      }
+      const from = { conversation: message.conversation, after };
+      return { accepted: log.append({ kind: "conversation_started", from }).id };
     },
     remove(item) {
       if (!isItem(item)) return { refused: "unknown_item" };

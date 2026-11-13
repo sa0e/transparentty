@@ -183,6 +183,15 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
 }
 
 /**
+ * The conversation a prompt goes to when it names none: the first the log
+ * holds. `undefined` when it holds none.
+ */
+export function firstConversation(history: History): EventId | undefined {
+  const [first] = history.conversations.keys();
+  return first;
+}
+
+/**
  * The history of one conversation: the same history with only the messages of
  * that conversation's line, in the order they are sent.
  *

@@ -144,16 +144,25 @@ describe("sendCommand", () => {
     return { sent, fetcher };
   }
 
-  test("posts the command as JSON with the token, and returns the event that recorded it", async () => {
+  test("posts the command as JSON with the token, and returns the event that recorded it, as a list", async () => {
     const { sent, fetcher } = answering(Response.json({ event: 8 }, { status: 202 }));
 
     const result = await sendCommand("the-token", { kind: "prompt", text: "hi" }, fetcher);
 
-    expect(result).toEqual({ ok: true, event: 8 });
+    expect(result).toEqual({ ok: true, events: [8] });
     expect(sent[0]).toEqual({
       method: "POST",
       headers: { authorization: "Bearer the-token", "content-type": "application/json" },
       body: '{"kind":"prompt","text":"hi"}',
+    });
+  });
+
+  test("returns every event a stop recorded", async () => {
+    const { fetcher } = answering(Response.json({ events: [40, 41] }, { status: 202 }));
+
+    expect(await sendCommand("the-token", { kind: "cancel" }, fetcher)).toEqual({
+      ok: true,
+      events: [40, 41],
     });
   });
 

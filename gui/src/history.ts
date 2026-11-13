@@ -14,8 +14,10 @@ import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
 import {
   applyHistoryEvent,
   EMPTY_HISTORY,
+  firstConversation,
   type History,
   type HistoryBlock,
+  lineOf,
   type Message,
 } from "../../src/core/history.ts";
 import type { OmissionReason } from "../../src/core/selection.ts";
@@ -114,6 +116,14 @@ export function shownOf(view: HistoryView, chosen: EventId | undefined): Shown {
     previous: (index === -1 ? requests.at(-1) : requests[index - 1])?.id,
     next: index === -1 ? undefined : requests[index + 1]?.id,
   };
+}
+
+/**
+ * The line the panel lists: the first conversation's, where a prompt from the
+ * page goes. Another conversation is not listed until the page can choose one.
+ */
+export function shownLineOf(view: HistoryView): History {
+  return lineOf(view.history, firstConversation(view.history));
 }
 
 /** What a choice did with one thing in the history. */

@@ -18,8 +18,10 @@ import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
 import {
   applyHistoryEvent,
   EMPTY_HISTORY,
+  firstConversation,
   type History,
   type HistoryBlock,
+  lineOf,
   type Message,
 } from "../../src/core/history.ts";
 import type { ReasoningPolicy } from "../../src/core/reasoning.ts";
@@ -103,9 +105,18 @@ export type Desk = {
   readonly characters: number;
 };
 
+/**
+ * The line the desk shows: the first conversation's, where a prompt from the
+ * page goes. Another conversation is not drawn until the page can choose one.
+ */
+function shownLine(view: DeskView): History {
+  return lineOf(view.history, firstConversation(view.history));
+}
+
 /** The desk as it stands. `undefined` until a model has been asked once: before that there is no policy to apply. */
 export function deskOf(view: DeskView): Desk | undefined {
-  const { history, edits, reasoning } = view;
+  const { edits, reasoning } = view;
+  const history = shownLine(view);
   if (reasoning === undefined) return undefined;
   const selection = selectContext(history, { ...edits, reasoning });
   const sent = new Set(selection.sent);
@@ -183,7 +194,7 @@ export function chainOf(view: DeskView, desk: Desk, id: EventId): Chain | undefi
 
   // For every item of the history, in its order, the ids of what was in view when it was written.
   const inView = new Map<EventId, readonly EventId[]>();
-  for (const message of view.history.messages) {
+  for (const message of shownLine(view).messages) {
     const call = message.role === "user" ? view.calls.get(message.id) : message.call;
     const sent = (call === undefined ? undefined : view.edits.sentByCall.get(call)) ?? [];
     message.blocks.forEach((block, at) => {
@@ -238,7 +249,8 @@ export type Cost = {
  * It is the agent's own selection, so the answer is what will happen.
  */
 export function costOf(view: DeskView, change: Change): Cost {
-  const { history, edits, reasoning } = view;
+  const { edits, reasoning } = view;
+  const history = shownLine(view);
   if (reasoning === undefined) return { lost: [], regained: [] };
   const removed = new Set(edits.removed);
   for (const item of change.items) {
@@ -277,7 +289,7 @@ export function fatesOf(change: Change, cost: Cost): ReadonlyMap<EventId, Fate> 
  * away and what is never sent, such as the blocks of a failed reply.
  */
 export function turnOf(view: DeskView, id: EventId): readonly EventId[] {
-  const { messages } = view.history;
+  const { messages } = shownLine(view);
   const holder = messages.find(({ blocks }) => blocks.some((block) => block.id === id));
   if (holder === undefined) return [];
   // A turn is a prompt and the call made for it. A reply names its call; a prompt's is looked up.
