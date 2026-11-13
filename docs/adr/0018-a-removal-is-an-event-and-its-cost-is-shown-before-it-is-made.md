@@ -113,7 +113,7 @@ Decision 4 changes the wording of a design rule in `architecture.md`, "a change 
 ## Revisit when
 
 - The live test returns: confirm or correct item 14, and decide what is done about message shapes. _It returned on 2026-11-12 ([the answers](../research/2026-11-12-edited-history-probe.md)). Item 14 held in the four cases tried. No message shape was refused, so nothing is to be done about them. The owner's account enforces the check by default, which makes decision 2 a necessity and not only a preference. Not tried: a thinking block removed from the middle, and item 11._
-- The fork is designed: decide whether a removal belongs to a branch.
+- The fork is designed: decide whether a removal belongs to a branch. _It was designed on 2026-11-12 ([ADR-0021](0021-a-prompt-names-its-conversation-and-a-fork-starts-one.md)): a removal belongs to one conversation, and a split copies the desk as it stands. Not built yet._
 - Caching is turned on: a removal then costs cache from the removed item onward, and the warning has to say so.
 - The second provider arrives (Milestone 4): the rule for invalid reasoning is this provider's; another may have none.
 - Tools arrive (Milestone 5): a tool call and its result are a pair, and removing one of them needs a rule of its own.

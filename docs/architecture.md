@@ -313,6 +313,8 @@ type Message =
 
 Messages with roles and the `Provider` port are built (above). Tool calls arrive in Milestone 5. Tool calls are expected to become a block type with a delta for its input, in the same index-addressed scheme, rather than the separate `tool_call_*` events sketched earlier.
 
+From the first increment of C2 the history is read for one conversation, and a prompt names the conversation it belongs to ([ADR-0021](adr/0021-a-prompt-names-its-conversation-and-a-fork-starts-one.md)). No type for it is written down here before it is built.
+
 ```ts
 type ContentBlock =
   | AssistantBlock
@@ -360,6 +362,7 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | G1    | Event log and first panels                              | One event stream, a process boundary          |
 | 3     | Conversation                                            | History, cancellation, retry and backoff      |
 | C1    | Remove and restore                                      | What a change to the context costs            |
+| C2    | Fork                                                    | One log, more than one conversation           |
 | 4     | Second provider                                         | What the abstraction must hide                |
 | 5     | Tools and the agent loop                                | Tool-use protocol, the loop                   |
 | 6     | Core toolset                                            | Edit staleness, shell control, parallel reads |
@@ -408,7 +411,14 @@ Removing and restoring items of the context was planned for Milestone 3 and is n
 
 C1 comes before the fork, and hands the removed set to the selection as an input so that a fork can later give each branch its own.
 
-**A fork is a piece of its own, not yet placed.** A second prompt while a reply is arriving is refused. That rule is the harness's own: the provider keeps no conversation and would answer two requests at once. On 2026-11-12 the owner asked whether two prompts could go out together with a split in the history. They could, as a fork: a prompt names the event it continues from, and the history is read from a leaf upward, one branch at a time. That changes what ADR-0013 calls the history, so it gets a design discussion of its own after Milestone 3. The tree of ADR-0014 was built with it in mind. It is the first half of "Fork, replay, compare" below. The context has its own milestones, lettered like the interface's.
+**The fork is milestone C2. It is planned and not started.** A second prompt while a reply is arriving is refused. That rule is the harness's own: the provider keeps no conversation and would answer two requests at once. On 2026-11-12 the owner asked whether two prompts could go out together with a split in the history. They could, as a fork, and its design discussion was held the same day, after C1 closed ([ADR-0021](adr/0021-a-prompt-names-its-conversation-and-a-fork-starts-one.md)). A prompt names its conversation, which is an event of its own with an id that never changes. A split starts a new conversation after an item of another one. A second prompt is still refused while a reply is arriving, per conversation, so two conversations can each have a reply arriving. Each side of a split has its own desk: a split copies the desk as it stands, and a removal names its conversation. The page shows one side at a time, chosen by a switcher in the bar that every panel follows. The history that ADR-0013 describes becomes a reading of the log for one conversation. The first sketch here, a prompt that names the event it continues from, was the option not taken. C2 is the first half of "Fork, replay, compare" below. The name C2 is a proposal the owner has not been asked about; the context has its own milestones, lettered like the interface's. Its increments, each with a brief of its own:
+
+1. Conversations in the log, and the history read for one of them. One conversation exists, and the program's output and its request bytes are unchanged.
+2. The split in core: a command that starts a conversation after an item, a prompt and a request to stop that name a conversation, several turns at once, and what the terminal prints for a second reply. One live run, approved first: two requests at once that share a beginning with a thinking block.
+3. Removals per conversation, and a split that copies the desk.
+4. The page: the switcher in the bar, read-only first, then splitting and prompting from the page.
+
+What a prompt names was decided with orchestration in view, so that a worker's conversation needs no second answer (see "Direction: a boss and its workers" below). Nothing of orchestration is built in C2. Also outside it: starting again with another model, comparing two sides, joining two sides back together, deleting or naming a side, and keeping any of it across a restart.
 
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8. Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
@@ -514,7 +524,7 @@ This is a direction, not a plan. Nothing of it is built, it has no milestone, an
 
 **Proposed, not decided.**
 
-- Design the fork and this together. Both need a prompt to say which conversation it belongs to, and deciding that once is cheaper than deciding it for the fork and again here.
+- Design the fork and this together. Both need a prompt to say which conversation it belongs to, and deciding that once is cheaper than deciding it for the fork and again here. _Decided in part on 2026-11-12 ([ADR-0021](adr/0021-a-prompt-names-its-conversation-and-a-fork-starts-one.md)): a prompt names its conversation, for a fork and for a worker alike, and only the fork is built. A worker as a conversation that starts from nothing, under the tool call that made it, is a sketch there and not a design._
 - Let it shape Milestones 4 and 5 without building it: a provider per agent, and a tool call's parent chosen with workers in view.
 - Pull subagents forward, to after tools and a first step of permissions. Sessions, caching and compaction are not needed for it.
 - Start small: one worker at a time on the local model, with no tools of its own, and its conversation shown as a desk of its own. Then several at once, then tools for workers, then new directions to a worker that is still there.

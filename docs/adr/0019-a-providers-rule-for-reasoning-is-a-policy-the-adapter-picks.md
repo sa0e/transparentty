@@ -94,4 +94,5 @@ The name of the property on a rule's question was first `then`. An object with a
 - The page is built (increment 4): it reads the policy from the log and runs the same two folds. If it needs anything the log does not hold, add it as an event, not as a call to the agent.
 - A second provider is added (Milestone 4): its adapter picks a policy. The local endpoint probed today would say `free`, or a third policy, "never sent back", if that is what its models expect; the probe did not settle it.
 - A provider turns up with a rule that is neither: add a policy.
+- The fork is built: the parent that decision 2 kept free becomes the removal's conversation ([ADR-0021](0021-a-prompt-names-its-conversation-and-a-fork-starts-one.md), designed on 2026-11-12).
 - The owner approves a second live run: try the three cases above.

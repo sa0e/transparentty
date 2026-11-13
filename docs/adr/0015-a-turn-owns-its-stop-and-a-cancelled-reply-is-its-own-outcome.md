@@ -86,5 +86,5 @@ Removing the timeout follows the roadmap and trades one weak spot for another. B
 
 - Retry is built (Milestone 3, increment 6): a turn that is waiting between two attempts must stop too, and a stalled connection wants a timeout that counts silence, not the whole stream.
 - Tools arrive (Milestone 5): the same signal reaches a running tool, and a cancelled tool call needs its own record.
-- The fork is designed: decide whether a cancel names a branch.
+- The fork is designed: decide whether a cancel names a branch. _It was designed on 2026-11-12 ([ADR-0021](0021-a-prompt-names-its-conversation-and-a-fork-starts-one.md)): a request to stop names a conversation. Not built yet._
 - A provider bills by the reply: find out what a cancelled reply costs.
