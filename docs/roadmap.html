@@ -121,7 +121,6 @@ section { display: flex; flex-direction: column; gap: 14px; }
 }
 .station.done { border-top-color: var(--done); }
 .station.now { border-top-color: var(--now); background: var(--now-soft); }
-.station.next { border-top: 4px dashed var(--now); }
 .station .id { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
 .station .name { font-weight: 600; font-size: 0.92rem; }
 .station .what { font-size: 0.8rem; color: var(--muted); }
@@ -207,9 +206,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Between milestones.</strong> C2 · Fork is complete and on main: you closed it on 2026-11-13. Nothing is started. By the roadmap the next one is Milestone 4, the second provider, beginning with its design discussion.</p>
+      <p><strong>Milestone 4 · Second provider, planned.</strong> Its design discussion is done (ADR-0022): your local endpoint becomes a second provider, chosen per conversation. None of its six increments is started; the first is a second probe of your endpoint.</p>
     </div>
-    <p class="next">next: Milestone 4<br>design discussion first</p>
+    <p class="next">next: brief increment 1<br>the probe</p>
   </div>
 
   <section aria-labelledby="map">
@@ -217,7 +216,6 @@ footer { color: var(--muted); font-size: 0.8rem; }
     <div class="legend">
       <span><span class="pill done">done</span> built, committed, on main</span>
       <span><span class="pill now">in progress</span> some steps built</span>
-      <span><span class="pill plan">next</span> dashed: the next one by the roadmap</span>
       <span><span class="pill plan">planned</span> on the roadmap, not started</span>
     </div>
     <ol class="track">
@@ -228,7 +226,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">3</span><span class="name">Conversation</span><span class="what">Memory, stop, retry</span></li>
       <li class="station done"><span class="id">C1</span><span class="name">Remove and restore</span><span class="what">Throw items off the desk</span></li>
       <li class="station done"><span class="id">C2</span><span class="name">Fork</span><span class="what">Split a conversation in two</span></li>
-      <li class="station next"><span class="id">4 · next</span><span class="name">Second provider</span><span class="what">Your local endpoint</span></li>
+      <li class="station now"><span class="id">4 · here</span><span class="name">Second provider</span><span class="what">Planned: your local endpoint</span></li>
       <li class="station"><span class="id">5</span><span class="name">Tools and the loop</span><span class="what">The model asks for tools</span></li>
       <li class="station"><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read, edit, run</span></li>
       <li class="station"><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules between model and tools</span></li>
@@ -243,64 +241,71 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Just finished: C2 · Fork</h2>
-      <span class="pill done">complete</span>
+      <h2 id="now">Now: Milestone 4 · Second provider</h2>
+      <span class="pill now">planned, increment 1 next</span>
     </div>
-    <p class="lede">Your question from Milestone 3: could two prompts go out at once, with a split in the history? C2 is the answer. One log can hold several conversations; a split starts a new one after any item of another, and both can be answered at the same time, each with its own desk.</p>
+    <p class="lede">Your aim from 2026-11-12: nothing in the program specific to one provider, and your local OpenAI-compatible endpoint as the second. Each conversation names its provider, so one beginning can be answered by Anthropic on one side of a split and by your local model on the other.</p>
     <ol class="steps">
       <li class="step">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">A prompt names its conversation. Each side of a split has its own desk. Decided once for a fork and for a future worker.</p>
-          <p class="how">ADR-0021. No code.</p>
+          <p class="gets">Your five choices: the adapter works out where reasoning ends and the answer begins; the provider is chosen per conversation; each adapter keeps its own settings; whether your model's reasoning is sent back is measured; the reasoning rules get plain names.</p>
+          <p class="how">ADR-0022. No code.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">39e6dbb</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">461155a</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">1</span>
         <div class="body">
-          <h3>Conversations in the log</h3>
-          <p class="gets">Nothing you can see changed. Underneath, every prompt now belongs to a conversation, and a request is built from that conversation's line only.</p>
-          <p class="how">A move: thirty captures of the program's output identical before and after.</p>
+          <h3>A second probe of your endpoint</h3>
+          <p class="gets">Facts instead of guesses: the raw chunks of a reply, where it starts, whether the server counts earlier reasoning as input, a tool call, and two requests at once.</p>
+          <p class="how">A script, free and local. Its recording becomes the new adapter's test fixture.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">83fd201</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">2</span>
         <div class="body">
-          <h3>The split in core</h3>
-          <p class="gets">A <code>fork</code> command starts a new conversation after an item. Both sides can be answered at the same time. The terminal prints one reply live and the other whole afterwards. A stop with no conversation stops every reply.</p>
-          <p class="how">Tried live: the same signed reasoning sent in two requests at once was accepted both times.</p>
+          <h3>Core made neutral</h3>
+          <p class="gets">Nothing you see changes with Anthropic. Underneath: one word for "finished" that is nobody's own, the model that answered recorded, Anthropic's thinking setting moved into its adapter, a reply without token counts no longer failing, and the reasoning rules renamed.</p>
+          <p class="how">Proven by identical captures.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">7891b87</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">3</span>
         <div class="body">
-          <h3>A desk per conversation</h3>
-          <p class="gets">Throwing an item away on one side leaves the other side alone. A split starts with a copy of its origin's desk, and its event lists what it took over.</p>
-          <p class="how">Serve mode: a put-back on one side and a throw-away on the other, each request holding exactly its own desk.</p>
+          <h3>The shared part of the client moved out</h3>
+          <p class="gets">Sending a request and reading its event stream, made usable by both providers. Nothing you see changes.</p>
+          <p class="how">A move, proven by identical captures.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">d62b154</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
-        <span class="num">4a</span>
+        <span class="num">4</span>
         <div class="body">
-          <h3>The page sees and chooses a side</h3>
-          <p class="gets">A Conversations panel lists the conversations as a tree, with a dot where a reply is arriving. Choosing one moves the Conversation, Context, History and Inspector panels to it. The prompt box, Stop and Throw away act on the side you chose. Events still shows everything.</p>
-          <p class="how">Checked in the browser with two replies arriving at once. You chose a panel of its own over chips in the bar.</p>
+          <h3>The OpenAI-compatible adapter</h3>
+          <p class="gets">The program can talk to your local endpoint: a run can use it from the start, with its own settings and its own limit on silence.</p>
+          <p class="how">Tried against your endpoint.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">73c9ebf</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
-        <span class="num">4b</span>
+        <span class="num">5</span>
         <div class="body">
-          <h3>Split from the page</h3>
-          <p class="gets">A "Split after this" button beside an item's chain under the desk starts a new conversation from that item and switches the page to it. Not shown on an item still arriving.</p>
-          <p class="how">Placed under the desk for now; you expect the polish pass to reorganise the page. Checked in the browser, a split of a split included.</p>
+          <h3>The contract suite</h3>
+          <p class="gets">One set of tests every adapter must pass: it reports its traffic, hides credentials, says what may be tried again, and its request reader names every field.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">a6d5eab</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">6</span>
+        <div class="body">
+          <h3>A provider per conversation</h3>
+          <p class="gets">A split can name another provider and model. Reasoning goes back only to the provider that wrote it. The page shows and chooses each conversation's provider.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
     </ol>
   </section>
@@ -327,6 +332,17 @@ footer { color: var(--muted); font-size: 0.8rem; }
         <ul class="inc">
           <li><span class="n">1</span><span>Project tooling: typecheck, lint, tests in one command. <span class="c">203e869</span></span></li>
           <li><span class="n">2</span><span>Architecture document, ports and adapters, ADRs 1 to 5. <span class="c">7e3eff5</span></span></li>
+        </ul>
+      </details>
+      <details class="card">
+        <summary><span class="id">C2</span><span class="title">Fork</span><span class="count">5 steps</span><span class="sum">A conversation splits in two; both sides answered at once, each with its own desk.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>A prompt names its conversation (ADR-0021). <span class="c">39e6dbb</span></span></li>
+          <li><span class="n">1</span><span>Conversations in the log; requests built from one line. <span class="c">83fd201</span></span></li>
+          <li><span class="n">2</span><span>The split in core; two replies at once; tried live. <span class="c">7891b87</span></span></li>
+          <li><span class="n">3</span><span>A desk per conversation. <span class="c">d62b154</span></span></li>
+          <li><span class="n">4a</span><span>The Conversations panel; the page follows the chosen side. <span class="c">73c9ebf</span></span></li>
+          <li><span class="n">4b</span><span>Split after this, from the page. <span class="c">a6d5eab</span></span></li>
         </ul>
       </details>
       <details class="card">
@@ -393,7 +409,6 @@ footer { color: var(--muted); font-size: 0.8rem; }
     <h2 id="ahead">Ahead</h2>
     <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; nothing here is designed yet.</p>
     <ul class="ahead">
-      <li><span class="id">4 · next</span><span class="name">Second provider</span><span class="what">Your local OpenAI-compatible endpoint behind the same port as Anthropic, so nothing in the program belongs to one provider.</span><span class="waits">Its design discussion has to settle: a reply stream with no block starts, token counts that come only when asked for, Anthropic's thinking setting in core, which model really answered, a check every adapter must pass, and whether a provider is chosen per run or per conversation, which your boss-and-workers idea needs.</span></li>
       <li><span class="id">5</span><span class="name">Tools and the agent loop</span><span class="what">The model asks for a tool, the harness runs it and answers.</span><span class="waits">Brings the next layer of context control: edit and trim an item.</span></li>
       <li><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read and edit files, run shell commands.</span></li>
       <li><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules with ids between the model and its tools, each decision on the record.</span></li>
@@ -428,5 +443,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, when C2 was closed after commit a6d5eab. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, after the plan of Milestone 4 (461155a). Line counts and dates of later milestones are not estimated here.</footer>
 </div>
