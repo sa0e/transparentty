@@ -24,7 +24,8 @@ When the owner says they are stopping, rewrite `docs/agents/next-session.md`:
 3. Remove notes that stopped being true; do not only append.
 4. Repeat anything that lives outside the repository, such as an approved plan.
 5. Label guesses as guesses.
-6. Run `bun run format`, then `bun run check`.
+6. Bring `docs/roadmap.html` up to date in the same step: where things stand, the state and commit of each increment, what is next. It is the owner's map of the milestones; publish it again to the same artifact (the link is in the notes).
+7. Run `bun run format`, then `bun run check`.
 
 ## Commands
 

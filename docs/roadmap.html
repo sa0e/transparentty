@@ -1,0 +1,430 @@
+<title>transparentty Roadmap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a station map of every milestone on top, the current milestone opened up as a step list, then what is done and what is ahead. */
+:root {
+  --bg: #f4f6f5;
+  --panel: #ffffff;
+  --fg: #16201c;
+  --muted: #5b6863;
+  --line: #d6dddA;
+  --accent: #1d6f62;
+  --accent-soft: #dcefeb;
+  --done: #2f7d4f;
+  --done-soft: #e1f1e7;
+  --now: #a5650f;
+  --now-soft: #faecd5;
+  --plan: #7c8783;
+  --plan-soft: #eceff0;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111614; --panel: #18201d; --fg: #e3eae7; --muted: #9aa8a2; --line: #2c3733;
+    --accent: #62c2b0; --accent-soft: #163a34; --done: #7fcf9c; --done-soft: #17321f;
+    --now: #f0b45e; --now-soft: #3b2a10; --plan: #8b9792; --plan-soft: #1f2724;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111614; --panel: #18201d; --fg: #e3eae7; --muted: #9aa8a2; --line: #2c3733;
+  --accent: #62c2b0; --accent-soft: #163a34; --done: #7fcf9c; --done-soft: #17321f;
+  --now: #f0b45e; --now-soft: #3b2a10; --plan: #8b9792; --plan-soft: #1f2724;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.55 var(--font-body);
+}
+.wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+h1 { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 1.2rem; font-weight: 600; }
+h3 { font-size: 1rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--font-mono); font-size: 0.85em; }
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+section { display: flex; flex-direction: column; gap: 14px; }
+.lede { color: var(--muted); }
+
+/* You are here */
+.here {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--now);
+  border-radius: 0;
+  padding: 16px 18px;
+}
+.here strong { font-weight: 600; }
+.here .next { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); text-align: right; }
+@media (max-width: 640px) { .here { grid-template-columns: minmax(0, 1fr); } .here .next { text-align: left; } }
+
+/* Status pills */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.done { background: var(--done-soft); color: var(--done); }
+.pill.now { background: var(--now-soft); color: var(--now); }
+.pill.plan { background: var(--plan-soft); color: var(--plan); }
+.pill.built { background: var(--accent-soft); color: var(--accent); }
+
+/* The station map */
+.track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.station {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--plan);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.station.done { border-top-color: var(--done); }
+.station.now { border-top-color: var(--now); background: var(--now-soft); }
+.station .id { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+.station .name { font-weight: 600; font-size: 0.92rem; }
+.station .what { font-size: 0.8rem; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 16px; font-size: 0.82rem; color: var(--muted); }
+
+/* Steps of the current milestone */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.step {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.step:last-child { border-bottom: 1px solid var(--line); }
+.step .num { font-family: var(--font-mono); font-weight: 500; color: var(--accent); padding-top: 1px; }
+.step .body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.step .gets { color: var(--fg); }
+.step .how { color: var(--muted); font-size: 0.88rem; }
+.step .meta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.step .ref { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+.step.next-up { background: linear-gradient(var(--now-soft), var(--now-soft)) padding-box; }
+@media (max-width: 640px) {
+  .step { grid-template-columns: 3.5rem minmax(0, 1fr); }
+  .step .meta { grid-column: 2; flex-direction: row; align-items: center; }
+}
+
+/* Done and ahead */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
+details.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 0;
+}
+details.card > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card .id { font-family: var(--font-mono); color: var(--muted); font-size: 0.85rem; }
+.card .title { font-weight: 600; }
+.card .count { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+.card .sum { grid-column: 2 / 4; color: var(--muted); font-size: 0.86rem; }
+details.card[open] > summary { border-bottom: 1px solid var(--line); }
+.inc { list-style: none; margin: 0; padding: 8px 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+.inc li { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: 10px; font-size: 0.88rem; }
+.inc .n { font-family: var(--font-mono); color: var(--accent); }
+.inc .c { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+
+.ahead { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.ahead li { background: var(--panel); border: 1px solid var(--line); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ahead .id { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+.ahead .name { font-weight: 600; }
+.ahead .what { font-size: 0.86rem; }
+.ahead .waits { font-size: 0.8rem; color: var(--muted); }
+
+/* Headline goal layers */
+.layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.layer { background: var(--panel); border: 1px solid var(--line); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.layer .name { font-weight: 600; font-size: 0.92rem; }
+.layer .what { font-size: 0.82rem; color: var(--muted); }
+
+.flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+.flow span.box { border: 1px solid var(--line); background: var(--panel); padding: 2px 8px; color: var(--fg); }
+footer { color: var(--muted); font-size: 0.8rem; }
+@media (prefers-reduced-motion: no-preference) { details.card > summary { transition: background 0.15s; } details.card > summary:hover { background: var(--plan-soft); } }
+</style>
+
+<div class="wrap">
+
+  <header style="display:flex;flex-direction:column;gap:10px">
+    <p class="eyebrow">transparentty · state on 2026-11-13</p>
+    <h1>Where the project stands, and what each step delivers</h1>
+    <p class="lede">Every milestone in the order it is built. Lettered ones (G for the graphical interface, C for the context) sit between the numbered ones. The current milestone is opened up step by step below.</p>
+  </header>
+
+  <div class="here" role="status">
+    <div>
+      <p class="eyebrow" style="color:var(--now)">You are here</p>
+      <p><strong>C2 · Fork, before step 4b.</strong> Steps 1 to 4a are built and on main: the page can show either side of a split and act on it. One step is left in C2: splitting a conversation from the page (4b).</p>
+    </div>
+    <p class="next">next: brief 4b<br>then: close C2</p>
+  </div>
+
+  <section aria-labelledby="map">
+    <h2 id="map">The whole map</h2>
+    <div class="legend">
+      <span><span class="pill done">done</span> built, committed, on main</span>
+      <span><span class="pill now">in progress</span> some steps built</span>
+      <span><span class="pill plan">planned</span> on the roadmap, not started</span>
+    </div>
+    <ol class="track">
+      <li class="station done"><span class="id">0</span><span class="name">Scaffold</span><span class="what">Toolchain and first decisions</span></li>
+      <li class="station done"><span class="id">1</span><span class="name">Hello, model</span><span class="what">One request, one reply</span></li>
+      <li class="station done"><span class="id">2</span><span class="name">Streaming</span><span class="what">The reply as it arrives</span></li>
+      <li class="station done"><span class="id">G1</span><span class="name">Event log and panels</span><span class="what">Everything recorded; the page</span></li>
+      <li class="station done"><span class="id">3</span><span class="name">Conversation</span><span class="what">Memory, stop, retry</span></li>
+      <li class="station done"><span class="id">C1</span><span class="name">Remove and restore</span><span class="what">Throw items off the desk</span></li>
+      <li class="station now"><span class="id">C2 · here</span><span class="name">Fork</span><span class="what">Split a conversation in two</span></li>
+      <li class="station"><span class="id">4</span><span class="name">Second provider</span><span class="what">Your local endpoint</span></li>
+      <li class="station"><span class="id">5</span><span class="name">Tools and the loop</span><span class="what">The model asks for tools</span></li>
+      <li class="station"><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read, edit, run</span></li>
+      <li class="station"><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules between model and tools</span></li>
+      <li class="station"><span class="id">8</span><span class="name">Sessions</span><span class="what">Save and resume</span></li>
+      <li class="station"><span class="id">9</span><span class="name">System prompt</span><span class="what">Project instructions</span></li>
+      <li class="station"><span class="id">10</span><span class="name">Caching and cost</span><span class="what">What a change costs</span></li>
+      <li class="station"><span class="id">11</span><span class="name">Compaction</span><span class="what">Summaries you can edit</span></li>
+      <li class="station"><span class="id">12</span><span class="name">SDK swap</span><span class="what">Test the abstraction</span></li>
+      <li class="station"><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Commands, hooks, MCP, sub-agents</span></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="now">
+    <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
+      <h2 id="now">Now: C2 · Fork</h2>
+      <span class="pill now">4a done, 4b next</span>
+    </div>
+    <p class="lede">Your question from Milestone 3: could two prompts go out at once, with a split in the history? C2 is the answer. One log can hold several conversations; a split starts a new one after any item of another, and both can be answered at the same time, each with its own desk.</p>
+    <ol class="steps">
+      <li class="step">
+        <span class="num">plan</span>
+        <div class="body">
+          <h3>The design discussion</h3>
+          <p class="gets">A prompt names its conversation. Each side of a split has its own desk. Decided once for a fork and for a future worker.</p>
+          <p class="how">ADR-0021. No code.</p>
+        </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">39e6dbb</span></div>
+      </li>
+      <li class="step">
+        <span class="num">1</span>
+        <div class="body">
+          <h3>Conversations in the log</h3>
+          <p class="gets">Nothing you can see changed. Underneath, every prompt now belongs to a conversation, and a request is built from that conversation's line only.</p>
+          <p class="how">A move: thirty captures of the program's output identical before and after.</p>
+        </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">83fd201</span></div>
+      </li>
+      <li class="step">
+        <span class="num">2</span>
+        <div class="body">
+          <h3>The split in core</h3>
+          <p class="gets">A <code>fork</code> command starts a new conversation after an item. Both sides can be answered at the same time. The terminal prints one reply live and the other whole afterwards. A stop with no conversation stops every reply.</p>
+          <p class="how">Tried live: the same signed reasoning sent in two requests at once was accepted both times.</p>
+        </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">7891b87</span></div>
+      </li>
+      <li class="step">
+        <span class="num">3</span>
+        <div class="body">
+          <h3>A desk per conversation</h3>
+          <p class="gets">Throwing an item away on one side leaves the other side alone. A split starts with a copy of its origin's desk, and its event lists what it took over.</p>
+          <p class="how">Serve mode: a put-back on one side and a throw-away on the other, each request holding exactly its own desk.</p>
+        </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">d62b154</span></div>
+      </li>
+      <li class="step">
+        <span class="num">4a</span>
+        <div class="body">
+          <h3>The page sees and chooses a side</h3>
+          <p class="gets">A Conversations panel lists the conversations as a tree, with a dot where a reply is arriving. Choosing one moves the Conversation, Context, History and Inspector panels to it. The prompt box, Stop and Throw away act on the side you chose. Events still shows everything.</p>
+          <p class="how">Checked in the browser with two replies arriving at once. You chose a panel of its own over chips in the bar.</p>
+        </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">73c9ebf</span></div>
+      </li>
+      <li class="step next-up">
+        <span class="num">4b</span>
+        <div class="body">
+          <h3>Split from the page</h3>
+          <p class="gets">A "Split after this" button beside an item's chain under the desk. It starts the new conversation and switches the page to it. Until then a split is made with <code>curl</code>.</p>
+          <p class="how">About 40 lines. Its brief comes next.</p>
+        </div>
+        <div class="meta"><span class="pill plan">next</span></div>
+      </li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="loop">
+    <h2 id="loop">How every step goes</h2>
+    <div class="flow">
+      <span class="box">brief + questions</span><span>→</span>
+      <span class="box">one diff + tests</span><span>→</span>
+      <span class="box">proof: bun run check</span><span>→</span>
+      <span class="box">you look</span><span>→</span>
+      <span class="box">commit</span><span>→</span>
+      <span class="box">notes</span><span>→</span>
+      <span class="box">main</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="done">
+    <h2 id="done">Done</h2>
+    <p class="lede">Open a milestone to see its steps. The short code is the commit.</p>
+    <div class="cards">
+      <details class="card">
+        <summary><span class="id">0</span><span class="title">Scaffold and decisions</span><span class="count">2 steps</span><span class="sum">Bun, TypeScript and Biome; the architecture and first ADRs.</span></summary>
+        <ul class="inc">
+          <li><span class="n">1</span><span>Project tooling: typecheck, lint, tests in one command. <span class="c">203e869</span></span></li>
+          <li><span class="n">2</span><span>Architecture document, ports and adapters, ADRs 1 to 5. <span class="c">7e3eff5</span></span></li>
+        </ul>
+      </details>
+      <details class="card">
+        <summary><span class="id">1</span><span class="title">Hello, model</span><span class="count">4 steps</span><span class="sum">A first live call, and every HTTP exchange visible.</span></summary>
+        <ul class="inc">
+          <li><span class="n">1</span><span>The request and reply shapes of the Messages API. <span class="c">1bd3cc5</span></span></li>
+          <li><span class="n">2</span><span>An HTTP client with typed errors. <span class="c">273d435</span></span></li>
+          <li><span class="n">3</span><span>The wire observer: each exchange reported. <span class="c">6a82deb</span></span></li>
+          <li><span class="n">4</span><span>First live call, <code>--wire</code>, thinking and token counts. <span class="c">3827517</span></span></li>
+        </ul>
+      </details>
+      <details class="card">
+        <summary><span class="id">2</span><span class="title">Streaming</span><span class="count">8 steps</span><span class="sum">The reply prints while it arrives; the stream is parsed by hand.</span></summary>
+        <ul class="inc">
+          <li><span class="n">1</span><span>A real streaming reply recorded as a fixture. <span class="c">cbb5630</span></span></li>
+          <li><span class="n">2</span><span>A server-sent events parser. <span class="c">0bb15d8</span></span></li>
+          <li><span class="n">3</span><span>Reply types, stream events and the accumulator. <span class="c">3519320</span></span></li>
+          <li><span class="n">4</span><span>Anthropic's events mapped onto core's. <span class="c">e3b7874</span></span></li>
+          <li><span class="n">5</span><span>The wire observer sees chunks as they arrive. <span class="c">3a5c67d</span></span></li>
+          <li><span class="n">6</span><span>The client streams. <span class="c">2547278</span></span></li>
+          <li><span class="n">7</span><span>The terminal prints the reply as it streams. <span class="c">9430d34</span></span></li>
+          <li><span class="n">8</span><span>The non-streaming path removed. <span class="c">2c482c0</span></span></li>
+        </ul>
+      </details>
+      <details class="card">
+        <summary><span class="id">G1</span><span class="title">Event log and first panels</span><span class="count">6 steps</span><span class="sum">Everything the harness does is an event; a page in your browser shows it.</span></summary>
+        <ul class="inc">
+          <li><span class="n">1</span><span>The event envelope and the in-memory log. <span class="c">cb87bdd</span></span></li>
+          <li><span class="n">2</span><span>The terminal prints from the log alone. <span class="c">9ecf0d2</span></span></li>
+          <li><span class="n">3</span><span>A local server behind <code>--serve</code>, with a token. <span class="c">5d534fe</span></span></li>
+          <li><span class="n">4</span><span>The React page the agent serves. <span class="c">1bb4279</span></span></li>
+          <li><span class="n">5</span><span>Panels you can arrange; Inspector and Events. <span class="c">06608c4</span></span></li>
+          <li><span class="n">6</span><span>The Context panel: what one request held. <span class="c">f18e340</span></span></li>
+        </ul>
+      </details>
+      <details class="card">
+        <summary><span class="id">3</span><span class="title">Conversation</span><span class="count">8 steps</span><span class="sum">The agent remembers, can be stopped, and tries again by itself.</span></summary>
+        <ul class="inc">
+          <li><span class="n">1</span><span>The history worked out from the log. <span class="c">57a44ef</span></span></li>
+          <li><span class="n">2a</span><span>The provider behind a port; the turn in core. <span class="c">29887fa</span></span></li>
+          <li><span class="n">2b</span><span>Choosing what is sent, recorded as an event. <span class="c">a97ac33</span></span></li>
+          <li><span class="n">3</span><span>The History panel. <span class="c">f788596</span></span></li>
+          <li><span class="n">4</span><span>Links: the log becomes a tree under each model call. <span class="c">a673280</span></span></li>
+          <li><span class="n">5</span><span>Stop: Ctrl-C, a button, a command. <span class="c">3875cb8</span></span></li>
+          <li><span class="n">6</span><span>Retry with backoff, each wait an event. <span class="c">38dcdaf</span></span></li>
+          <li><span class="n">6b</span><span>A call that goes silent for 60 s is ended. <span class="c">bd5ab70</span></span></li>
+        </ul>
+      </details>
+      <details class="card">
+        <summary><span class="id">C1</span><span class="title">Remove and restore</span><span class="count">6 steps</span><span class="sum">The desk: throw items out of what is sent, with the cost shown first.</span></summary>
+        <ul class="inc">
+          <li><span class="n">1</span><span>A live test of what the provider accepts after an edit. <span class="c">c38435a</span></span></li>
+          <li><span class="n">2</span><span>Fix what the test showed: nothing needed fixing. <span class="c">no commit</span></span></li>
+          <li><span class="n">3</span><span>Removal in core, with the provider's rule for reasoning. <span class="c">1a35aa6</span></span></li>
+          <li><span class="n">4a</span><span>The desk in the Context panel, read-only. <span class="c">4cae554</span></span></li>
+          <li><span class="n">4a2</span><span>The chain under the desk: what an item was written with. <span class="c">6ea2039</span></span></li>
+          <li><span class="n">4b</span><span>Throw away and Put back, warned first. <span class="c">0f07741</span></span></li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <section aria-labelledby="ahead">
+    <h2 id="ahead">Ahead</h2>
+    <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; nothing here is designed yet.</p>
+    <ul class="ahead">
+      <li><span class="id">4</span><span class="name">Second provider</span><span class="what">Your local OpenAI-compatible endpoint behind the same port as Anthropic.</span><span class="waits">Waiting for it: a check every adapter must pass, a silence limit per provider, one meaning for "why the reply stopped".</span></li>
+      <li><span class="id">5</span><span class="name">Tools and the agent loop</span><span class="what">The model asks for a tool, the harness runs it and answers.</span><span class="waits">Brings the next layer of context control: edit and trim an item.</span></li>
+      <li><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read and edit files, run shell commands.</span></li>
+      <li><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules with ids between the model and its tools, each decision on the record.</span></li>
+      <li><span class="id">8</span><span class="name">Sessions</span><span class="what">The log kept on disk; a session resumed.</span></li>
+      <li><span class="id">9</span><span class="name">System prompt</span><span class="what">Project instructions assembled into the request.</span></li>
+      <li><span class="id">10</span><span class="name">Caching and cost</span><span class="what">See what a change to the context costs before it is sent.</span></li>
+      <li><span class="id">11</span><span class="name">Compaction</span><span class="what">A summary of old turns that you can read and edit first.</span></li>
+      <li><span class="id">12</span><span class="name">SDK swap</span><span class="what">Replace the hand-written client to prove the design holds.</span></li>
+      <li><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Slash commands and skills, hooks, an MCP client, sub-agents.</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="goal">
+    <h2 id="goal">Why C1 and C2 come first: full control of the context</h2>
+    <p class="lede">Your headline goal: see everything the model is sent, and change it. It is built in layers, each arriving with the milestone that makes it possible.</p>
+    <div class="layers">
+      <div class="layer"><span class="pill done">done</span><span class="name">See</span><span class="what">Every item sent, with its size. G1.</span></div>
+      <div class="layer"><span class="pill done">done</span><span class="name">Remove and restore</span><span class="what">Throw items off the desk. C1.</span></div>
+      <div class="layer"><span class="pill now">in progress</span><span class="name">Split</span><span class="what">Try two directions from one point. C2.</span></div>
+      <div class="layer"><span class="pill plan">planned</span><span class="name">Edit and trim</span><span class="what">Change an item, cut a tool result. 5.</span></div>
+      <div class="layer"><span class="pill plan">planned</span><span class="name">Preview cost</span><span class="what">What a change costs in cache. 10.</span></div>
+      <div class="layer"><span class="pill plan">planned</span><span class="name">Pin</span><span class="what">Keep items through compaction. 11.</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="ideas">
+    <h2 id="ideas">Recorded, not placed on the map</h2>
+    <ul class="ahead">
+      <li><span class="id">your idea</span><span class="name">A boss and its workers</span><span class="what">A main agent on Anthropic that starts and directs agents on your local model.</span><span class="waits">C2 already decided what a worker's conversation is named. Needs Milestones 4 and 5 first.</span></li>
+      <li><span class="id">your request</span><span class="name">A pass over the look</span><span class="what">Making the page pretty, after the functionality.</span><span class="waits">Not started until you ask.</span></li>
+      <li><span class="id">direction</span><span class="name">Flow map</span><span class="what">A status strip, tokens per model, and a graph of where data goes.</span><span class="waits">The status word (Idle, Working, Retrying, Stopping) is built.</span></li>
+    </ul>
+  </section>
+
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, at commit 73c9ebf. Line counts and dates of later milestones are not estimated here.</footer>
+</div>
