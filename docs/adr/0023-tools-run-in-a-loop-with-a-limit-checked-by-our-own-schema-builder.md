@@ -126,7 +126,7 @@ Six increments make this as large as Milestone 4. The probe comes first because 
 - The selection keeps a call with its result, and the desk gains piles for what was offered and what came back.
 - The stop signal reaches a running tool, as the invariant in `architecture.md` promised for this milestone.
 - ADR-0014's question about a tool call's parent is answered. Its question about a sub-agent's first call stays open.
-- **Not tried:** two calls in one reply on either provider, Anthropic's reasoning around a call, and a call passed from one provider to another. The probe tries the first two.
+- **Not tried:** two calls in one reply on either provider, Anthropic's reasoning around a call, and a call passed from one provider to another. The probe tries the first two. _Tried on 2026-11-13 ([the answers](../research/2026-11-13-tool-calls-probe.md)): both providers made two calls in one reply; a reply can begin with a call on both, Anthropic's with no reasoning at all; Anthropic refuses a call without its result and a result without its call, while the endpoint takes either; a call passed between the providers was accepted both ways. Whether Anthropic accepts a round whose own reasoning was left out was not tried, since its reply had none._
 
 ## Revisit when
 

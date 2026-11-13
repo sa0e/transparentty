@@ -206,9 +206,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 5 is planned.</strong> The model will ask for tools, a clock and a timer first, and the harness will run them and answer, round after round, up to a limit. Six steps, none built yet; the first is a probe of both providers.</p>
+      <p><strong>Milestone 5 has begun.</strong> The probe asked both providers what a tool call looks like: both make two calls in one reply, a reply can begin with a call, and only Anthropic refuses a call without its result. Next a call is understood when it arrives.</p>
     </div>
-    <p class="next">next: Milestone 5<br>step 1, the probe</p>
+    <p class="next">next: Milestone 5<br>step 2, a call arrives</p>
   </div>
 
   <section aria-labelledby="map">
@@ -243,7 +243,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
       <h2 id="now">Now: Milestone 5 · Tools and the agent loop</h2>
-      <span class="pill plan">planned</span>
+      <span class="pill now">in progress</span>
     </div>
     <p class="lede">The model asks for a tool, the harness checks the input, runs it and answers, and the loop goes on by itself until the model is done or a limit of rounds is reached. Stop ends a model call or a running tool alike. Editing and trimming moved to C3, right after.</p>
     <ol class="steps">
@@ -256,23 +256,23 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">ADR-0023</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">1</span>
         <div class="body">
           <h3>A probe</h3>
           <p class="gets">What both providers really send: Anthropic with tools and reasoning, a result sent back, two calls in one reply, an error result; your local model with two calls in one reply.</p>
-          <p class="how">A script, no product code, run live once you approve it. Its recordings become the test fixtures.</p>
+          <p class="how">A script, no product code. Twelve requests, seven of them billed: 2,714 tokens in, 440 out. Three recordings kept as fixtures; the answers in <code>docs/research/</code>.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">2</span>
         <div class="body">
           <h3>A call arrives</h3>
           <p class="gets">A tool call understood instead of kept whole, from both providers, shown in the terminal and the History panel.</p>
-          <p class="how">No tools sent yet; proven with the recordings, and the contract suite checks calls.</p>
+          <p class="how">No tools sent yet; proven with the recordings, and the contract suite checks calls. A reply may begin with a call, on both providers.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">3</span>
@@ -458,5 +458,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, with the plan of Milestone 5. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, with Milestone 5's increment 1, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

@@ -1,0 +1,535 @@
+{
+  "provider": "openai-compatible",
+  "sentTo": "a host on the local network",
+  "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+  "sent": [
+    {
+      "probe": "E1",
+      "sends": "What time is it in Oslo and in Tokyo? Use the tool., with the clock offered",
+      "asks": "Two calls in one reply, at index 0 and 1?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 4000,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "clock",
+              "description": "The current date and time, in a time zone when one is given.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "zone": {
+                    "type": "string",
+                    "description": "An IANA time zone, such as Europe/Oslo"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo and in Tokyo? Use the tool."
+          }
+        ]
+      },
+      "reading": {
+        "status": 200,
+        "finishReason": "tool_calls",
+        "usage": {
+          "completion_tokens": 199,
+          "prompt_tokens": 305,
+          "total_tokens": 504,
+          "prompt_tokens_details": {
+            "cached_tokens": 281
+          }
+        },
+        "chunks": 149,
+        "done": true,
+        "chunkFields": [
+          "choices",
+          "created",
+          "id",
+          "model",
+          "object",
+          "system_fingerprint",
+          "timings",
+          "usage"
+        ],
+        "deltaFields": ["content", "reasoning_content", "role", "tool_calls"],
+        "runs": [
+          {
+            "shape": "role",
+            "count": 1
+          },
+          {
+            "shape": "reasoning_content",
+            "count": 130
+          },
+          {
+            "shape": "tool_calls",
+            "count": 16
+          },
+          {
+            "shape": "finish:tool_calls",
+            "count": 1
+          },
+          {
+            "shape": "usage",
+            "count": 1
+          }
+        ],
+        "calls": [
+          {
+            "index": 0,
+            "id": "<id 1, 32 characters>",
+            "name": "clock",
+            "input": "{\"zone\":\"Europe/Oslo\"}",
+            "pieces": 8
+          },
+          {
+            "index": 1,
+            "id": "<id 2, 32 characters>",
+            "name": "clock",
+            "input": "{\"zone\":\"Asia/Tokyo\"}",
+            "pieces": 8
+          }
+        ],
+        "texts": {
+          "reasoning_content": "Thinking Process:\n1.  **Identify User Intent**: The user wants to know the current time in two specific locations: Oslo and Tokyo.\n2.  **Identify Required Tools**: The `clock` tool is available, which takes an IANA timezone string.\n3.  **Map Locations to Timezones**:\n    *   Oslo -> Europe/Oslo\n    *   Tokyo -> Asia/Tokyo\n4.  **Construct Tool Calls**: Call `clock` twice, once for each timezone.\n5.  **Execute Tool Calls**: Wait for results.\n6.  **Formulate Response**: Present the times clearly to the user.✅",
+          "content": ""
+        }
+      }
+    },
+    {
+      "probe": "E2",
+      "sends": "E1's calls answered, each with a made-up result",
+      "asks": "Is the round trip accepted?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 4000,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "clock",
+              "description": "The current date and time, in a time zone when one is given.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "zone": {
+                    "type": "string",
+                    "description": "An IANA time zone, such as Europe/Oslo"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo and in Tokyo? Use the tool."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "<id 1, 32 characters>",
+                "type": "function",
+                "function": {
+                  "name": "clock",
+                  "arguments": "{\"zone\":\"Europe/Oslo\"}"
+                }
+              },
+              {
+                "id": "<id 2, 32 characters>",
+                "type": "function",
+                "function": {
+                  "name": "clock",
+                  "arguments": "{\"zone\":\"Asia/Tokyo\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "<id 1, 32 characters>",
+            "content": "2026-11-13 14:05 CET"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "<id 2, 32 characters>",
+            "content": "2026-11-13 22:05 JST"
+          }
+        ]
+      },
+      "reading": {
+        "status": 200,
+        "finishReason": "stop",
+        "usage": {
+          "completion_tokens": 125,
+          "prompt_tokens": 420,
+          "total_tokens": 545,
+          "prompt_tokens_details": {
+            "cached_tokens": 301
+          }
+        },
+        "chunks": 122,
+        "done": true,
+        "chunkFields": [
+          "choices",
+          "created",
+          "id",
+          "model",
+          "object",
+          "system_fingerprint",
+          "timings",
+          "usage"
+        ],
+        "deltaFields": ["content", "reasoning_content", "role"],
+        "runs": [
+          {
+            "shape": "role",
+            "count": 1
+          },
+          {
+            "shape": "reasoning_content",
+            "count": 81
+          },
+          {
+            "shape": "content",
+            "count": 38
+          },
+          {
+            "shape": "finish:stop",
+            "count": 1
+          },
+          {
+            "shape": "usage",
+            "count": 1
+          }
+        ],
+        "calls": [],
+        "texts": {
+          "reasoning_content": "The user asked for the current time in Oslo and Tokyo. I have used the clock tool to retrieve this information. The results are:\n- Oslo: 2026-11-13 14:05 CET\n- Tokyo: 2026-11-13 22:05 JST\n\nI should present this information clearly to the user.",
+          "content": "It is currently **14:05** (2:05 PM) in Oslo and **22:05** (10:05 PM) in Tokyo."
+        }
+      }
+    },
+    {
+      "probe": "E3",
+      "sends": "E1 with reasoning switched off through chat_template_kwargs",
+      "asks": "What does a call with no reasoning before it look like, if the server honours the switch?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 4000,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "clock",
+              "description": "The current date and time, in a time zone when one is given.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "zone": {
+                    "type": "string",
+                    "description": "An IANA time zone, such as Europe/Oslo"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo and in Tokyo? Use the tool."
+          }
+        ]
+      },
+      "reading": {
+        "status": 200,
+        "finishReason": "tool_calls",
+        "usage": {
+          "completion_tokens": 58,
+          "prompt_tokens": 307,
+          "total_tokens": 365,
+          "prompt_tokens_details": {
+            "cached_tokens": 301
+          }
+        },
+        "chunks": 19,
+        "done": true,
+        "chunkFields": [
+          "choices",
+          "created",
+          "id",
+          "model",
+          "object",
+          "system_fingerprint",
+          "timings",
+          "usage"
+        ],
+        "deltaFields": ["content", "role", "tool_calls"],
+        "runs": [
+          {
+            "shape": "role",
+            "count": 1
+          },
+          {
+            "shape": "tool_calls",
+            "count": 16
+          },
+          {
+            "shape": "finish:tool_calls",
+            "count": 1
+          },
+          {
+            "shape": "usage",
+            "count": 1
+          }
+        ],
+        "calls": [
+          {
+            "index": 0,
+            "id": "<id 3, 32 characters>",
+            "name": "clock",
+            "input": "{\"zone\":\"Europe/Oslo\"}",
+            "pieces": 8
+          },
+          {
+            "index": 1,
+            "id": "<id 4, 32 characters>",
+            "name": "clock",
+            "input": "{\"zone\":\"Asia/Tokyo\"}",
+            "pieces": 8
+          }
+        ],
+        "texts": {}
+      }
+    },
+    {
+      "probe": "E4",
+      "sends": "a call with an id of Anthropic's shape, and its result",
+      "asks": "Does the endpoint take a round that another provider's model began?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 64,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "clock",
+              "description": "The current date and time, in a time zone when one is given.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "zone": {
+                    "type": "string",
+                    "description": "An IANA time zone, such as Europe/Oslo"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo? Use the tool."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "toolu_01AnthropicShapedCallId",
+                "type": "function",
+                "function": {
+                  "name": "clock",
+                  "arguments": "{\"zone\":\"Europe/Oslo\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_01AnthropicShapedCallId",
+            "content": "2026-11-13 14:05 CET"
+          }
+        ]
+      },
+      "reading": {
+        "status": 200,
+        "finishReason": "length",
+        "usage": {
+          "completion_tokens": 64,
+          "prompt_tokens": 365,
+          "total_tokens": 429,
+          "prompt_tokens_details": {
+            "cached_tokens": 281
+          }
+        },
+        "chunks": 67,
+        "done": true,
+        "chunkFields": [
+          "choices",
+          "created",
+          "id",
+          "model",
+          "object",
+          "system_fingerprint",
+          "timings",
+          "usage"
+        ],
+        "deltaFields": ["content", "reasoning_content", "role"],
+        "runs": [
+          {
+            "shape": "role",
+            "count": 1
+          },
+          {
+            "shape": "reasoning_content",
+            "count": 64
+          },
+          {
+            "shape": "finish:length",
+            "count": 1
+          },
+          {
+            "shape": "usage",
+            "count": 1
+          }
+        ],
+        "calls": [],
+        "texts": {
+          "reasoning_content": "The user asked for the time in Oslo. I used the `clock` tool with the zone \"Europe/Oslo\". The tool returned the current time in Oslo as 2026-11-13 14:05 CET. I will now report this information to the user.\n",
+          "content": ""
+        }
+      }
+    },
+    {
+      "probe": "E5",
+      "sends": "a result whose call is not in the conversation",
+      "asks": "Is a result without its call refused?",
+      "request": {
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "stream": true,
+        "max_tokens": 64,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "clock",
+              "description": "The current date and time, in a time zone when one is given.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "zone": {
+                    "type": "string",
+                    "description": "An IANA time zone, such as Europe/Oslo"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo? Use the tool."
+          },
+          {
+            "role": "assistant",
+            "content": "Let me look."
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_01NotInThisConversation",
+            "content": "2026-11-13 14:05 CET"
+          }
+        ]
+      },
+      "reading": {
+        "status": 200,
+        "finishReason": "length",
+        "usage": {
+          "completion_tokens": 64,
+          "prompt_tokens": 341,
+          "total_tokens": 405,
+          "prompt_tokens_details": {
+            "cached_tokens": 281
+          }
+        },
+        "chunks": 64,
+        "done": true,
+        "chunkFields": [
+          "choices",
+          "created",
+          "id",
+          "model",
+          "object",
+          "system_fingerprint",
+          "timings",
+          "usage"
+        ],
+        "deltaFields": ["content", "reasoning_content", "role"],
+        "runs": [
+          {
+            "shape": "role",
+            "count": 1
+          },
+          {
+            "shape": "reasoning_content",
+            "count": 61
+          },
+          {
+            "shape": "finish:length",
+            "count": 1
+          },
+          {
+            "shape": "usage",
+            "count": 1
+          }
+        ],
+        "calls": [],
+        "texts": {
+          "reasoning_content": "The user asked for the current time in Oslo. I used the `clock` tool with the timezone \"Europe/Oslo\". The tool returned the time as 2026-11-13 14:05 CET. I should now report this back to the user.",
+          "content": ""
+        }
+      }
+    }
+  ]
+}

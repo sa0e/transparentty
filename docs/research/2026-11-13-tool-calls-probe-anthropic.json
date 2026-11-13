@@ -1,0 +1,615 @@
+{
+  "provider": "anthropic",
+  "sentTo": "Anthropic",
+  "model": "claude-opus-5-5",
+  "version": "2026-10-21",
+  "tokens": {
+    "input": 2714,
+    "output": 440
+  },
+  "sent": [
+    {
+      "probe": "A1",
+      "sends": "What time is it in Oslo and in Tokyo? Use the tool., with the clock offered",
+      "asks": "What does a call look like as it streams? Does reasoning come first? Two calls in one reply?",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 4000,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        },
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, in a time zone when one is given.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo and in Tokyo? Use the tool."
+          }
+        ]
+      },
+      "reading": {
+        "status": 200,
+        "inputTokens": 419,
+        "stopReason": "tool_use",
+        "outputTokens": 106,
+        "calls": [
+          {
+            "id": "toolu_<1>",
+            "name": "clock",
+            "input": "{\"zone\": \"Europe/Oslo\"}",
+            "pieces": 5
+          },
+          {
+            "id": "toolu_<2>",
+            "name": "clock",
+            "input": "{\"zone\": \"Asia/Tokyo\"}",
+            "pieces": 4
+          }
+        ],
+        "blocks": ["tool_use", "tool_use"],
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_<1>",
+            "name": "clock",
+            "input": {
+              "zone": "Europe/Oslo"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_<2>",
+            "name": "clock",
+            "input": {
+              "zone": "Asia/Tokyo"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "probe": "A2",
+      "sends": "A1's reply sent back whole, and a made-up result for each call",
+      "asks": "Is the round trip accepted? Does the model reason again before it answers?",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 4000,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        },
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, in a time zone when one is given.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo and in Tokyo? Use the tool."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_<1>",
+                "name": "clock",
+                "input": {
+                  "zone": "Europe/Oslo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_<2>",
+                "name": "clock",
+                "input": {
+                  "zone": "Asia/Tokyo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_<1>",
+                "content": "2026-11-13 14:05 CET"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_<2>",
+                "content": "2026-11-13 22:05 JST"
+              }
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "status": 200,
+        "inputTokens": 605,
+        "stopReason": "end_turn",
+        "outputTokens": 131,
+        "calls": [],
+        "blocks": ["thinking", "text"],
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "The time gap works out to eight hours, since Japan is UTC+9 and Norway in November is on CET at UTC+1, so Tokyo runs eight hours ahead of Oslo.\n\n",
+            "signature": "<signature, 908 characters>"
+          },
+          {
+            "type": "text",
+            "text": "Here are the current times:\n\n- **Oslo:** 14:05 CET on Friday, 13 November 2026\n- **Tokyo:** 22:05 JST on Friday, 13 November 2026\n\nRight now, Tokyo is 8 hours ahead of Oslo."
+          }
+        ]
+      }
+    },
+    {
+      "probe": "A3",
+      "sends": "A2 with A1's reasoning left out",
+      "asks": "Is a round refused when the reasoning before its calls is missing?",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        },
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, in a time zone when one is given.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo and in Tokyo? Use the tool."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_<1>",
+                "name": "clock",
+                "input": {
+                  "zone": "Europe/Oslo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_<2>",
+                "name": "clock",
+                "input": {
+                  "zone": "Asia/Tokyo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_<1>",
+                "content": "2026-11-13 14:05 CET"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_<2>",
+                "content": "2026-11-13 22:05 JST"
+              }
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "status": 200,
+        "inputTokens": 605,
+        "stopReason": "max_tokens",
+        "outputTokens": 64,
+        "calls": [],
+        "blocks": ["thinking", "thinking"],
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "I'm double-checking the time zones: CET is UTC+1 and JST is UTC+9, so they're eight hours apart, which matches 14:05 versus 22:05.\n\n",
+            "signature": "<signature, 924 characters>"
+          },
+          {
+            "type": "thinking",
+            "thinking": "This part of the response was interrupted before it finished.",
+            "signature": "<signature, 968 characters>"
+          }
+        ]
+      }
+    },
+    {
+      "probe": "A4",
+      "sends": "A2 with the first result marked as an error",
+      "asks": "What does the model do with an error result?",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 4000,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        },
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, in a time zone when one is given.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo and in Tokyo? Use the tool."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_<1>",
+                "name": "clock",
+                "input": {
+                  "zone": "Europe/Oslo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_<2>",
+                "name": "clock",
+                "input": {
+                  "zone": "Asia/Tokyo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_<1>",
+                "content": "The time zone could not be read.",
+                "is_error": true
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_<2>",
+                "content": "2026-11-13 22:05 JST"
+              }
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "status": 200,
+        "inputTokens": 601,
+        "stopReason": "tool_use",
+        "outputTokens": 83,
+        "calls": [
+          {
+            "id": "toolu_<3>",
+            "name": "clock",
+            "input": "{\"zone\": \"Europe/Oslo\"}",
+            "pieces": 5
+          }
+        ],
+        "blocks": ["thinking", "tool_use"],
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "The Oslo attempt didn't work, so I'm going to retry it once more before deciding whether to work it out from scratch.\n\n",
+            "signature": "<signature, 900 characters>"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_<3>",
+            "name": "clock",
+            "input": {
+              "zone": "Europe/Oslo"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "probe": "A5",
+      "sends": "A1's calls followed by a plain prompt, with no results",
+      "asks": "Is a call without its result refused?",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        },
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, in a time zone when one is given.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo and in Tokyo? Use the tool."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_<1>",
+                "name": "clock",
+                "input": {
+                  "zone": "Europe/Oslo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_<2>",
+                "name": "clock",
+                "input": {
+                  "zone": "Asia/Tokyo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Never mind. Say hi."
+          }
+        ]
+      },
+      "reading": {
+        "status": 400,
+        "error": {
+          "type": "invalid_request_error",
+          "message": "messages.2: `tool_use` ids were found without `tool_result` blocks immediately after: toolu_<1>, toolu_<2>. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
+        },
+        "calls": [],
+        "blocks": [],
+        "content": []
+      }
+    },
+    {
+      "probe": "A6",
+      "sends": "a result whose call is not in the conversation",
+      "asks": "Is a result without its call refused?",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        },
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, in a time zone when one is given.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo? Use the tool."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Let me look."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_01NotInThisConversation",
+                "content": "2026-11-13 13:05 UTC"
+              }
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "status": 400,
+        "error": {
+          "type": "invalid_request_error",
+          "message": "messages.2.content.0: unexpected `tool_use_id` found in `tool_result` blocks: toolu_01NotInThisConversation. Each `tool_result` block must have a corresponding `tool_use` block in the previous message."
+        },
+        "calls": [],
+        "blocks": [],
+        "content": []
+      }
+    },
+    {
+      "probe": "A7",
+      "sends": "a call written by another model: an id of the endpoint's shape, no reasoning before it",
+      "asks": "Does Anthropic take a round that another provider's model began?",
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        },
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, in a time zone when one is given.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "What time is it in Oslo? Use the tool."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "q7Rk2mXv9LpT4sNw8YbE1cHf6JdA3uGz",
+                "name": "clock",
+                "input": {
+                  "zone": "Europe/Oslo"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "q7Rk2mXv9LpT4sNw8YbE1cHf6JdA3uGz",
+                "content": "2026-11-13 14:05 CET"
+              }
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "status": 200,
+        "inputTokens": 484,
+        "stopReason": "end_turn",
+        "outputTokens": 56,
+        "calls": [],
+        "blocks": ["text"],
+        "content": [
+          {
+            "type": "text",
+            "text": "It's 14:05 (2:05 PM) in Oslo right now. The date is Friday, November 13, 2026, and Oslo is on Central European Time (CET)."
+          }
+        ]
+      }
+    }
+  ]
+}
