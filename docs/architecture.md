@@ -322,7 +322,7 @@ type Message =
 
 ### Still provisional
 
-Messages with roles and the `Provider` port are built (above). Tool calls arrive in Milestone 5. Tool calls are expected to become a block type with a delta for its input, in the same index-addressed scheme, rather than the separate `tool_call_*` events sketched earlier.
+Messages with roles and the `Provider` port are built (above). Tool calls arrive in Milestone 5, designed in [ADR-0023](adr/0023-tools-run-in-a-loop-with-a-limit-checked-by-our-own-schema-builder.md). A call becomes a block type with a delta for its input, in the same index-addressed scheme, rather than the separate `tool_call_*` events sketched earlier. The sketch below is older than that ADR: core's port will take a plain JSON Schema object and a check function, which a schema builder of our own in `src/tools/` makes from one definition.
 
 Since the first increment of C2 the history is read for one conversation, with `lineOf` in `src/core/history.ts`, and a prompt names the conversation it belongs to ([ADR-0021](adr/0021-a-prompt-names-its-conversation-and-a-fork-starts-one.md)).
 
@@ -365,25 +365,26 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 
 ## Roadmap
 
-| #     | Milestone                                                 | Main concept                                  |
-| ----- | --------------------------------------------------------- | --------------------------------------------- |
-| 0     | Scaffold and decisions                                    | Toolchain, ADRs                               |
-| 1     | Hello, model                                              | Messages API request shape                    |
-| 2     | Streaming                                                 | SSE framing, assembly as a fold               |
-| G1    | Event log and first panels                                | One event stream, a process boundary          |
-| 3     | Conversation                                              | History, cancellation, retry and backoff      |
-| C1    | Remove and restore                                        | What a change to the context costs            |
-| C2    | Fork                                                      | One log, more than one conversation           |
-| 4     | Second provider                                           | What the abstraction must hide                |
-| 5     | Tools and the agent loop                                  | Tool-use protocol, the loop                   |
-| 6     | Core toolset                                              | Edit staleness, shell control, parallel reads |
-| 7     | Permissions                                               | Policy between loop and tools                 |
-| 8     | Sessions                                                  | Event log, resume                             |
-| 9     | System prompt, project instructions and agent definitions | Prompt assembly                               |
-| 10    | Caching and cost                                          | Prefix stability, usage accounting            |
-| 11    | Compaction                                                | Context budgeting                             |
-| 12    | SDK swap                                                  | Testing the abstraction                       |
-| 13–16 | Slash commands and skills, hooks, MCP client, subagents   | Extension points                              |
+| #     | Milestone                                                 | Main concept                                     |
+| ----- | --------------------------------------------------------- | ------------------------------------------------ |
+| 0     | Scaffold and decisions                                    | Toolchain, ADRs                                  |
+| 1     | Hello, model                                              | Messages API request shape                       |
+| 2     | Streaming                                                 | SSE framing, assembly as a fold                  |
+| G1    | Event log and first panels                                | One event stream, a process boundary             |
+| 3     | Conversation                                              | History, cancellation, retry and backoff         |
+| C1    | Remove and restore                                        | What a change to the context costs               |
+| C2    | Fork                                                      | One log, more than one conversation              |
+| 4     | Second provider                                           | What the abstraction must hide                   |
+| 5     | Tools and the agent loop                                  | Tool-use protocol, the loop                      |
+| C3    | Edit and trim                                             | Changing what was said, waiting before a request |
+| 6     | Core toolset                                              | Edit staleness, shell control, parallel reads    |
+| 7     | Permissions                                               | Policy between loop and tools                    |
+| 8     | Sessions                                                  | Event log, resume                                |
+| 9     | System prompt, project instructions and agent definitions | Prompt assembly                                  |
+| 10    | Caching and cost                                          | Prefix stability, usage accounting               |
+| 11    | Compaction                                                | Context budgeting                                |
+| 12    | SDK swap                                                  | Testing the abstraction                          |
+| 13–16 | Slash commands and skills, hooks, MCP client, subagents   | Extension points                                 |
 
 Milestones 0 to 4, G1, C1 and C2 are complete. Each milestone begins with a short design discussion and may add ADRs.
 
@@ -442,6 +443,17 @@ What a prompt names was decided with orchestration in view, so that a worker's c
 5. A contract suite that both adapters pass. Built: `src/providers/contract.test.ts` holds one row per adapter and runs the same checks through the `Provider` port with the adapter's own recording: it names itself and its rule; it sends nothing before the first event is asked for and honours a stop; its recording becomes a reply that completes; it reports every exchange in order; its key reaches no report and no error, found by its text and not by header name; it says what may be tried again; and its request reader gives back every field it sent and the items the request meant. The shared stream code's own tests moved beside it (`src/providers/sse-stream.test.ts`), and the clients no longer take an observer of their own (ADR-0014, item 6).
 6. The provider per conversation: a conversation names its provider and model, a split can name others, reasoning written by another provider is left out, and the page shows and chooses a conversation's provider. Built, as one increment by the owner's choice: the run records what it can ask as `providers_available` (each provider's name, model and rule, never a key); `conversation_started` names its `provider` and `model`; the `fork` command can name a provider, and a split that names none takes its origin's; the turns ask the conversation's provider with its own reader and limit on silence; the selection leaves out reasoning another provider or model wrote, as `other_model`, before the provider's own rule. The page shows each conversation's provider under its row, and "Split after this" has a choice beside it. After seeing it, the owner asked for a conversation that starts from nothing with a provider of its own: the `start` command, and "New conversation, answered by [list]" in the Conversations panel. Tried live: a beginning answered by Anthropic, a split answered by the local endpoint, and a split back to Anthropic, which took its own signed reasoning back after the detour.
 
+**Milestone 5, tools and the agent loop, is planned.** Its design discussion was held on 2026-11-13 ([ADR-0023](adr/0023-tools-run-in-a-loop-with-a-limit-checked-by-our-own-schema-builder.md)). A tool is described in the request; the model answers with a call and stops; the harness checks the input, runs the tool and sends the result back in a new request, and the loop goes on by itself while the model asks for tools, up to a limit of rounds per prompt. The first tools are a clock and a timer, which touch nothing, so no permission step is needed before Milestone 7. A tool writes its input once, with a small schema builder of our own shaped like zod, which gives its type, its check and the JSON Schema that is sent; no dependency is added. A tool run hangs under the model call that asked for it, and every model call of a prompt hangs under the prompt. Both providers translate calls and results from the start. Its increments, each with a brief of its own:
+
+1. A probe, a script with no product code, approved first: Anthropic with tools and thinking, a result sent back, two calls in one reply and an error result; the local endpoint with two calls in one reply and a call with no reasoning before it. Its recordings become fixtures.
+2. A call arrives: the block, the delta for its input and the stop word in core, translated by both adapters, and shown in the terminal and the history. No tools are sent yet; it is proven with the recordings, and the contract suite gains checks for calls.
+3. The schema builder in `src/tools/`: definitions for the few kinds the tools need, a check whose problems name the field, the JSON Schema it sends, and the type it gives. Tested on its own; its brief may split it in two.
+4. The `Tool` port in core, and the clock and the timer behind it, run without a model.
+5. The loop: the tools in the request, results sent back in each provider's form, a call kept with its result by the selection, each run an event under its call, a stop that reaches a running tool, the limit of rounds, and the terminal's lines. A live run, approved first.
+6. The page: calls and results in the Conversation and History panels, and piles on the desk for the tools offered and the results that came back.
+
+Editing and trimming, which the table below had placed in Milestone 5, is a context milestone of its own after it, **C3**, by the owner's choice on 2026-11-13: changing an item's text and cutting a tool result down, with a switch that makes the loop wait before each next request so that a result can be trimmed before it is first sent. Nothing of it is designed.
+
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
 ## Direction after the landscape check
@@ -462,13 +474,13 @@ The first four have open parts. Named scopes recombine parts that exist elsewher
 
 **Full control of the context is the headline.** The owner named it on 2026-11-11, after the third increment of G1, as the main thing the project differs by: a dedicated panel in which the user sees what is in the model's context and changes it. It was a smaller goal in this list before ("editable context": evict or pin one item, late). It does not change the order of the roadmap. It changes what two milestones must deliver, and it is built in layers:
 
-| Layer              | What the user can do                                                                   | Arrives with                   |
-| ------------------ | -------------------------------------------------------------------------------------- | ------------------------------ |
-| See                | Every item of the request as it was sent, with its size, read-only                     | G1, the context panel          |
-| Remove and restore | Evict an item from what is sent, and bring it back                                     | C1, after Milestone 3          |
-| Edit and trim      | Change an item's text or cut a tool result down                                        | Milestone 5, with tool results |
-| Preview            | See the next request and the estimated cache cost of pending changes before they apply | Milestone 10                   |
-| Pin                | Mark items that compaction and clearing must leave alone; edit a summary first         | Milestone 11                   |
+| Layer              | What the user can do                                                                   | Arrives with          |
+| ------------------ | -------------------------------------------------------------------------------------- | --------------------- |
+| See                | Every item of the request as it was sent, with its size, read-only                     | G1, the context panel |
+| Remove and restore | Evict an item from what is sent, and bring it back                                     | C1, after Milestone 3 |
+| Edit and trim      | Change an item's text or cut a tool result down                                        | C3, after Milestone 5 |
+| Preview            | See the next request and the estimated cache cost of pending changes before they apply | Milestone 10          |
+| Pin                | Mark items that compaction and clearing must leave alone; edit a summary first         | Milestone 11          |
 
 **Design rules that follow.**
 
