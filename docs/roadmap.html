@@ -206,9 +206,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 4 · Second provider, increment 1 done.</strong> The second probe of your endpoint answered the open questions: its server drops earlier reasoning, so it is never sent back; tool calls work; two requests are answered together. Five increments are left; the next makes core neutral.</p>
+      <p><strong>Milestone 4 · Second provider, two increments done.</strong> The probe answered the open questions, and core no longer holds anything of Anthropic's. Four increments are left; the next moves the shared part of the HTTP client out of the Anthropic adapter.</p>
     </div>
-    <p class="next">next: brief increment 2<br>core made neutral</p>
+    <p class="next">next: brief increment 3<br>the shared client part</p>
   </div>
 
   <section aria-labelledby="map">
@@ -242,7 +242,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
       <h2 id="now">Now: Milestone 4 · Second provider</h2>
-      <span class="pill now">1 of 6 done</span>
+      <span class="pill now">2 of 6 done</span>
     </div>
     <p class="lede">Your aim from 2026-11-12: nothing in the program specific to one provider, and your local OpenAI-compatible endpoint as the second. Each conversation names its provider, so one beginning can be answered by Anthropic on one side of a split and by your local model on the other.</p>
     <ol class="steps">
@@ -264,23 +264,23 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">853d129</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">2</span>
         <div class="body">
           <h3>Core made neutral</h3>
           <p class="gets">Nothing you see changes with Anthropic. Underneath: one word for "finished" that is nobody's own, the model that answered recorded, Anthropic's thinking setting moved into its adapter, a reply without token counts no longer failing, and the reasoning rules renamed.</p>
-          <p class="how">Proven by identical captures.</p>
+          <p class="how">Proven by identical captures. You chose the four words end, length, refused, other, and "not counted by the provider" where counts are missing.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">378a60c</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">3</span>
         <div class="body">
           <h3>The shared part of the client moved out</h3>
           <p class="gets">Sending a request and reading its event stream, made usable by both providers. Nothing you see changes.</p>
           <p class="how">A move, proven by identical captures.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">4</span>
@@ -443,5 +443,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, after Milestone 4's increment 1 (853d129). Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, after Milestone 4's increment 2 (378a60c). Line counts and dates of later milestones are not estimated here.</footer>
 </div>
