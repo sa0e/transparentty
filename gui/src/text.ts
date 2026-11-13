@@ -5,7 +5,7 @@
  * view models, which hold facts only.
  */
 
-import type { AgentEvent, UsageReport } from "../../src/core/agent-event.ts";
+import type { AgentEvent, Answerer, UsageReport } from "../../src/core/agent-event.ts";
 import type { ContextItem } from "../../src/core/context.ts";
 import type { Message } from "../../src/core/history.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
@@ -127,6 +127,11 @@ export function conversationLabel(row: ConversationRow): string {
   return `${id} · after item ${from.after}${of}`;
 }
 
+/** Who answers a conversation: the provider, as its adapter names itself, and the model. */
+export function answererText({ provider, model }: Answerer): string {
+  return `${provider} · ${model}`;
+}
+
 /** The line that heads a piece of reasoning in the conversation, and stays when it is folded away. */
 export function reasoningLabel(text: string, writing: boolean): string {
   if (writing) return "Reasoning…";
@@ -187,6 +192,7 @@ const REASONS: Record<OmissionReason, string> = {
   unmodelled: "a kind the harness does not model",
   unsigned: "no provider data to send back with it",
   not_sent_back: "never sent back to this provider",
+  other_model: "written by another model",
   empty: "nothing left of it to send",
 };
 
@@ -286,6 +292,7 @@ const OFF: Record<OmissionReason, string> = {
   unmodelled: "a kind the harness does not model",
   unsigned: "no provider data to send back with it",
   not_sent_back: "never sent back to this provider",
+  other_model: "written by another model",
   empty: "nothing left of it",
 };
 

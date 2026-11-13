@@ -15,6 +15,7 @@ import {
   formatRefusal,
   formatServerStarted,
   formatSplit,
+  formatStarted,
 } from "./server-notes.ts";
 import { createStreamRenderer } from "./stream-renderer.ts";
 import { createWirePrinter } from "./wire-printer.ts";
@@ -167,9 +168,11 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
           if (showWire) printWire(event);
           return;
         case "conversation_started":
-          // The first one is where every prompt goes that names none; only a split is news.
-          if (event.from !== undefined) notes(formatSplit(event.id, event.from, event.removed));
+          // The first one is where every prompt goes that names none; a split, or another started from nothing, is news.
+          if (event.from !== undefined) notes(formatSplit({ ...event, from: event.from }));
+          else if (event.id !== first) notes(formatStarted(event));
           return;
+        case "providers_available":
         case "model_call_started":
         case "context_selected":
         case "context_sent":

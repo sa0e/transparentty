@@ -60,16 +60,28 @@ export type UsageReport = {
  */
 export type EventBody =
   /**
+   * The providers this run can ask, as its configuration set them up, the
+   * first answering a conversation that names none (ADR-0022). Appended once,
+   * before the first conversation. Each with the model it is asked for and
+   * its rule for reasoning, so a reader can apply that rule before the
+   * provider was ever called. Never a key.
+   */
+  | { readonly kind: "providers_available"; readonly providers: readonly ProviderOffer[] }
+  /**
    * A conversation began: a line of prompts and replies of its own
    * (ADR-0021). Every prompt names its conversation as its parent. With
    * `from`, it was split from another conversation and takes over the
    * beginning of that one's line, and `removed` lists what of that beginning
    * was thrown away there, which is thrown away here too from the start.
+   * `provider` and `model` say who answers it (ADR-0022); the harness always
+   * names both, and a reader of a log without them takes the first provider.
    */
   | {
       readonly kind: "conversation_started";
       readonly from?: ConversationOrigin;
       readonly removed?: readonly EventId[];
+      readonly provider?: string;
+      readonly model?: string;
     }
   /**
    * The harness set out to ask a model for a reply. Its parent is the prompt
@@ -195,6 +207,16 @@ export type EventBody =
  * message is taken over either way.
  */
 export type ConversationOrigin = { readonly conversation: EventId; readonly after: EventId };
+
+/** Who answers: a provider, as its adapter names itself, and the model it is asked for. */
+export type Answerer = { readonly provider: string; readonly model: string };
+
+/** A provider a conversation can be answered by. */
+export type ProviderOffer = {
+  readonly name: string;
+  readonly model: string;
+  readonly reasoning: ReasoningPolicy;
+};
 
 export type PromptSource = "command_line" | "client";
 

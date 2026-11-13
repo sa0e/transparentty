@@ -13,7 +13,7 @@ import { ApiError, NetworkError, SilenceError, StreamProtocolError } from "./cor
 import { createEventLog } from "./core/event-log.ts";
 import type { Provider } from "./core/provider.ts";
 import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
-import { createTurns, type TurnEnd } from "./core/turn.ts";
+import { createTurns, providersAvailable, type TurnEnd } from "./core/turn.ts";
 import { createWireRecorder } from "./core/wire-recorder.ts";
 import { AnthropicClient } from "./providers/anthropic/client.ts";
 import { outlineMessagesRequest } from "./providers/anthropic/outline.ts";
@@ -83,22 +83,30 @@ async function main(argv: string[], env: Environment): Promise<number> {
   // not what is recorded.
   const log = createEventLog(Date.now);
   log.subscribe(createTerminalView({ answer: stdout, notes: stderr, showWire: values.wire }));
-  // Until a conversation can choose its own (Milestone 4 increment 6), the first available provider answers.
-  const [chosen] = config.providers;
-  const { provider, reader } = build(chosen);
-
   // A timer that a signal ends early, so a request to stop does not wait out a retry or a watch.
   const wait = (ms: number, signal: AbortSignal): Promise<void> => sleep(ms, undefined, { signal });
+  /** A provider the configuration sets up, with its model, its limit on silence and the reader of its requests. */
+  const choiceOf = (entry: ProviderConfig) => ({
+    ...build(entry),
+    model: entry.model,
+    ...(entry.silenceLimitMs === undefined
+      ? {}
+      : { silence: { limitMs: entry.silenceLimitMs, wait, now: Date.now } }),
+  });
+  // Every provider set up is offered; a conversation chooses among them, and the first answers one that names none.
+  const [head, ...tail] = config.providers;
+  const choices = [choiceOf(head), ...tail.map(choiceOf)] as const;
+  const readerOf = (name: string): RequestReader =>
+    (choices.find(({ provider }) => provider.name === name) ?? choices[0]).reader;
+  // What this run can ask, on the record before its first conversation.
+  log.append(providersAvailable(choices));
   const turns = createTurns({
     log,
-    provider,
-    settings: { model: chosen.model, maxTokens: config.maxTokens },
+    providers: choices,
+    settings: { maxTokens: config.maxTokens },
     // One recorder per model call, so each request is recorded under the call it was sent for.
-    observe: (call) => createWireRecorder(log, reader, call),
+    observe: (call, provider) => createWireRecorder(log, readerOf(provider), call),
     retry: { policy: DEFAULT_RETRY_POLICY, wait, random: Math.random },
-    ...(chosen.silenceLimitMs === undefined
-      ? {}
-      : { silence: { limitMs: chosen.silenceLimitMs, wait, now: Date.now } }),
   });
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.
   // With nothing to stop, or a stop already asked for, it ends the program.
@@ -134,7 +142,9 @@ async function main(argv: string[], env: Environment): Promise<number> {
           case "cancel":
             return turns.cancel("client", command.conversation);
           case "fork":
-            return turns.fork(command.after, command.conversation);
+            return turns.fork(command.after, command.conversation, command.provider);
+          case "start":
+            return turns.start(command.provider);
           case "remove":
             return turns.remove(command.item, command.conversation);
           case "restore":

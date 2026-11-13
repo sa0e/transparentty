@@ -186,6 +186,7 @@ const REFUSALS: Record<Refusal, string> = {
   no_change: "The item is already in that state",
   unknown_conversation: "The log holds no conversation with that id",
   arriving: "The reply that holds that item is still arriving",
+  unknown_provider: "No provider of that name is set up",
 };
 
 /** The request's body as text, or `undefined` once it is longer than `limit` characters. */

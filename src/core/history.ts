@@ -25,6 +25,7 @@
 import { applyStreamEvent, EMPTY_DRAFT, type ReplyDraft } from "./accumulator.ts";
 import type {
   AgentEvent,
+  Answerer,
   ConversationOrigin,
   ErrorDescription,
   EventId,
@@ -97,6 +98,10 @@ export type History = {
   readonly conversations: ReadonlyMap<EventId, ConversationOrigin | undefined>;
   /** For each model call, by its id, the conversation of the prompt it was made for. */
   readonly callsIn: ReadonlyMap<EventId, EventId>;
+  /** Who answers each conversation, by its id, when its `conversation_started` event says. */
+  readonly answeredBy: ReadonlyMap<EventId, Answerer>;
+  /** Who was asked in each model call, by its id: the provider and model that wrote its reply. */
+  readonly writtenBy: ReadonlyMap<EventId, Answerer>;
   /**
    * The replies that are arriving, by the model call they belong to: what the
    * next `reply` event of that call is folded into.
@@ -117,6 +122,8 @@ export const EMPTY_HISTORY: History = {
   messages: [],
   conversations: new Map(),
   callsIn: new Map(),
+  answeredBy: new Map(),
+  writtenBy: new Map(),
   open: new Map(),
 };
 
@@ -131,11 +138,17 @@ export function historyOf(events: readonly AgentEvent[]): History {
  */
 export function applyHistoryEvent(history: History, event: AgentEvent): History {
   switch (event.kind) {
-    case "conversation_started":
+    case "conversation_started": {
+      const { id, from, provider, model } = event;
       return {
         ...history,
-        conversations: new Map(history.conversations).set(event.id, event.from),
+        conversations: new Map(history.conversations).set(id, from),
+        answeredBy:
+          provider === undefined || model === undefined
+            ? history.answeredBy
+            : new Map(history.answeredBy).set(id, { provider, model }),
       };
+    }
     case "prompt_submitted": {
       const { id, text, source, parent } = event;
       const prompt: UserMessage = {
@@ -152,9 +165,11 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       const prompt = history.messages.findLast(
         (held) => held.role === "user" && held.id === event.parent,
       );
+      const { id, provider, model } = event;
+      const writtenBy = new Map(history.writtenBy).set(id, { provider, model });
       return prompt?.conversation === undefined
-        ? history
-        : { ...history, callsIn: new Map(history.callsIn).set(event.id, prompt.conversation) };
+        ? { ...history, writtenBy }
+        : { ...history, writtenBy, callsIn: new Map(history.callsIn).set(id, prompt.conversation) };
     }
     case "reply": {
       const call = event.parent;

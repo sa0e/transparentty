@@ -31,10 +31,13 @@
 
 import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "./accumulator.ts";
 import {
+  type Answerer,
   type CancelSource,
   describeError,
+  type EventBody,
   type EventId,
   type PromptSource,
+  type ProviderOffer,
   replyCompleted,
 } from "./agent-event.ts";
 import type { EventLog } from "./event-log.ts";
@@ -57,8 +60,16 @@ import {
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
 import type { WireObserver } from "./wire-observer.ts";
 
-/** What every request of a conversation carries besides its messages. */
-export type TurnSettings = Pick<ModelRequest, "model" | "maxTokens" | "system">;
+/** What every request carries besides its model and its messages. */
+export type TurnSettings = Pick<ModelRequest, "maxTokens" | "system">;
+
+/** A provider a conversation can be answered by, with the model it is asked for (ADR-0022). */
+export type ProviderChoice = {
+  readonly provider: Provider;
+  readonly model: string;
+  /** How long an attempt may receive nothing before it is ended as failed. Without it, there is no limit. */
+  readonly silence?: SilenceOptions;
+};
 
 /** How a turn ended. `error` is what was thrown, untouched, so the caller can tell a bug from a failed call. */
 export type TurnEnd =
@@ -102,8 +113,11 @@ export type Fork =
    * `unknown_item`: no line holds such an item, or not the one named.
    * `arriving`: the reply that holds it is still arriving.
    * `unknown_conversation`: the log holds no such conversation.
+   * `unknown_provider`: no provider of the name given is set up.
    */
-  | { readonly refused: "unknown_item" | "arriving" | "unknown_conversation" };
+  | {
+      readonly refused: "unknown_item" | "arriving" | "unknown_conversation" | "unknown_provider";
+    };
 
 export type Turns = {
   /**
@@ -121,9 +135,12 @@ export type Turns = {
    * Starts a conversation that takes over the line of the one named, or else
    * the one `after` was said in, up to and including the message that holds
    * it, together with what was thrown away of that beginning there. `after`
-   * is a block's id.
+   * is a block's id. It is answered by the provider named, or else by the
+   * one that answers its origin.
    */
-  fork(after: EventId, conversation?: EventId): Fork;
+  fork(after: EventId, conversation?: EventId, provider?: string): Fork;
+  /** Starts a conversation from nothing, answered by the provider named, or else by the first. */
+  start(provider?: string): Start;
   /**
    * Takes an item out of what the conversation named, or else the first,
    * sends, or puts it back, and records that. It shapes that conversation's
@@ -133,6 +150,13 @@ export type Turns = {
   remove(item: EventId, conversation?: EventId): ContextEdit;
   restore(item: EventId, conversation?: EventId): ContextEdit;
 };
+
+/** What became of a request to start a conversation from nothing. */
+export type Start =
+  /** The id of the `conversation_started` event: the new conversation. */
+  | { readonly accepted: EventId }
+  /** `unknown_provider`: no provider of the name given is set up. */
+  | { readonly refused: "unknown_provider" };
 
 /** What became of a request to remove or restore an item. */
 export type ContextEdit =
@@ -158,14 +182,15 @@ type RunningTurn = {
 
 export type TurnsOptions = {
   readonly log: EventLog;
-  readonly provider: Provider;
+  /** Every provider a conversation can be answered by. The first answers a conversation that names none. */
+  readonly providers: readonly [ProviderChoice, ...ProviderChoice[]];
   readonly settings: TurnSettings;
   /**
    * Makes the observer for one model call's HTTP traffic, given the id of the
-   * call's `model_call_started` event. Asked once per call. Without it the
-   * traffic goes unrecorded.
+   * call's `model_call_started` event and the name of the provider asked.
+   * Asked once per call. Without it the traffic goes unrecorded.
    */
-  readonly observe?: (call: EventId) => WireObserver;
+  readonly observe?: (call: EventId, provider: string) => WireObserver;
   /** How a failed call is tried again. Without it, it is not. */
   readonly retry?: {
     readonly policy: RetryPolicy;
@@ -177,12 +202,10 @@ export type TurnsOptions = {
     /** A number from 0 up to, not including, 1, for spreading the waits. */
     readonly random: () => number;
   };
-  /** How long an attempt may receive nothing before it is ended as failed. Without it, there is no limit. */
-  readonly silence?: SilenceOptions;
 };
 
 export function createTurns(options: TurnsOptions): Turns {
-  const { log, provider, settings } = options;
+  const { log, providers, settings } = options;
   // One prompt at a time in each conversation: a second one has nowhere to wait.
   const running = new Map<EventId, RunningTurn>();
   // The conversation so far, kept up to date with every event the log records.
@@ -199,7 +222,18 @@ export function createTurns(options: TurnsOptions): Turns {
     }
   });
   // Every prompt is said in a conversation, and one that names none in the first.
-  const first = firstConversation(history) ?? log.append({ kind: "conversation_started" }).id;
+  const first =
+    firstConversation(history) ??
+    log.append({ kind: "conversation_started", ...answererOf(providers[0]) }).id;
+
+  /** The provider that answers a conversation: the one it names, or else the first. */
+  function choiceFor(conversation: EventId): ProviderChoice {
+    const named = history.answeredBy.get(conversation);
+    const choice = providers.find(
+      ({ provider, model }) => provider.name === named?.provider && model === named.model,
+    );
+    return choice ?? providers[0];
+  }
 
   /**
    * Asks for a reply to the conversation as it stands, the new prompt
@@ -207,7 +241,8 @@ export function createTurns(options: TurnsOptions): Turns {
    * names the prompt.
    */
   async function answer(turn: RunningTurn): Promise<TurnEnd> {
-    const { model, maxTokens } = settings;
+    const { provider, model, silence } = choiceFor(turn.conversation);
+    const { maxTokens } = settings;
     const { name, settings: adapterSettings, reasoning } = provider;
     const started = log.append(
       {
@@ -223,20 +258,18 @@ export function createTurns(options: TurnsOptions): Turns {
     const call = started.id;
     const line = lineOf(history, turn.conversation);
     const own = editsIn(edits, turn.conversation);
-    const { messages, sent, omitted } = selectContext(line, { ...own, reasoning });
+    const asked = { provider: name, model };
+    const { messages, sent, omitted } = selectContext(line, { ...own, reasoning, asked });
     log.append({ kind: "context_selected", sent, omitted }, call);
-    const request: ModelRequest = { ...settings, messages };
+    const request: ModelRequest = { ...settings, model, messages };
     const stop = turn.controller.signal;
-    const observer = options.observe?.(call);
+    const observer = options.observe?.(call, name);
     /** Whether any event of the reply is in the log. From then on the call is not sent again. */
     let begun = false;
     try {
       for (let attempt = 1; ; attempt += 1) {
         // Each attempt is watched on its own: the count starts again with every request.
-        const watch =
-          options.silence === undefined
-            ? undefined
-            : watchForSilence(options.silence, stop, observer);
+        const watch = silence === undefined ? undefined : watchForSilence(silence, stop, observer);
         const during = watch ?? { signal: stop, observer };
         try {
           let draft = EMPTY_DRAFT;
@@ -328,12 +361,17 @@ export function createTurns(options: TurnsOptions): Turns {
       for (const turn of toStop) turn.controller.abort();
       return { accepted };
     },
-    fork(after, named) {
+    fork(after, named, wanted) {
       if (named !== undefined && !history.conversations.has(named)) {
         return { refused: "unknown_conversation" };
       }
       const conversation = named ?? holderOf(history.messages, after)?.conversation;
       if (conversation === undefined) return { refused: "unknown_item" };
+      const choice =
+        wanted === undefined
+          ? choiceFor(conversation)
+          : providers.find(({ provider }) => provider.name === wanted);
+      if (choice === undefined) return { refused: "unknown_provider" };
       const line = lineOf(history, conversation).messages;
       const message = holderOf(line, after);
       if (message === undefined) return { refused: "unknown_item" };
@@ -345,7 +383,21 @@ export function createTurns(options: TurnsOptions): Turns {
       const thrownAway = editsIn(edits, conversation).removed;
       const removed = taken.map(({ id }) => id).filter((id) => thrownAway.has(id));
       const from = { conversation, after };
-      return { accepted: log.append({ kind: "conversation_started", from, removed }).id };
+      const started = {
+        kind: "conversation_started",
+        from,
+        removed,
+        ...answererOf(choice),
+      } as const;
+      return { accepted: log.append(started).id };
+    },
+    start(wanted) {
+      const choice =
+        wanted === undefined
+          ? providers[0]
+          : providers.find(({ provider }) => provider.name === wanted);
+      if (choice === undefined) return { refused: "unknown_provider" };
+      return { accepted: log.append({ kind: "conversation_started", ...answererOf(choice) }).id };
     },
     remove(item, conversation = first) {
       const refused = cannotEdit(item, conversation);
@@ -371,6 +423,28 @@ export function createTurns(options: TurnsOptions): Turns {
       ? "unknown_item"
       : undefined;
   }
+}
+
+/** Who answers when this choice is made. */
+function answererOf({ provider, model }: ProviderChoice): Answerer {
+  return { provider: provider.name, model };
+}
+
+/**
+ * What a run can ask, as the log records it before its first conversation:
+ * each provider's name, model and rule for reasoning, never a key.
+ */
+export function providersAvailable(
+  providers: readonly ProviderChoice[],
+): Extract<EventBody, { kind: "providers_available" }> {
+  const offers = providers.map(
+    ({ provider, model }): ProviderOffer => ({
+      name: provider.name,
+      model,
+      reasoning: provider.reasoning,
+    }),
+  );
+  return { kind: "providers_available", providers: offers };
 }
 
 /** The message that holds the item with this id: a prompt, or a block of a reply. */

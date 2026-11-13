@@ -323,10 +323,26 @@ describe("applyHistoryEvent, with events that name their model call", () => {
     expect([...history.open.keys()]).toEqual([1]);
   });
 
-  test("says nothing new for the event that starts a call", () => {
+  test("records who was asked for the event that starts a call, and changes no message", () => {
     const before = historyOf(log(prompt("why?")));
 
-    expect(applyHistoryEvent(before, { ...call, id: 2, time: 0, parent: 1 })).toBe(before);
+    const after = applyHistoryEvent(before, { ...call, id: 2, time: 0, parent: 1 });
+
+    expect(after.messages).toBe(before.messages);
+    expect(after.writtenBy.get(2)).toEqual({ provider: "test", model: "m" });
+  });
+});
+
+describe("applyHistoryEvent, with conversations that name who answers them", () => {
+  test("records the provider and model a conversation names, and nothing for one that names none", () => {
+    const history = historyOf([
+      { id: 1, time: 0, kind: "conversation_started", provider: "test", model: "m" },
+      { id: 2, time: 0, kind: "conversation_started" },
+    ]);
+
+    expect(history.answeredBy.get(1)).toEqual({ provider: "test", model: "m" });
+    expect(history.answeredBy.has(2)).toBe(false);
+    expect([...history.conversations.keys()]).toEqual([1, 2]);
   });
 });
 

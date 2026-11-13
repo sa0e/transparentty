@@ -1,19 +1,30 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, useState } from "react";
+import type { ProviderOffer } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
 import { applyActivityEvent, NO_ACTIVITY } from "./activity.ts";
-import { type ConversationRow, rowsOf, shownConversation } from "./conversations.ts";
+import { sendCommand } from "./connection.ts";
+import {
+  applyProvidersEvent,
+  type ConversationRow,
+  NO_PROVIDERS,
+  rowsOf,
+  shownConversation,
+} from "./conversations.ts";
 import { useSession } from "./session.ts";
-import { conversationLabel, countOf } from "./text.ts";
+import { answererText, conversationLabel, countOf } from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
  * Every conversation of the log as a small tree, a split under the one it was
- * split from. Choosing one moves every other panel but Events to it.
+ * split from. Choosing one moves every other panel but Events to it. Below
+ * it, a conversation can be started from nothing, answered by any provider
+ * the run can ask.
  */
 export function ConversationsPanel() {
   const { store, chosenConversation, chooseConversation } = useSession();
   const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
+  const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
   const rows = rowsOf(history, activity.open);
   const shown = shownConversation(history, chosenConversation);
 
@@ -33,8 +44,54 @@ export function ConversationsPanel() {
           ))}
         </ul>
       )}
+      {providers.length > 0 && <NewConversation providers={providers} />}
       <p className="note pad">The Events panel shows every conversation at once.</p>
     </section>
+  );
+}
+
+/**
+ * Starts a conversation from nothing, answered by the provider chosen, and
+ * shows it once its event has arrived.
+ */
+function NewConversation({ providers }: { providers: readonly ProviderOffer[] }) {
+  const { token, chooseConversation } = useSession();
+  const [by, setBy] = useState(providers[0]?.name);
+  const [problem, setProblem] = useState<string>();
+
+  async function start(): Promise<void> {
+    const result = await sendCommand(token, {
+      kind: "start",
+      ...(by === undefined ? {} : { provider: by }),
+    });
+    if (!result.ok) {
+      setProblem(result.problem);
+      return;
+    }
+    setProblem(undefined);
+    chooseConversation(result.events[0]);
+  }
+
+  return (
+    <div className="pad new-conversation">
+      <button type="button" onClick={() => void start()}>
+        New conversation
+      </button>
+      {/* With one provider there is nothing to choose. */}
+      {providers.length > 1 && (
+        <label className="row">
+          answered by
+          <select value={by} onChange={(event) => setBy(event.target.value)}>
+            {providers.map((offer) => (
+              <option key={offer.name} value={offer.name}>
+                {answererText({ provider: offer.name, model: offer.model })}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {problem !== undefined && <p className="problem">{problem}</p>}
+    </div>
   );
 }
 
@@ -54,6 +111,9 @@ function Row({
         <span className="label">{conversationLabel(row)}</span>
         <span className="note">{countOf(row.prompts, "prompt")}</span>
         {row.arriving && <span className="arriving" title="A reply is arriving" />}
+        {row.answerer !== undefined && (
+          <span className="answerer">{answererText(row.answerer)}</span>
+        )}
       </button>
     </li>
   );

@@ -4,6 +4,8 @@ import {
   formatOpenAddress,
   formatRefusal,
   formatServerStarted,
+  formatSplit,
+  formatStarted,
 } from "./server-notes.ts";
 
 const REFUSAL = {
@@ -73,5 +75,28 @@ describe("formatRefusal", () => {
 describe("formatClientPrompt", () => {
   test("shows a prompt that did not come from this terminal", () => {
     expect(formatClientPrompt("Say hello")).toBe("[prompt from a client] Say hello\n");
+  });
+});
+
+describe("formatSplit", () => {
+  test("says where a split begins, what it left behind, and who answers it", () => {
+    const from = { conversation: 1, after: 9 };
+
+    expect(formatSplit({ id: 75, from })).toBe(
+      "[a client started conversation 75 after item 9 of conversation 1]\n",
+    );
+    expect(
+      formatSplit({ id: 75, from, removed: [4], provider: "openai-compatible", model: "local" }),
+    ).toBe(
+      "[a client started conversation 75 after item 9 of conversation 1, without item 4, answered by openai-compatible · local]\n",
+    );
+  });
+});
+
+describe("formatStarted", () => {
+  test("says a conversation was started from nothing, and who answers it", () => {
+    expect(formatStarted({ id: 80, provider: "openai-compatible", model: "local" })).toBe(
+      "[a client started conversation 80 from nothing, answered by openai-compatible · local]\n",
+    );
   });
 });

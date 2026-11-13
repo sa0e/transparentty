@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
 import { historyOf } from "../../src/core/history.ts";
-import { inConversation, rowsOf, shownConversation } from "./conversations.ts";
+import {
+  applyProvidersEvent,
+  inConversation,
+  NO_PROVIDERS,
+  rowsOf,
+  shownConversation,
+} from "./conversations.ts";
 import { conversationLabel } from "./text.ts";
 
 /** Numbers bodies as the log would, each with the parent given beside it. */
@@ -43,6 +49,17 @@ const TREE = log(
 );
 
 describe("rowsOf", () => {
+  test("says who answers each conversation that names it", () => {
+    const named: EventBody = { ...started, provider: "anthropic", model: "claude-opus-5-5" };
+
+    const rows = rowsOf(historyOf(log([named], [started])), new Set());
+
+    expect(rows.map(({ answerer }) => answerer)).toEqual([
+      { provider: "anthropic", model: "claude-opus-5-5" },
+      undefined,
+    ]);
+  });
+
   test("lays the conversations out as a tree, a split under its origin, oldest first", () => {
     const rows = rowsOf(historyOf(TREE), new Set());
 
@@ -101,5 +118,18 @@ describe("inConversation", () => {
     expect(inConversation(history, 1)(8)).toBe(false);
     expect(inConversation(history, 1)(undefined)).toBe(false);
     expect(inConversation(history, undefined)(undefined)).toBe(true);
+  });
+});
+
+describe("applyProvidersEvent", () => {
+  test("takes the providers the log offers, and keeps them through other events", () => {
+    const offered = [{ name: "anthropic", model: "opus", reasoning: "while_unchanged" }] as const;
+    const events = log(
+      [{ kind: "providers_available", providers: offered }],
+      [started],
+      [prompt("why?"), 2],
+    );
+
+    expect(events.reduce(applyProvidersEvent, NO_PROVIDERS)).toEqual(offered);
   });
 });

@@ -47,14 +47,35 @@ export function formatClientPrompt(text: string, conversation?: EventId): string
  * Says that a client started a conversation that takes over the beginning of
  * another, and what of that beginning stays thrown away in it.
  */
-export function formatSplit(
-  conversation: EventId,
-  from: ConversationOrigin,
-  removed: readonly EventId[] = [],
-): string {
+/** A conversation a client started from nothing, and who answers it. */
+export function formatStarted(started: {
+  readonly id: EventId;
+  readonly provider?: string | undefined;
+  readonly model?: string | undefined;
+}): string {
+  const { id, provider, model } = started;
+  const by =
+    provider === undefined
+      ? ""
+      : `, answered by ${provider}${model === undefined ? "" : ` · ${model}`}`;
+  return `[a client started conversation ${id} from nothing${by}]\n`;
+}
+
+export function formatSplit(split: {
+  readonly id: EventId;
+  readonly from: ConversationOrigin;
+  readonly removed?: readonly EventId[] | undefined;
+  readonly provider?: string | undefined;
+  readonly model?: string | undefined;
+}): string {
+  const { id, from, removed = [], provider, model } = split;
   const items = removed.length === 1 ? "item" : "items";
   const off = removed.length === 0 ? "" : `, without ${items} ${removed.join(", ")}`;
-  return `[a client started conversation ${conversation} after item ${from.after} of conversation ${from.conversation}${off}]\n`;
+  const by =
+    provider === undefined
+      ? ""
+      : `, answered by ${provider}${model === undefined ? "" : ` · ${model}`}`;
+  return `[a client started conversation ${id} after item ${from.after} of conversation ${from.conversation}${off}${by}]\n`;
 }
 
 /**

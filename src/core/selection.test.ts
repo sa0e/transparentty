@@ -483,3 +483,25 @@ describe("applyEditEvent", () => {
     expect(NO_EDITS.removed.size).toBe(0);
   });
 });
+
+describe("selectContext, asked of another provider or model than wrote the reasoning", () => {
+  const c = conversation();
+  const one = c.turn("why?");
+  const askedOf = (provider: string, model: string): Selection =>
+    selectContext(historyOf(c.events), {
+      ...editsIn(c.events.reduce(applyEditEvent, EMPTY_EDIT_RECORD), undefined),
+      reasoning: "always",
+      asked: { provider, model },
+    });
+
+  test("leaves out reasoning another provider or another model wrote, whatever the rule, and sends its text", () => {
+    for (const asked of [askedOf("other", "m"), askedOf("test", "another")]) {
+      expect(asked.sent).toEqual([one.prompt, one.text]);
+      expect(asked.omitted).toEqual([{ id: one.thinking, reason: "other_model" }]);
+    }
+  });
+
+  test("sends reasoning back to the provider and model that wrote it", () => {
+    expect(askedOf("test", "m").sent).toEqual([one.prompt, one.thinking, one.text]);
+  });
+});

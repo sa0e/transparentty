@@ -22,8 +22,16 @@ export type Command =
   /**
    * Start a conversation that takes over the line of the one named, or else the
    * one `after` was said in, up to the message that holds `after`, a block's id.
+   * It is answered by the provider named, or else by its origin's (ADR-0022).
    */
-  | { readonly kind: "fork"; readonly after: EventId; readonly conversation?: EventId };
+  | {
+      readonly kind: "fork";
+      readonly after: EventId;
+      readonly conversation?: EventId;
+      readonly provider?: string;
+    }
+  /** Start a conversation from nothing, answered by the provider named, or else by the first. */
+  | { readonly kind: "start"; readonly provider?: string };
 
 export type ParsedCommand =
   | { readonly ok: true; readonly command: Command }
@@ -55,7 +63,8 @@ export type Refusal =
   | "unknown_item"
   | "no_change"
   | "unknown_conversation"
-  | "arriving";
+  | "arriving"
+  | "unknown_provider";
 
 export type CommandHandler = (command: Command) => CommandOutcome;
 
@@ -64,12 +73,13 @@ export function parseCommand(value: unknown): ParsedCommand {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return { ok: false, problem: "A command must be a JSON object" };
   }
-  const { kind, text, item, after, conversation } = value as {
+  const { kind, text, item, after, conversation, provider } = value as {
     readonly kind?: unknown;
     readonly text?: unknown;
     readonly item?: unknown;
     readonly after?: unknown;
     readonly conversation?: unknown;
+    readonly provider?: unknown;
   };
   if (conversation !== undefined && !isEventId(conversation)) {
     return {
@@ -87,13 +97,26 @@ export function parseCommand(value: unknown): ParsedCommand {
           problem: `A ${kind} command needs an "item": the id of an item of the history`,
         };
   }
+  if (kind === "start") {
+    if (provider !== undefined && (typeof provider !== "string" || provider === "")) {
+      return { ok: false, problem: 'A start command\'s "provider", when given, must be its name' };
+    }
+    return { ok: true, command: { kind, ...(provider === undefined ? {} : { provider }) } };
+  }
   if (kind === "fork") {
-    return isEventId(after)
-      ? { ok: true, command: { kind, after, ...where } }
-      : {
-          ok: false,
-          problem: 'A fork command needs an "after": the id of an item of the history',
-        };
+    if (!isEventId(after)) {
+      return {
+        ok: false,
+        problem: 'A fork command needs an "after": the id of an item of the history',
+      };
+    }
+    if (provider !== undefined && (typeof provider !== "string" || provider === "")) {
+      return { ok: false, problem: 'A fork command\'s "provider", when given, must be its name' };
+    }
+    return {
+      ok: true,
+      command: { kind, after, ...where, ...(provider === undefined ? {} : { provider }) },
+    };
   }
   if (kind !== "prompt") {
     return { ok: false, problem: `Unknown command kind: ${JSON.stringify(kind) ?? "none"}` };

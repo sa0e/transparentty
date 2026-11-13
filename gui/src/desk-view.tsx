@@ -1,8 +1,9 @@
 import { type ReactNode, useState } from "react";
-import type { EventId, UsageReport } from "../../src/core/agent-event.ts";
+import type { EventId, ProviderOffer, UsageReport } from "../../src/core/agent-event.ts";
 import { sendCommand } from "./connection.ts";
 import { shownConversation } from "./conversations.ts";
 import {
+  answererOf,
   applyDeskEvent,
   type Chain,
   type ChainNode,
@@ -21,6 +22,7 @@ import {
 } from "./desk.ts";
 import { useSession } from "./session.ts";
 import {
+  answererText,
   blockText,
   chainHeading,
   costText,
@@ -69,13 +71,15 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
 
   /** Sends a change to the agent, one command per item. The desk changes when the events arrive. */
   /**
-   * Starts a conversation that takes over this one up to the item, and shows
-   * it. The page moves to it once its event has arrived.
+   * Starts a conversation that takes over this one up to the item, answered by
+   * the provider chosen, and shows it. The page moves to it once its event
+   * has arrived.
    */
-  async function split(after: EventId): Promise<void> {
+  async function split(after: EventId, provider: string | undefined): Promise<void> {
     setHeld(undefined);
     const where = conversation === undefined ? {} : { conversation };
-    const result = await sendCommand(token, { kind: "fork", after, ...where });
+    const by = provider === undefined ? {} : { provider };
+    const result = await sendCommand(token, { kind: "fork", after, ...where, ...by });
     if (!result.ok) {
       setProblem(result.problem);
       return;
@@ -164,10 +168,14 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
       {chain !== undefined && (
         <ChainView chain={chain} fates={fates} onChoose={setOpen}>
           <Actions
+            // A choice of provider belongs to the conversation shown, and starts afresh in another.
+            key={conversation}
             chain={chain}
             turn={turnOf(view, chain.item.id, conversation)}
             ask={ask}
-            split={() => void split(chain.item.id)}
+            providers={view.providers}
+            answerer={answererOf(view, conversation)}
+            split={(provider) => void split(chain.item.id, provider)}
           />
         </ChainView>
       )}
@@ -222,10 +230,14 @@ function Actions(props: {
   chain: Chain;
   turn: readonly EventId[];
   ask: (change: Change) => void;
-  split: () => void;
+  providers: readonly ProviderOffer[];
+  /** Who answers the conversation shown: what a split is answered by unless another is chosen. */
+  answerer: ProviderOffer | undefined;
+  split: (provider: string | undefined) => void;
 }) {
-  const { chain, turn, ask, split } = props;
+  const { chain, turn, ask, providers, answerer, split } = props;
   const { id, off } = chain.item;
+  const [by, setBy] = useState(answerer?.name);
   return (
     <>
       {off === undefined && (
@@ -245,9 +257,22 @@ function Actions(props: {
         </button>
       )}
       {canSplitAfter(chain.item) && (
-        <button type="button" onClick={split}>
+        <button type="button" onClick={() => split(by)}>
           Split after this
         </button>
+      )}
+      {/* With one provider there is nothing to choose. */}
+      {canSplitAfter(chain.item) && providers.length > 1 && (
+        <label className="row">
+          answered by
+          <select value={by} onChange={(event) => setBy(event.target.value)}>
+            {providers.map((offer) => (
+              <option key={offer.name} value={offer.name}>
+                {answererText({ provider: offer.name, model: offer.model })}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
     </>
   );

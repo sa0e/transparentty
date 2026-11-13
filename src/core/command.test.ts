@@ -74,6 +74,31 @@ describe("parseCommand", () => {
     });
   });
 
+  test("accepts a start command, with the provider it names or none", () => {
+    expect(parseCommand({ kind: "start" })).toStrictEqual({ ok: true, command: { kind: "start" } });
+    expect(parseCommand({ kind: "start", provider: "anthropic" })).toStrictEqual({
+      ok: true,
+      command: { kind: "start", provider: "anthropic" },
+    });
+    expect(parseCommand({ kind: "start", provider: "" })).toStrictEqual({
+      ok: false,
+      problem: 'A start command\'s "provider", when given, must be its name',
+    });
+  });
+
+  test("keeps the provider a fork names, and refuses one that is not a name", () => {
+    expect(parseCommand({ kind: "fork", after: 21, provider: "openai-compatible" })).toStrictEqual({
+      ok: true,
+      command: { kind: "fork", after: 21, provider: "openai-compatible" },
+    });
+    for (const provider of ["", 7]) {
+      expect(parseCommand({ kind: "fork", after: 21, provider })).toStrictEqual({
+        ok: false,
+        problem: 'A fork command\'s "provider", when given, must be its name',
+      });
+    }
+  });
+
   test.each(["remove", "restore"] as const)("accepts a %s command that names an item", (kind) => {
     expect(parseCommand({ kind, item: 26, extra: 1 })).toStrictEqual({
       ok: true,

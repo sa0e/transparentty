@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
+import type { AgentEvent, EventBody, ProviderOffer } from "../../src/core/agent-event.ts";
 import { conversation } from "../../test/fixtures/conversation.ts";
 import {
+  answererOf,
   applyDeskEvent,
   canSplitAfter,
   chainOf,
@@ -543,5 +544,43 @@ describe("canSplitAfter", () => {
     expect(canSplitAfter({ ...item, off: "removed" })).toBe(true);
     expect(canSplitAfter({ ...item, off: "failed" })).toBe(true);
     expect(canSplitAfter({ ...item, off: "arriving" })).toBe(false);
+  });
+});
+
+describe("deskOf, with the providers the run offers", () => {
+  const offered = (...providers: ProviderOffer[]): AgentEvent => ({
+    id: 1000,
+    time: 0,
+    kind: "providers_available",
+    providers,
+  });
+
+  test("applies the rule of the provider that answers, and leaves out reasoning another model wrote", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const same = desk([offered({ name: "test", model: "m", reasoning: "always" }), ...c.events]);
+    const other = desk([offered({ name: "other", model: "x", reasoning: "always" }), ...c.events]);
+
+    expect(pilesOf(same)).toMatchObject({ reasoning: [one.thinking] });
+    expect(offReasons(other)).toEqual({ [one.thinking]: "other_model" });
+  });
+
+  test("is there before any call, with nothing on it", () => {
+    const made = deskOf(view([offered({ name: "test", model: "m", reasoning: "never" })]));
+
+    expect(made).toEqual({ piles: [], off: [], items: 0, characters: 0 });
+  });
+
+  test("finds who answers a conversation among the offers, and else takes the first", () => {
+    const first: ProviderOffer = { name: "anthropic", model: "opus", reasoning: "while_unchanged" };
+    const second: ProviderOffer = { name: "local", model: "qwen", reasoning: "never" };
+    const shown = view([
+      offered(first, second),
+      { id: 1, time: 0, kind: "conversation_started", provider: "anthropic", model: "opus" },
+      { id: 2, time: 0, kind: "conversation_started", provider: "local", model: "qwen" },
+      { id: 3, time: 0, kind: "conversation_started" },
+    ]);
+
+    expect([1, 2, 3].map((id) => answererOf(shown, id))).toEqual([first, second, first]);
   });
 });

@@ -5,11 +5,15 @@ import { ApiError, NetworkError, SilenceError } from "./errors.ts";
 import { createEventLog } from "./event-log.ts";
 import type { CallOptions, ModelRequest, Provider } from "./provider.ts";
 import type { StreamEvent } from "./stream-event.ts";
-import { createTurns, type Submission, type TurnSettings } from "./turn.ts";
+import { createTurns, providersAvailable, type Submission, type TurnSettings } from "./turn.ts";
 import { silentWireObserver, type WireObserver } from "./wire-observer.ts";
 import { createWireRecorder } from "./wire-recorder.ts";
 
-const SETTINGS: TurnSettings = { model: "m", maxTokens: 100 };
+/** The model asked, beside the settings every request carries: what a request and a call record. */
+const SETTINGS = { model: "m", maxTokens: 100 } satisfies TurnSettings & { model: string };
+
+/** The one provider a test's turns can ask, with the model it is asked for. */
+const only = (provider: Provider) => [{ provider, model: SETTINGS.model }] as const;
 
 /** A whole reply of one text block. */
 const REPLY: readonly StreamEvent[] = [
@@ -50,7 +54,7 @@ function standIn(scripts: ReadonlyArray<readonly (StreamEvent | Error)[]>, gate?
 function setup(scripts: ReadonlyArray<readonly (StreamEvent | Error)[]>, gate?: Promise<void>) {
   const log = createEventLog(() => 0);
   const { provider, asked } = standIn(scripts, gate);
-  return { log, asked, turns: createTurns({ log, provider, settings: SETTINGS }) };
+  return { log, asked, turns: createTurns({ log, providers: only(provider), settings: SETTINGS }) };
 }
 
 function accepted(submission: Submission) {
@@ -68,7 +72,7 @@ describe("createTurns", () => {
     expect(end).toEqual({ completed: true });
     expect(submission.accepted).toBe(2);
     expect(log.since()).toStrictEqual([
-      { id: 1, time: 0, kind: "conversation_started" },
+      { id: 1, time: 0, kind: "conversation_started", provider: "test", model: "m" },
       { id: 2, time: 0, parent: 1, kind: "prompt_submitted", text: "Say hi", source: "client" },
       {
         id: 3,
@@ -170,7 +174,7 @@ describe("createTurns", () => {
     const { id: conversation } = log.append({ kind: "conversation_started" });
     log.append({ kind: "prompt_submitted", text: "Earlier", source: "client" }, conversation);
     const { provider, asked } = standIn([REPLY]);
-    const turns = createTurns({ log, provider, settings: SETTINGS });
+    const turns = createTurns({ log, providers: only(provider), settings: SETTINGS });
 
     await accepted(turns.submit("Now", "client")).finished;
 
@@ -190,9 +194,15 @@ describe("createTurns", () => {
     const log = createEventLog(() => 0);
     log.append({ kind: "prompt_submitted", text: "Said in no conversation", source: "client" });
     const { provider, asked } = standIn([REPLY]);
-    const turns = createTurns({ log, provider, settings: SETTINGS });
+    const turns = createTurns({ log, providers: only(provider), settings: SETTINGS });
 
-    expect(log.since().at(-1)).toEqual({ id: 2, time: 0, kind: "conversation_started" });
+    expect(log.since().at(-1)).toEqual({
+      id: 2,
+      time: 0,
+      kind: "conversation_started",
+      provider: "test",
+      model: "m",
+    });
     await accepted(turns.submit("Now", "client")).finished;
 
     expect(asked[0]?.request.messages.map((message) => message.blocks)).toStrictEqual([
@@ -301,7 +311,7 @@ describe("createTurns", () => {
     const made: Array<{ call: number; observer: WireObserver }> = [];
     const turns = createTurns({
       log,
-      provider,
+      providers: only(provider),
       settings: SETTINGS,
       observe: (call) => {
         const observer = { ...silentWireObserver };
@@ -365,7 +375,12 @@ function stoppable() {
       if (event.kind === "reply" && event.event.type === "text_delta") resolve();
     });
   });
-  return { log, asked, waiting, turns: createTurns({ log, provider, settings: SETTINGS }) };
+  return {
+    log,
+    asked,
+    waiting,
+    turns: createTurns({ log, providers: only(provider), settings: SETTINGS }),
+  };
 }
 
 describe("createTurns, asked to stop", () => {
@@ -482,7 +497,11 @@ describe("createTurns, asked to stop", () => {
         yield* REPLY;
       },
     };
-    const turns = createTurns({ log: createEventLog(() => 0), provider, settings: SETTINGS });
+    const turns = createTurns({
+      log: createEventLog(() => 0),
+      providers: only(provider),
+      settings: SETTINGS,
+    });
     const first = accepted(turns.submit("one", "client"));
     await Promise.resolve();
     turns.cancel("client");
@@ -515,7 +534,7 @@ function retrying(scripts: ReadonlyArray<readonly (StreamEvent | Error)[]>) {
   const waits: number[] = [];
   const turns = createTurns({
     log,
-    provider,
+    providers: only(provider),
     settings: SETTINGS,
     retry: {
       policy: POLICY,
@@ -659,7 +678,7 @@ describe("createTurns, with a call that fails", () => {
     };
     const turns = createTurns({
       log,
-      provider,
+      providers: only(provider),
       settings: SETTINGS,
       observe: (call) => createWireRecorder(log, undefined, call),
       retry: { policy: POLICY, wait: async () => {}, random: () => 0 },
@@ -680,7 +699,7 @@ describe("createTurns, with a call that fails", () => {
     const waiting = Promise.withResolvers<void>();
     const turns = createTurns({
       log,
-      provider,
+      providers: only(provider),
       settings: SETTINGS,
       retry: {
         policy: POLICY,
@@ -744,10 +763,9 @@ function watched(quiet: number, before: readonly StreamEvent[] = []) {
   };
   const turns = createTurns({
     log,
-    provider,
+    providers: [{ provider, model: SETTINGS.model, silence: { limitMs: LIMIT, ...clock } }],
     settings: SETTINGS,
     retry: { policy: POLICY, wait: clock.wait, random: () => 0 },
-    silence: { limitMs: LIMIT, ...clock },
   });
   const kinds = () => log.since().map((event) => event.kind);
   return { clock, log, signals, turns, kinds };
@@ -824,9 +842,8 @@ describe("createTurns, with a call that goes quiet", () => {
     };
     const turns = createTurns({
       log,
-      provider,
+      providers: [{ provider, model: SETTINGS.model, silence: { limitMs: LIMIT, ...clock } }],
       settings: SETTINGS,
-      silence: { limitMs: LIMIT, ...clock },
     });
     const submission = accepted(turns.submit("Say hi", "client"));
 
@@ -954,7 +971,7 @@ describe("createTurns, with items removed from what is sent", () => {
     );
     log.append({ kind: "context_item_removed", item: earlier.id }, conversation);
     const { provider, asked } = standIn([REPLY]);
-    const turns = createTurns({ log, provider, settings: SETTINGS });
+    const turns = createTurns({ log, providers: only(provider), settings: SETTINGS });
 
     await accepted(turns.submit("now", "client")).finished;
 
@@ -986,7 +1003,7 @@ function heldOpen() {
     },
   };
   const log = createEventLog(() => 0);
-  const turns = createTurns({ log, provider, settings: SETTINGS });
+  const turns = createTurns({ log, providers: only(provider), settings: SETTINGS });
   const finish = (call: number) => finishers[call]?.();
   return { log, asked, finish, turns };
 }
@@ -1015,6 +1032,8 @@ describe("createTurns, with more than one conversation", () => {
       kind: "conversation_started",
       from: { conversation: 1, after },
       removed: [],
+      provider: "test",
+      model: "m",
     });
     await accepted(turns.submit("two, another way", "client", fork.accepted)).finished;
     await accepted(turns.submit("three", "client")).finished;
@@ -1197,5 +1216,133 @@ describe("createTurns, with removals in more than one conversation", () => {
     });
     expect(turns.fork(elsewhere, 1)).toEqual({ refused: "unknown_item" });
     expect(turns.fork(text, 99)).toEqual({ refused: "unknown_conversation" });
+  });
+});
+
+/** A whole reply of a signed thinking block and a text. */
+const THOUGHTFUL: readonly StreamEvent[] = [
+  { type: "message_start", id: "msg_2", model: "m", usage: {} },
+  { type: "block_start", index: 0, block: { type: "thinking", text: "Hm." } },
+  { type: "block_metadata", index: 0, providerMetadata: { signature: "sig" } },
+  { type: "block_stop", index: 0 },
+  { type: "block_start", index: 1, block: { type: "text", text: "Hi" } },
+  { type: "block_stop", index: 1 },
+  { type: "message_delta", stop: "end", stopReason: "end_turn", usage: {} },
+  { type: "message_end" },
+];
+
+/** Turns that can ask two providers: `first` answers what names none; `second` takes any reasoning back. */
+function twoProviders() {
+  const log = createEventLog(() => 0);
+  const first = standIn([THOUGHTFUL, THOUGHTFUL, THOUGHTFUL]);
+  const second = standIn([REPLY, REPLY]);
+  const observed: string[] = [];
+  const providers = [
+    { provider: { ...first.provider, name: "first" }, model: "m1" },
+    { provider: { ...second.provider, name: "second", reasoning: "always" as const }, model: "m2" },
+  ] as const;
+  const turns = createTurns({
+    log,
+    providers,
+    settings: SETTINGS,
+    observe: (_call, provider) => {
+      observed.push(provider);
+      return silentWireObserver;
+    },
+  });
+  return { log, turns, providers, first: first.asked, second: second.asked, observed };
+}
+
+/** The `conversation_started` event of a conversation. */
+const startOf = (log: ReturnType<typeof createEventLog>, conversation: number) =>
+  log.since().find((event) => event.id === conversation);
+
+describe("createTurns, with more than one provider", () => {
+  test("puts each provider's name, model and rule on record for the log, and nothing else", () => {
+    const { providers } = twoProviders();
+
+    expect(providersAvailable(providers)).toStrictEqual({
+      kind: "providers_available",
+      providers: [
+        { name: "first", model: "m1", reasoning: "while_unchanged" },
+        { name: "second", model: "m2", reasoning: "always" },
+      ],
+    });
+  });
+
+  test("answers the first conversation with the first provider and its model, and records who answers it", async () => {
+    const { log, turns, first, observed } = twoProviders();
+
+    await accepted(turns.submit("one", "client")).finished;
+
+    expect(startOf(log, 1)).toMatchObject({ provider: "first", model: "m1" });
+    expect(first.map(({ request }) => request.model)).toEqual(["m1"]);
+    expect(observed).toEqual(["first"]);
+  });
+
+  test("answers a split with the provider it names, without the reasoning the other one wrote", async () => {
+    const { log, turns, second, observed } = twoProviders();
+    await accepted(turns.submit("one", "client")).finished;
+    const text = newestReplyBlock(log);
+    const thinking = text - 3;
+
+    const fork = turns.fork(text, undefined, "second");
+    if (!("accepted" in fork)) throw new Error("expected the split to be taken");
+    await accepted(turns.submit("two", "client", fork.accepted)).finished;
+
+    expect(startOf(log, fork.accepted)).toMatchObject({ provider: "second", model: "m2" });
+    expect(second[0]?.request.model).toBe("m2");
+    expect(said(second[0]?.request)).toEqual([["one"], ["Hi"], ["two"]]);
+    expect(log.since().findLast((event) => event.kind === "context_selected")).toMatchObject({
+      omitted: [{ id: thinking, reason: "other_model" }],
+    });
+    expect(observed).toEqual(["first", "second"]);
+  });
+
+  test("answers a split that names no provider with the one that answers its origin", async () => {
+    const { log, turns, second } = twoProviders();
+    await accepted(turns.submit("one", "client")).finished;
+    const fork = turns.fork(newestReplyBlock(log), undefined, "second");
+    if (!("accepted" in fork)) throw new Error("expected the split to be taken");
+    await accepted(turns.submit("two", "client", fork.accepted)).finished;
+
+    const again = turns.fork(newestReplyBlock(log));
+    if (!("accepted" in again)) throw new Error("expected the second split to be taken");
+    await accepted(turns.submit("three", "client", again.accepted)).finished;
+
+    expect(startOf(log, again.accepted)).toMatchObject({ provider: "second", model: "m2" });
+    expect(said(second[1]?.request)).toEqual([["one"], ["Hi"], ["two"], ["Hi"], ["three"]]);
+  });
+
+  test("starts a conversation from nothing, answered by the provider named or else the first", async () => {
+    const { log, turns, second } = twoProviders();
+    await accepted(turns.submit("one", "client")).finished;
+
+    const named = turns.start("second");
+    const unnamed = turns.start();
+    if (!("accepted" in named) || !("accepted" in unnamed)) throw new Error("expected both starts");
+    await accepted(turns.submit("fresh", "client", named.accepted)).finished;
+
+    expect(startOf(log, named.accepted)).toStrictEqual({
+      id: named.accepted,
+      time: 0,
+      kind: "conversation_started",
+      provider: "second",
+      model: "m2",
+    });
+    expect(startOf(log, unnamed.accepted)).toMatchObject({ provider: "first", model: "m1" });
+    expect(said(second[0]?.request)).toEqual([["fresh"]]);
+    expect(turns.start("third")).toEqual({ refused: "unknown_provider" });
+  });
+
+  test("refuses a split for a provider that is not set up, and records nothing", async () => {
+    const { log, turns } = twoProviders();
+    await accepted(turns.submit("one", "client")).finished;
+    const count = log.since().length;
+
+    expect(turns.fork(newestReplyBlock(log), undefined, "third")).toEqual({
+      refused: "unknown_provider",
+    });
+    expect(log.since()).toHaveLength(count);
   });
 });

@@ -15,7 +15,7 @@
  * function's: it asks `judgeReasoning` with the policy it was given.
  */
 
-import type { AgentEvent, EventId } from "./agent-event.ts";
+import type { AgentEvent, Answerer, EventId } from "./agent-event.ts";
 import type { History, HistoryBlock } from "./history.ts";
 import type { ModelBlock, ModelMessage } from "./provider.ts";
 import { judgeReasoning, type ReasoningPolicy } from "./reasoning.ts";
@@ -34,6 +34,7 @@ import { judgeReasoning, type ReasoningPolicy } from "./reasoning.ts";
  * - `unbound`: reasoning that no longer fits, because what stands before it
  *   is not what stood there when it was written.
  * - `not_sent_back`: reasoning, under a provider that never takes it back.
+ * - `other_model`: reasoning that another provider or model wrote.
  * - `empty`: a message with nothing left in it to send.
  */
 export type OmissionReason =
@@ -45,6 +46,7 @@ export type OmissionReason =
   | "unsigned"
   | "unbound"
   | "not_sent_back"
+  | "other_model"
   | "empty";
 
 /** One thing left out. `id` names a block, or a whole message when all of it was left out. */
@@ -128,8 +130,15 @@ function withRemoved(
   return { ...record, removedIn: new Map(record.removedIn).set(conversation, removed) };
 }
 
-/** The edits, and how the provider that will be asked treats reasoning that is sent back. */
-export type ContextView = ContextEdits & { readonly reasoning: ReasoningPolicy };
+/**
+ * The edits, and how the provider that will be asked treats reasoning that is
+ * sent back. With `asked`, reasoning that another provider or model wrote is
+ * left out as `other_model`, whatever the rule (ADR-0022, item 15).
+ */
+export type ContextView = ContextEdits & {
+  readonly reasoning: ReasoningPolicy;
+  readonly asked?: Answerer;
+};
 
 export function selectContext(history: History, view: ContextView): Selection {
   const messages: ModelMessage[] = [];
@@ -161,9 +170,16 @@ export function selectContext(history: History, view: ContextView): Selection {
             thinking: written.filter((id) => isThinking.has(id)),
           };
 
+    // Who wrote this message, when it is a reply and the log says.
+    const author =
+      message.role === "assistant" && message.call !== undefined
+        ? history.writtenBy.get(message.call)
+        : undefined;
     const blocks: ModelBlock[] = [];
     for (const block of message.blocks) {
-      const reason = view.removed.has(block.id) ? "removed" : whyNot(block, view, then, now);
+      const reason = view.removed.has(block.id)
+        ? "removed"
+        : whyNot(block, view, then, now, author);
       if (reason === undefined) {
         // Rebuilt field by field: a block in a request carries no id.
         if (block.type === "text") blocks.push({ type: "text", text: block.text });
@@ -194,9 +210,15 @@ function whyNot(
   view: ContextView,
   then: { plain: EventId[]; thinking: EventId[] } | undefined,
   now: { plain: EventId[]; thinking: EventId[] },
+  author: Answerer | undefined,
 ): OmissionReason | undefined {
   if (block.type === "unrecognized") return "unmodelled";
   if (block.type !== "thinking") return undefined;
+  // Reasoning goes back only to the provider and the model that wrote it.
+  const { asked } = view;
+  if (asked !== undefined && author !== undefined && !sameAnswerer(asked, author)) {
+    return "other_model";
+  }
   // The core does not look inside provider data. It can only see that there is none.
   return judgeReasoning(view.reasoning, {
     hasProviderData: block.providerMetadata !== undefined,
@@ -204,4 +226,8 @@ function whyNot(
     now,
     anythingRemoved: view.removed.size > 0,
   });
+}
+
+function sameAnswerer(one: Answerer, other: Answerer): boolean {
+  return one.provider === other.provider && one.model === other.model;
 }

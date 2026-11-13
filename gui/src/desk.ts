@@ -14,7 +14,7 @@
  * Like the other view models this is a fold and holds no display text.
  */
 
-import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
+import type { AgentEvent, Answerer, EventId, ProviderOffer } from "../../src/core/agent-event.ts";
 import {
   applyHistoryEvent,
   EMPTY_HISTORY,
@@ -39,7 +39,13 @@ export type DeskView = {
   readonly history: History;
   /** What was thrown away, in every conversation, and what each call sent. */
   readonly edits: EditRecord;
-  /** The policy of the provider that was asked last, as its model call recorded it. `undefined` before any call. */
+  /** The providers the run can ask, as the log put them on record. Empty in a log that does not say. */
+  readonly providers: readonly ProviderOffer[];
+  /**
+   * The policy of the provider that was asked last, as its model call
+   * recorded it: what the desk applies in a log that names no providers.
+   * `undefined` before any call.
+   */
   readonly reasoning: ReasoningPolicy | undefined;
   /** For each prompt, the first model call that was made for it. */
   readonly calls: ReadonlyMap<EventId, EventId>;
@@ -48,12 +54,14 @@ export type DeskView = {
 export const EMPTY_DESK_VIEW: DeskView = {
   history: EMPTY_HISTORY,
   edits: EMPTY_EDIT_RECORD,
+  providers: [],
   reasoning: undefined,
   calls: new Map(),
 };
 
 /** The view after one more event. An event that says nothing new returns the view it was given. */
 export function applyDeskEvent(view: DeskView, event: AgentEvent): DeskView {
+  if (event.kind === "providers_available") return { ...view, providers: event.providers };
   if (event.kind === "model_call_started") {
     const { parent: prompt, reasoning } = event;
     const calls =
@@ -121,13 +129,40 @@ function shownEdits(view: DeskView, conversation?: EventId): ContextEdits {
   return editsIn(view.edits, conversation ?? firstConversation(view.history));
 }
 
-/** The desk as it stands. `undefined` until a model has been asked once: before that there is no policy to apply. */
+/** The provider that answers that conversation, as the run offered it, or else the first offered. */
+export function answererOf(view: DeskView, conversation?: EventId): ProviderOffer | undefined {
+  const shown = conversation ?? firstConversation(view.history);
+  const named = shown === undefined ? undefined : view.history.answeredBy.get(shown);
+  const offer = view.providers.find(
+    ({ name, model }) => name === named?.provider && model === named.model,
+  );
+  return offer ?? view.providers[0];
+}
+
+/**
+ * How the provider that answers that conversation treats reasoning, and who
+ * it is, which the agent's selection takes: the same rule and the same
+ * answerer the agent will apply. In a log that names no providers, the rule
+ * of the call made last. `undefined` when there is no rule to apply yet.
+ */
+function ruleFor(
+  view: DeskView,
+  conversation?: EventId,
+): { readonly reasoning: ReasoningPolicy; readonly asked?: Answerer } | undefined {
+  const offer = answererOf(view, conversation);
+  if (offer !== undefined) {
+    return { reasoning: offer.reasoning, asked: { provider: offer.name, model: offer.model } };
+  }
+  return view.reasoning === undefined ? undefined : { reasoning: view.reasoning };
+}
+
+/** The desk as it stands. `undefined` while there is no rule for reasoning to apply. */
 export function deskOf(view: DeskView, conversation?: EventId): Desk | undefined {
-  const { reasoning } = view;
+  const rule = ruleFor(view, conversation);
   const history = shownLine(view, conversation);
   const edits = shownEdits(view, conversation);
-  if (reasoning === undefined) return undefined;
-  const selection = selectContext(history, { ...edits, reasoning });
+  if (rule === undefined) return undefined;
+  const selection = selectContext(history, { ...edits, ...rule });
   const sent = new Set(selection.sent);
   const reasons = new Map(selection.omitted.map(({ id, reason }) => [id, reason]));
 
@@ -273,17 +308,17 @@ export type Cost = {
  * It is the agent's own selection, so the answer is what will happen.
  */
 export function costOf(view: DeskView, change: Change, conversation?: EventId): Cost {
-  const { reasoning } = view;
+  const rule = ruleFor(view, conversation);
   const history = shownLine(view, conversation);
   const edits = shownEdits(view, conversation);
-  if (reasoning === undefined) return { lost: [], regained: [] };
+  if (rule === undefined) return { lost: [], regained: [] };
   const removed = new Set(edits.removed);
   for (const item of change.items) {
     if (change.kind === "remove") removed.add(item);
     else removed.delete(item);
   }
-  const now = new Set(selectContext(history, { ...edits, reasoning }).sent);
-  const then = new Set(selectContext(history, { ...edits, removed, reasoning }).sent);
+  const now = new Set(selectContext(history, { ...edits, ...rule }).sent);
+  const then = new Set(selectContext(history, { ...edits, removed, ...rule }).sent);
   const named = new Set(change.items);
   return {
     lost: [...now].filter((id) => !then.has(id) && !named.has(id)),

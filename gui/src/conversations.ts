@@ -9,7 +9,13 @@
  * Like the other view models these are pure functions and hold no display text.
  */
 
-import type { ConversationOrigin, EventId } from "../../src/core/agent-event.ts";
+import type {
+  AgentEvent,
+  Answerer,
+  ConversationOrigin,
+  EventId,
+  ProviderOffer,
+} from "../../src/core/agent-event.ts";
 import { firstConversation, type History } from "../../src/core/history.ts";
 
 /** One conversation as the list shows it. */
@@ -23,6 +29,8 @@ export type ConversationRow = {
   readonly prompts: number;
   /** Whether a reply is being awaited in it. */
   readonly arriving: boolean;
+  /** Who answers it, when its `conversation_started` event says. */
+  readonly answerer: Answerer | undefined;
 };
 
 /**
@@ -30,14 +38,21 @@ export type ConversationRow = {
  * it under it, oldest first. `open` are the model calls without an outcome.
  */
 export function rowsOf(history: History, open: ReadonlySet<EventId>): readonly ConversationRow[] {
-  const { conversations, callsIn, messages } = history;
+  const { conversations, callsIn, messages, answeredBy } = history;
   const busy = new Set([...open].flatMap((call) => callsIn.get(call) ?? []));
   const rows: ConversationRow[] = [];
   const add = (id: EventId, from: ConversationOrigin | undefined, depth: number): void => {
     const prompts = messages.filter(
       (message) => message.role === "user" && message.conversation === id,
     );
-    rows.push({ id, from, depth, prompts: prompts.length, arriving: busy.has(id) });
+    rows.push({
+      id,
+      from,
+      depth,
+      prompts: prompts.length,
+      arriving: busy.has(id),
+      answerer: answeredBy.get(id),
+    });
     for (const [split, origin] of conversations) {
       if (origin?.conversation === id && split > id) add(split, origin, depth + 1);
     }
@@ -74,4 +89,15 @@ export function inConversation(
 ): (call: EventId | undefined) => boolean {
   if (conversation === undefined) return () => true;
   return (call) => call !== undefined && history.callsIn.get(call) === conversation;
+}
+
+/** No provider is known: a log that does not say what the run can ask. */
+export const NO_PROVIDERS: readonly ProviderOffer[] = [];
+
+/** The providers the run can ask, as the log put them on record; a conversation can be started with any of them. */
+export function applyProvidersEvent(
+  providers: readonly ProviderOffer[],
+  event: AgentEvent,
+): readonly ProviderOffer[] {
+  return event.kind === "providers_available" ? event.providers : providers;
 }

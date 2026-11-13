@@ -3,6 +3,7 @@ import type { Exchange } from "./exchanges.ts";
 import {
   activityText,
   addressOf,
+  answererText,
   blockLabel,
   blockText,
   chainHeading,
@@ -566,5 +567,13 @@ describe("reasoningLabel", () => {
     expect(reasoningLabel("Hm.", true)).toBe("Reasoning…");
     expect(reasoningLabel("x".repeat(7932), false)).toBe("Reasoning · 7932 characters");
     expect(reasoningLabel("", false)).toBe("Reasoning · none shown");
+  });
+});
+
+describe("answererText", () => {
+  test("names the provider and then the model", () => {
+    expect(answererText({ provider: "openai-compatible", model: "local" })).toBe(
+      "openai-compatible · local",
+    );
   });
 });
