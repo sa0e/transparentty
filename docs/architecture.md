@@ -365,25 +365,25 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 
 ## Roadmap
 
-| #     | Milestone                                               | Main concept                                  |
-| ----- | ------------------------------------------------------- | --------------------------------------------- |
-| 0     | Scaffold and decisions                                  | Toolchain, ADRs                               |
-| 1     | Hello, model                                            | Messages API request shape                    |
-| 2     | Streaming                                               | SSE framing, assembly as a fold               |
-| G1    | Event log and first panels                              | One event stream, a process boundary          |
-| 3     | Conversation                                            | History, cancellation, retry and backoff      |
-| C1    | Remove and restore                                      | What a change to the context costs            |
-| C2    | Fork                                                    | One log, more than one conversation           |
-| 4     | Second provider                                         | What the abstraction must hide                |
-| 5     | Tools and the agent loop                                | Tool-use protocol, the loop                   |
-| 6     | Core toolset                                            | Edit staleness, shell control, parallel reads |
-| 7     | Permissions                                             | Policy between loop and tools                 |
-| 8     | Sessions                                                | Event log, resume                             |
-| 9     | System prompt and project instructions                  | Prompt assembly                               |
-| 10    | Caching and cost                                        | Prefix stability, usage accounting            |
-| 11    | Compaction                                              | Context budgeting                             |
-| 12    | SDK swap                                                | Testing the abstraction                       |
-| 13–16 | Slash commands and skills, hooks, MCP client, subagents | Extension points                              |
+| #     | Milestone                                                 | Main concept                                  |
+| ----- | --------------------------------------------------------- | --------------------------------------------- |
+| 0     | Scaffold and decisions                                    | Toolchain, ADRs                               |
+| 1     | Hello, model                                              | Messages API request shape                    |
+| 2     | Streaming                                                 | SSE framing, assembly as a fold               |
+| G1    | Event log and first panels                                | One event stream, a process boundary          |
+| 3     | Conversation                                              | History, cancellation, retry and backoff      |
+| C1    | Remove and restore                                        | What a change to the context costs            |
+| C2    | Fork                                                      | One log, more than one conversation           |
+| 4     | Second provider                                           | What the abstraction must hide                |
+| 5     | Tools and the agent loop                                  | Tool-use protocol, the loop                   |
+| 6     | Core toolset                                              | Edit staleness, shell control, parallel reads |
+| 7     | Permissions                                               | Policy between loop and tools                 |
+| 8     | Sessions                                                  | Event log, resume                             |
+| 9     | System prompt, project instructions and agent definitions | Prompt assembly                               |
+| 10    | Caching and cost                                          | Prefix stability, usage accounting            |
+| 11    | Compaction                                                | Context budgeting                             |
+| 12    | SDK swap                                                  | Testing the abstraction                       |
+| 13–16 | Slash commands and skills, hooks, MCP client, subagents   | Extension points                              |
 
 Milestones 0 to 4, G1, C1 and C2 are complete. Each milestone begins with a short design discussion and may add ADRs.
 
@@ -442,7 +442,7 @@ What a prompt names was decided with orchestration in view, so that a worker's c
 5. A contract suite that both adapters pass. Built: `src/providers/contract.test.ts` holds one row per adapter and runs the same checks through the `Provider` port with the adapter's own recording: it names itself and its rule; it sends nothing before the first event is asked for and honours a stop; its recording becomes a reply that completes; it reports every exchange in order; its key reaches no report and no error, found by its text and not by header name; it says what may be tried again; and its request reader gives back every field it sent and the items the request meant. The shared stream code's own tests moved beside it (`src/providers/sse-stream.test.ts`), and the clients no longer take an observer of their own (ADR-0014, item 6).
 6. The provider per conversation: a conversation names its provider and model, a split can name others, reasoning written by another provider is left out, and the page shows and chooses a conversation's provider. Built, as one increment by the owner's choice: the run records what it can ask as `providers_available` (each provider's name, model and rule, never a key); `conversation_started` names its `provider` and `model`; the `fork` command can name a provider, and a split that names none takes its origin's; the turns ask the conversation's provider with its own reader and limit on silence; the selection leaves out reasoning another provider or model wrote, as `other_model`, before the provider's own rule. The page shows each conversation's provider under its row, and "Split after this" has a choice beside it. After seeing it, the owner asked for a conversation that starts from nothing with a provider of its own: the `start` command, and "New conversation, answered by [list]" in the Conversations panel. Tried live: a beginning answered by Anthropic, a split answered by the local endpoint, and a split back to Anthropic, which took its own signed reasoning back after the detour.
 
-From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8. Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
+From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
 ## Direction after the landscape check
 
@@ -559,6 +559,26 @@ This is a direction, not a plan. Nothing of it is built, it has no milestone, an
 - The boss judges a worker by its report alone. It cannot keep a worker on task beyond what the report says; the user can see more than the boss does, and the page should make use of that.
 - Two workers that change the same file, and a worker's action that needs permission while the user is looking at the boss.
 - Size. It is a milestone or several, the largest thing on the roadmap.
+
+## Direction: agents you keep
+
+On 2026-11-13, between Milestones 4 and 5, the owner added a section to [`investigate.md`](investigate.md), "Agent Definitions", and asked for it to be considered and placed in the roadmap. In their words: "I would like to be able to define persistent 'Agents'." They would be kept in "a separate panel or list or some type of inventory of 'Agents' where we're able to create and manage existing Agents", each with "a description and purpose", and "each agent can have a separate agent-memory.md file somewhere on disk" that the agent adds to when it is given an assignment. Their example is an agent that answers questions about dogs. Its "incoming phone calls" stand for incoming text, the owner said, so nothing here touches the non-goals.
+
+**Placed in Milestone 9, by the owner's choice on 2026-11-13.** A definition's purpose is one source of the system prompt, so definitions are built where the system prompt is put together. The memory file comes with them, and earlier only if something needs it first. Nothing of it is designed; Milestone 9's design discussion settles it. Two other places were offered and not taken: a small lettered milestone before Milestone 5, which I recommended, and inside the direction "A boss and its workers".
+
+Everything below is mine, from the discussion. The owner has neither agreed nor objected.
+
+**What it is, in parts.**
+
+- A name and a purpose. The purpose is a system prompt. `ModelRequest.system` exists and both adapters send it: Anthropic's as the top-level `system`, the OpenAI-compatible endpoint's as a first message with the role `system`. The Context panel's outline shows it. Nothing sets it today.
+- A provider and a model. A conversation names these since Milestone 4. It could name an agent instead, and the agent names them.
+- A memory, read in: a file whose text goes into the request of each new conversation with that agent.
+- A memory, written by the agent: a tool call, so it needs Milestone 5. A tool that can only add to its own agent's file has a fixed reach; whether it needs Milestones 6 and 7 first is for the design to say.
+- A panel that lists the agents, starts a conversation with one, and creates and edits them. Editing from the page has the local server write files, which the review of the server before tools must cover (see "Known weak spots to revisit").
+
+**What transparency asks of it.** The definition as it was used is recorded when a conversation starts, as `providers_available` records each provider, so a later edit of the file does not change what the log says was sent. The purpose and the memory are piles of their own on the desk, which ADR-0020 expects. Every write to a memory is an event.
+
+**Where it meets other plans.** A worker in "A boss and its workers" could be an agent started by its name; the owner's "You may be assigned further jobs to do" has that shape. If orchestration comes before Milestone 9, it may be what needs definitions or memory earlier. One precedent for the file: Claude Code keeps an agent as a Markdown file, with a header that names it, its tools and its model, and its system prompt as the body.
 
 ## Known weak spots to revisit
 
