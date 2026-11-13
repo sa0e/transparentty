@@ -57,6 +57,13 @@ export type UsageReport = {
  */
 export type EventBody =
   /**
+   * A conversation began: a line of prompts and replies of its own
+   * (ADR-0021). Every prompt names its conversation as its parent. With
+   * `from`, it was split from another conversation and takes over the
+   * beginning of that one's line.
+   */
+  | { readonly kind: "conversation_started"; readonly from?: ConversationOrigin }
+  /**
    * The harness set out to ask a model for a reply. Its parent is the prompt
    * it serves. What it sends is in the `context_selected` and
    * `wire_request_sent` events under it; these are the settings it was made with.
@@ -123,7 +130,10 @@ export type EventBody =
    * this one. It is not a failure: nothing went wrong.
    */
   | { readonly kind: "reply_cancelled"; readonly by: EventId }
-  /** A prompt was taken for a model call, from the command line or from a protocol client. */
+  /**
+   * A prompt was taken for a model call, from the command line or from a
+   * protocol client. Its parent is the conversation it was said in.
+   */
   | { readonly kind: "prompt_submitted"; readonly text: string; readonly source: PromptSource }
   /**
    * What of the history was chosen for the request about to be made: the ids
@@ -157,6 +167,14 @@ export type EventBody =
       /** Set on the last refusal that is recorded. Later ones are refused without an event. */
       readonly last?: true;
     };
+
+/**
+ * Where a conversation that was split from another begins. It takes over the
+ * line of `conversation` up to and including the message that `after` names:
+ * `after` is the id of a message or of one of its blocks, and the whole
+ * message is taken over either way.
+ */
+export type ConversationOrigin = { readonly conversation: EventId; readonly after: EventId };
 
 export type PromptSource = "command_line" | "client";
 

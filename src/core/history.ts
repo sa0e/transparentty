@@ -15,11 +15,17 @@
  * (ADR-0014), and that is what holds a reply together here: events of two
  * calls may arrive mixed, and each still goes to its own reply. Events that
  * name no call are taken to belong to one reply, in the order the log has them.
+ *
+ * One log can hold more than one conversation (ADR-0021). A prompt names its
+ * conversation as its parent, and a reply belongs to the conversation of the
+ * prompt its call was made for. The fold reads the whole log; `lineOf` gives
+ * the messages of one conversation, which is what a request is built from.
  */
 
 import { applyStreamEvent, EMPTY_DRAFT, type ReplyDraft } from "./accumulator.ts";
 import type {
   AgentEvent,
+  ConversationOrigin,
   ErrorDescription,
   EventId,
   PromptSource,
@@ -49,6 +55,8 @@ export type UserMessage = {
   readonly id: EventId;
   readonly blocks: readonly HistoryBlock[];
   readonly source: PromptSource;
+  /** The conversation it was said in: the id of a `conversation_started` event. Absent when the prompt named none. */
+  readonly conversation?: EventId;
 };
 
 /**
@@ -65,6 +73,8 @@ export type AssistantMessage = {
    * name no call.
    */
   readonly call?: EventId;
+  /** The conversation of the prompt its call was made for. Absent when the log does not say. */
+  readonly conversation?: EventId;
   /** In the order the reply has them. */
   readonly blocks: readonly HistoryBlock[];
   readonly outcome: ReplyOutcome;
@@ -73,8 +83,15 @@ export type AssistantMessage = {
 export type Message = UserMessage | AssistantMessage;
 
 export type History = {
-  /** In the order the log recorded them. */
+  /** In the order the log recorded them, whatever conversation they were said in. */
   readonly messages: readonly Message[];
+  /**
+   * Every conversation, by the id of its `conversation_started` event, with
+   * where it was split from. `undefined` for one that began from nothing.
+   */
+  readonly conversations: ReadonlyMap<EventId, ConversationOrigin | undefined>;
+  /** For each model call, by its id, the conversation of the prompt it was made for. */
+  readonly callsIn: ReadonlyMap<EventId, EventId>;
   /**
    * The replies that are arriving, by the model call they belong to: what the
    * next `reply` event of that call is folded into.
@@ -91,7 +108,12 @@ type OpenReply = {
   readonly starts: ReadonlyMap<number, EventId>;
 };
 
-export const EMPTY_HISTORY: History = { messages: [], open: new Map() };
+export const EMPTY_HISTORY: History = {
+  messages: [],
+  conversations: new Map(),
+  callsIn: new Map(),
+  open: new Map(),
+};
 
 /** The history a list of events gives, in one go. */
 export function historyOf(events: readonly AgentEvent[]): History {
@@ -104,15 +126,30 @@ export function historyOf(events: readonly AgentEvent[]): History {
  */
 export function applyHistoryEvent(history: History, event: AgentEvent): History {
   switch (event.kind) {
+    case "conversation_started":
+      return {
+        ...history,
+        conversations: new Map(history.conversations).set(event.id, event.from),
+      };
     case "prompt_submitted": {
-      const { id, text, source } = event;
+      const { id, text, source, parent } = event;
       const prompt: UserMessage = {
         role: "user",
         id,
         blocks: [{ id, type: "text", text }],
         source,
+        ...(parent === undefined ? {} : { conversation: parent }),
       };
       return { ...history, messages: [...history.messages, prompt] };
+    }
+    case "model_call_started": {
+      // A call names its prompt, and the prompt its conversation.
+      const prompt = history.messages.findLast(
+        (held) => held.role === "user" && held.id === event.parent,
+      );
+      return prompt?.conversation === undefined
+        ? history
+        : { ...history, callsIn: new Map(history.callsIn).set(event.id, prompt.conversation) };
     }
     case "reply": {
       const call = event.parent;
@@ -127,7 +164,8 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       for (const index of draft.blocks.keys()) if (!starts.has(index)) starts.set(index, event.id);
       const next: OpenReply = { id: open.id, draft, starts };
       return {
-        messages: withReply(history.messages, next, call, { status: "arriving" }),
+        ...history,
+        messages: withReply(history, next, call, { status: "arriving" }),
         open: new Map(history.open).set(call, next),
       };
     }
@@ -142,6 +180,33 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
     default:
       return history;
   }
+}
+
+/**
+ * The history of one conversation: the same history with only the messages of
+ * that conversation's line, in the order they are sent.
+ *
+ * A conversation that began from nothing holds what was said in it. One that
+ * was split from another first takes over that conversation's line, up to and
+ * including the message its origin names, and then holds what was said in it.
+ * What was said in the other conversation after the split is not in it.
+ *
+ * `undefined` asks for the messages that name no conversation. Never throws:
+ * an origin that names a message its conversation does not hold takes over
+ * nothing.
+ */
+export function lineOf(history: History, conversation: EventId | undefined): History {
+  const own = history.messages.filter((message) => message.conversation === conversation);
+  const origin = conversation === undefined ? undefined : history.conversations.get(conversation);
+  // A conversation can only have been split from an earlier one, so this ends.
+  if (conversation === undefined || origin === undefined || origin.conversation >= conversation) {
+    return { ...history, messages: own };
+  }
+  const before = lineOf(history, origin.conversation).messages;
+  const at = before.findIndex(
+    ({ id, blocks }) => id === origin.after || blocks.some((block) => block.id === origin.after),
+  );
+  return { ...history, messages: [...before.slice(0, at + 1), ...own] };
 }
 
 /**
@@ -165,16 +230,17 @@ function close(history: History, event: AgentEvent, outcome: ReplyOutcome): Hist
   const reply = history.open.get(call) ?? { id: event.id, draft: EMPTY_DRAFT, starts: new Map() };
   const open = new Map(history.open);
   open.delete(call);
-  return { messages: withReply(history.messages, reply, call, outcome), open };
+  return { ...history, messages: withReply(history, reply, call, outcome), open };
 }
 
 /** The messages with this reply as it now stands: put in place of its earlier state, or added at the end. */
 function withReply(
-  messages: readonly Message[],
+  { messages, callsIn }: History,
   reply: OpenReply,
   call: EventId | undefined,
   outcome: ReplyOutcome,
 ): readonly Message[] {
+  const conversation = call === undefined ? undefined : callsIn.get(call);
   const blocks = [...reply.draft.blocks]
     .sort(([a], [b]) => a - b)
     // Every block of a draft has a start recorded; the message's id only satisfies the type.
@@ -183,6 +249,7 @@ function withReply(
     role: "assistant",
     id: reply.id,
     ...(call === undefined ? {} : { call }),
+    ...(conversation === undefined ? {} : { conversation }),
     blocks,
     outcome,
   };

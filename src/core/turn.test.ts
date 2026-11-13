@@ -64,24 +64,25 @@ describe("createTurns", () => {
     const end = await submission.finished;
 
     expect(end).toEqual({ completed: true });
-    expect(submission.accepted).toBe(1);
+    expect(submission.accepted).toBe(2);
     expect(log.since()).toStrictEqual([
-      { id: 1, time: 0, kind: "prompt_submitted", text: "Say hi", source: "client" },
-      { id: 2, time: 0, parent: 1, kind: "model_call_started", ...SETTINGS, reasoning: "bound" },
-      { id: 3, time: 0, parent: 2, kind: "context_selected", sent: [1], omitted: [] },
+      { id: 1, time: 0, kind: "conversation_started" },
+      { id: 2, time: 0, parent: 1, kind: "prompt_submitted", text: "Say hi", source: "client" },
+      { id: 3, time: 0, parent: 2, kind: "model_call_started", ...SETTINGS, reasoning: "bound" },
+      { id: 4, time: 0, parent: 3, kind: "context_selected", sent: [2], omitted: [] },
       ...REPLY.map(
         (event, index): AgentEvent => ({
-          id: index + 4,
+          id: index + 5,
           time: 0,
-          parent: 2,
+          parent: 3,
           kind: "reply",
           event,
         }),
       ),
       {
-        id: 10,
+        id: 11,
         time: 0,
-        parent: 2,
+        parent: 3,
         kind: "reply_completed",
         stopReason: "end_turn",
         usage: { inputTokens: 3, outputTokens: 1 },
@@ -105,6 +106,7 @@ describe("createTurns", () => {
     turns.submit("Say hi", "client");
 
     expect(log.since().map((event) => event.kind)).toEqual([
+      "conversation_started",
       "prompt_submitted",
       "model_call_started",
       "context_selected",
@@ -123,12 +125,12 @@ describe("createTurns", () => {
       { role: "assistant", blocks: [{ type: "text", text: "Hi" }] },
       { role: "user", blocks: [{ type: "text", text: "Again" }] },
     ]);
-    expect(log.since().find((event) => event.id === 13)).toStrictEqual({
-      id: 13,
+    expect(log.since().find((event) => event.id === 14)).toStrictEqual({
+      id: 14,
       time: 0,
-      parent: 12,
+      parent: 13,
       kind: "context_selected",
-      sent: [1, 5, 11],
+      sent: [2, 6, 12],
       omitted: [],
     });
   });
@@ -145,14 +147,15 @@ describe("createTurns", () => {
       { role: "user", blocks: [{ type: "text", text: "Again" }] },
     ]);
     expect(log.since().filter((event) => event.kind === "context_selected")[1]).toMatchObject({
-      sent: [1, 8],
-      omitted: [{ id: 4, reason: "failed" }],
+      sent: [2, 9],
+      omitted: [{ id: 5, reason: "failed" }],
     });
   });
 
-  test("starts from the conversation the log already holds", async () => {
+  test("starts from the conversation the log already holds, and starts no second one", async () => {
     const log = createEventLog(() => 0);
-    log.append({ kind: "prompt_submitted", text: "Earlier", source: "client" });
+    const { id: conversation } = log.append({ kind: "conversation_started" });
+    log.append({ kind: "prompt_submitted", text: "Earlier", source: "client" }, conversation);
     const { provider, asked } = standIn([REPLY]);
     const turns = createTurns({ log, provider, settings: SETTINGS });
 
@@ -160,6 +163,26 @@ describe("createTurns", () => {
 
     expect(asked[0]?.request.messages.map((message) => message.blocks)).toStrictEqual([
       [{ type: "text", text: "Earlier" }],
+      [{ type: "text", text: "Now" }],
+    ]);
+    expect(log.since().filter((event) => event.kind === "conversation_started")).toHaveLength(1);
+    expect(
+      log.since().find((event) => event.kind === "prompt_submitted" && event.id > 2),
+    ).toMatchObject({
+      parent: conversation,
+    });
+  });
+
+  test("starts a conversation when the log holds none, and leaves out a prompt that was said in none", async () => {
+    const log = createEventLog(() => 0);
+    log.append({ kind: "prompt_submitted", text: "Said in no conversation", source: "client" });
+    const { provider, asked } = standIn([REPLY]);
+    const turns = createTurns({ log, provider, settings: SETTINGS });
+
+    expect(log.since().at(-1)).toEqual({ id: 2, time: 0, kind: "conversation_started" });
+    await accepted(turns.submit("Now", "client")).finished;
+
+    expect(asked[0]?.request.messages.map((message) => message.blocks)).toStrictEqual([
       [{ type: "text", text: "Now" }],
     ]);
   });
@@ -173,7 +196,7 @@ describe("createTurns", () => {
 
     const first = accepted(turns.submit("one", "client"));
     expect(turns.submit("two", "client")).toEqual({ refused: "busy" });
-    expect(log.since()).toHaveLength(3);
+    expect(log.since()).toHaveLength(4);
 
     open();
     await first.finished;
@@ -189,13 +212,14 @@ describe("createTurns", () => {
 
     expect(end).toEqual({ completed: false, error });
     expect(log.since().map((event) => [event.kind, event.parent])).toEqual([
-      ["prompt_submitted", undefined],
-      ["model_call_started", 1],
-      ["context_selected", 2],
-      ["reply", 2],
-      ["reply", 2],
-      ["reply", 2],
-      ["reply_failed", 2],
+      ["conversation_started", undefined],
+      ["prompt_submitted", 1],
+      ["model_call_started", 2],
+      ["context_selected", 3],
+      ["reply", 3],
+      ["reply", 3],
+      ["reply", 3],
+      ["reply_failed", 3],
     ]);
     expect(log.since().at(-1)).toMatchObject({
       error: { name: "NetworkError", message: "The connection broke" },
@@ -221,7 +245,7 @@ describe("createTurns", () => {
 
     await accepted(turns.submit("Say hi", "client")).finished;
 
-    expect(log.since().slice(3)).toMatchObject([
+    expect(log.since().slice(4)).toMatchObject([
       { kind: "reply", event: { type: "message_start" } },
       { kind: "reply", event: stray },
       { kind: "reply_failed", error: { name: "StreamProtocolError" } },
@@ -337,11 +361,11 @@ describe("createTurns, asked to stop", () => {
 
     const cancellation = turns.cancel("client");
 
-    expect(cancellation).toEqual({ accepted: 7 });
-    expect(await submission.finished).toEqual({ completed: false, cancelled: 7 });
-    expect(log.since(6)).toStrictEqual([
-      { id: 7, time: 0, parent: 1, kind: "cancel_requested", source: "client" },
-      { id: 8, time: 0, parent: 2, kind: "reply_cancelled", by: 7 },
+    expect(cancellation).toEqual({ accepted: 8 });
+    expect(await submission.finished).toEqual({ completed: false, cancelled: 8 });
+    expect(log.since(7)).toStrictEqual([
+      { id: 8, time: 0, parent: 2, kind: "cancel_requested", source: "client" },
+      { id: 9, time: 0, parent: 3, kind: "reply_cancelled", by: 8 },
     ]);
   });
 
@@ -387,11 +411,11 @@ describe("createTurns, asked to stop", () => {
     const { log, turns } = setup([REPLY], gate.promise);
     const submission = accepted(turns.submit("Say hi", "client"));
 
-    expect(turns.cancel("client")).toEqual({ accepted: 4 });
+    expect(turns.cancel("client")).toEqual({ accepted: 5 });
     gate.resolve();
 
     expect(await submission.finished).toEqual({ completed: true });
-    expect(log.since().at(-1)).toMatchObject({ kind: "reply_completed", parent: 2 });
+    expect(log.since().at(-1)).toMatchObject({ kind: "reply_completed", parent: 3 });
   });
 
   test("calls the reply cancelled whatever was thrown once it was asked to stop", async () => {
@@ -402,7 +426,7 @@ describe("createTurns, asked to stop", () => {
     turns.cancel("client");
     gate.resolve();
 
-    expect(await submission.finished).toEqual({ completed: false, cancelled: 4 });
+    expect(await submission.finished).toEqual({ completed: false, cancelled: 5 });
     expect(log.since().map((event) => event.kind)).not.toContain("reply_failed");
   });
 
@@ -421,10 +445,10 @@ describe("createTurns, asked to stop", () => {
       { role: "user", blocks: [{ type: "text", text: "Again" }] },
     ]);
     expect(
-      log.since().find((event) => event.kind === "context_selected" && event.id > 8),
+      log.since().find((event) => event.kind === "context_selected" && event.id > 9),
     ).toMatchObject({
-      sent: [1, 9],
-      omitted: [{ id: 4, reason: "cancelled" }],
+      sent: [2, 10],
+      omitted: [{ id: 5, reason: "cancelled" }],
     });
   });
 
@@ -498,11 +522,11 @@ describe("createTurns, with a call that fails", () => {
     expect(asked).toHaveLength(3);
     expect(asked[1]?.request).toBe(asked[0]?.request as ModelRequest);
     expect(waits).toEqual([1000, 2000]);
-    expect(log.since(3).slice(0, 2)).toStrictEqual([
+    expect(log.since(4).slice(0, 2)).toStrictEqual([
       {
-        id: 4,
+        id: 5,
         time: 0,
-        parent: 2,
+        parent: 3,
         kind: "retry_scheduled",
         attempt: 2,
         maxAttempts: 3,
@@ -511,9 +535,9 @@ describe("createTurns, with a call that fails", () => {
         error: { name: "NetworkError", message: "refused" },
       },
       {
-        id: 5,
+        id: 6,
         time: 0,
-        parent: 2,
+        parent: 3,
         kind: "retry_scheduled",
         attempt: 3,
         maxAttempts: 3,
@@ -527,7 +551,7 @@ describe("createTurns, with a call that fails", () => {
         },
       },
     ]);
-    expect(log.since().at(-1)).toMatchObject({ kind: "reply_completed", parent: 2 });
+    expect(log.since().at(-1)).toMatchObject({ kind: "reply_completed", parent: 3 });
   });
 
   test("chooses what to send once, however many times it is sent", async () => {
@@ -625,7 +649,7 @@ describe("createTurns, with a call that fails", () => {
     await accepted(turns.submit("Say hi", "client")).finished;
 
     const requests = log.since().filter((event) => event.kind === "wire_request_sent");
-    expect(requests.map((event) => event.parent)).toEqual([2, 2]);
+    expect(requests.map((event) => event.parent)).toEqual([3, 3]);
     expect(log.since().find((event) => event.kind === "retry_scheduled")).toMatchObject({
       after: requests[0]?.id,
     });
@@ -655,10 +679,10 @@ describe("createTurns, with a call that fails", () => {
 
     const cancellation = turns.cancel("client");
 
-    expect(cancellation).toEqual({ accepted: 5 });
-    expect(await submission.finished).toEqual({ completed: false, cancelled: 5 });
+    expect(cancellation).toEqual({ accepted: 6 });
+    expect(await submission.finished).toEqual({ completed: false, cancelled: 6 });
     expect(asked).toHaveLength(1);
-    expect(log.since(3).map((event) => event.kind)).toEqual([
+    expect(log.since(4).map((event) => event.kind)).toEqual([
       "retry_scheduled",
       "cancel_requested",
       "reply_cancelled",
@@ -717,7 +741,7 @@ describe("createTurns, with a call that goes quiet", () => {
     expect(signals).toHaveLength(1);
     expect(log.since().at(-1)).toMatchObject({
       kind: "retry_scheduled",
-      parent: 2,
+      parent: 3,
       attempt: 2,
       waitMs: 1000,
       error: { name: "SilenceError", message: "Nothing arrived for 60 s, so the call was ended" },
@@ -804,7 +828,7 @@ describe("createTurns, with a call that goes quiet", () => {
 
     turns.cancel("client");
 
-    expect(await submission.finished).toMatchObject({ completed: false, cancelled: 4 });
+    expect(await submission.finished).toMatchObject({ completed: false, cancelled: 5 });
     expect(kinds().slice(-2)).toEqual(["cancel_requested", "reply_cancelled"]);
     expect(clock.waiting()).toBe(0);
   });
@@ -826,11 +850,11 @@ describe("createTurns, with items removed from what is sent", () => {
     await accepted(turns.submit("Say hi", "client")).finished;
     const before = log.since().length;
 
-    expect(turns.remove(1)).toEqual({ accepted: before + 1 });
-    expect(turns.restore(1)).toEqual({ accepted: before + 2 });
+    expect(turns.remove(2)).toEqual({ accepted: before + 1 });
+    expect(turns.restore(2)).toEqual({ accepted: before + 2 });
     expect(log.since(before)).toStrictEqual([
-      { id: before + 1, time: 0, kind: "context_item_removed", item: 1 },
-      { id: before + 2, time: 0, kind: "context_item_restored", item: 1 },
+      { id: before + 1, time: 0, kind: "context_item_removed", item: 2 },
+      { id: before + 2, time: 0, kind: "context_item_restored", item: 2 },
     ]);
   });
 
@@ -858,7 +882,8 @@ describe("createTurns, with items removed from what is sent", () => {
 
   test.each([
     ["an id the history does not hold", 99],
-    ["the id of an event that is not an item", 2],
+    ["the id of an event that is not an item", 3],
+    ["the id of the conversation", 1],
   ])("refuses to remove or restore %s, and records nothing", async (_what, item) => {
     const { log, turns } = setup([REPLY]);
     await accepted(turns.submit("Say hi", "client")).finished;
@@ -873,9 +898,9 @@ describe("createTurns, with items removed from what is sent", () => {
     const { turns } = setup([REPLY]);
     await accepted(turns.submit("Say hi", "client")).finished;
 
-    expect(turns.restore(1)).toEqual({ refused: "no_change" });
-    turns.remove(1);
-    expect(turns.remove(1)).toEqual({ refused: "no_change" });
+    expect(turns.restore(2)).toEqual({ refused: "no_change" });
+    turns.remove(2);
+    expect(turns.remove(2)).toEqual({ refused: "no_change" });
   });
 
   test("takes a removal while a reply is arriving, and leaves the call that is being made as it is", async () => {
@@ -884,7 +909,7 @@ describe("createTurns, with items removed from what is sent", () => {
     const first = accepted(turns.submit("one", "client"));
     await Promise.resolve();
 
-    expect(turns.remove(1)).toMatchObject({ accepted: expect.any(Number) });
+    expect(turns.remove(2)).toMatchObject({ accepted: expect.any(Number) });
     gate.resolve();
     await first.finished;
     await accepted(turns.submit("two", "client")).finished;
@@ -892,15 +917,19 @@ describe("createTurns, with items removed from what is sent", () => {
     expect(asked[0]?.request.messages).toHaveLength(1);
     expect(asked[1]?.request.messages.map(({ role }) => role)).toEqual(["assistant", "user"]);
     expect(log.since().filter((event) => event.kind === "context_selected")[0]).toMatchObject({
-      sent: [1],
+      sent: [2],
       omitted: [],
     });
   });
 
   test("reads removals that are already in the log when it is created", async () => {
     const log = createEventLog(() => 0);
-    log.append({ kind: "prompt_submitted", text: "earlier", source: "client" });
-    log.append({ kind: "context_item_removed", item: 1 });
+    const { id: conversation } = log.append({ kind: "conversation_started" });
+    const earlier = log.append(
+      { kind: "prompt_submitted", text: "earlier", source: "client" },
+      conversation,
+    );
+    log.append({ kind: "context_item_removed", item: earlier.id });
     const { provider, asked } = standIn([REPLY]);
     const turns = createTurns({ log, provider, settings: SETTINGS });
 

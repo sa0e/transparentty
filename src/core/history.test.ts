@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody, UsageReport } from "./agent-event.ts";
-import { applyHistoryEvent, EMPTY_HISTORY, historyOf, type Message } from "./history.ts";
+import { applyHistoryEvent, EMPTY_HISTORY, historyOf, lineOf, type Message } from "./history.ts";
 import type { StreamEvent } from "./stream-event.ts";
 
 const USAGE: UsageReport = { inputTokens: 15, outputTokens: 26 };
@@ -326,5 +326,100 @@ describe("applyHistoryEvent, with events that name their model call", () => {
 describe("historyOf", () => {
   test("is empty for an empty log", () => {
     expect(historyOf([])).toBe(EMPTY_HISTORY);
+  });
+});
+
+describe("lineOf", () => {
+  const started: EventBody = { kind: "conversation_started" };
+  const call: EventBody = {
+    kind: "model_call_started",
+    model: "m",
+    maxTokens: 100,
+    thinking: "summarized",
+    reasoning: "bound",
+  };
+  const under = (body: EventBody, parent: number) => ({ ...body, parent });
+  /** One conversation with a prompt, a reply and a second prompt; then a split after the reply, and a prompt on each side. */
+  const split = log(
+    started, // 1
+    under(prompt("one"), 1), // 2
+    under(call, 2), // 3
+    under(START, 3), // 4: the reply
+    under(startText(0), 3), // 5: its one block
+    under(text(0, "Hi"), 3),
+    under(stop(0), 3),
+    under(END, 3),
+    under(completed, 3), // 9
+    under(prompt("two"), 1), // 10
+    { kind: "conversation_started", from: { conversation: 1, after: 5 } }, // 11
+    under(prompt("two, another way"), 11), // 12
+    under(prompt("three"), 1), // 13
+  );
+  const ids = (events: AgentEvent[], conversation: number | undefined) =>
+    lineOf(historyOf(events), conversation).messages.map(({ id }) => id);
+
+  test("says which conversation a prompt was said in, and a reply through the prompt of its call", () => {
+    const history = historyOf(split);
+
+    expect(history.messages.map(({ id, conversation }) => [id, conversation])).toEqual([
+      [2, 1],
+      [4, 1],
+      [10, 1],
+      [12, 11],
+      [13, 1],
+    ]);
+    expect([...history.conversations]).toEqual([
+      [1, undefined],
+      [11, { conversation: 1, after: 5 }],
+    ]);
+  });
+
+  test("gives a conversation that began from nothing what was said in it, and nothing of a split from it", () => {
+    expect(ids(split, 1)).toEqual([2, 4, 10, 13]);
+  });
+
+  test("gives a split the other line up to the whole message its origin names, then what was said in it", () => {
+    expect(ids(split, 11)).toEqual([2, 4, 12]);
+  });
+
+  test("follows a split of a split back to the beginning", () => {
+    const again = log(
+      ...split,
+      { kind: "conversation_started", from: { conversation: 11, after: 12 } }, // 14
+      under(prompt("and on"), 14), // 15
+    );
+
+    expect(ids(again, 14)).toEqual([2, 4, 12, 15]);
+  });
+
+  test("takes over nothing when the origin names a message the other line does not hold", () => {
+    const lost = log(
+      started,
+      under(prompt("one"), 1),
+      { kind: "conversation_started", from: { conversation: 1, after: 99 } }, // 3
+      under(prompt("alone"), 3), // 4
+    );
+
+    expect(ids(lost, 3)).toEqual([4]);
+  });
+
+  test("does not follow an origin that names itself or a later conversation", () => {
+    const loop = log(
+      { kind: "conversation_started", from: { conversation: 1, after: 2 } },
+      under(prompt("one"), 1),
+    );
+
+    expect(ids(loop, 1)).toEqual([2]);
+  });
+
+  test("gives, for no conversation, the messages that name none", () => {
+    const mixed = log(prompt("said in none"), started, under(prompt("said in one"), 2));
+
+    expect(ids(mixed, undefined)).toEqual([1]);
+    expect(ids(mixed, 2)).toEqual([3]);
+  });
+
+  test("keeps everything that was said in the history itself, whatever the conversation", () => {
+    expect(historyOf(split).messages).toHaveLength(5);
   });
 });

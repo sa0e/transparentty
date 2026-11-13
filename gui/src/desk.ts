@@ -55,7 +55,8 @@ export function applyDeskEvent(view: DeskView, event: AgentEvent): DeskView {
       prompt === undefined || view.calls.has(prompt)
         ? view.calls
         : new Map(view.calls).set(prompt, event.id);
-    return { ...view, reasoning, calls };
+    // The history reads this event too: it is how a reply learns its conversation.
+    return { ...view, reasoning, calls, history: applyHistoryEvent(view.history, event) };
   }
   const history = applyHistoryEvent(view.history, event);
   const edits = applyEditEvent(view.edits, event);

@@ -6,6 +6,10 @@
  * The conversation is not kept here. It is worked out from the log
  * (`history.ts`), and what of it is sent is chosen by `selectContext`.
  *
+ * A prompt is said in a conversation, which is an event of its own
+ * (ADR-0021). There is one for now: the first the log holds, or one started
+ * here when it holds none.
+ *
  * Nothing here prints or decides what the process does next. A turn that
  * fails is recorded as `reply_failed` and reported to the caller, who decides
  * what a failure means.
@@ -32,7 +36,7 @@ import {
   replyCompleted,
 } from "./agent-event.ts";
 import type { EventLog } from "./event-log.ts";
-import { applyHistoryEvent, historyOf } from "./history.ts";
+import { applyHistoryEvent, historyOf, lineOf } from "./history.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
 import { decideRetry, type RetryPolicy } from "./retry.ts";
 import { applyEditEvent, type ContextEdits, NO_EDITS, selectContext } from "./selection.ts";
@@ -95,6 +99,8 @@ export type ContextEdit =
 type RunningTurn = {
   /** The id of its `prompt_submitted` event. */
   readonly prompt: EventId;
+  /** The conversation the prompt was said in. */
+  readonly conversation: EventId;
   /** Stops every call the turn makes. */
   readonly controller: AbortController;
   /** The id of the `cancel_requested` event, once the turn was asked to stop. */
@@ -143,6 +149,9 @@ export function createTurns(options: TurnsOptions): Turns {
       lastRequest.set(event.parent, event.id);
     }
   });
+  // Every prompt is said in a conversation. Nothing can start a second one yet.
+  const [first] = history.conversations.keys();
+  const conversation = first ?? log.append({ kind: "conversation_started" }).id;
 
   /**
    * Asks for a reply to the conversation as it stands, the new prompt
@@ -157,7 +166,8 @@ export function createTurns(options: TurnsOptions): Turns {
       turn.prompt,
     );
     const call = started.id;
-    const { messages, sent, omitted } = selectContext(history, { ...edits, reasoning });
+    const line = lineOf(history, turn.conversation);
+    const { messages, sent, omitted } = selectContext(line, { ...edits, reasoning });
     log.append({ kind: "context_selected", sent, omitted }, call);
     const request: ModelRequest = { ...settings, messages };
     const stop = turn.controller.signal;
@@ -228,8 +238,13 @@ export function createTurns(options: TurnsOptions): Turns {
   return {
     submit(text, source) {
       if (running !== undefined) return { refused: "busy" };
-      const { id } = log.append({ kind: "prompt_submitted", text, source });
-      const turn: RunningTurn = { prompt: id, controller: new AbortController(), stop: undefined };
+      const { id } = log.append({ kind: "prompt_submitted", text, source }, conversation);
+      const turn: RunningTurn = {
+        prompt: id,
+        conversation,
+        controller: new AbortController(),
+        stop: undefined,
+      };
       running = turn;
       const finished = answer(turn).finally(() => {
         running = undefined;
