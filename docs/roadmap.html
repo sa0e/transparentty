@@ -206,9 +206,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 5 has begun.</strong> The probe asked both providers what a tool call looks like: both make two calls in one reply, a reply can begin with a call, and only Anthropic refuses a call without its result. Next a call is understood when it arrives.</p>
+      <p><strong>Milestone 5 has begun.</strong> The probe asked both providers what a tool call looks like: both make two calls in one reply, a reply can begin with a call, and only Anthropic refuses a call without its result. Now a call is understood when it arrives, from both; next comes the schema builder that checks a tool's input.</p>
     </div>
-    <p class="next">next: Milestone 5<br>step 2, a call arrives</p>
+    <p class="next">next: Milestone 5<br>step 3, the schema builder</p>
   </div>
 
   <section aria-labelledby="map">
@@ -263,25 +263,25 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">What both providers really send: Anthropic with tools and reasoning, a result sent back, two calls in one reply, an error result; your local model with two calls in one reply.</p>
           <p class="how">A script, no product code. Twelve requests, seven of them billed: 2,714 tokens in, 440 out. Three recordings kept as fixtures; the answers in <code>docs/research/</code>.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">04b9588</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">2</span>
         <div class="body">
           <h3>A call arrives</h3>
           <p class="gets">A tool call understood instead of kept whole, from both providers, shown in the terminal and the History panel.</p>
-          <p class="how">No tools sent yet; proven with the recordings, and the contract suite checks calls. A reply may begin with a call, on both providers.</p>
+          <p class="how">Built: a call block with its input read when it ends; the terminal prints <code>[asks for clock {…}]</code>; calls are not sent yet, left out as "a tool call with no result". Proven with the recordings and identical offline captures.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">3</span>
         <div class="body">
           <h3>The schema builder</h3>
           <p class="gets">One definition per tool gives its input's type, the check, and the JSON Schema the model reads.</p>
           <p class="how">About 150 to 200 lines of our own, tested alone; may be split in two.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">4</span>
@@ -458,5 +458,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, with Milestone 5's increment 1, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, with Milestone 5's increment 2, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

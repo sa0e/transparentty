@@ -73,8 +73,8 @@ export function toStreamEvents(record: SseRecord): StreamEvent[] {
 
 /**
  * Anthropic's word for why a reply stopped, in core's words. Anything it does
- * not name here, such as `stop_sequence`, `pause_turn` or `tool_use`, is
- * `other`, and the word itself is kept beside it.
+ * not name here, such as `stop_sequence` or `pause_turn`, is `other`, and the
+ * word itself is kept beside it.
  */
 export function stopKindOf(stopReason: string): StopKind {
   switch (stopReason) {
@@ -84,6 +84,8 @@ export function stopKindOf(stopReason: string): StopKind {
       return "length";
     case "refusal":
       return "refused";
+    case "tool_use":
+      return "tool";
     default:
       return "other";
   }
@@ -114,12 +116,15 @@ function messageStart(event: JsonObject): StreamEvent {
 function blockDelta(event: JsonObject): StreamEvent {
   const index = blockIndex(event);
   const { delta } = event;
-  const { type, text, thinking, signature } = isRecord(delta) ? delta : {};
+  const { type, text, thinking, signature, partial_json: json } = isRecord(delta) ? delta : {};
 
   switch (type) {
     case "text_delta":
       if (typeof text !== "string") throw missingField("text_delta", "text", event);
       return { type: "text_delta", index, text };
+    case "input_json_delta":
+      if (typeof json !== "string") throw missingField("input_json_delta", "partial_json", event);
+      return { type: "tool_input_delta", index, text: json };
     case "thinking_delta":
       if (typeof thinking !== "string") throw missingField("thinking_delta", "thinking", event);
       return { type: "thinking_delta", index, text: thinking };
@@ -147,6 +152,18 @@ function toAssistantBlock(block: WireResponseBlock): AssistantBlock {
         type: "thinking",
         text: block.thinking,
         ...(hasSignature ? { providerMetadata: { signature } } : {}),
+      };
+    }
+    case "tool_use": {
+      const { id, name, input, rest } = block;
+      // The input's JSON follows in pieces; an input given whole at the start is its first piece.
+      const text = Object.keys(input).length === 0 ? "" : JSON.stringify(input);
+      return {
+        type: "tool_call",
+        callId: id,
+        name,
+        input: text,
+        ...(Object.keys(rest).length === 0 ? {} : { providerMetadata: rest }),
       };
     }
     case "unrecognized":

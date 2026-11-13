@@ -303,3 +303,45 @@ describe("completeReply", () => {
     );
   });
 });
+
+describe("a tool call", () => {
+  const CALL = { type: "tool_call", callId: "toolu_1", name: "clock", input: "" } as const;
+  const piece = (text: string): StreamEvent => ({ type: "tool_input_delta", index: 0, text });
+  const call = (...pieces: string[]) =>
+    fold([
+      START,
+      { type: "block_start", index: 0, block: CALL },
+      ...pieces.map(piece),
+      { type: "block_stop", index: 0 },
+    ]).blocks.get(0);
+
+  test("puts its input together from pieces split anywhere, and reads it once the block has ended", () => {
+    expect(call("", '{"zone"', ': "Euro', 'pe/Oslo"}')).toEqual({
+      ...CALL,
+      input: '{"zone": "Europe/Oslo"}',
+      parsed: { ok: true, value: { zone: "Europe/Oslo" } },
+    });
+  });
+
+  test("holds no reading while its input is still arriving", () => {
+    const draft = fold([START, { type: "block_start", index: 0, block: CALL }, piece('{"zo')]);
+
+    expect(draft.blocks.get(0)).toEqual({ ...CALL, input: '{"zo' });
+  });
+
+  test("keeps input that is not JSON, and says so, without throwing", () => {
+    expect(call('{"zone": ')).toMatchObject({
+      parsed: { ok: false, problem: "The input is not JSON." },
+    });
+  });
+
+  test("reads a call that sent no input at all as an empty object", () => {
+    expect(call()).toMatchObject({ parsed: { ok: true, value: {} } });
+  });
+
+  test("refuses a piece of input addressed to a block that is not a call", () => {
+    expect(
+      violation([START, { type: "block_start", index: 0, block: TEXT_BLOCK }, piece("{")]),
+    ).toContain("tool_input_delta is addressed to block 0, which is a text block");
+  });
+});

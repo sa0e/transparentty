@@ -42,6 +42,8 @@ type Adapter = {
   readonly build: (fetch: FetchLike, key: string) => Provider;
   /** A recorded reply, under `test/fixtures/`. */
   readonly recording: string;
+  /** A recorded reply that asks for the clock twice, for Oslo and for Tokyo (Milestone 5's probe). */
+  readonly toolRecording: string;
   /** The reader `main.ts` gives the wire recorder for this adapter. */
   readonly reader: RequestReader;
   /** The fields of its request body that hold items; every other field is a setting. */
@@ -58,6 +60,7 @@ const ADAPTERS: readonly Adapter[] = [
         thinking: "summarized",
       }),
     recording: "anthropic/stream-thinking-summarized.sse",
+    toolRecording: "anthropic/stream-tool-calls-two-cities.sse",
     reader: outlineMessagesRequest,
     itemFields: ["system", "messages"],
     reasoningMetadata: { signature: "c2lnbmVkIGJ5IHRoZSBwcm92aWRlcg==" },
@@ -69,6 +72,7 @@ const ADAPTERS: readonly Adapter[] = [
         new OpenAiCompatibleClient({ baseUrl: "http://192.0.2.1:8080/v1", apiKey: key, fetch }),
       ),
     recording: "openai-compatible/stream-reasoning.sse",
+    toolRecording: "openai-compatible/stream-tool-calls-two-cities.sse",
     reader: outlineChatRequest,
     itemFields: ["messages"],
   },
@@ -78,7 +82,7 @@ const ADAPTERS: readonly Adapter[] = [
 const KEY = "contract-key-3b9d6f2a71c4e058";
 
 const RULES = ["while_unchanged", "always", "never"];
-const STOPS = ["end", "length", "refused", "other"];
+const STOPS = ["end", "length", "refused", "tool", "other"];
 
 const user = (text: string): ModelMessage => ({ role: "user", blocks: [{ type: "text", text }] });
 
@@ -198,6 +202,22 @@ describe.each(ADAPTERS)("the $name adapter keeps the contract", (adapter) => {
     expect(reply.blocks.length).toBeGreaterThan(0);
     expect(STOPS).toContain(reply.stop);
     expect(reply.model).not.toBe("");
+  });
+
+  test("turns its recording of two tool calls into two calls, each with its own id and its input read", async () => {
+    const { provider } = setup(() => streamResponse(bodyOf([recording(adapter.toolRecording)])));
+
+    const events = await collect(provider.stream(PROMPT));
+    const reply = completeReply(events.reduce(applyStreamEvent, EMPTY_DRAFT));
+    const calls = reply.blocks.flatMap((block) => (block.type === "tool_call" ? [block] : []));
+
+    expect(reply.stop).toBe("tool");
+    expect(calls.map(({ name, parsed }) => ({ name, parsed }))).toEqual([
+      { name: "clock", parsed: { ok: true, value: { zone: "Europe/Oslo" } } },
+      { name: "clock", parsed: { ok: true, value: { zone: "Asia/Tokyo" } } },
+    ]);
+    expect(new Set(calls.map(({ callId }) => callId)).size).toBe(2);
+    expect(calls.every(({ callId }) => callId !== "")).toBe(true);
   });
 
   test("reports its exchange in order, on one request object, with every byte it was served", async () => {

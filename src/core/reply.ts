@@ -18,11 +18,35 @@ export type AssistantBlock =
    */
   | { readonly type: "thinking"; readonly text: string; readonly providerMetadata?: unknown }
   /**
+   * A tool the model asks the harness to run (ADR-0023). `callId` is the
+   * provider's id for the call, which its result must name. `input` is the
+   * JSON text as it arrived; once the block has ended, `parsed` says what it
+   * holds. `providerMetadata` is whatever else the provider sent with the call
+   * and needs back with it (for Anthropic, `caller`). The core never looks inside.
+   */
+  | {
+      readonly type: "tool_call";
+      readonly callId: string;
+      readonly name: string;
+      readonly input: string;
+      readonly parsed?: ParsedInput;
+      readonly providerMetadata?: unknown;
+    }
+  /**
    * A block type the harness does not model yet, kept whole as it first
    * arrived rather than dropped. Anything streamed into it afterwards is not
    * added to `raw`.
    */
   | { readonly type: "unrecognized"; readonly providerType: string; readonly raw: unknown };
+
+/**
+ * What a call's input holds, read once its block has ended. Input that is not
+ * JSON is the model's mistake, not a broken stream: it is kept, and the call
+ * is answered with an error result rather than run.
+ */
+export type ParsedInput =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly problem: string };
 
 /**
  * Why a reply stopped, in words that are no provider's own (ADR-0022). Each
@@ -31,9 +55,10 @@ export type AssistantBlock =
  * - `end`: the model finished what it had to say.
  * - `length`: it reached the most tokens it was allowed.
  * - `refused`: it declined to answer.
+ * - `tool`: it asks for tools to be run; the calls are among its blocks.
  * - `other`: anything else, such as a stop sequence; the provider's word says which.
  */
-export type StopKind = "end" | "length" | "refused" | "other";
+export type StopKind = "end" | "length" | "refused" | "tool" | "other";
 
 export type AssistantReply = {
   /** The provider's identifier for this reply. */

@@ -53,13 +53,106 @@ describe("the recorded streams", () => {
     expect(reply.usage.thinkingTokens).toBeUndefined();
   });
 
-  test("keeps the tool call of the other recording whole, unrecognized, and stops with other", () => {
+  test("puts the tool call of the first tool recording together after its reasoning, and stops for the tool", () => {
     const events = eventsOf(recording("stream-tool-call.sse"));
     const reply = replyOf(events);
 
-    expect(events.filter((event) => event.type === "unrecognized")).toHaveLength(6);
-    expect(reply.blocks.map((block) => block.type)).toEqual(["thinking"]);
-    expect(reply).toMatchObject({ stop: "other", stopReason: "tool_calls" });
+    expect(events.filter((event) => event.type === "unrecognized")).toEqual([]);
+    expect(reply.blocks.map((block) => block.type)).toEqual(["thinking", "tool_call"]);
+    expect(reply.blocks[1]).toEqual({
+      type: "tool_call",
+      callId: "<redacted>",
+      name: "get_time",
+      input: '{"city":"Oslo"}',
+      parsed: { ok: true, value: { city: "Oslo" } },
+    });
+    expect(reply).toMatchObject({ stop: "tool", stopReason: "tool_calls" });
+  });
+
+  test("puts the two calls of the two-cities recording together, one block each", () => {
+    const reply = replyOf(eventsOf(recording("stream-tool-calls-two-cities.sse")));
+    const calls = reply.blocks.flatMap((block) => (block.type === "tool_call" ? [block] : []));
+
+    expect(reply.blocks.map((block) => block.type)).toEqual(["thinking", "tool_call", "tool_call"]);
+    expect(calls.map(({ callId, name, parsed }) => ({ callId, name, parsed }))).toEqual([
+      {
+        callId: "recordedCall1",
+        name: "clock",
+        parsed: { ok: true, value: { zone: "Europe/Oslo" } },
+      },
+      {
+        callId: "recordedCall2",
+        name: "clock",
+        parsed: { ok: true, value: { zone: "Asia/Tokyo" } },
+      },
+    ]);
+    expect(reply).toMatchObject({ stop: "tool", stopReason: "tool_calls" });
+  });
+});
+
+describe("applyChunk: calls", () => {
+  const piece = (index: number, fields: object) => delta({ tool_calls: [{ index, ...fields }] });
+  const named = (name: string, input = "") => ({ function: { name, arguments: input } });
+
+  test("a call's first piece starts its block, closing the text before it; later pieces add input", () => {
+    const events = eventsOf([
+      delta({ role: "assistant", content: "Let me look." }),
+      piece(0, { id: "AbC", type: "function", ...named("clock", "{") }),
+      piece(0, { function: { arguments: "}" } }),
+      delta({}, { finish_reason: "tool_calls" }),
+      DONE,
+    ]);
+
+    expect(events.slice(1)).toEqual([
+      { type: "block_start", index: 0, block: { type: "text", text: "" } },
+      { type: "text_delta", index: 0, text: "Let me look." },
+      { type: "block_stop", index: 0 },
+      {
+        type: "block_start",
+        index: 1,
+        block: { type: "tool_call", callId: "AbC", name: "clock", input: "" },
+      },
+      { type: "tool_input_delta", index: 1, text: "{" },
+      { type: "tool_input_delta", index: 1, text: "}" },
+      { type: "block_stop", index: 1 },
+      { type: "message_delta", stop: "tool", stopReason: "tool_calls", usage: {} },
+      { type: "message_end" },
+    ]);
+  });
+
+  test("the pieces of two calls may come in turn; each goes to its own block, and both end with the content", () => {
+    const reply = replyOf(
+      eventsOf([
+        delta({ role: "assistant" }),
+        piece(0, { id: "one", ...named("clock", '{"zone":') }),
+        piece(1, { id: "two", ...named("timer", '{"seconds":') }),
+        piece(0, { function: { arguments: '"UTC"}' } }),
+        piece(1, { function: { arguments: "5}" } }),
+        delta({}, { finish_reason: "tool_calls" }),
+        DONE,
+      ]),
+    );
+
+    expect(reply.blocks).toMatchObject([
+      { callId: "one", name: "clock", parsed: { ok: true, value: { zone: "UTC" } } },
+      { callId: "two", name: "timer", parsed: { ok: true, value: { seconds: 5 } } },
+    ]);
+  });
+
+  test("a call whose first piece has no name cannot be followed, and is passed on whole", () => {
+    const record = piece(0, { id: "x", function: { arguments: "{}" } });
+    const { events } = applyChunk({ ...FIRST_CHUNK, started: true }, record);
+
+    expect(events).toEqual([
+      { type: "unrecognized", providerType: "tool_calls", raw: JSON.parse(record.data) },
+    ]);
+  });
+
+  test("a later piece that names its call again is passed on whole, and its input still counts", () => {
+    const first = applyChunk(FIRST_CHUNK, piece(0, { id: "x", ...named("get_") }));
+    const { events } = applyChunk(first.state, piece(0, named("time", "{}")));
+
+    expect(events.map(({ type }) => type)).toEqual(["unrecognized", "tool_input_delta"]);
   });
 });
 
@@ -132,7 +225,7 @@ describe("stopKindOf", () => {
       "end",
       "length",
       "refused",
-      "other",
+      "tool",
     ]);
   });
 });

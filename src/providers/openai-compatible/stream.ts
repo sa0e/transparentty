@@ -27,13 +27,24 @@ import { readErrorEnvelope } from "./wire.ts";
 export type ChunkState = {
   /** Whether `message_start` has been given. */
   readonly started: boolean;
-  /** The block that is open, by its kind and index. */
+  /** The reasoning or text block that is open, by its kind and index. */
   readonly open: { readonly kind: "thinking" | "text"; readonly index: number } | undefined;
+  /**
+   * The calls that are open, by the `index` the endpoint gives each, to the
+   * index of their block. A call stays open until the reply's content ends,
+   * since the pieces of two calls may come in turn.
+   */
+  readonly calls: ReadonlyMap<number, number>;
   /** The index the next block gets. */
   readonly next: number;
 };
 
-export const FIRST_CHUNK: ChunkState = { started: false, open: undefined, next: 0 };
+export const FIRST_CHUNK: ChunkState = {
+  started: false,
+  open: undefined,
+  calls: new Map(),
+  next: 0,
+};
 
 /** A chunk that is not the JSON object the stream is made of. */
 export class MalformedChunkError extends Error {
@@ -58,7 +69,7 @@ export function applyChunk(
 ): { readonly state: ChunkState; readonly events: StreamEvent[] } {
   const events: StreamEvent[] = [];
   if (record.data.trim() === "[DONE]") {
-    const closed = close(state, events);
+    const closed = closeAll(state, events);
     events.push({ type: "message_end" });
     return { state: closed, events };
   }
@@ -91,12 +102,11 @@ export function applyChunk(
     now = into(now, "text", events);
     events.push({ type: "text_delta", index: indexOf(now), text: content });
   }
-  // Tools are modelled with Milestone 5. Until then a tool call is kept whole and counted.
-  if (Array.isArray(toolCalls) && toolCalls.length > 0) {
-    events.push({ type: "unrecognized", providerType: "tool_calls", raw: chunk });
+  for (const piece of Array.isArray(toolCalls) ? toolCalls : []) {
+    now = callPiece(now, piece, chunk, events);
   }
   if (typeof finish === "string") {
-    now = close(now, events);
+    now = closeAll(now, events);
     events.push({ type: "message_delta", stop: stopKindOf(finish), stopReason: finish, usage: {} });
   }
   if (isRecord(usage)) events.push({ type: "message_delta", usage: usageOf(usage) });
@@ -115,8 +125,7 @@ export function createChunkFold(): (record: SseRecord) => StreamEvent[] {
 
 /**
  * The endpoint's word for why a reply stopped, in core's words. Anything it
- * does not name here, such as `tool_calls`, is `other`, and the word itself
- * is kept beside it.
+ * does not name here is `other`, and the word itself is kept beside it.
  */
 export function stopKindOf(finishReason: string): StopKind {
   switch (finishReason) {
@@ -126,6 +135,8 @@ export function stopKindOf(finishReason: string): StopKind {
       return "length";
     case "content_filter":
       return "refused";
+    case "tool_calls":
+      return "tool";
     default:
       return "other";
   }
@@ -166,10 +177,55 @@ function into(state: ChunkState, kind: "thinking" | "text", events: StreamEvent[
   return { ...closed, open: { kind, index }, next: index + 1 };
 }
 
+/**
+ * One piece of a call. The first piece of a call names it and starts its
+ * block; every piece may carry some of its input. The probe saw the name come
+ * whole in the first piece, so a call without a name there, or a later piece
+ * that names it again, cannot be followed and is passed on whole.
+ */
+function callPiece(
+  state: ChunkState,
+  piece: unknown,
+  chunk: JsonObject,
+  events: StreamEvent[],
+): ChunkState {
+  const { index: given, id, function: called } = isRecord(piece) ? piece : {};
+  const { name, arguments: input } = isRecord(called) ? called : {};
+  const at = typeof given === "number" ? given : 0;
+  let now = state;
+  let index = now.calls.get(at);
+  if (index === undefined) {
+    if (!isText(name)) {
+      events.push({ type: "unrecognized", providerType: "tool_calls", raw: chunk });
+      return now;
+    }
+    now = close(now, events);
+    index = now.next;
+    const callId = typeof id === "string" ? id : "";
+    events.push({
+      type: "block_start",
+      index,
+      block: { type: "tool_call", callId, name, input: "" },
+    });
+    now = { ...now, calls: new Map(now.calls).set(at, index), next: index + 1 };
+  } else if (isText(name)) {
+    events.push({ type: "unrecognized", providerType: "tool_calls", raw: chunk });
+  }
+  if (isText(input)) events.push({ type: "tool_input_delta", index, text: input });
+  return now;
+}
+
 function close(state: ChunkState, events: StreamEvent[]): ChunkState {
   if (state.open === undefined) return state;
   events.push({ type: "block_stop", index: state.open.index });
   return { ...state, open: undefined };
+}
+
+/** Ends every block that is open: the reply's content is over. */
+function closeAll(state: ChunkState, events: StreamEvent[]): ChunkState {
+  const closed = close(state, events);
+  for (const index of closed.calls.values()) events.push({ type: "block_stop", index });
+  return { ...closed, calls: new Map() };
 }
 
 function indexOf(state: ChunkState): number {

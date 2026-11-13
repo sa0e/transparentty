@@ -245,6 +245,10 @@ describe("blockLabel", () => {
     ],
     [{ type: "thinking", text: "" }, "assistant thinking"],
     [{ type: "unrecognized", providerType: "tool_use", raw: {} }, "assistant other (tool_use)"],
+    [
+      { type: "tool_call", callId: "toolu_1", name: "clock", input: "" },
+      "assistant tool call (clock)",
+    ],
   ] as const)("names %j as %s", (block, label) => {
     expect(blockLabel("assistant", block)).toBe(label);
   });
@@ -259,6 +263,17 @@ describe("blockText", () => {
     const block = { type: "unrecognized", providerType: "tool_use", raw: { name: "ls" } } as const;
 
     expect(blockText(block)).toBe('{\n  "name": "ls"\n}');
+  });
+
+  test("shows a tool call as its input, as it arrived", () => {
+    const call = {
+      type: "tool_call",
+      callId: "c",
+      name: "clock",
+      input: '{"zone": "UTC"}',
+    } as const;
+
+    expect(blockText(call)).toBe('{"zone": "UTC"}');
   });
 });
 
@@ -412,6 +427,14 @@ describe("whoText", () => {
       "other (tool_use)",
     );
   });
+
+  test("names the tool a call asks for", () => {
+    const block = { id: 1, type: "tool_call", callId: "c", name: "clock", input: "{}" } as const;
+
+    expect(whoText({ id: 1, kind: "other", role: "assistant", block, characters: 2 })).toBe(
+      "tool call (clock)",
+    );
+  });
 });
 
 describe("pileText", () => {
@@ -443,6 +466,7 @@ describe("offText", () => {
     ["failed", "its reply failed"],
     ["cancelled", "its reply was cancelled"],
     ["arriving", "still arriving"],
+    ["unanswered", "a tool call with no result"],
   ] as const)("says why an item is off the desk: %s", (reason, words) => {
     expect(offText(reason)).toBe(words);
   });

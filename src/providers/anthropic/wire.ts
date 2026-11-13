@@ -107,6 +107,12 @@ export type WireResponseBlock =
    * token that must accompany the block if it is ever sent back.
    */
   | { type: "thinking"; thinking: string; signature: string | undefined }
+  /**
+   * A call of a tool. `input` is empty when the block starts, and its JSON
+   * arrives in pieces. `rest` holds every other field it carried, such as
+   * `caller`, which must go back with the call unchanged.
+   */
+  | { type: "tool_use"; id: string; name: string; input: JsonObject; rest: JsonObject }
   | { type: "unrecognized"; wireType: string; raw: JsonObject };
 
 /** Something the API sent was valid JSON but not the shape the Messages API documents. */
@@ -143,6 +149,16 @@ export function parseBlock(block: unknown, index: number, body: unknown): WireRe
         );
       }
       return { type: "thinking", thinking, signature: optionalString(signature) };
+    case "tool_use": {
+      const { type: _type, id, name, input = {}, ...rest } = block;
+      if (typeof id !== "string" || typeof name !== "string" || !isRecord(input)) {
+        throw new MalformedResponseError(
+          `content[${index}] is a tool_use block without a string "id" and "name" and an object "input"`,
+          body,
+        );
+      }
+      return { type: "tool_use", id, name, input, rest };
+    }
     default:
       return { type: "unrecognized", wireType: type, raw: block };
   }

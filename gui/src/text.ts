@@ -162,13 +162,18 @@ export function inputTokensText(usage: UsageReport): string | undefined {
 /** What a block of the history is, in the words `itemLabel` uses for an item of a request. */
 export function blockLabel(role: string, block: AssistantBlock): string {
   if (block.type === "unrecognized") return `${role} other (${block.providerType})`;
+  if (block.type === "tool_call") return `${role} tool call (${block.name})`;
   const signed = block.type === "thinking" && block.providerMetadata !== undefined;
   return `${role} ${block.type}${signed ? " · signed" : ""}`;
 }
 
-/** A block's content as text. A block the harness does not model is shown as the JSON that arrived. */
+/**
+ * A block's content as text. A block the harness does not model is shown as
+ * the JSON that arrived, and a tool call as its input as it arrived.
+ */
 export function blockText(block: AssistantBlock): string {
-  return block.type === "unrecognized" ? JSON.stringify(block.raw, null, 2) : block.text;
+  if (block.type === "unrecognized") return JSON.stringify(block.raw, null, 2);
+  return block.type === "tool_call" ? block.input : block.text;
 }
 
 /** A message in one line: who it is from, and for a reply what became of it. */
@@ -190,6 +195,7 @@ const REASONS: Record<OmissionReason, string> = {
   removed: "removed by you",
   unbound: "its reasoning no longer fits what is sent",
   unmodelled: "a kind the harness does not model",
+  unanswered: "a tool call with no result",
   unsigned: "no provider data to send back with it",
   not_sent_back: "never sent back to this provider",
   other_model: "written by another model",
@@ -265,6 +271,7 @@ const WHO: Record<ItemKind, string> = {
 /** What an item of the desk is, in a word. */
 export function whoText(item: DeskItem): string {
   const { block } = item;
+  if (block.type === "tool_call") return `tool call (${block.name})`;
   return block.type === "unrecognized" ? `other (${block.providerType})` : WHO[item.kind];
 }
 
@@ -290,6 +297,7 @@ const OFF: Record<OmissionReason, string> = {
   removed: "thrown away by you",
   unbound: "its reasoning no longer fits",
   unmodelled: "a kind the harness does not model",
+  unanswered: "a tool call with no result",
   unsigned: "no provider data to send back with it",
   not_sent_back: "never sent back to this provider",
   other_model: "written by another model",

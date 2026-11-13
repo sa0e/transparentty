@@ -129,6 +129,42 @@ describe("createStreamRenderer: thinking", () => {
   });
 });
 
+describe("createStreamRenderer: a tool call", () => {
+  const call = (index: number, name: string): StreamEvent => ({
+    type: "block_start",
+    index,
+    block: { type: "tool_call", callId: `toolu_${index}`, name, input: "" },
+  });
+  const input = (index: number, piece: string): StreamEvent => ({
+    type: "tool_input_delta",
+    index,
+    text: piece,
+  });
+
+  test("prints nothing while the input arrives, then one line with the whole input", () => {
+    const { renderer, answer, notes } = capturingRenderer();
+
+    for (const event of [call(0, "clock"), input(0, '{"zone": "Eu'), input(0, 'rope/Oslo"}')]) {
+      renderer.render(event);
+    }
+    expect(notes()).toBe("");
+    renderer.render(stop(0));
+
+    expect(notes()).toBe('[asks for clock {"zone": "Europe/Oslo"}]\n');
+    expect(answer()).toBe("");
+  });
+
+  test("gives each of two calls its own line, in the order they end, and a call without input its name", () => {
+    const { renderer, notes } = capturingRenderer();
+
+    for (const event of [call(0, "clock"), call(1, "timer"), input(0, "{}"), stop(1), stop(0)]) {
+      renderer.render(event);
+    }
+
+    expect(notes()).toBe("[asks for timer]\n[asks for clock {}]\n");
+  });
+});
+
 describe("createStreamRenderer: what it cannot show", () => {
   test("flags a block of an unknown type where it starts", () => {
     const { renderer, notes } = capturingRenderer();

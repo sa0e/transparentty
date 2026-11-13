@@ -1,5 +1,9 @@
 import type { StreamEvent } from "../core/stream-event.ts";
-import { formatUnrecognizedBlock, formatUnrecognizedEvents } from "./reply-notes.ts";
+import {
+  formatToolCall,
+  formatUnrecognizedBlock,
+  formatUnrecognizedEvents,
+} from "./reply-notes.ts";
 import { createLineWriter } from "./text.ts";
 
 export type StreamRenderer = {
@@ -25,6 +29,7 @@ export type StreamRendererOutput = {
  * tracked across pieces.
  *
  * Not shown as it arrives: provider metadata (a thinking block's signature),
+ * a tool call's input, which is shown in one line once the call has ended,
  * and the stop reason and token counts, which the caller prints from the
  * finished reply.
  */
@@ -35,6 +40,8 @@ export function createStreamRenderer(output: StreamRendererOutput): StreamRender
   const thinkingShown = new Map<number, boolean>();
   /** How many events of each unrecognized type have arrived. */
   const unrecognized = new Map<string, number>();
+  /** Calls that are open, with their name and the input so far. */
+  const calls = new Map<number, { readonly name: string; input: string }>();
 
   function showThinking(index: number, text: string): void {
     const shown = thinkingShown.get(index) ?? false;
@@ -59,6 +66,8 @@ export function createStreamRenderer(output: StreamRendererOutput): StreamRender
           } else if (block.type === "thinking") {
             thinkingShown.set(event.index, false);
             showThinking(event.index, block.text);
+          } else if (block.type === "tool_call") {
+            calls.set(event.index, { name: block.name, input: block.input });
           } else {
             notes.write(formatUnrecognizedBlock(block.providerType));
           }
@@ -70,12 +79,20 @@ export function createStreamRenderer(output: StreamRendererOutput): StreamRender
         case "thinking_delta":
           showThinking(event.index, event.text);
           return;
+        case "tool_input_delta": {
+          const call = calls.get(event.index);
+          if (call !== undefined) call.input += event.text;
+          return;
+        }
         case "block_stop": {
           answer.endLine();
           const shown = thinkingShown.get(event.index);
           if (shown === true) notes.endBlock();
           if (shown === false) notes.write("[thinking] not returned by the provider\n");
           thinkingShown.delete(event.index);
+          const call = calls.get(event.index);
+          if (call !== undefined) notes.write(formatToolCall(call.name, call.input));
+          calls.delete(event.index);
           return;
         }
         case "unrecognized":

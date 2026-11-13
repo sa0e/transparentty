@@ -144,6 +144,12 @@ function BlockView({ block, writing }: { block: AssistantBlock; writing: boolean
           </p>
         </details>
       );
+    case "tool_call":
+      return (
+        <p className="note">
+          Asks for {block.name} {block.input}
+        </p>
+      );
     case "unrecognized":
       return <p className="note">Unrecognized content block “{block.providerType}”.</p>;
   }

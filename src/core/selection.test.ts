@@ -147,6 +147,25 @@ describe("selectContext", () => {
     expect(selection.omitted).toEqual([{ id: 2, reason: "unmodelled" }]);
   });
 
+  test("leaves out a tool call, which has no result, and the reply it emptied", () => {
+    const call = { type: "tool_call", callId: "toolu_1", name: "clock", input: "" } as const;
+    const selection = select(
+      prompt("What time is it?"), // 1
+      START, // 2
+      reply({ type: "block_start", index: 0, block: call }), // 3
+      reply({ type: "tool_input_delta", index: 0, text: "{}" }),
+      reply({ type: "block_stop", index: 0 }),
+      END,
+      completed,
+    );
+
+    expect(selection.sent).toEqual([1]);
+    expect(selection.omitted).toEqual([
+      { id: 3, reason: "unanswered" },
+      { id: 2, reason: "empty" },
+    ]);
+  });
+
   test("leaves out a thinking block that has no provider data to go back with it", () => {
     const selection = select(START, ...thinking(0), ...text(1, "Done."), END, completed);
 

@@ -9,7 +9,7 @@
  */
 
 import { StreamProtocolError } from "./errors.ts";
-import type { AssistantBlock, AssistantReply, StopKind } from "./reply.ts";
+import type { AssistantBlock, AssistantReply, ParsedInput, StopKind } from "./reply.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import { mergeUsage, type UsageUpdate } from "./usage.ts";
 
@@ -73,6 +73,11 @@ export function applyStreamEvent(draft: ReplyDraft, event: StreamEvent): ReplyDr
       if (block.type !== "thinking") throw wrongBlockType(event, block);
       return withBlock(draft, event.index, { ...block, text: block.text + event.text });
     }
+    case "tool_input_delta": {
+      const block = openBlock(draft, event);
+      if (block.type !== "tool_call") throw wrongBlockType(event, block);
+      return withBlock(draft, event.index, { ...block, input: block.input + event.text });
+    }
     case "block_metadata": {
       const block = openBlock(draft, event);
       if (block.type !== "thinking") throw wrongBlockType(event, block);
@@ -82,10 +87,15 @@ export function applyStreamEvent(draft: ReplyDraft, event: StreamEvent): ReplyDr
       return withBlock(draft, event.index, { ...block, providerMetadata: event.providerMetadata });
     }
     case "block_stop": {
-      openBlock(draft, event);
+      const block = openBlock(draft, event);
       const openBlocks = new Set(draft.openBlocks);
       openBlocks.delete(event.index);
-      return { ...draft, openBlocks };
+      // A call's input is whole now, and is read once (ADR-0023, item 8).
+      const ended =
+        block.type === "tool_call"
+          ? withBlock(draft, event.index, { ...block, parsed: parseInput(block.input) })
+          : draft;
+      return { ...ended, openBlocks };
     }
     case "message_delta": {
       const usage = mergeUsage(draft.usage, event.usage);
@@ -139,6 +149,20 @@ export function completeReply(draft: ReplyDraft): AssistantReply {
       cacheWriteTokens: usage.cacheWriteTokens,
     },
   };
+}
+
+/**
+ * What a call's input holds. A call that sent no text at all asks for a tool
+ * that takes no input, and is read as an empty object. Never throws: input
+ * that is not JSON is the model's mistake, and stays on the block.
+ */
+export function parseInput(text: string): ParsedInput {
+  if (text.trim() === "") return { ok: true, value: {} };
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    return { ok: false, problem: "The input is not JSON." };
+  }
 }
 
 type BlockEvent = { readonly type: string; readonly index: number };

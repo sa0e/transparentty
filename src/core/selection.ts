@@ -29,6 +29,8 @@ import { judgeReasoning, type ReasoningPolicy } from "./reasoning.ts";
  * - `removed`: the user took it out of what is sent.
  * - `unmodelled`: a block of a kind the harness does not model. Its content
  *   was not kept whole, so it cannot be sent back as it was.
+ * - `unanswered`: a tool call with no result. The provider refuses a call
+ *   without its result (ADR-0023).
  * - `unsigned`: reasoning with none of the provider's data that must go back
  *   with it, under a provider whose policy needs it.
  * - `unbound`: reasoning that no longer fits, because what stands before it
@@ -43,6 +45,7 @@ export type OmissionReason =
   | "arriving"
   | "removed"
   | "unmodelled"
+  | "unanswered"
   | "unsigned"
   | "unbound"
   | "not_sent_back"
@@ -213,6 +216,8 @@ function whyNot(
   author: Answerer | undefined,
 ): OmissionReason | undefined {
   if (block.type === "unrecognized") return "unmodelled";
+  // Nothing runs a tool before Milestone 5's loop, so no call has a result yet.
+  if (block.type === "tool_call") return "unanswered";
   if (block.type !== "thinking") return undefined;
   // Reasoning goes back only to the provider and the model that wrote it.
   const { asked } = view;

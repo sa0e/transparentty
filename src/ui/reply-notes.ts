@@ -26,6 +26,11 @@ export function formatUsage(usage: UsageReport): string {
   return `[tokens] ${parts.join(" · ")}\n`;
 }
 
+/** One line for a tool the model asks for, once its call has ended: the tool's name and its input as it arrived. */
+export function formatToolCall(name: string, input: string): string {
+  return input === "" ? `[asks for ${name}]\n` : `[asks for ${name} ${input}]\n`;
+}
+
 /** States why the model stopped, for a reason other than having finished its turn. */
 export function formatStopReason(stopReason: string): string {
   return `[the model stopped with reason: ${stopReason}]\n`;

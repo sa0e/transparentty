@@ -194,7 +194,8 @@ export function deskOf(view: DeskView, conversation?: EventId): Desk | undefined
 }
 
 function kindOf(role: Message["role"], block: HistoryBlock): ItemKind {
-  if (block.type === "unrecognized") return "other";
+  // A pile of their own for calls and results comes with Milestone 5's page (ADR-0023).
+  if (block.type === "unrecognized" || block.type === "tool_call") return "other";
   if (role === "user") return "you";
   return block.type === "thinking" ? "reasoning" : "reply";
 }
@@ -366,9 +367,10 @@ export function turnOf(view: DeskView, id: EventId, conversation?: EventId): rea
     .filter((item) => !shownEdits(view, conversation).removed.has(item));
 }
 
-/** The text a block holds. A block the harness does not model holds none it can show a size for. */
+/** The text a block holds: a call's input. A block the harness does not model holds none it can show a size for. */
 function sizeOf(block: HistoryBlock): number {
-  return block.type === "unrecognized" ? 0 : block.text.length;
+  if (block.type === "unrecognized") return 0;
+  return block.type === "tool_call" ? block.input.length : block.text.length;
 }
 
 /**

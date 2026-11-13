@@ -111,15 +111,59 @@ describe("toStreamEvents: each event", () => {
   });
 
   test("a block type that is not modelled is kept whole as unrecognized", () => {
-    const toolUse = { type: "tool_use", id: "toolu_1", name: "read", input: {} };
+    const search = { type: "server_tool_use", id: "srvtoolu_1", name: "web_search", input: {} };
+
+    expect(map({ type: "content_block_start", index: 0, content_block: search })).toEqual([
+      {
+        type: "block_start",
+        index: 0,
+        block: { type: "unrecognized", providerType: "server_tool_use", raw: search },
+      },
+    ]);
+  });
+
+  test("a tool_use block starts a call, its other fields kept as provider data", () => {
+    const toolUse = {
+      type: "tool_use",
+      id: "toolu_1",
+      name: "clock",
+      input: {},
+      caller: { type: "direct" },
+    };
 
     expect(map({ type: "content_block_start", index: 0, content_block: toolUse })).toEqual([
       {
         type: "block_start",
         index: 0,
-        block: { type: "unrecognized", providerType: "tool_use", raw: toolUse },
+        block: {
+          type: "tool_call",
+          callId: "toolu_1",
+          name: "clock",
+          input: "",
+          providerMetadata: { caller: { type: "direct" } },
+        },
       },
     ]);
+  });
+
+  test("a tool_use block that carries its input whole starts with it as text, and without provider data", () => {
+    const toolUse = { type: "tool_use", id: "toolu_1", name: "clock", input: { zone: "UTC" } };
+
+    expect(map({ type: "content_block_start", index: 2, content_block: toolUse })).toEqual([
+      {
+        type: "block_start",
+        index: 2,
+        block: { type: "tool_call", callId: "toolu_1", name: "clock", input: '{"zone":"UTC"}' },
+      },
+    ]);
+  });
+
+  test("a tool_use block without its id is malformed", () => {
+    const toolUse = { type: "tool_use", name: "clock", input: {} };
+
+    expect(() => map({ type: "content_block_start", index: 0, content_block: toolUse })).toThrow(
+      MalformedResponseError,
+    );
   });
 
   test("text, thinking and signature deltas", () => {
@@ -167,15 +211,25 @@ describe("toStreamEvents: each event", () => {
 });
 
 describe("toStreamEvents: what it does not know", () => {
-  test("an unknown delta type is passed on whole, named by the delta", () => {
+  test("a piece of a call's input becomes a tool_input_delta", () => {
     const event = {
       type: "content_block_delta",
       index: 0,
       delta: { type: "input_json_delta", partial_json: '{"pa' },
     };
 
+    expect(map(event)).toEqual([{ type: "tool_input_delta", index: 0, text: '{"pa' }]);
+  });
+
+  test("an unknown delta type is passed on whole, named by the delta", () => {
+    const event = {
+      type: "content_block_delta",
+      index: 0,
+      delta: { type: "citations_delta", citation: {} },
+    };
+
     expect(map(event)).toEqual([
-      { type: "unrecognized", providerType: "input_json_delta", raw: event },
+      { type: "unrecognized", providerType: "citations_delta", raw: event },
     ]);
   });
 
@@ -259,6 +313,6 @@ describe("stopKindOf", () => {
       ["end_turn", "max_tokens", "refusal", "stop_sequence", "pause_turn", "tool_use"].map(
         stopKindOf,
       ),
-    ).toEqual(["end", "length", "refused", "other", "other", "other"]);
+    ).toEqual(["end", "length", "refused", "other", "other", "tool"]);
   });
 });
