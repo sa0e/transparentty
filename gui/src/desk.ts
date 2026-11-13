@@ -28,14 +28,17 @@ import type { ReasoningPolicy } from "../../src/core/reasoning.ts";
 import {
   applyEditEvent,
   type ContextEdits,
-  NO_EDITS,
+  type EditRecord,
+  EMPTY_EDIT_RECORD,
+  editsIn,
   type OmissionReason,
   selectContext,
 } from "../../src/core/selection.ts";
 
 export type DeskView = {
   readonly history: History;
-  readonly edits: ContextEdits;
+  /** What was thrown away, in every conversation, and what each call sent. */
+  readonly edits: EditRecord;
   /** The policy of the provider that was asked last, as its model call recorded it. `undefined` before any call. */
   readonly reasoning: ReasoningPolicy | undefined;
   /** For each prompt, the first model call that was made for it. */
@@ -44,7 +47,7 @@ export type DeskView = {
 
 export const EMPTY_DESK_VIEW: DeskView = {
   history: EMPTY_HISTORY,
-  edits: NO_EDITS,
+  edits: EMPTY_EDIT_RECORD,
   reasoning: undefined,
   calls: new Map(),
 };
@@ -113,10 +116,16 @@ function shownLine(view: DeskView): History {
   return lineOf(view.history, firstConversation(view.history));
 }
 
+/** What was thrown away in that conversation, and what each call sent. */
+function shownEdits(view: DeskView): ContextEdits {
+  return editsIn(view.edits, firstConversation(view.history));
+}
+
 /** The desk as it stands. `undefined` until a model has been asked once: before that there is no policy to apply. */
 export function deskOf(view: DeskView): Desk | undefined {
-  const { edits, reasoning } = view;
+  const { reasoning } = view;
   const history = shownLine(view);
+  const edits = shownEdits(view);
   if (reasoning === undefined) return undefined;
   const selection = selectContext(history, { ...edits, reasoning });
   const sent = new Set(selection.sent);
@@ -249,8 +258,9 @@ export type Cost = {
  * It is the agent's own selection, so the answer is what will happen.
  */
 export function costOf(view: DeskView, change: Change): Cost {
-  const { edits, reasoning } = view;
+  const { reasoning } = view;
   const history = shownLine(view);
+  const edits = shownEdits(view);
   if (reasoning === undefined) return { lost: [], regained: [] };
   const removed = new Set(edits.removed);
   for (const item of change.items) {
@@ -303,7 +313,7 @@ export function turnOf(view: DeskView, id: EventId): readonly EventId[] {
         : call !== undefined && message.call === call && message.outcome.status === "completed",
     )
     .flatMap(({ blocks }) => blocks.map((block) => block.id))
-    .filter((item) => !view.edits.removed.has(item));
+    .filter((item) => !shownEdits(view).removed.has(item));
 }
 
 /** The text a block holds. A block the harness does not model holds none it can show a size for. */

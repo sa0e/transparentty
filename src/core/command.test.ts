@@ -50,6 +50,19 @@ describe("parseCommand", () => {
     });
   });
 
+  test("keeps the conversation a remove, a restore or a fork names", () => {
+    for (const kind of ["remove", "restore"] as const) {
+      expect(parseCommand({ kind, item: 7, conversation: 32 })).toStrictEqual({
+        ok: true,
+        command: { kind, item: 7, conversation: 32 },
+      });
+    }
+    expect(parseCommand({ kind: "fork", after: 7, conversation: 32 })).toStrictEqual({
+      ok: true,
+      command: { kind: "fork", after: 7, conversation: 32 },
+    });
+  });
+
   test("accepts a fork command that names the item to start after", () => {
     expect(parseCommand({ kind: "fork", after: 21, text: "ignored" })).toStrictEqual({
       ok: true,

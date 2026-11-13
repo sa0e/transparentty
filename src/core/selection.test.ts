@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { conversation } from "../../test/fixtures/conversation.ts";
 import type { AgentEvent, EventBody, UsageReport } from "./agent-event.ts";
 import { historyOf } from "./history.ts";
-import { applyEditEvent, NO_EDITS, type Selection, selectContext } from "./selection.ts";
+import {
+  applyEditEvent,
+  EMPTY_EDIT_RECORD,
+  editsIn,
+  NO_EDITS,
+  type Selection,
+  selectContext,
+} from "./selection.ts";
 import type { StreamEvent } from "./stream-event.ts";
 
 const USAGE: UsageReport = { inputTokens: 1, outputTokens: 1 };
@@ -387,29 +394,72 @@ describe("applyEditEvent", () => {
     ...(parent === undefined ? {} : { parent }),
   });
 
+  const removedIn = (record: ReturnType<typeof applyEditEvent>, conversation?: number) => [
+    ...editsIn(record, conversation).removed,
+  ];
+
   test("adds a removed item, and takes it out again when it is restored", () => {
-    const removed = applyEditEvent(NO_EDITS, at({ kind: "context_item_removed", item: 5 }));
+    const removed = applyEditEvent(
+      EMPTY_EDIT_RECORD,
+      at({ kind: "context_item_removed", item: 5 }),
+    );
     const restored = applyEditEvent(removed, at({ kind: "context_item_restored", item: 5 }));
 
-    expect([...removed.removed]).toEqual([5]);
-    expect([...restored.removed]).toEqual([]);
+    expect(removedIn(removed)).toEqual([5]);
+    expect(removedIn(restored)).toEqual([]);
   });
 
   test("keeps what each call sent, by the call the choice names", () => {
     const chosen = at({ kind: "context_selected", sent: [1, 5], omitted: [] }, 3);
 
-    expect([...applyEditEvent(NO_EDITS, chosen).sentByCall]).toEqual([[3, [1, 5]]]);
+    expect([...applyEditEvent(EMPTY_EDIT_RECORD, chosen).sentByCall]).toEqual([[3, [1, 5]]]);
   });
 
-  test("returns the edits it was given for an event that says nothing new", () => {
-    const removed = applyEditEvent(NO_EDITS, at({ kind: "context_item_removed", item: 5 }));
+  test("returns the record it was given for an event that says nothing new", () => {
+    const removed = applyEditEvent(
+      EMPTY_EDIT_RECORD,
+      at({ kind: "context_item_removed", item: 5 }),
+    );
     const nothingNew: AgentEvent[] = [
       at({ kind: "context_item_removed", item: 5 }),
       at({ kind: "context_item_restored", item: 6 }),
       at({ kind: "context_selected", sent: [1], omitted: [] }),
+      at({ kind: "conversation_started" }),
       at(prompt("hi")),
     ];
 
     for (const event of nothingNew) expect(applyEditEvent(removed, event)).toBe(removed);
+  });
+
+  test("keeps a removed set for each conversation, and leaves the others alone", () => {
+    const events = [
+      at({ kind: "context_item_removed", item: 5 }, 1),
+      at({ kind: "context_item_removed", item: 6 }, 2),
+      at({ kind: "context_item_restored", item: 5 }, 2),
+    ];
+    const record = events.reduce(applyEditEvent, EMPTY_EDIT_RECORD);
+
+    expect(removedIn(record, 1)).toEqual([5]);
+    expect(removedIn(record, 2)).toEqual([6]);
+    expect(removedIn(record, 3)).toEqual([]);
+    expect(removedIn(record)).toEqual([]);
+  });
+
+  test("starts a split with what its event says it took over, apart from its origin's set", () => {
+    const split = at({
+      kind: "conversation_started",
+      from: { conversation: 1, after: 4 },
+      removed: [2, 3],
+    });
+    const record = [
+      at({ kind: "context_item_removed", item: 2 }, 1),
+      split,
+      at({ kind: "context_item_restored", item: 2 }, split.id),
+    ].reduce(applyEditEvent, EMPTY_EDIT_RECORD);
+
+    expect(removedIn(record, split.id)).toEqual([3]);
+    expect(removedIn(record, 1)).toEqual([2]);
+    expect(editsIn(record, 1).removed).not.toBe(editsIn(record, split.id).removed);
+    expect(NO_EDITS.removed.size).toBe(0);
   });
 });

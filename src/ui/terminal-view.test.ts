@@ -354,6 +354,26 @@ describe("createTerminalView with more than one conversation", () => {
     );
   });
 
+  test("says what a split leaves thrown away, and where a removal was done", () => {
+    const { log, read, first } = split();
+    const other = log.append({
+      kind: "conversation_started",
+      from: { conversation: first, after: 9 },
+      removed: [4, 6],
+    }).id;
+    log.append({ kind: "context_item_restored", item: 4 }, other);
+    log.append({ kind: "context_item_removed", item: 5 }, first);
+
+    expect(read("notes")).toEndWith(
+      [
+        `[a client started conversation ${other} after item 9 of conversation 1, without items 4, 6]`,
+        `[a client restored item 4 to what is sent to the model in conversation ${other}]`,
+        "[a client removed item 5 from what is sent to the model]",
+        "",
+      ].join("\n"),
+    );
+  });
+
   test("names the conversation of a call that failed before its reply began, once it may print", () => {
     const { log, read, first, other, ask } = split();
     const a = ask("two", first);

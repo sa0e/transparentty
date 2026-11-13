@@ -43,18 +43,32 @@ export function formatClientPrompt(text: string, conversation?: EventId): string
   return `[prompt from a client${where}] ${text}\n`;
 }
 
-/** Says that a client started a conversation that takes over the beginning of another. */
-export function formatSplit(conversation: EventId, from: ConversationOrigin): string {
-  return `[a client started conversation ${conversation} after item ${from.after} of conversation ${from.conversation}]\n`;
+/**
+ * Says that a client started a conversation that takes over the beginning of
+ * another, and what of that beginning stays thrown away in it.
+ */
+export function formatSplit(
+  conversation: EventId,
+  from: ConversationOrigin,
+  removed: readonly EventId[] = [],
+): string {
+  const items = removed.length === 1 ? "item" : "items";
+  const off = removed.length === 0 ? "" : `, without ${items} ${removed.join(", ")}`;
+  return `[a client started conversation ${conversation} after item ${from.after} of conversation ${from.conversation}${off}]\n`;
 }
 
-/** Says that a client took an item out of what is sent to the model, or put it back. */
+/**
+ * Says that a client took an item out of what is sent to the model, or put it
+ * back. `conversation` is given when it was done in another than the first.
+ */
 export function formatContextEdit(
   edit: Extract<AgentEvent, { kind: "context_item_removed" | "context_item_restored" }>,
+  conversation?: EventId,
 ): string {
+  const where = conversation === undefined ? "" : ` in conversation ${conversation}`;
   return edit.kind === "context_item_removed"
-    ? `[a client removed item ${edit.item} from what is sent to the model]\n`
-    : `[a client restored item ${edit.item} to what is sent to the model]\n`;
+    ? `[a client removed item ${edit.item} from what is sent to the model${where}]\n`
+    : `[a client restored item ${edit.item} to what is sent to the model${where}]\n`;
 }
 
 /** Text from an untrusted sender with every control character spelled out, so it cannot steer the terminal. */

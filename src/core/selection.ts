@@ -9,7 +9,8 @@
  * decision can be recorded.
  *
  * What the user removed is not in the history, which is never touched. It is
- * in the log as events of its own, read here by a fold (`applyEditEvent`).
+ * in the log as events of its own, read here by a fold (`applyEditEvent`),
+ * one set for each conversation (ADR-0021).
  * Whether reasoning may go back is the provider's rule and not this
  * function's: it asks `judgeReasoning` with the policy it was given.
  */
@@ -57,8 +58,9 @@ export type Selection = {
 };
 
 /**
- * What the log holds, beside the history, that decides what is sent: the
- * items the user removed, and what each model call sent, by the id of the call.
+ * What the log holds, beside the history, that decides what one
+ * conversation's next request holds: the items the user removed in it, and
+ * what each model call sent, by the id of the call.
  */
 export type ContextEdits = {
   readonly removed: ReadonlySet<EventId>;
@@ -67,27 +69,61 @@ export type ContextEdits = {
 
 export const NO_EDITS: ContextEdits = { removed: new Set(), sentByCall: new Map() };
 
-/** The edits after one more event. An event that says nothing new returns the edits it was given. */
-export function applyEditEvent(edits: ContextEdits, event: AgentEvent): ContextEdits {
+/**
+ * The same for every conversation: what was removed, by the conversation it
+ * was removed in. `undefined` holds removals that name no conversation.
+ */
+export type EditRecord = {
+  readonly removedIn: ReadonlyMap<EventId | undefined, ReadonlySet<EventId>>;
+  readonly sentByCall: ReadonlyMap<EventId, readonly EventId[]>;
+};
+
+export const EMPTY_EDIT_RECORD: EditRecord = { removedIn: new Map(), sentByCall: new Map() };
+
+/** What decides the next request of one conversation. */
+export function editsIn(record: EditRecord, conversation: EventId | undefined): ContextEdits {
+  return {
+    removed: record.removedIn.get(conversation) ?? NO_EDITS.removed,
+    sentByCall: record.sentByCall,
+  };
+}
+
+/** The record after one more event. An event that says nothing new returns the record it was given. */
+export function applyEditEvent(record: EditRecord, event: AgentEvent): EditRecord {
   switch (event.kind) {
+    case "conversation_started":
+      // A split begins with what its origin had thrown away of the line it takes over.
+      return event.removed === undefined || event.removed.length === 0
+        ? record
+        : { ...record, removedIn: new Map(record.removedIn).set(event.id, new Set(event.removed)) };
     case "context_item_removed": {
-      if (edits.removed.has(event.item)) return edits;
-      return { ...edits, removed: new Set(edits.removed).add(event.item) };
+      const removed = editsIn(record, event.parent).removed;
+      if (removed.has(event.item)) return record;
+      return withRemoved(record, event.parent, new Set(removed).add(event.item));
     }
     case "context_item_restored": {
-      if (!edits.removed.has(event.item)) return edits;
-      const removed = new Set(edits.removed);
-      removed.delete(event.item);
-      return { ...edits, removed };
+      const removed = editsIn(record, event.parent).removed;
+      if (!removed.has(event.item)) return record;
+      const rest = new Set(removed);
+      rest.delete(event.item);
+      return withRemoved(record, event.parent, rest);
     }
     case "context_selected":
       // A choice names the call it was made for. One that names none cannot be looked up later.
       return event.parent === undefined
-        ? edits
-        : { ...edits, sentByCall: new Map(edits.sentByCall).set(event.parent, event.sent) };
+        ? record
+        : { ...record, sentByCall: new Map(record.sentByCall).set(event.parent, event.sent) };
     default:
-      return edits;
+      return record;
   }
+}
+
+function withRemoved(
+  record: EditRecord,
+  conversation: EventId | undefined,
+  removed: ReadonlySet<EventId>,
+): EditRecord {
+  return { ...record, removedIn: new Map(record.removedIn).set(conversation, removed) };
 }
 
 /** The edits, and how the provider that will be asked treats reasoning that is sent back. */

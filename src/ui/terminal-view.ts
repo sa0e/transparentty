@@ -168,7 +168,7 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
           return;
         case "conversation_started":
           // The first one is where every prompt goes that names none; only a split is news.
-          if (event.from !== undefined) notes(formatSplit(event.id, event.from));
+          if (event.from !== undefined) notes(formatSplit(event.id, event.from, event.removed));
           return;
         case "model_call_started":
         case "context_selected":
@@ -207,9 +207,11 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
           }
           return;
         case "context_item_removed":
-        case "context_item_restored":
-          notes(formatContextEdit(event));
+        case "context_item_restored": {
+          const elsewhere = event.parent !== undefined && event.parent !== first;
+          notes(formatContextEdit(event, elsewhere ? event.parent : undefined));
           return;
+        }
         case "server_started":
           notes(formatServerStarted(event.host, event.port));
           return;

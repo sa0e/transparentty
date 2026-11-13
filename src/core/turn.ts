@@ -38,10 +38,22 @@ import {
   replyCompleted,
 } from "./agent-event.ts";
 import type { EventLog } from "./event-log.ts";
-import { applyHistoryEvent, firstConversation, historyOf, lineOf } from "./history.ts";
+import {
+  applyHistoryEvent,
+  firstConversation,
+  historyOf,
+  lineOf,
+  type Message,
+} from "./history.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
 import { decideRetry, type RetryPolicy } from "./retry.ts";
-import { applyEditEvent, type ContextEdits, NO_EDITS, selectContext } from "./selection.ts";
+import {
+  applyEditEvent,
+  type EditRecord,
+  EMPTY_EDIT_RECORD,
+  editsIn,
+  selectContext,
+} from "./selection.ts";
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
 import type { WireObserver } from "./wire-observer.ts";
 
@@ -87,10 +99,11 @@ export type Fork =
   /** The id of the `conversation_started` event: the new conversation. */
   | { readonly accepted: EventId }
   /**
-   * `unknown_item`: the history holds no such item in any conversation.
+   * `unknown_item`: no line holds such an item, or not the one named.
    * `arriving`: the reply that holds it is still arriving.
+   * `unknown_conversation`: the log holds no such conversation.
    */
-  | { readonly refused: "unknown_item" | "arriving" };
+  | { readonly refused: "unknown_item" | "arriving" | "unknown_conversation" };
 
 export type Turns = {
   /**
@@ -105,25 +118,31 @@ export type Turns = {
    */
   cancel(source: CancelSource, conversation?: EventId): Cancellation;
   /**
-   * Starts a conversation that takes over the line of the one `after` was said
-   * in, up to and including the message that holds it. `after` is a block's id.
+   * Starts a conversation that takes over the line of the one named, or else
+   * the one `after` was said in, up to and including the message that holds
+   * it, together with what was thrown away of that beginning there. `after`
+   * is a block's id.
    */
-  fork(after: EventId): Fork;
+  fork(after: EventId, conversation?: EventId): Fork;
   /**
-   * Takes an item of the history out of what is sent, or puts it back, and
-   * records that. It shapes the next request that is built; a call that is
-   * being made has already chosen what it sends. `item` is a block's id.
+   * Takes an item out of what the conversation named, or else the first,
+   * sends, or puts it back, and records that. It shapes that conversation's
+   * next request; a call that is being made has already chosen what it sends.
+   * `item` is a block's id, and must be in the conversation's line.
    */
-  remove(item: EventId): ContextEdit;
-  restore(item: EventId): ContextEdit;
+  remove(item: EventId, conversation?: EventId): ContextEdit;
+  restore(item: EventId, conversation?: EventId): ContextEdit;
 };
 
 /** What became of a request to remove or restore an item. */
 export type ContextEdit =
   /** The id of the event that recorded it. */
   | { readonly accepted: EventId }
-  /** `unknown_item`: the history holds no such item. `no_change`: it is already in that state. */
-  | { readonly refused: "unknown_item" | "no_change" };
+  /**
+   * `unknown_item`: the conversation's line holds no such item. `no_change`:
+   * it is already in that state. `unknown_conversation`: the log holds no such conversation.
+   */
+  | { readonly refused: "unknown_item" | "no_change" | "unknown_conversation" };
 
 /** The turn that is being answered. */
 type RunningTurn = {
@@ -169,7 +188,7 @@ export function createTurns(options: TurnsOptions): Turns {
   // The conversation so far, kept up to date with every event the log records.
   let history = historyOf(log.since());
   // What the user removed, and what each call sent: the rest of what decides the next request.
-  let edits: ContextEdits = log.since().reduce(applyEditEvent, NO_EDITS);
+  let edits: EditRecord = log.since().reduce(applyEditEvent, EMPTY_EDIT_RECORD);
   // For each call that is being made, the request sent last for it, so a retry can name the attempt it follows.
   const lastRequest = new Map<EventId, EventId>();
   log.subscribe((event) => {
@@ -196,7 +215,8 @@ export function createTurns(options: TurnsOptions): Turns {
     );
     const call = started.id;
     const line = lineOf(history, turn.conversation);
-    const { messages, sent, omitted } = selectContext(line, { ...edits, reasoning });
+    const own = editsIn(edits, turn.conversation);
+    const { messages, sent, omitted } = selectContext(line, { ...own, reasoning });
     log.append({ kind: "context_selected", sent, omitted }, call);
     const request: ModelRequest = { ...settings, messages };
     const stop = turn.controller.signal;
@@ -301,29 +321,52 @@ export function createTurns(options: TurnsOptions): Turns {
       for (const turn of toStop) turn.controller.abort();
       return { accepted };
     },
-    fork(after) {
-      const message = history.messages.find(({ blocks }) => blocks.some(({ id }) => id === after));
-      if (message?.conversation === undefined) return { refused: "unknown_item" };
+    fork(after, named) {
+      if (named !== undefined && !history.conversations.has(named)) {
+        return { refused: "unknown_conversation" };
+      }
+      const conversation = named ?? holderOf(history.messages, after)?.conversation;
+      if (conversation === undefined) return { refused: "unknown_item" };
+      const line = lineOf(history, conversation).messages;
+      const message = holderOf(line, after);
+      if (message === undefined) return { refused: "unknown_item" };
       if (message.role === "assistant" && message.outcome.status === "arriving") {
         return { refused: "arriving" };
       }
-      const from = { conversation: message.conversation, after };
-      return { accepted: log.append({ kind: "conversation_started", from }).id };
+      // What the split takes over, and of that what was thrown away in its origin, in the order sent.
+      const taken = line.slice(0, line.indexOf(message) + 1).flatMap(({ blocks }) => blocks);
+      const thrownAway = editsIn(edits, conversation).removed;
+      const removed = taken.map(({ id }) => id).filter((id) => thrownAway.has(id));
+      const from = { conversation, after };
+      return { accepted: log.append({ kind: "conversation_started", from, removed }).id };
     },
-    remove(item) {
-      if (!isItem(item)) return { refused: "unknown_item" };
-      if (edits.removed.has(item)) return { refused: "no_change" };
-      return { accepted: log.append({ kind: "context_item_removed", item }).id };
+    remove(item, conversation = first) {
+      const refused = cannotEdit(item, conversation);
+      if (refused !== undefined) return { refused };
+      if (editsIn(edits, conversation).removed.has(item)) return { refused: "no_change" };
+      return { accepted: log.append({ kind: "context_item_removed", item }, conversation).id };
     },
-    restore(item) {
-      if (!isItem(item)) return { refused: "unknown_item" };
-      if (!edits.removed.has(item)) return { refused: "no_change" };
-      return { accepted: log.append({ kind: "context_item_restored", item }).id };
+    restore(item, conversation = first) {
+      const refused = cannotEdit(item, conversation);
+      if (refused !== undefined) return { refused };
+      if (!editsIn(edits, conversation).removed.has(item)) return { refused: "no_change" };
+      return { accepted: log.append({ kind: "context_item_restored", item }, conversation).id };
     },
   };
 
-  /** Whether the history holds an item with this id: a prompt, or a block of a reply. */
-  function isItem(id: EventId): boolean {
-    return history.messages.some(({ blocks }) => blocks.some((block) => block.id === id));
+  /** Why this item cannot be removed or restored in this conversation, or `undefined` when it can. */
+  function cannotEdit(
+    item: EventId,
+    conversation: EventId,
+  ): "unknown_item" | "unknown_conversation" | undefined {
+    if (!history.conversations.has(conversation)) return "unknown_conversation";
+    return holderOf(lineOf(history, conversation).messages, item) === undefined
+      ? "unknown_item"
+      : undefined;
   }
+}
+
+/** The message that holds the item with this id: a prompt, or a block of a reply. */
+function holderOf(messages: readonly Message[], item: EventId): Message | undefined {
+  return messages.find(({ blocks }) => blocks.some(({ id }) => id === item));
 }

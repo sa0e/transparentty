@@ -13,11 +13,17 @@ export type Command =
   | { readonly kind: "prompt"; readonly text: string; readonly conversation?: EventId }
   /** Stop the reply that is being awaited in the conversation it names, or every one when it names none. */
   | { readonly kind: "cancel"; readonly conversation?: EventId }
-  /** Take an item of the history out of what is sent, or put it back. `item` is a block's id. */
-  | { readonly kind: "remove"; readonly item: EventId }
-  | { readonly kind: "restore"; readonly item: EventId }
-  /** Start a conversation that takes over another one's line up to the message that holds `after`, a block's id. */
-  | { readonly kind: "fork"; readonly after: EventId };
+  /**
+   * Take an item out of what the conversation named, or else the first, sends,
+   * or put it back. `item` is a block's id.
+   */
+  | { readonly kind: "remove"; readonly item: EventId; readonly conversation?: EventId }
+  | { readonly kind: "restore"; readonly item: EventId; readonly conversation?: EventId }
+  /**
+   * Start a conversation that takes over the line of the one named, or else the
+   * one `after` was said in, up to the message that holds `after`, a block's id.
+   */
+  | { readonly kind: "fork"; readonly after: EventId; readonly conversation?: EventId };
 
 export type ParsedCommand =
   | { readonly ok: true; readonly command: Command }
@@ -37,7 +43,7 @@ export type CommandOutcome =
  * - `busy`: a prompt is already being answered in that conversation. There is no queue yet.
  * - `idle`: there is no reply to stop.
  * - `stopping`: the reply was already asked to stop.
- * - `unknown_item`: the history holds no item with that id.
+ * - `unknown_item`: the conversation's line holds no item with that id.
  * - `no_change`: the item is already removed, or is not removed and so cannot be restored.
  * - `unknown_conversation`: the log holds no conversation with that id.
  * - `arriving`: the reply that holds the item is still arriving, so a split after it would have no fixed beginning.
@@ -75,7 +81,7 @@ export function parseCommand(value: unknown): ParsedCommand {
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
   if (kind === "remove" || kind === "restore") {
     return isEventId(item)
-      ? { ok: true, command: { kind, item } }
+      ? { ok: true, command: { kind, item, ...where } }
       : {
           ok: false,
           problem: `A ${kind} command needs an "item": the id of an item of the history`,
@@ -83,7 +89,7 @@ export function parseCommand(value: unknown): ParsedCommand {
   }
   if (kind === "fork") {
     return isEventId(after)
-      ? { ok: true, command: { kind, after } }
+      ? { ok: true, command: { kind, after, ...where } }
       : {
           ok: false,
           problem: 'A fork command needs an "after": the id of an item of the history',

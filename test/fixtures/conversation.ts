@@ -11,7 +11,8 @@ import { historyOf } from "../../src/core/history.ts";
 import type { ReasoningPolicy } from "../../src/core/reasoning.ts";
 import {
   applyEditEvent,
-  NO_EDITS,
+  EMPTY_EDIT_RECORD,
+  editsIn,
   type Selection,
   selectContext,
 } from "../../src/core/selection.ts";
@@ -28,7 +29,11 @@ export function conversation(reasoning: ReasoningPolicy = "bound") {
   };
   /** What the next request would hold. */
   const next = (): Selection =>
-    selectContext(historyOf(events), { ...events.reduce(applyEditEvent, NO_EDITS), reasoning });
+    selectContext(historyOf(events), {
+      // The prompts here name no conversation, and neither do the removals.
+      ...editsIn(events.reduce(applyEditEvent, EMPTY_EDIT_RECORD), undefined),
+      reasoning,
+    });
 
   /** A prompt, the call made for it, and the choice recorded under that call. */
   function ask(said: string): { asked: number; call: number } {

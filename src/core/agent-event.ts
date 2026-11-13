@@ -60,9 +60,14 @@ export type EventBody =
    * A conversation began: a line of prompts and replies of its own
    * (ADR-0021). Every prompt names its conversation as its parent. With
    * `from`, it was split from another conversation and takes over the
-   * beginning of that one's line.
+   * beginning of that one's line, and `removed` lists what of that beginning
+   * was thrown away there, which is thrown away here too from the start.
    */
-  | { readonly kind: "conversation_started"; readonly from?: ConversationOrigin }
+  | {
+      readonly kind: "conversation_started";
+      readonly from?: ConversationOrigin;
+      readonly removed?: readonly EventId[];
+    }
   /**
    * The harness set out to ask a model for a reply. Its parent is the prompt
    * it serves. What it sends is in the `context_selected` and
@@ -149,8 +154,9 @@ export type EventBody =
   /**
    * The user took an item out of what is sent to the model, or put one back.
    * `item` is the id of a block of the history. The history is not touched;
-   * the next request is built without the item, or with it again. These name
-   * no parent: like a prompt, they are something done to the conversation.
+   * the next request in the conversation is built without the item, or with
+   * it again. Like a prompt, the parent is the conversation it was done in;
+   * one that names none applies to the messages that name none.
    */
   | { readonly kind: "context_item_removed"; readonly item: EventId }
   | { readonly kind: "context_item_restored"; readonly item: EventId }

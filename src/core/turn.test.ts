@@ -845,7 +845,7 @@ describe("createTurns, with items removed from what is sent", () => {
     });
   });
 
-  test("records a removal and a restore as events that name the item and no parent", async () => {
+  test("records a removal and a restore as events that name the item, under the first conversation", async () => {
     const { log, turns } = setup([REPLY]);
     await accepted(turns.submit("Say hi", "client")).finished;
     const before = log.since().length;
@@ -853,8 +853,8 @@ describe("createTurns, with items removed from what is sent", () => {
     expect(turns.remove(2)).toEqual({ accepted: before + 1 });
     expect(turns.restore(2)).toEqual({ accepted: before + 2 });
     expect(log.since(before)).toStrictEqual([
-      { id: before + 1, time: 0, kind: "context_item_removed", item: 2 },
-      { id: before + 2, time: 0, kind: "context_item_restored", item: 2 },
+      { id: before + 1, time: 0, parent: 1, kind: "context_item_removed", item: 2 },
+      { id: before + 2, time: 0, parent: 1, kind: "context_item_restored", item: 2 },
     ]);
   });
 
@@ -929,7 +929,7 @@ describe("createTurns, with items removed from what is sent", () => {
       { kind: "prompt_submitted", text: "earlier", source: "client" },
       conversation,
     );
-    log.append({ kind: "context_item_removed", item: earlier.id });
+    log.append({ kind: "context_item_removed", item: earlier.id }, conversation);
     const { provider, asked } = standIn([REPLY]);
     const turns = createTurns({ log, provider, settings: SETTINGS });
 
@@ -989,6 +989,7 @@ describe("createTurns, with more than one conversation", () => {
       time: 0,
       kind: "conversation_started",
       from: { conversation: 1, after },
+      removed: [],
     });
     await accepted(turns.submit("two, another way", "client", fork.accepted)).finished;
     await accepted(turns.submit("three", "client")).finished;
@@ -1084,5 +1085,92 @@ describe("createTurns, with more than one conversation", () => {
     expect(log.since().find((event) => event.id === fork.accepted)).toMatchObject({
       from: { conversation: 1, after: 2 },
     });
+  });
+});
+
+describe("createTurns, with removals in more than one conversation", () => {
+  /** One answered turn, then a split after its reply. */
+  async function splitAfterOneTurn(replies = 4) {
+    const { log, asked, turns } = setup(Array.from({ length: replies }, () => REPLY));
+    await accepted(turns.submit("one", "client")).finished;
+    const text = newestReplyBlock(log);
+    return { log, asked, turns, text };
+  }
+  const forked = (fork: ReturnType<ReturnType<typeof createTurns>["fork"]>): number => {
+    if (!("accepted" in fork)) throw new Error("expected the split to be taken");
+    return fork.accepted;
+  };
+
+  test("lists on the split what its origin had thrown away of the line it takes over", async () => {
+    const { log, turns, text } = await splitAfterOneTurn();
+    turns.remove(text);
+
+    const split = forked(turns.fork(text));
+
+    expect(log.since().find((event) => event.id === split)).toMatchObject({
+      from: { conversation: 1, after: text },
+      removed: [text],
+    });
+  });
+
+  test("keeps each side's desk apart once split, both ways", async () => {
+    const { asked, turns, text } = await splitAfterOneTurn();
+    turns.remove(text);
+    const split = forked(turns.fork(text));
+
+    expect(turns.restore(text, split)).toMatchObject({ accepted: expect.any(Number) });
+    expect(turns.remove(2)).toMatchObject({ accepted: expect.any(Number) });
+    await accepted(turns.submit("two", "client")).finished;
+    await accepted(turns.submit("two, another way", "client", split)).finished;
+
+    expect(said(asked[1]?.request)).toEqual([["two"]]);
+    expect(said(asked[2]?.request)).toEqual([["one"], ["Hi"], ["two, another way"]]);
+  });
+
+  test("names the conversation it was done in as the parent of a removal", async () => {
+    const { log, turns, text } = await splitAfterOneTurn();
+    const split = forked(turns.fork(text));
+
+    turns.remove(2, split);
+
+    expect(log.since().at(-1)).toMatchObject({
+      kind: "context_item_removed",
+      item: 2,
+      parent: split,
+    });
+  });
+
+  test("refuses a removal of an item its conversation's line does not hold, or in a conversation the log does not hold", async () => {
+    const { log, turns, text } = await splitAfterOneTurn();
+    const split = forked(turns.fork(text));
+    await accepted(turns.submit("only in the split", "client", split)).finished;
+    const elsewhere = log.since().findLast((event) => event.kind === "prompt_submitted")
+      ?.id as number;
+    const before = log.since().length;
+
+    expect(turns.remove(elsewhere)).toEqual({ refused: "unknown_item" });
+    expect(turns.restore(elsewhere)).toEqual({ refused: "unknown_item" });
+    expect(turns.remove(2, 99)).toEqual({ refused: "unknown_conversation" });
+    expect(turns.restore(2, split)).toEqual({ refused: "no_change" });
+    expect(log.since()).toHaveLength(before);
+    expect(turns.remove(elsewhere, split)).toMatchObject({ accepted: expect.any(Number) });
+  });
+
+  test("splits the conversation named, with its own removals, and refuses one whose line lacks the item", async () => {
+    const { log, turns, text } = await splitAfterOneTurn();
+    const split = forked(turns.fork(text));
+    turns.remove(2, split);
+    await accepted(turns.submit("only in the split", "client", split)).finished;
+    const elsewhere = log.since().findLast((event) => event.kind === "prompt_submitted")
+      ?.id as number;
+
+    const again = forked(turns.fork(text, split));
+
+    expect(log.since().find((event) => event.id === again)).toMatchObject({
+      from: { conversation: split, after: text },
+      removed: [2],
+    });
+    expect(turns.fork(elsewhere, 1)).toEqual({ refused: "unknown_item" });
+    expect(turns.fork(text, 99)).toEqual({ refused: "unknown_conversation" });
   });
 });

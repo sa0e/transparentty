@@ -133,11 +133,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
           case "cancel":
             return turns.cancel("client", command.conversation);
           case "fork":
-            return turns.fork(command.after);
+            return turns.fork(command.after, command.conversation);
           case "remove":
-            return turns.remove(command.item);
+            return turns.remove(command.item, command.conversation);
           case "restore":
-            return turns.restore(command.item);
+            return turns.restore(command.item, command.conversation);
         }
       },
       ...(pages === undefined ? {} : { pages }),

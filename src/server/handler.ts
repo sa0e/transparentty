@@ -182,7 +182,7 @@ const REFUSALS: Record<Refusal, string> = {
   busy: "A prompt is already being answered in that conversation",
   idle: "No reply is being awaited",
   stopping: "The reply is already being stopped",
-  unknown_item: "The history holds no item with that id",
+  unknown_item: "That conversation holds no item with that id",
   no_change: "The item is already in that state",
   unknown_conversation: "The log holds no conversation with that id",
   arriving: "The reply that holds that item is still arriving",
