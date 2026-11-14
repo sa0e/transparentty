@@ -576,7 +576,21 @@ button:hover {
   background: var(--surface);
 }
 
+/* An item's text open for editing: the prompt box's look, as wide as the panel, in the wire's type. */
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: 12px var(--font-mono);
+  resize: vertical;
+}
+
 input:focus-visible,
+textarea:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
@@ -777,9 +791,11 @@ button:disabled {
   font-size: 12px;
 }
 
-/* An item the user is about to throw away. */
+/* An item the user is about to throw away, or to edit. */
 .tile.going,
-.node.going {
+.node.going,
+.tile.editing,
+.node.editing {
   border-color: var(--waiting-text);
   background: var(--waiting-surface);
   color: var(--waiting-text);
@@ -793,12 +809,43 @@ button:disabled {
   color: var(--waiting-text);
 }
 
-/* An item that would come back to the desk. */
+/* An item that would come back to the desk, or go back to its original. */
 .chip.returning,
-.node.returning {
+.node.returning,
+.tile.reverting,
+.node.reverting {
   border-style: solid;
   border-color: var(--ok-text);
   color: var(--ok-text);
+}
+
+/* An item whose edited version is sent: marked where it lies, as long as the edit stands. */
+.tile.edited {
+  border-color: var(--focus);
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.editor p {
+  margin: 0;
+}
+
+/* What the user wrote over: kept in view, a shade back. */
+.wire.original {
+  color: var(--text-muted);
+}
+
+/* Under a row of the history panel: the text a request sent in the item's place. */
+.sentas {
+  margin: 0;
+  padding: 0 10px 4px 48px;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
 /* The list of conversations: a split sits under the one it was split from, one step in per level. */

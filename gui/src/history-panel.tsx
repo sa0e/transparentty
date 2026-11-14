@@ -44,6 +44,12 @@ export function HistoryPanel() {
   const { choice } = shown;
   const tally = tallyOf(line, choice);
   const whole = wholeOf(messages, open);
+  // The text a request sent in an item's place, when it sent an edited version.
+  const sentAs = (item: EventId): string | undefined => {
+    const version = choice?.edited.get(item);
+    return version === undefined ? undefined : view.versions.get(version);
+  };
+  const wholeSent = whole === undefined ? undefined : sentAs(whole.block.id);
 
   if (messages.length === 0) {
     return (
@@ -92,22 +98,26 @@ export function HistoryPanel() {
               {messageLine(message)}
               {message.blocks.length === 0 && <MarkView mark={markOfEmpty(choice, message)} />}
             </li>
-            {message.blocks.map((block) => (
-              <li key={block.id}>
-                <button
-                  type="button"
-                  className="rowbutton"
-                  aria-pressed={block.id === open}
-                  onClick={() => setOpen(block.id === open ? undefined : block.id)}
-                >
-                  <span>{block.id}</span>
-                  <span className="clip">{blockLabel(message.role, block)}</span>
-                  <span className="clip">{firstLine(blockText(block))}</span>
-                  <span>{sizeText(blockText(block).length)}</span>
-                  <MarkView mark={markOf(choice, message, block)} />
-                </button>
-              </li>
-            ))}
+            {message.blocks.map((block) => {
+              const sent = sentAs(block.id);
+              return (
+                <li key={block.id}>
+                  <button
+                    type="button"
+                    className="rowbutton"
+                    aria-pressed={block.id === open}
+                    onClick={() => setOpen(block.id === open ? undefined : block.id)}
+                  >
+                    <span>{block.id}</span>
+                    <span className="clip">{blockLabel(message.role, block)}</span>
+                    <span className="clip">{firstLine(blockText(block))}</span>
+                    <span>{sizeText(blockText(block).length)}</span>
+                    <MarkView mark={markOf(choice, message, block)} />
+                  </button>
+                  {sent !== undefined && <p className="sentas clip">sent as: {firstLine(sent)}</p>}
+                </li>
+              );
+            })}
           </Fragment>
         ))}
       </ul>
@@ -119,6 +129,12 @@ export function HistoryPanel() {
             Item {whole.block.id}, {blockLabel(whole.role, whole.block)}, as the history holds it
           </h2>
           <pre className="wire">{blockText(whole.block)}</pre>
+          {wholeSent !== undefined && (
+            <>
+              <h2>Sent in this request as edited</h2>
+              <pre className="wire">{wholeSent}</pre>
+            </>
+          )}
         </div>
       )}
     </section>

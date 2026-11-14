@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>C3 is in progress.</strong> Editing works in core. A client can change the text of a prompt, a reply or a tool result between turns, and put the original back. The next request sends the newest text, and the reasoning written after it is left out. The page does not show edits yet; that is the last step.</p>
+      <p><strong>C3 is closed.</strong> You can edit a prompt, a reply or a tool result between turns, from the desk, and put the original back. The page asks first when an edit costs reasoning, and marks what was edited. Next is Milestone 6, the core toolset: it starts with a design discussion.</p>
     </div>
-    <p class="next">next: C3<br>step 4, the page</p>
+    <p class="next">next: Milestone 6<br>the design discussion</p>
   </div>
 
   <section aria-labelledby="map">
@@ -216,8 +216,8 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">C2</span><span class="name">Fork</span><span class="what">Split a conversation in two</span></li>
       <li class="station done"><span class="id">4</span><span class="name">Second provider</span><span class="what">Your local endpoint</span></li>
       <li class="station done"><span class="id">5</span><span class="name">Tools and the loop</span><span class="what">The model asks for tools</span></li>
-      <li class="station now"><span class="id">C3 · here</span><span class="name">Edit and trim</span><span class="what">Change what was said</span></li>
-      <li class="station"><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read, edit, run</span></li>
+      <li class="station done"><span class="id">C3</span><span class="name">Edit and trim</span><span class="what">Change what was said</span></li>
+      <li class="station now"><span class="id">6 · here</span><span class="name">Core toolset</span><span class="what">Read, edit, run</span></li>
       <li class="station"><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules between model and tools</span></li>
       <li class="station"><span class="id">8</span><span class="name">Sessions</span><span class="what">Save and resume</span></li>
       <li class="station"><span class="id">9</span><span class="name">System prompt</span><span class="what">Instructions, your agents</span></li>
@@ -230,53 +230,17 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Now: C3 · Edit and trim</h2>
-      <span class="pill now">in progress</span>
+      <h2 id="now">Next: Milestone 6 · Core toolset</h2>
+      <span class="pill plan">planned</span>
     </div>
-    <p class="lede">Change any text item of the context between turns: your prompts, the model's replies, tool results. Reasoning cannot be edited, since it is signed, and a call's input cannot, since it already ran. A pause inside a turn, and throwing a tool off the desk, wait for Milestone 6.</p>
+    <p class="lede">Tools that read and edit files and run shell commands. Its design discussion also decides what C3 left to it: a pause inside a turn, so a large result can be cut before the model reads it, and throwing a tool off the desk.</p>
     <ol class="steps">
-      <li class="step">
+      <li class="step next-up">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">Any text item editable; a result cut down by editing it freely; edits between turns; an edit a new version with an id of its own, so the rule for reasoning sees it.</p>
-          <p class="how">ADR-0024 and four steps in <code>architecture.md</code>, no code.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">ADR-0024</span></div>
-      </li>
-      <li class="step">
-        <span class="num">1</span>
-        <div class="body">
-          <h3>A live test</h3>
-          <p class="gets">What Anthropic accepts after an edited prompt, an edited reply and an edited result, each with the reasoning after it left out. Every probe came back as the rule predicts. Reasoning before an edited text, in the same reply, still fits.</p>
-          <p class="how">Ten requests, about 4 cents, approved once the dry run passed.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">research 2026-11-14</span></div>
-      </li>
-      <li class="step">
-        <span class="num">2</span>
-        <div class="body">
-          <h3>What the test shows</h3>
-          <p class="gets">Whatever needs changing in what is sent today.</p>
-          <p class="how">Empty: the test showed nothing to change, as C1's did.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">no commit</span></div>
-      </li>
-      <li class="step">
-        <span class="num">3</span>
-        <div class="body">
-          <h3>Editing in core</h3>
-          <p class="gets">The edit and revert commands, taken only between turns. The newest version is sent in the item's place, and each request records which version went out. A split takes over its origin's edits.</p>
-          <p class="how">Proven with a protocol client; the terminal prints the new text with both sizes.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">ADR-0024 notes</span></div>
-      </li>
-      <li class="step next-up">
-        <span class="num">4</span>
-        <div class="body">
-          <h3>The page</h3>
-          <p class="gets">Edit beside Throw away on the desk, a warning first when an edit costs reasoning, an edited item marked where it is shown.</p>
-          <p class="how">A brief with mockups first.</p>
+          <p class="gets">Which tools, how an edit to a file is checked, how a command is stopped, and whether reads run side by side.</p>
+          <p class="how">The review of the local server comes first (ADR-0023, decision 17). An ADR and the steps, no code.</p>
         </div>
         <div class="meta"><span class="pill plan">next</span></div>
       </li>
@@ -399,6 +363,16 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">6</span><span>The page: every round, a card per call, the piles, the Tools panel. <span class="c">07108e1</span></span></li>
         </ul>
       </details>
+      <details class="card">
+        <summary><span class="id">C3</span><span class="title">Edit and trim</span><span class="count">5 steps</span><span class="sum">Edit a prompt, a reply or a tool result between turns, from the desk, and put the original back.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>An edit is a new version of an item, made between turns (ADR-0024). <span class="c">aba9d99</span></span></li>
+          <li><span class="n">1</span><span>A live test: an edit costs exactly the reasoning written after it. <span class="c">556d4d1</span></span></li>
+          <li><span class="n">2</span><span>Fix what the test showed: nothing needed fixing. <span class="c">no commit</span></span></li>
+          <li><span class="n">3</span><span>Editing in core: edit, revert, versions in what is sent. <span class="c">60fc8b7</span></span></li>
+          <li><span class="n">4</span><span>The page: Edit and Put back the original on the desk, marked in History. <span class="c">with the close</span></span></li>
+        </ul>
+      </details>
     </div>
   </section>
 
@@ -418,13 +392,13 @@ footer { color: var(--muted); font-size: 0.8rem; }
   </section>
 
   <section aria-labelledby="goal">
-    <h2 id="goal">Why C1 and C2 come first: full control of the context</h2>
+    <h2 id="goal">Why the C milestones come first: full control of the context</h2>
     <p class="lede">Your headline goal: see everything the model is sent, and change it. It is built in layers, each arriving with the milestone that makes it possible.</p>
     <div class="layers">
       <div class="layer"><span class="pill done">done</span><span class="name">See</span><span class="what">Every item sent, with its size. G1.</span></div>
       <div class="layer"><span class="pill done">done</span><span class="name">Remove and restore</span><span class="what">Throw items off the desk. C1.</span></div>
       <div class="layer"><span class="pill done">done</span><span class="name">Split</span><span class="what">Try two directions from one point. C2.</span></div>
-      <div class="layer"><span class="pill now">in progress</span><span class="name">Edit and trim</span><span class="what">Change an item, cut a tool result. C3.</span></div>
+      <div class="layer"><span class="pill done">done</span><span class="name">Edit and trim</span><span class="what">Change an item, cut a tool result. C3.</span></div>
       <div class="layer"><span class="pill plan">planned</span><span class="name">Preview cost</span><span class="what">What a change costs in cache. 10.</span></div>
       <div class="layer"><span class="pill plan">planned</span><span class="name">Pin</span><span class="what">Keep items through compaction. 11.</span></div>
     </div>
@@ -439,5 +413,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with C3's editing in core, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with the close of C3, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

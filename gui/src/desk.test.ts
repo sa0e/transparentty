@@ -5,6 +5,7 @@ import { toolRound } from "../../test/fixtures/tool-round.ts";
 import {
   answererOf,
   applyDeskEvent,
+  canEdit,
   canSplitAfter,
   chainOf,
   costOf,
@@ -604,5 +605,70 @@ describe("deskOf, with the providers the run offers", () => {
     ]);
 
     expect([1, 2, 3].map((id) => answererOf(shown, id))).toEqual([first, second, first]);
+  });
+});
+
+describe("the desk, with items edited", () => {
+  test("shows an edited item's version, sized by its text, where the item lies", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const version = c.edit(one.text, "No.");
+
+    const reply = desk(c.events).piles.find(({ kind }) => kind === "reply")?.items[0];
+
+    expect(reply?.id).toBe(one.text);
+    expect(reply?.version).toEqual({ id: version, text: "No." });
+    expect(reply?.characters).toBe(3);
+  });
+
+  test("an edit costs the reasoning written after the item, and not the reasoning before it in the same reply", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+
+    expect(costOf(view(c.events), { kind: "edit", items: [one.text], text: "No." })).toEqual({
+      lost: [two.thinking],
+      regained: [],
+    });
+  });
+
+  test("putting the original back costs the reasoning written while the edit stood, and brings back the older", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+    c.edit(one.text, "No.");
+    const three = c.turn("more");
+
+    expect(costOf(view(c.events), { kind: "revert", items: [one.text] })).toEqual({
+      lost: [three.thinking],
+      regained: [two.thinking],
+    });
+  });
+
+  test("names what an edit and a revert do to their own item", () => {
+    const none = { lost: [], regained: [] };
+
+    expect([...fatesOf({ kind: "edit", items: [7], text: "x" }, none)]).toEqual([[7, "editing"]]);
+    expect([...fatesOf({ kind: "revert", items: [7] }, none)]).toEqual([[7, "reverting"]]);
+  });
+
+  test("lets a prompt, a reply's text and a thrown-away text be edited, and not reasoning or a failed reply", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const failed = c.failedTurn("again");
+    c.remove(one.text);
+    const shown = view(c.events);
+    const made = deskOf(shown);
+    if (made === undefined) throw new Error("There is no desk yet");
+    const editable = (id: number) => {
+      const chain = chainOf(shown, made, id);
+      if (chain === undefined) throw new Error(`no chain for ${id}`);
+      return canEdit(chain.item);
+    };
+
+    expect(editable(one.prompt)).toBe(true);
+    expect(editable(one.text)).toBe(true);
+    expect(editable(one.thinking)).toBe(false);
+    expect(editable(failed.text)).toBe(false);
   });
 });

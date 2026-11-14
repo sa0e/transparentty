@@ -11,6 +11,7 @@ import {
   costText,
   countOf,
   deskLine,
+  editSizeText,
   elapsedOf,
   fateText,
   fieldKindText,
@@ -418,7 +419,7 @@ describe("markText", () => {
 });
 
 describe("marksLine", () => {
-  const choice = { id: 8, call: 7, sent: new Set<number>(), omitted: new Map() };
+  const choice = { id: 8, call: 7, sent: new Set<number>(), edited: new Map(), omitted: new Map() };
   const place = { position: 2, total: 3, previous: undefined, next: undefined };
 
   test("names the request and where it stands", () => {
@@ -694,5 +695,33 @@ describe("answererText", () => {
     expect(answererText({ provider: "openai-compatible", model: "local" })).toBe(
       "openai-compatible · local",
     );
+  });
+});
+
+describe("the words for an edit", () => {
+  const block = { id: 23, type: "text", text: "Hello there, how are you?" } as const;
+  const node = { id: 23, kind: "reply", role: "assistant", block, characters: 3 } as const;
+  const edited = { ...node, version: { id: 41, text: "No." }, off: undefined };
+
+  test("marks an edited node and its heading", () => {
+    expect(nodeText(edited)).toBe("23 reply · edited");
+    expect(chainHeading(edited)).toBe("Item 23 · reply · edited · on the desk · 3 characters");
+  });
+
+  test("says what an edit and a revert cost", () => {
+    expect(costText({ kind: "edit", items: [23], text: "No." }, { lost: [40], regained: [] })).toBe(
+      "Editing item 23 also takes item 40 off the desk: reasoning that was written with its old text in view. The text of those replies is still sent.",
+    );
+    expect(costText({ kind: "revert", items: [23] }, { lost: [60], regained: [40] })).toBe(
+      "Putting back the original of item 23 also takes item 60 off the desk: reasoning that was written while it was edited. It brings item 40 back.",
+    );
+  });
+
+  test("names the fates, the size being typed, and a mark sent as an edit", () => {
+    expect(fateText("editing")).toBe("about to be edited");
+    expect(fateText("reverting")).toBe("would go back to its original");
+    expect(editSizeText(23, 25)).toBe("23 characters, was 25");
+    expect(editSizeText(25, 25)).toBe("25 characters");
+    expect(markText({ status: "sent", version: 41 })).toBe("sent, edited");
   });
 });

@@ -83,7 +83,7 @@ Making an edit a new version with an id of its own costs one more id per edit in
 
 - The selection sends an item's newest version in its place and lists the version's id; `context_selected` names versions, and the page's desk and chain read them.
 - The rule for reasoning is unchanged: an edit is a change of id where the item stood.
-- The desk gains Edit beside Throw away, and an edited item is marked where it is shown; the history panel and the conversation keep what was said, with the edit beside it.
+- The desk gains Edit beside Throw away, and an edited item is marked where it is shown; the history panel and the conversation keep what was said, with the edit beside it. _Built in increment 4, by the owner's choice, the History panel marks a block sent as an edit and shows the text that went out. The Conversation panel keeps what was said, unmarked, as it does for a thrown-away item._
 - ADR-0023's decision 5 is answered in part: C3 changes an item's text and cuts a result down, and the switch is left to Milestone 6's discussion.
 - ADR-0018's decision 10, which left editing out of C1, is answered.
 - **Not covered:** a pause inside a turn; throwing a tool off the desk; editing a reasoning block or a call's input; a note written for the user; an estimate of what an edit costs in cache (Milestone 10); pinning (Milestone 11).

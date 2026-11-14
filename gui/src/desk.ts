@@ -32,8 +32,10 @@ import {
   type EditRecord,
   EMPTY_EDIT_RECORD,
   editsIn,
+  isEditable,
   type OmissionReason,
   selectContext,
+  type Version,
 } from "../../src/core/selection.ts";
 import { sizeOfTool } from "./tools.ts";
 
@@ -121,8 +123,10 @@ export type DeskItem = {
   readonly kind: ItemKind;
   readonly role: Message["role"];
   readonly block: HistoryBlock;
-  /** How much text it holds, which is what its tile is sized by. */
+  /** How much text it holds, which is what its tile is sized by: its edited version's when it has one. */
   readonly characters: number;
+  /** The edited version in force, which the next request sends in its place (ADR-0024). */
+  readonly version?: Version;
 };
 
 /** The items of one kind that are on the desk, oldest first, and how much text they hold together. */
@@ -201,12 +205,15 @@ export function deskOf(view: DeskView, conversation?: EventId): Desk | undefined
   const off: OffItem[] = [];
   for (const message of history.messages) {
     for (const block of message.blocks) {
+      // The same test the selection makes, so the tile shows the text that is sent.
+      const version = isEditable(block) ? edits.edited?.get(block.id) : undefined;
       const item: DeskItem = {
         id: block.id,
         kind: kindOf(message.role, block),
         role: message.role,
         block,
-        characters: sizeOf(block),
+        characters: version?.text.length ?? sizeOf(block),
+        ...(version === undefined ? {} : { version }),
       };
       if (sent.has(block.id)) {
         on.push(item);
@@ -270,6 +277,15 @@ export type ChainNode = DeskItem & { readonly off: OmissionReason | undefined };
  */
 export function canSplitAfter(node: ChainNode): boolean {
   return node.off !== "arriving";
+}
+
+/**
+ * Whether an item's text can be edited from the desk: a prompt, a reply's
+ * text or a tool result (ADR-0024, decision 1), on the desk or thrown away by
+ * the user. An item a rule left off is not sent whatever its text says.
+ */
+export function canEdit(node: ChainNode): boolean {
+  return isEditable(node.block) && (node.off === undefined || node.off === "removed");
 }
 
 /**
@@ -347,8 +363,16 @@ export function nearestOf(
   };
 }
 
-/** Something the user is about to do to the desk: throw items away, or put them back. */
-export type Change = { readonly kind: "remove" | "restore"; readonly items: readonly EventId[] };
+/**
+ * Something the user is about to do to the desk: throw items away or put them
+ * back, give an item a new text, or put its original back.
+ */
+export type Change =
+  | { readonly kind: "remove" | "restore" | "revert"; readonly items: readonly EventId[] }
+  | { readonly kind: "edit"; readonly items: readonly EventId[]; readonly text: string };
+
+/** The id of an edit not yet made. The log numbers its events from 1, so no event has it. */
+const NOT_YET_RECORDED = 0;
 
 /** What a change does to the desk beyond the items it names. */
 export type Cost = {
@@ -369,12 +393,16 @@ export function costOf(view: DeskView, change: Change, conversation?: EventId): 
   const edits = shownEdits(view, conversation);
   if (rule === undefined) return { lost: [], regained: [] };
   const removed = new Set(edits.removed);
+  const edited = new Map(edits.edited);
   for (const item of change.items) {
     if (change.kind === "remove") removed.add(item);
-    else removed.delete(item);
+    else if (change.kind === "restore") removed.delete(item);
+    // A version with an id no call has sent, so the rule sees the item changed.
+    else if (change.kind === "edit") edited.set(item, { id: NOT_YET_RECORDED, text: change.text });
+    else edited.delete(item);
   }
   const now = new Set(selectContext(history, { ...edits, ...rule }).sent);
-  const then = new Set(selectContext(history, { ...edits, removed, ...rule }).sent);
+  const then = new Set(selectContext(history, { ...edits, removed, edited, ...rule }).sent);
   const named = new Set(change.items);
   return {
     lost: [...now].filter((id) => !then.has(id) && !named.has(id)),
@@ -384,16 +412,24 @@ export function costOf(view: DeskView, change: Change, conversation?: EventId): 
 
 /**
  * What a change that is being considered would do to an item: the item is
- * `going` off the desk or `returning` to it because the user said so, or it is
- * `falling` off or `returning` because of what the change does to the rest.
+ * `going` off the desk, `returning` to it, `editing` or `reverting` to its
+ * original because the user said so, or it is `falling` off or `returning`
+ * because of what the change does to the rest.
  */
-export type Fate = "going" | "falling" | "returning";
+export type Fate = "going" | "falling" | "returning" | "editing" | "reverting";
+
+/** What a change does to the items it names. */
+const NAMED: Record<Change["kind"], Fate> = {
+  remove: "going",
+  restore: "returning",
+  edit: "editing",
+  revert: "reverting",
+};
 
 /** The fate of every item a change touches, by the item's id. */
 export function fatesOf(change: Change, cost: Cost): ReadonlyMap<EventId, Fate> {
   const fates = new Map<EventId, Fate>();
-  for (const item of change.items)
-    fates.set(item, change.kind === "remove" ? "going" : "returning");
+  for (const item of change.items) fates.set(item, NAMED[change.kind]);
   for (const item of cost.lost) fates.set(item, "falling");
   for (const item of cost.regained) fates.set(item, "returning");
   return fates;

@@ -305,7 +305,7 @@ const REASONS: Record<OmissionReason, string> = {
 export function markText(mark: Mark): string {
   switch (mark.status) {
     case "sent":
-      return "sent";
+      return mark.version === undefined ? "sent" : "sent, edited";
     case "omitted":
       return `left out: ${REASONS[mark.reason]}`;
     case "newer":
@@ -436,16 +436,26 @@ export function deskLine(
     : `${held} The provider counted ${counted} for the last request it answered.`;
 }
 
-/** A node of a chain: its id, what it is, and why it is off the desk when it is. */
+/** A node of a chain: its id, what it is, whether it was edited, and why it is off the desk when it is. */
 export function nodeText(node: ChainNode): string {
-  const label = `${node.id} ${whoText(node)}`;
+  const label = `${node.id} ${whoText(node)}${editedText(node)}`;
   return node.off === undefined ? label : `${label} · ${offText(node.off)}`;
+}
+
+/** " · edited" for an item with an edited version in force, and nothing for one without. */
+export function editedText(item: Pick<DeskItem, "version">): string {
+  return item.version === undefined ? "" : " · edited";
 }
 
 /** The line above a chain: which item it is, where it is, and how much text it holds. */
 export function chainHeading(node: ChainNode): string {
   const where = node.off === undefined ? "on the desk" : `off the desk: ${offText(node.off)}`;
-  return `Item ${node.id} · ${whoText(node)} · ${where} · ${countOf(node.characters, "character")}`;
+  return `Item ${node.id} · ${whoText(node)}${editedText(node)} · ${where} · ${countOf(node.characters, "character")}`;
+}
+
+/** The size of a text being edited, beside the size it is sent with now. */
+export function editSizeText(now: number, was: number): string {
+  return now === was ? countOf(now, "character") : `${countOf(now, "character")}, was ${was}`;
 }
 
 /** How many items of a chain's side are not shown, in words, or nothing when all are. */
@@ -463,23 +473,38 @@ export function itemsText(ids: readonly number[]): string {
 export function costText(change: Change, cost: Cost): string {
   const { items } = change;
   const one = items.length === 1;
-  if (change.kind === "remove") {
-    return (
-      `Throwing away ${itemsText(items)} also takes ${itemsText(cost.lost)} off the desk: ` +
-      `reasoning that was written with ${one ? "it" : "them"} in view. The text of those replies is still sent.`
-    );
-  }
   const back = cost.regained.length === 0 ? "" : ` It brings ${itemsText(cost.regained)} back.`;
-  return (
-    `Putting back ${itemsText(items)} also takes ${itemsText(cost.lost)} off the desk: ` +
-    `reasoning that was written while ${one ? "it was" : "they were"} gone.${back}`
-  );
+  const lost = itemsText(cost.lost);
+  switch (change.kind) {
+    case "remove":
+      return (
+        `Throwing away ${itemsText(items)} also takes ${lost} off the desk: ` +
+        `reasoning that was written with ${one ? "it" : "them"} in view. The text of those replies is still sent.`
+      );
+    case "restore":
+      return (
+        `Putting back ${itemsText(items)} also takes ${lost} off the desk: ` +
+        `reasoning that was written while ${one ? "it was" : "they were"} gone.${back}`
+      );
+    case "edit":
+      return (
+        `Editing ${itemsText(items)} also takes ${lost} off the desk: ` +
+        "reasoning that was written with its old text in view. The text of those replies is still sent."
+      );
+    case "revert":
+      return (
+        `Putting back the original of ${itemsText(items)} also takes ${lost} off the desk: ` +
+        `reasoning that was written while it was edited.${back}`
+      );
+  }
 }
 
 const FATES: Record<Fate, string> = {
   going: "about to be thrown away",
   falling: "would fall off with it",
   returning: "would come back",
+  editing: "about to be edited",
+  reverting: "would go back to its original",
 };
 
 /** What a change that is being considered would do to one item. */

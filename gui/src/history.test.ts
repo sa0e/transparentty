@@ -314,3 +314,26 @@ describe("shownOf, with more than one conversation", () => {
     expect(shownLineOf(view).messages.map(({ id }) => id)).toEqual([2]);
   });
 });
+
+describe("the history panel, with items edited", () => {
+  test("keeps which items a choice sent as a version, and every version's text", () => {
+    const view = fold(
+      prompt("why?"),
+      under(1, { kind: "context_item_edited", item: 1, text: "how?" }),
+      under(2, {
+        kind: "context_selected",
+        sent: [1],
+        edited: [{ item: 1, version: 2 }],
+        omitted: [],
+      }),
+    );
+    const choice = view.choices[0];
+    const said = view.history.messages[0];
+    const block = said?.blocks[0];
+    if (choice === undefined || said === undefined || block === undefined)
+      throw new Error("nothing folded");
+
+    expect(view.versions.get(2)).toBe("how?");
+    expect(markOf(choice, said, block)).toEqual({ status: "sent", version: 2 });
+  });
+});

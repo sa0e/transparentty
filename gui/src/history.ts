@@ -29,6 +29,8 @@ export type Choice = {
   /** The model call it was made for: the parent its event names, if it names one. */
   readonly call: EventId | undefined;
   readonly sent: ReadonlySet<EventId>;
+  /** The items of `sent` that went out as an edited version: by item, the version's id. */
+  readonly edited: ReadonlyMap<EventId, EventId>;
   readonly omitted: ReadonlyMap<EventId, OmissionReason>;
 };
 
@@ -37,6 +39,8 @@ export type HistoryView = {
   readonly choices: readonly Choice[];
   /** Every request sent, in order. */
   readonly requests: readonly SentRequest[];
+  /** The text of every edited version, by the id of the edit that made it (ADR-0024). */
+  readonly versions: ReadonlyMap<EventId, string>;
 };
 
 export type SentRequest = {
@@ -50,6 +54,7 @@ export const EMPTY_HISTORY_VIEW: HistoryView = {
   history: EMPTY_HISTORY,
   choices: [],
   requests: [],
+  versions: new Map(),
 };
 
 /** The view after one more event. An event that says nothing new returns the view it was given. */
@@ -57,14 +62,18 @@ export function applyHistoryViewEvent(view: HistoryView, event: AgentEvent): His
   switch (event.kind) {
     case "context_selected": {
       const omitted = new Map(event.omitted.map(({ id, reason }) => [id, reason]));
+      const { edited = [] } = event;
       const choice: Choice = {
         id: event.id,
         call: event.parent,
         sent: new Set(event.sent),
+        edited: new Map(edited.map(({ item, version }) => [item, version])),
         omitted,
       };
       return { ...view, choices: [...view.choices, choice] };
     }
+    case "context_item_edited":
+      return { ...view, versions: new Map(view.versions).set(event.id, event.text) };
     case "wire_request_sent":
       return { ...view, requests: [...view.requests, { id: event.id, call: event.parent }] };
     default: {
@@ -137,7 +146,8 @@ export function shownLineOf(view: HistoryView, conversation?: EventId): History 
 
 /** What a choice did with one thing in the history. */
 export type Mark =
-  | { readonly status: "sent" }
+  /** `version`, when it went out as an edited version: the id of the edit that made it. */
+  | { readonly status: "sent"; readonly version?: EventId }
   | { readonly status: "omitted"; readonly reason: OmissionReason }
   /** It entered the history after the choice was made. */
   | { readonly status: "newer" }
@@ -151,7 +161,10 @@ export function markOf(
   block: HistoryBlock,
 ): Mark | undefined {
   if (choice === undefined) return undefined;
-  if (choice.sent.has(block.id)) return { status: "sent" };
+  if (choice.sent.has(block.id)) {
+    const version = choice.edited.get(block.id);
+    return version === undefined ? { status: "sent" } : { status: "sent", version };
+  }
   // A block's own reason comes before its message's: it says more.
   const reason = choice.omitted.get(block.id) ?? choice.omitted.get(message.id);
   if (reason !== undefined) return { status: "omitted", reason };

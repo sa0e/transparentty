@@ -1,13 +1,15 @@
 import { type ReactNode, useState } from "react";
 import type { EventId, ProviderOffer, UsageReport } from "../../src/core/agent-event.ts";
+import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
-import { shownConversation } from "./conversations.ts";
+import { inConversation, shownConversation } from "./conversations.ts";
 import {
   answererOf,
   applyDeskEvent,
   type Chain,
   type ChainNode,
   type Change,
+  canEdit,
   canSplitAfter,
   chainOf,
   costOf,
@@ -28,6 +30,8 @@ import {
   chainHeading,
   costText,
   deskLine,
+  editedText,
+  editSizeText,
   fateText,
   moreText,
   nodeText,
@@ -49,7 +53,8 @@ import { useFold } from "./use-fold.ts";
  * A change that would cost more than the items it names is not made at once.
  * It is held here, shown on the desk, and made only when the user confirms.
  * What is held is how the desk is looked at, like the item that is chosen: it
- * is not an event, because nothing has happened yet.
+ * is not an event, because nothing has happened yet. So is an edit being
+ * typed, and edits wait while the conversation is answering (ADR-0024).
  *
  * `lastUsage` is the provider's count for the newest request that was
  * answered, which is the nearest thing to a size in tokens there is.
@@ -57,11 +62,17 @@ import { useFold } from "./use-fold.ts";
 export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) {
   const { store, token, chosenConversation, chooseConversation } = useSession();
   const view = useFold(store, applyDeskEvent, EMPTY_DESK_VIEW);
+  const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
   const conversation = shownConversation(view.history, chosenConversation);
   const desk = deskOf(view, conversation);
+  // The agent takes an edit only between turns, so the desk offers one only then.
+  const answering =
+    statusOf(activityOf(activity, inConversation(view.history, conversation))) !== "idle";
   const [open, setOpen] = useState<EventId>();
   const [held, setHeld] = useState<Change>();
   const [problem, setProblem] = useState<string>();
+  /** The item whose text is open for editing. */
+  const [editing, setEditing] = useState<EventId>();
 
   if (desk === undefined || desk.items + desk.off.length === 0) {
     return <p className="empty pad">Nothing is on the desk yet. Send a prompt to start.</p>;
@@ -70,9 +81,13 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
   // Worked out again on every draw, so what is shown follows the log while a change is held.
   const cost = held === undefined ? undefined : costOf(view, held, conversation);
   const fates = held === undefined || cost === undefined ? undefined : fatesOf(held, cost);
-  const choose = (id: EventId): void => setOpen(id === open ? undefined : id);
+  // Choosing another item closes an editor that was open.
+  const pick = (id: EventId | undefined): void => {
+    setOpen(id);
+    setEditing(undefined);
+  };
+  const choose = (id: EventId): void => pick(id === open ? undefined : id);
 
-  /** Sends a change to the agent, one command per item. The desk changes when the events arrive. */
   /**
    * Starts a conversation that takes over this one up to the item, answered by
    * the provider chosen, and shows it. The page moves to it once its event
@@ -91,17 +106,24 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
     chooseConversation(result.events[0]);
   }
 
+  /** Sends a change to the agent, one command per item. The desk changes when the events arrive. */
   async function make(change: Change): Promise<void> {
     setHeld(undefined);
+    const where = conversation === undefined ? {} : { conversation };
     for (const item of change.items) {
-      const where = conversation === undefined ? {} : { conversation };
-      const result = await sendCommand(token, { kind: change.kind, item, ...where });
+      const result = await sendCommand(
+        token,
+        change.kind === "edit"
+          ? { kind: change.kind, item, text: change.text, ...where }
+          : { kind: change.kind, item, ...where },
+      );
       if (!result.ok) {
         setProblem(result.problem);
         return;
       }
     }
     setProblem(undefined);
+    if (change.kind === "edit") setEditing(undefined);
   }
 
   /** Makes a change at once when it costs nothing else, and holds it for a yes when it does. */
@@ -118,7 +140,7 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
           <p>{costText(held, cost)}</p>
           <span className="row">
             <button type="button" onClick={() => void make(held)}>
-              {held.kind === "remove" ? "Throw away" : "Put back"}
+              {CONFIRM[held.kind]}
             </button>
             <button type="button" onClick={() => setHeld(undefined)}>
               Cancel
@@ -163,20 +185,38 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
                 aria-pressed={item.id === open}
                 onClick={() => choose(item.id)}
               >
-                {item.id} · {whoText(item)} · {offText(item.reason)}
+                {item.id} · {whoText(item)}
+                {editedText(item)} · {offText(item.reason)}
               </button>
             </li>
           ))}
         </ul>
       )}
       {chain !== undefined && (
-        <ChainView chain={chain} fates={fates} onChoose={setOpen}>
+        <ChainView
+          chain={chain}
+          fates={fates}
+          onChoose={pick}
+          editor={
+            editing === chain.item.id ? (
+              <Editor
+                key={chain.item.id}
+                start={chain.item.version?.text ?? blockText(chain.item.block)}
+                answering={answering}
+                onSave={(text) => ask({ kind: "edit", items: [chain.item.id], text })}
+                onCancel={() => setEditing(undefined)}
+              />
+            ) : undefined
+          }
+        >
           <Actions
             // A choice of provider belongs to the conversation shown, and starts afresh in another.
             key={conversation}
             chain={chain}
             turn={turnOf(view, chain.item.id, conversation)}
             ask={ask}
+            answering={answering}
+            onEdit={() => setEditing(chain.item.id)}
             providers={view.providers}
             answerer={answererOf(view, conversation)}
             split={(provider) => void split(chain.item.id, provider)}
@@ -184,6 +224,61 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
         </ChainView>
       )}
     </>
+  );
+}
+
+/** What the button in the bar that asks first says, for each kind of change. */
+const CONFIRM: Record<Change["kind"], string> = {
+  remove: "Throw away",
+  restore: "Put back",
+  edit: "Save edit",
+  revert: "Put back the original",
+};
+
+/**
+ * The chosen item's text, open for a new one. An edit that changes nothing
+ * just closes, and one that would leave no text is not sent. Saving waits
+ * while the conversation is answering; what was typed stays.
+ */
+function Editor(props: {
+  start: string;
+  answering: boolean;
+  onSave: (text: string) => void;
+  onCancel: () => void;
+}) {
+  const { start, answering } = props;
+  const [text, setText] = useState(start);
+  const [empty, setEmpty] = useState(false);
+  const save = (): void => {
+    if (text.trim() === "") setEmpty(true);
+    else if (text === start) props.onCancel();
+    else props.onSave(text);
+  };
+  return (
+    <div className="editor">
+      <textarea
+        aria-label="The item's new text"
+        value={text}
+        rows={Math.min(12, Math.max(3, text.split("\n").length + 1))}
+        onChange={(event) => {
+          setText(event.target.value);
+          setEmpty(false);
+        }}
+      />
+      <span className="row">
+        {!answering && (
+          <button type="button" onClick={save}>
+            Save edit
+          </button>
+        )}
+        <button type="button" onClick={props.onCancel}>
+          Cancel
+        </button>
+        <span className="more">{editSizeText(text.length, start.length)}</span>
+      </span>
+      {empty && <p className="more">An edit cannot leave the text empty.</p>}
+      {answering && <p className="more">Saving waits until the reply has ended.</p>}
+    </div>
   );
 }
 
@@ -239,14 +334,18 @@ function Tile(props: {
 }) {
   const { item, open, fate } = props;
   const { basis, lines, fills } = tileShape(item.characters);
+  const edited = item.version === undefined ? "" : " edited";
   return (
     // The shape is a length and a count, not a colour, so it is set here and not in the stylesheet.
     <div
-      className={classOf(`tile ${item.role}${open ? " open" : ""}`, fate)}
+      className={classOf(`tile ${item.role}${open ? " open" : ""}${edited}`, fate)}
       style={{ flexBasis: `${basis}px`, flexGrow: fills ? 1 : 0 }}
     >
       <p className="tilehead">
-        <span>{item.id}</span>
+        <span>
+          {item.id}
+          {editedText(item)}
+        </span>
         <span>{sizeText(item.characters)}</span>
       </p>
       <button
@@ -256,7 +355,8 @@ function Tile(props: {
         style={{ WebkitLineClamp: lines }}
         onClick={props.onOpen}
       >
-        {tileText(item.block).trim()}
+        {/* What the next request sends: the edited version when there is one. */}
+        {(item.version?.text ?? tileText(item.block)).trim()}
       </button>
       {fate !== undefined && <p className="fate">{fateText(fate)}</p>}
     </div>
@@ -264,24 +364,38 @@ function Tile(props: {
 }
 
 /**
- * What can be done to the chosen item: throw it away when it is on the desk,
- * put it back when the user threw it away, and throw away the whole turn it
- * belongs to. An item a rule left off has no button of its own.
+ * What can be done to the chosen item: edit its text or put its original
+ * back, throw it away when it is on the desk, put it back when the user threw
+ * it away, and throw away the whole turn it belongs to. An item a rule left
+ * off has no button of its own. While the conversation is answering, a note
+ * stands where the edit buttons were.
  */
 function Actions(props: {
   chain: Chain;
   turn: readonly EventId[];
   ask: (change: Change) => void;
+  answering: boolean;
+  onEdit: () => void;
   providers: readonly ProviderOffer[];
   /** Who answers the conversation shown: what a split is answered by unless another is chosen. */
   answerer: ProviderOffer | undefined;
   split: (provider: string | undefined) => void;
 }) {
-  const { chain, turn, ask, providers, answerer, split } = props;
-  const { id, off } = chain.item;
+  const { chain, turn, ask, answering, onEdit, providers, answerer, split } = props;
+  const { id, off, version } = chain.item;
   const [by, setBy] = useState(answerer?.name);
   return (
     <>
+      {canEdit(chain.item) && !answering && (
+        <button type="button" onClick={onEdit}>
+          Edit
+        </button>
+      )}
+      {version !== undefined && !answering && (
+        <button type="button" onClick={() => ask({ kind: "revert", items: [id] })}>
+          Put back the original
+        </button>
+      )}
       {off === undefined && (
         <button type="button" onClick={() => ask({ kind: "remove", items: [id] })}>
           Throw away
@@ -316,6 +430,9 @@ function Actions(props: {
           </select>
         </label>
       )}
+      {(canEdit(chain.item) || version !== undefined) && answering && (
+        <span className="more">edits wait until the reply has ended</span>
+      )}
     </>
   );
 }
@@ -327,12 +444,14 @@ const NEAREST = 6;
  * Where the chosen item sits: what was on the desk when it was written, the
  * item, and what was written with it on the desk. Every node chooses its own
  * item, so the chain can be walked. `children` are the buttons that act on
- * the item, and its text is below.
+ * the item, and its text is below: the text sent, open in `editor` while it
+ * is being edited, and the original under it when an edit stands.
  */
 function ChainView(props: {
   chain: Chain;
   fates: ReadonlyMap<EventId, Fate> | undefined;
   onChoose: (id: EventId) => void;
+  editor: ReactNode | undefined;
   children: ReactNode;
 }) {
   const { chain, fates, onChoose } = props;
@@ -375,7 +494,15 @@ function ChainView(props: {
         </dd>
       </dl>
       {/* Text is always given to React as text, never as markup, so nothing in an item can run. */}
-      <pre className="wire">{blockText(chain.item.block)}</pre>
+      {props.editor ?? (
+        <pre className="wire">{chain.item.version?.text ?? blockText(chain.item.block)}</pre>
+      )}
+      {chain.item.version !== undefined && (
+        <>
+          <p className="more">The original, before the edit:</p>
+          <pre className="wire original">{blockText(chain.item.block)}</pre>
+        </>
+      )}
     </div>
   );
 }
