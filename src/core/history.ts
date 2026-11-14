@@ -112,9 +112,11 @@ export type AssistantMessage = {
 };
 
 /**
- * The results of one round, in the order their runs ended (ADR-0023, decision
- * 14). Its id is that of its first result; `call` is the model call whose
- * reply asked for the tools, which it follows.
+ * The results of one round, in the order of the calls they answer, whatever
+ * order their runs ended in (ADR-0025, decision 9), so the bytes sent never
+ * depend on which run was faster. Its id is that of the result recorded
+ * first; `call` is the model call whose reply asked for the tools, which it
+ * follows.
  */
 export type ToolMessage = {
   readonly role: "tool";
@@ -281,6 +283,13 @@ function resultOf({ outcome }: Extract<AgentEvent, { kind: "tool_run_finished" }
 
 type Ending = Pick<ToolResultBlock, "text" | "failed" | "ended">;
 
+/** A round's results ordered by the call each answers; a call's id grows with its place in the reply. */
+function inCallOrder(blocks: readonly HistoryBlock[]): HistoryBlock[] {
+  const answers = (block: HistoryBlock): number =>
+    block.type === "tool_result" ? block.answers : 0;
+  return blocks.toSorted((a, b) => answers(a) - answers(b));
+}
+
 /** The history with one more result, in the message of its round: the one that answers its call, or a new one. */
 function withResult(
   history: History,
@@ -308,7 +317,7 @@ function withResult(
   if (round !== undefined && at !== -1) {
     return {
       ...history,
-      messages: messages.with(at, { ...round, blocks: [...round.blocks, block] }),
+      messages: messages.with(at, { ...round, blocks: inCallOrder([...round.blocks, block]) }),
     };
   }
   const conversation = history.callsIn.get(run.call);

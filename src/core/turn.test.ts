@@ -1459,7 +1459,7 @@ describe("createTurns, with tools", () => {
     ]);
   });
 
-  test("runs the calls of one reply one after another, in the reply's order", async () => {
+  test("runs calls that stand together and only read side by side, starting them in the reply's order", async () => {
     const order: string[] = [];
     const slow = fakeTool("slow", async (input) => {
       order.push(`start ${JSON.stringify(input)}`);
@@ -1471,7 +1471,65 @@ describe("createTurns, with tools", () => {
 
     await accepted(turns.submit("Go", "client")).finished;
 
-    expect(order).toEqual(["start 1", "end 1", "start 2", "end 2"]);
+    expect(order).toEqual(["start 1", "start 2", "end 1", "end 2"]);
+  });
+
+  test("runs a call whose tool does not only read on its own, between the groups before and after it", async () => {
+    const reader = fakeTool("reader", async () => ({ text: "read", failed: false }));
+    const writer = {
+      ...fakeTool("writer", async () => ({ text: "wrote", failed: false })),
+      readOnly: false,
+    };
+    const { log, turns } = loop(
+      [asking(["reader", "1"], ["writer", "2"], ["reader", "3"]), REPLY],
+      [reader, writer],
+    );
+
+    await accepted(turns.submit("Go", "client")).finished;
+
+    const runs = log.since().filter(({ kind }) => kind.startsWith("tool_run_"));
+    expect(
+      runs.map((event) => ("name" in event ? `${event.kind} ${event.name}` : event.kind)),
+    ).toEqual([
+      "tool_run_started reader",
+      "tool_run_finished",
+      "tool_run_started writer",
+      "tool_run_finished",
+      "tool_run_started reader",
+      "tool_run_finished",
+    ]);
+  });
+
+  test("sends a round's results in the order of the calls, whichever run ended first", async () => {
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const late = fakeTool("late", async () => {
+      await held;
+      return { text: "late", failed: false };
+    });
+    const early = fakeTool("early", async () => {
+      release();
+      return { text: "early", failed: false };
+    });
+    const { log, asked, turns } = loop(
+      [asking(["late", "{}"], ["early", "{}"]), REPLY],
+      [late, early],
+    );
+
+    await accepted(turns.submit("Go", "client")).finished;
+
+    const finished = log.since().filter(({ kind }) => kind === "tool_run_finished");
+    expect(
+      finished.map(
+        (event) => "outcome" in event && event.outcome.kind === "done" && event.outcome.text,
+      ),
+    ).toEqual(["early", "late"]);
+    expect(asked[1]?.request.messages[2]?.blocks).toMatchObject([
+      { text: "late" },
+      { text: "early" },
+    ]);
   });
 
   test("masks the program's own secrets in a result before it is recorded, and says how many", async () => {
@@ -1568,7 +1626,12 @@ describe("createTurns, with tools", () => {
       turnsRef.current?.cancel("client");
       return { text: "finished anyway", failed: false };
     });
-    const { log, turns } = loop([asking(["stop", "{}"], ["clock", "{}"])], [stopping, clock]);
+    // A tool that does not only read runs in a group of its own, after the stop.
+    const writer = {
+      ...fakeTool("clock", async () => ({ text: "never", failed: false })),
+      readOnly: false,
+    };
+    const { log, turns } = loop([asking(["stop", "{}"], ["clock", "{}"])], [stopping, writer]);
     turnsRef.current = turns;
 
     const end = await accepted(turns.submit("Go", "client")).finished;

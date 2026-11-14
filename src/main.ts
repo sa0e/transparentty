@@ -112,8 +112,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
   log.append(providersAvailable(choices));
   // The file tools reach only the folder the program was started in (ADR-0025, decision 7).
   const folder = await openFolder(process.cwd());
-  const { resultChars } = config;
-  const tools = createTools({ now: () => new Date(), wait, folder, resultChars });
+  const { resultChars, searchSeconds } = config;
+  const tools = createTools({ now: () => new Date(), wait, folder, resultChars, searchSeconds });
   // A token made here exists only in this process and on the user's terminal. No token is ever appended to the log.
   const token = config.serverToken ?? randomBytes(32).toString("base64url");
   // No result may carry the program's own keys or token: an allowed command can read them.
@@ -123,6 +123,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     tools: listingOf(tools),
     folder: folder.root,
     resultChars,
+    searchSeconds,
     secretsMasked: secrets.map(({ name }) => name),
   });
   const turns = createTurns({

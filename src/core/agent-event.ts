@@ -84,6 +84,8 @@ export type EventBody =
       readonly folder: string;
       /** The most characters one result of a file tool holds (`TRANSPARENTTY_RESULT_CHARS`). */
       readonly resultChars: number;
+      /** How long one search may run, in seconds (`TRANSPARENTTY_SEARCH_SECONDS`). */
+      readonly searchSeconds: number;
       /** The settings whose values are masked in every result, by name. Never a value. */
       readonly secretsMasked: readonly string[];
     }

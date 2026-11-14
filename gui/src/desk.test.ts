@@ -591,6 +591,7 @@ describe("deskOf, with the providers the run offers", () => {
           tools: [{ ...clock, readOnly: true }],
           folder: "/work",
           resultChars: 30_000,
+          searchSeconds: 10,
           secretsMasked: [],
         },
       ]),

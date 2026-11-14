@@ -155,21 +155,24 @@ describe("defineTool", () => {
 });
 
 describe("createTools", () => {
-  test("gives the clock, the timer and read_file, all read-only", async () => {
+  test("gives the clock, the timer, read_file, list_files and search, all read-only", async () => {
     const folder = await openFolder(tmpdir());
     const tools = createTools({
       now: () => NOV_13,
       wait: fakeWait().wait,
       folder,
       resultChars: 30_000,
+      searchSeconds: 10,
     });
     expect(tools.map((tool) => [tool.name, tool.readOnly])).toEqual([
       ["clock", true],
       ["timer", true],
       ["read_file", true],
+      ["list_files", true],
+      ["search", true],
     ]);
     expect(await call(tools, "stopwatch", {})).toMatchObject({
-      text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file.',
+      text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file, list_files, search.',
     });
   });
 });

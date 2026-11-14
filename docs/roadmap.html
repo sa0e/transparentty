@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>The model can read your files.</strong> <code>read_file</code> reads a text file in the folder the agent was started in, without asking. <code>.env</code> and anything outside the folder are refused, and the agent's own keys and token are masked in every result. Listing and searching come next. Changing a file or running a command will wait for Allow once or Deny in the page.</p>
+      <p><strong>The model can read, list and search your files.</strong> All three run without asking, side by side when one reply asks for several, inside the folder the agent was started in. <code>.env</code> is refused, the agent's own keys are masked, and a search that runs away is ended after a set time. Next, the loop learns to wait for your Allow or Deny.</p>
     </div>
-    <p class="next">next: Milestone 6<br>step 2b, list and search</p>
+    <p class="next">next: Milestone 6<br>step 3, the ask</p>
   </div>
 
   <section aria-labelledby="map">
@@ -260,25 +260,25 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Paths checked inside the folder, links followed; <code>.env</code> denied; numbered lines, capped at 30,000 characters; the agent's own secrets masked in every result.</p>
           <p class="how">The cap is a setting, <code>TRANSPARENTTY_RESULT_CHARS</code>, to be tuned in use.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">a07b81c</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">2b</span>
         <div class="body">
           <h3>Listing and searching</h3>
-          <p class="gets"><code>list_files</code> with a glob, <code>search</code> with a regular expression run in a worker that is ended after 10 seconds; reads in one reply run side by side.</p>
-          <p class="how">They only read, so they run without asking. Results come back in the reply's order.</p>
+          <p class="gets"><code>list_files</code> with a glob; <code>search</code> with a regular expression in a worker, ended after a set time and counting the lines it gave up on; reads in one reply run side by side.</p>
+          <p class="how">The search's limit is a setting, <code>TRANSPARENTTY_SEARCH_SECONDS</code>. Results go back in the reply's order.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">3</span>
         <div class="body">
           <h3>The ask in core</h3>
           <p class="gets">The loop waits before a call that changes something; a decision answers it; a denial goes back to the model as an error.</p>
           <p class="how">Proven with a protocol client; a line in the terminal while it waits.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">4</span>
@@ -484,5 +484,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with Milestone 6's step 2a, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with Milestone 6's step 2b, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

@@ -79,10 +79,18 @@ export type Config = {
    * choice, to be tuned in use.
    */
   resultChars: number;
+  /**
+   * How long one search may run before it is ended, in seconds. A setting
+   * by the owner's choice, like the cap of a result.
+   */
+  searchSeconds: number;
 };
 
 /** About 7,500 tokens: one result costs that much on every later request until it is trimmed. */
 export const DEFAULT_RESULT_CHARS = 30_000;
+
+/** Long enough to search this repository many times over; a pattern that runs away is ended. */
+export const DEFAULT_SEARCH_SECONDS = 10;
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -121,6 +129,7 @@ export function loadConfig(env: Environment): Config {
     providers: [first, ...others],
     maxTokens: DEFAULT_MAX_TOKENS,
     resultChars: readResultChars(env),
+    searchSeconds: readSearchSeconds(env),
     ...(serverToken === undefined ? {} : { serverToken }),
     ...(serverPort === undefined ? {} : { serverPort }),
     ...(maxRounds === undefined ? {} : { maxRounds }),
@@ -223,6 +232,19 @@ function readResultChars(env: Environment): number {
     );
   }
   return chars;
+}
+
+/** A search must be allowed to run, and must end: from 1 to 300 seconds. */
+function readSearchSeconds(env: Environment): number {
+  const value = read(env, "TRANSPARENTTY_SEARCH_SECONDS");
+  if (value === undefined) return DEFAULT_SEARCH_SECONDS;
+  const seconds = /^\d{1,3}$/.test(value) ? Number(value) : 0;
+  if (!(seconds >= 1 && seconds <= 300)) {
+    throw new ConfigError(
+      "TRANSPARENTTY_SEARCH_SECONDS must be a whole number of seconds from 1 to 300.",
+    );
+  }
+  return seconds;
 }
 
 /**

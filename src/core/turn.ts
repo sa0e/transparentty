@@ -297,20 +297,29 @@ export function createTurns(options: TurnsOptions): Turns {
         log.append({ kind: "round_limit_reached", rounds: round }, turn.prompt);
         return end;
       }
-      // One after another, in the order the reply gives them (ADR-0023, decision 13).
-      for (const block of calls) {
-        const { id, name, input, parsed } = block;
+      // Calls together whose tools only read run side by side; any other runs alone, in the reply's order (ADR-0025, decision 9).
+      for (const batch of batchesOf(calls, tools)) {
         if (turn.stop !== undefined) {
-          log.append(
-            { kind: "tool_run_skipped", item: id, name, reason: "stopped", rounds: round },
-            call,
-          );
+          for (const { id, name } of batch) {
+            log.append(
+              { kind: "tool_run_skipped", item: id, name, reason: "stopped", rounds: round },
+              call,
+            );
+          }
           continue;
         }
-        const started = log.append({ kind: "tool_run_started", item: id, name }, call);
-        const run = { name, parsed: parsed ?? parseInput(input) };
-        const outcome = await runToolCall(tools, run, turn.controller.signal);
-        log.append({ kind: "tool_run_finished", ...maskedOutcome(outcome, secrets) }, started.id);
+        await Promise.all(
+          batch.map(async ({ id, name, input, parsed }) => {
+            // Each start is recorded before the first run awaits anything, so the starts keep the reply's order.
+            const started = log.append({ kind: "tool_run_started", item: id, name }, call);
+            const run = { name, parsed: parsed ?? parseInput(input) };
+            const outcome = await runToolCall(tools, run, turn.controller.signal);
+            log.append(
+              { kind: "tool_run_finished", ...maskedOutcome(outcome, secrets) },
+              started.id,
+            );
+          }),
+        );
       }
       if (turn.stop !== undefined) return { completed: false, cancelled: turn.stop };
     }
@@ -561,6 +570,25 @@ export function createTurns(options: TurnsOptions): Turns {
 }
 
 /** Who answers when this choice is made. */
+/**
+ * A reply's calls in the groups they run in: calls standing together whose
+ * tools only read share one, and any other call has one of its own. A call
+ * for a tool there is not fails at once, so it counts as one that reads.
+ */
+function batchesOf<C extends { readonly name: string }>(
+  calls: readonly C[],
+  tools: readonly Tool[],
+): C[][] {
+  const batches: { readonly reads: boolean; readonly calls: C[] }[] = [];
+  for (const call of calls) {
+    const reads = tools.find((tool) => tool.name === call.name)?.readOnly ?? true;
+    const last = batches.at(-1);
+    if (reads && last?.reads === true) last.calls.push(call);
+    else batches.push({ reads, calls: [call] });
+  }
+  return batches.map(({ calls: grouped }) => grouped);
+}
+
 /** An outcome with the program's own secrets masked in its text, and how many were. */
 function maskedOutcome(
   outcome: ToolOutcome,
