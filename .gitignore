@@ -13,3 +13,6 @@ coverage/
 
 # OS / editor noise
 .DS_Store
+
+# Claude Code session worktrees (each is a checkout of its own)
+.claude/worktrees/

@@ -15,6 +15,8 @@ Work in small increments. For each one:
 
 Commit only when asked, one commit per increment. Significant decisions get an ADR in `docs/adr/`.
 
+The one exception is the nightly code review (`.claude/skills/nightly-code-review/`). When the owner invokes it, it runs unattended within its own fix limits. On its own branch it commits each fix, or a small group of fixes in one place. It may add or remove rows in the Known debts table of the handoff notes and update its `BACKLOG.md`. It pushes its branch and opens a PR. The unattended run never touches `main`: `main` moves only in the morning, by a fast-forward, when the owner says so.
+
 ## Ending a session
 
 When the owner says they are stopping, rewrite `docs/agents/next-session.md`:
