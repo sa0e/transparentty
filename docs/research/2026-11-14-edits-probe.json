@@ -1,0 +1,1046 @@
+{
+  "model": "claude-opus-5-5",
+  "version": "2026-10-21",
+  "sentTo": "Anthropic",
+  "tokens": {
+    "input": 7757,
+    "output": 492
+  },
+  "turns": [
+    {
+      "turn": "turn 1",
+      "stop": "end",
+      "blocks": [
+        {
+          "type": "thinking",
+          "text": "Checking the factorization: 17 times 23 comes to 391, so that confirms it.\n\n",
+          "providerMetadata": {
+            "signature": "<signature, 832 characters>"
+          }
+        },
+        {
+          "type": "text",
+          "text": "No, 391 is not prime, because it equals 17 × 23."
+        }
+      ]
+    },
+    {
+      "turn": "turn 2",
+      "stop": "tool",
+      "blocks": [
+        {
+          "type": "tool_call",
+          "callId": "toolu_<1>",
+          "name": "clock",
+          "input": "{\"zone\": \"Europe/Oslo\"}",
+          "providerMetadata": {
+            "caller": {
+              "type": "direct"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "turn": "turn 3",
+      "stop": "end",
+      "blocks": [
+        {
+          "type": "thinking",
+          "text": "It's Saturday afternoon in Oslo, around 14:05. Norwegian shops usually stay open on Saturdays until about 18:00, so they're probably open now.\n\n",
+          "providerMetadata": {
+            "signature": "<signature, 1040 characters>"
+          }
+        },
+        {
+          "type": "text",
+          "text": "It's 14:05 on Saturday in Oslo, so most shops are probably open, since many stay open until around 18:00 on Saturdays."
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "probe": "E1",
+      "sends": "nothing edited, every reasoning block kept",
+      "asks": "Is nothing dropped when nothing changed, with tools offered and a round of them? (The baseline.)",
+      "check": "drop_block",
+      "expects": {
+        "dropped": []
+      },
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, as ISO 8601 with its offset from UTC, with the weekday and the time zone. Give a time zone for the time there; leave it out for this machine's own zone.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "timer",
+            "description": "Waits the given number of seconds, then answers. Use it when asked to wait or pause.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60,
+                  "description": "How long to wait, in seconds"
+                }
+              },
+              "required": ["seconds"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is 391 a prime number? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Checking the factorization: 17 times 23 comes to 391, so that confirms it.\n\n",
+                "signature": "<signature, 832 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, 391 is not prime, because it equals 17 × 23."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "What time is it in Oslo? Use the clock, then say in one sentence whether the shops there are likely open."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_<1>",
+                "name": "clock",
+                "input": {
+                  "zone": "Europe/Oslo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_<1>",
+                "content": "2026-11-14T14:05:09+01:00 (Saturday, Europe/Oslo)"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "It's Saturday afternoon in Oslo, around 14:05. Norwegian shops usually stay open on Saturdays until about 18:00, so they're probably open now.\n\n",
+                "signature": "<signature, 1040 characters>"
+              },
+              {
+                "type": "text",
+                "text": "It's 14:05 on Saturday in Oslo, so most shops are probably open, since many stay open until around 18:00 on Saturdays."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ],
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        }
+      },
+      "outcome": {
+        "status": 200,
+        "transformations": {
+          "in": "message_start.message",
+          "entries": []
+        },
+        "inputTokens": 867,
+        "outputTokens": 13,
+        "stopReason": "end_turn",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 3,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      },
+      "verdict": {
+        "asPredicted": true,
+        "said": "accepted, nothing dropped"
+      }
+    },
+    {
+      "probe": "E2",
+      "sends": "the tool prompt edited, every reasoning block kept",
+      "asks": "Which reasoning does the provider drop: exactly what was written after the edit?",
+      "check": "drop_block",
+      "expects": {
+        "dropped": ["messages.5.content.0"]
+      },
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, as ISO 8601 with its offset from UTC, with the weekday and the time zone. Give a time zone for the time there; leave it out for this machine's own zone.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "timer",
+            "description": "Waits the given number of seconds, then answers. Use it when asked to wait or pause.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60,
+                  "description": "How long to wait, in seconds"
+                }
+              },
+              "required": ["seconds"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is 391 a prime number? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Checking the factorization: 17 times 23 comes to 391, so that confirms it.\n\n",
+                "signature": "<signature, 832 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, 391 is not prime, because it equals 17 × 23."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "What time is it in Oslo? Use the clock, then say in one sentence whether the museums there are likely open."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_<1>",
+                "name": "clock",
+                "input": {
+                  "zone": "Europe/Oslo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_<1>",
+                "content": "2026-11-14T14:05:09+01:00 (Saturday, Europe/Oslo)"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "It's Saturday afternoon in Oslo, around 14:05. Norwegian shops usually stay open on Saturdays until about 18:00, so they're probably open now.\n\n",
+                "signature": "<signature, 1040 characters>"
+              },
+              {
+                "type": "text",
+                "text": "It's 14:05 on Saturday in Oslo, so most shops are probably open, since many stay open until around 18:00 on Saturdays."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ],
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        }
+      },
+      "outcome": {
+        "status": 200,
+        "transformations": {
+          "in": "message_start.message",
+          "entries": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.5.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        },
+        "inputTokens": 820,
+        "outputTokens": 64,
+        "stopReason": "max_tokens",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 22,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      },
+      "verdict": {
+        "asPredicted": true,
+        "said": "accepted, listed messages.5.content.0 (thinking_dropped, prefix_binding_mismatch)"
+      }
+    },
+    {
+      "probe": "E3",
+      "sends": "the tool prompt edited, the reasoning after it left out",
+      "asks": "Is the request the program will send accepted with nothing set?",
+      "check": "unset",
+      "expects": {
+        "dropped": []
+      },
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, as ISO 8601 with its offset from UTC, with the weekday and the time zone. Give a time zone for the time there; leave it out for this machine's own zone.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "timer",
+            "description": "Waits the given number of seconds, then answers. Use it when asked to wait or pause.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60,
+                  "description": "How long to wait, in seconds"
+                }
+              },
+              "required": ["seconds"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is 391 a prime number? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Checking the factorization: 17 times 23 comes to 391, so that confirms it.\n\n",
+                "signature": "<signature, 832 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, 391 is not prime, because it equals 17 × 23."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "What time is it in Oslo? Use the clock, then say in one sentence whether the museums there are likely open."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_<1>",
+                "name": "clock",
+                "input": {
+                  "zone": "Europe/Oslo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_<1>",
+                "content": "2026-11-14T14:05:09+01:00 (Saturday, Europe/Oslo)"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": "It's 14:05 on Saturday in Oslo, so most shops are probably open, since many stay open until around 18:00 on Saturdays."
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ],
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        }
+      },
+      "outcome": {
+        "status": 200,
+        "inputTokens": 822,
+        "outputTokens": 64,
+        "stopReason": "max_tokens",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 18,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      },
+      "verdict": {
+        "asPredicted": true,
+        "said": "accepted, stop max_tokens"
+      }
+    },
+    {
+      "probe": "E4",
+      "sends": "the first reply's text edited, every reasoning block kept",
+      "asks": "Which reasoning does the provider drop? Does the reasoning before the edited text, in the same reply, still fit?",
+      "check": "drop_block",
+      "expects": {
+        "dropped": ["messages.5.content.0"]
+      },
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, as ISO 8601 with its offset from UTC, with the weekday and the time zone. Give a time zone for the time there; leave it out for this machine's own zone.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "timer",
+            "description": "Waits the given number of seconds, then answers. Use it when asked to wait or pause.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60,
+                  "description": "How long to wait, in seconds"
+                }
+              },
+              "required": ["seconds"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is 391 a prime number? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Checking the factorization: 17 times 23 comes to 391, so that confirms it.\n\n",
+                "signature": "<signature, 832 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No: 391 is 17 times 23."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "What time is it in Oslo? Use the clock, then say in one sentence whether the shops there are likely open."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_<1>",
+                "name": "clock",
+                "input": {
+                  "zone": "Europe/Oslo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_<1>",
+                "content": "2026-11-14T14:05:09+01:00 (Saturday, Europe/Oslo)"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "It's Saturday afternoon in Oslo, around 14:05. Norwegian shops usually stay open on Saturdays until about 18:00, so they're probably open now.\n\n",
+                "signature": "<signature, 1040 characters>"
+              },
+              {
+                "type": "text",
+                "text": "It's 14:05 on Saturday in Oslo, so most shops are probably open, since many stay open until around 18:00 on Saturdays."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ],
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        }
+      },
+      "outcome": {
+        "status": 200,
+        "transformations": {
+          "in": "message_start.message",
+          "entries": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.5.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        },
+        "inputTokens": 812,
+        "outputTokens": 16,
+        "stopReason": "end_turn",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 3,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      },
+      "verdict": {
+        "asPredicted": true,
+        "said": "accepted, listed messages.5.content.0 (thinking_dropped, prefix_binding_mismatch)"
+      }
+    },
+    {
+      "probe": "E5",
+      "sends": "the first reply's text edited, the reasoning after it left out",
+      "asks": "Is the request the program will send accepted with nothing set?",
+      "check": "unset",
+      "expects": {
+        "dropped": []
+      },
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, as ISO 8601 with its offset from UTC, with the weekday and the time zone. Give a time zone for the time there; leave it out for this machine's own zone.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "timer",
+            "description": "Waits the given number of seconds, then answers. Use it when asked to wait or pause.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60,
+                  "description": "How long to wait, in seconds"
+                }
+              },
+              "required": ["seconds"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is 391 a prime number? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Checking the factorization: 17 times 23 comes to 391, so that confirms it.\n\n",
+                "signature": "<signature, 832 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No: 391 is 17 times 23."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "What time is it in Oslo? Use the clock, then say in one sentence whether the shops there are likely open."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_<1>",
+                "name": "clock",
+                "input": {
+                  "zone": "Europe/Oslo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_<1>",
+                "content": "2026-11-14T14:05:09+01:00 (Saturday, Europe/Oslo)"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": "It's 14:05 on Saturday in Oslo, so most shops are probably open, since many stay open until around 18:00 on Saturdays."
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ],
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        }
+      },
+      "outcome": {
+        "status": 200,
+        "inputTokens": 814,
+        "outputTokens": 17,
+        "stopReason": "end_turn",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 3,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      },
+      "verdict": {
+        "asPredicted": true,
+        "said": "accepted, stop end_turn"
+      }
+    },
+    {
+      "probe": "E6",
+      "sends": "the tool result cut down, every reasoning block kept",
+      "asks": "Which reasoning does the provider drop: exactly what was written after the edit?",
+      "check": "drop_block",
+      "expects": {
+        "dropped": ["messages.5.content.0"]
+      },
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, as ISO 8601 with its offset from UTC, with the weekday and the time zone. Give a time zone for the time there; leave it out for this machine's own zone.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "timer",
+            "description": "Waits the given number of seconds, then answers. Use it when asked to wait or pause.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60,
+                  "description": "How long to wait, in seconds"
+                }
+              },
+              "required": ["seconds"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is 391 a prime number? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Checking the factorization: 17 times 23 comes to 391, so that confirms it.\n\n",
+                "signature": "<signature, 832 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, 391 is not prime, because it equals 17 × 23."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "What time is it in Oslo? Use the clock, then say in one sentence whether the shops there are likely open."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_<1>",
+                "name": "clock",
+                "input": {
+                  "zone": "Europe/Oslo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_<1>",
+                "content": "14:05 in Oslo"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "It's Saturday afternoon in Oslo, around 14:05. Norwegian shops usually stay open on Saturdays until about 18:00, so they're probably open now.\n\n",
+                "signature": "<signature, 1040 characters>"
+              },
+              {
+                "type": "text",
+                "text": "It's 14:05 on Saturday in Oslo, so most shops are probably open, since many stay open until around 18:00 on Saturdays."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ],
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        }
+      },
+      "outcome": {
+        "status": 200,
+        "transformations": {
+          "in": "message_start.message",
+          "entries": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.5.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        },
+        "inputTokens": 797,
+        "outputTokens": 64,
+        "stopReason": "max_tokens",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 16,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      },
+      "verdict": {
+        "asPredicted": true,
+        "said": "accepted, listed messages.5.content.0 (thinking_dropped, prefix_binding_mismatch)"
+      }
+    },
+    {
+      "probe": "E7",
+      "sends": "the tool result cut down, the reasoning after it left out",
+      "asks": "Is the request the program will send accepted with nothing set?",
+      "check": "unset",
+      "expects": {
+        "dropped": []
+      },
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, as ISO 8601 with its offset from UTC, with the weekday and the time zone. Give a time zone for the time there; leave it out for this machine's own zone.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "timer",
+            "description": "Waits the given number of seconds, then answers. Use it when asked to wait or pause.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60,
+                  "description": "How long to wait, in seconds"
+                }
+              },
+              "required": ["seconds"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is 391 a prime number? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Checking the factorization: 17 times 23 comes to 391, so that confirms it.\n\n",
+                "signature": "<signature, 832 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, 391 is not prime, because it equals 17 × 23."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "What time is it in Oslo? Use the clock, then say in one sentence whether the shops there are likely open."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_<1>",
+                "name": "clock",
+                "input": {
+                  "zone": "Europe/Oslo"
+                },
+                "caller": {
+                  "type": "direct"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_<1>",
+                "content": "14:05 in Oslo"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": "It's 14:05 on Saturday in Oslo, so most shops are probably open, since many stay open until around 18:00 on Saturdays."
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ],
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        }
+      },
+      "outcome": {
+        "status": 200,
+        "inputTokens": 799,
+        "outputTokens": 64,
+        "stopReason": "max_tokens",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 17,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      },
+      "verdict": {
+        "asPredicted": true,
+        "said": "accepted, stop max_tokens"
+      }
+    }
+  ]
+}

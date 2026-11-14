@@ -87,7 +87,7 @@ Making an edit a new version with an id of its own costs one more id per edit in
 - ADR-0023's decision 5 is answered in part: C3 changes an item's text and cuts a result down, and the switch is left to Milestone 6's discussion.
 - ADR-0018's decision 10, which left editing out of C1, is answered.
 - **Not covered:** a pause inside a turn; throwing a tool off the desk; editing a reasoning block or a call's input; a note written for the user; an estimate of what an edit costs in cache (Milestone 10); pinning (Milestone 11).
-- **Not tried:** an edit, on either provider. The live test asks.
+- **Not tried:** an edit, on either provider. The live test asks. _Tried on Anthropic on 2026-11-14 ([the answers](../research/2026-11-14-edits-probe.md)). An edited prompt, an edited reply text and a cut-down tool result each made the provider drop exactly the reasoning written after the edit, as a removal does. Reasoning before the edited text, in the same reply, kept fitting. The request the selection will send, with that reasoning left out, was accepted with nothing set, for all three kinds. So increment 2 is empty, and the first "Revisit when" did not happen. Not tried: reasoning in the reply that makes a call, since that reply had none._
 
 ## Revisit when
 

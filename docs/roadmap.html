@@ -4,35 +4,23 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
 /* Layout: a station map of every milestone on top, the current milestone opened up as a step list, then what is done and what is ahead. */
+/* Always dark, by the owner's choice: the page ignores the system's and the viewer's light setting. */
 :root {
-  --bg: #f4f6f5;
-  --panel: #ffffff;
-  --fg: #16201c;
-  --muted: #5b6863;
-  --line: #d6dddA;
-  --accent: #1d6f62;
-  --accent-soft: #dcefeb;
-  --done: #2f7d4f;
-  --done-soft: #e1f1e7;
-  --now: #a5650f;
-  --now-soft: #faecd5;
-  --plan: #7c8783;
-  --plan-soft: #eceff0;
+  --bg: #111614;
+  --panel: #18201d;
+  --fg: #e3eae7;
+  --muted: #9aa8a2;
+  --line: #2c3733;
+  --accent: #62c2b0;
+  --accent-soft: #163a34;
+  --done: #7fcf9c;
+  --done-soft: #17321f;
+  --now: #f0b45e;
+  --now-soft: #3b2a10;
+  --plan: #8b9792;
+  --plan-soft: #1f2724;
   --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #111614; --panel: #18201d; --fg: #e3eae7; --muted: #9aa8a2; --line: #2c3733;
-    --accent: #62c2b0; --accent-soft: #163a34; --done: #7fcf9c; --done-soft: #17321f;
-    --now: #f0b45e; --now-soft: #3b2a10; --plan: #8b9792; --plan-soft: #1f2724;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #111614; --panel: #18201d; --fg: #e3eae7; --muted: #9aa8a2; --line: #2c3733;
-  --accent: #62c2b0; --accent-soft: #163a34; --done: #7fcf9c; --done-soft: #17321f;
-  --now: #f0b45e; --now-soft: #3b2a10; --plan: #8b9792; --plan-soft: #1f2724;
   color-scheme: dark;
 }
 
@@ -198,7 +186,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
 <div class="wrap">
 
   <header style="display:flex;flex-direction:column;gap:10px">
-    <p class="eyebrow">transparentty · state on 2026-11-13</p>
+    <p class="eyebrow">transparentty · state on 2026-11-14</p>
     <h1>Where the project stands, and what each step delivers</h1>
     <p class="lede">Every milestone in the order it is built. Lettered ones (G for the graphical interface, C for the context) sit between the numbered ones. The current milestone is opened up step by step below.</p>
   </header>
@@ -206,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>C3 is planned.</strong> Milestone 5 is closed. In C3 any text item can be edited between turns, your prompts, the model's replies and tool results, and an edit is a new version with an id of its own, so the rule for reasoning sees it. It starts with a live test of what Anthropic accepts after an edit.</p>
+      <p><strong>C3 is in progress.</strong> Its live test ran. After an edited prompt, an edited reply or a cut-down tool result, Anthropic drops exactly the reasoning written after the edit and nothing before it. It accepts the request the program will send, so nothing needs to change before editing is built. Next is editing in core: a command and an event, with the newest version sent in the item's place.</p>
     </div>
-    <p class="next">next: C3<br>step 1, the live test</p>
+    <p class="next">next: C3<br>step 3, editing in core</p>
   </div>
 
   <section aria-labelledby="map">
@@ -256,32 +244,32 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">ADR-0024</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">1</span>
         <div class="body">
           <h3>A live test</h3>
-          <p class="gets">What Anthropic accepts after an edited prompt, an edited reply and an edited result, each with the reasoning after it left out.</p>
-          <p class="how">About ten requests, a few cents, once you approve it.</p>
+          <p class="gets">What Anthropic accepts after an edited prompt, an edited reply and an edited result, each with the reasoning after it left out. Every probe came back as the rule predicts. Reasoning before an edited text, in the same reply, still fits.</p>
+          <p class="how">Ten requests, about 4 cents, approved once the dry run passed.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">research 2026-11-14</span></div>
       </li>
       <li class="step">
         <span class="num">2</span>
         <div class="body">
           <h3>What the test shows</h3>
           <p class="gets">Whatever needs changing in what is sent today.</p>
-          <p class="how">May be empty, as C1's was.</p>
+          <p class="how">Empty: the test showed nothing to change, as C1's did.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">no commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">3</span>
         <div class="body">
           <h3>Editing in core</h3>
           <p class="gets">A command and an event; the newest version sent in the item's place; putting the original back; a split takes its origin's edits.</p>
           <p class="how">Proven with a protocol client; a line in the terminal for each edit.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">4</span>
@@ -451,5 +439,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with the plan of C3, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with C3's live test, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>
