@@ -84,7 +84,7 @@ export type ToolUse = {
 const UNUSED: ToolUse = {
   calls: 0,
   running: 0,
-  ended: { done: 0, failed: 0, cancelled: 0, not_run: 0 },
+  ended: { done: 0, failed: 0, cancelled: 0, not_run: 0, denied: 0 },
   last: undefined,
 };
 

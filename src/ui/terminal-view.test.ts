@@ -534,6 +534,58 @@ describe("createTerminalView with tools", () => {
     );
   });
 
+  test("says that a call waits to be allowed or denied, and how it was answered", () => {
+    const { log, read } = setup(false);
+    const { call, item } = asked(log);
+    const before = read("notes");
+    const first = log.append({ kind: "permission_asked", item, name: "write_file" }, call);
+    log.append({ kind: "permission_answered", answer: "allow", by: "client" }, first.id);
+    const second = log.append({ kind: "permission_asked", item, name: "write_file" }, call);
+    log.append(
+      { kind: "permission_answered", answer: "deny", by: "client", text: "Use git mv" },
+      second.id,
+    );
+    log.append(
+      {
+        kind: "tool_run_skipped",
+        item,
+        name: "write_file",
+        reason: "denied",
+        rounds: 1,
+        said: "Use git mv",
+      },
+      call,
+    );
+    const third = log.append({ kind: "permission_asked", item, name: "write_file" }, call);
+    log.append({ kind: "permission_answered", answer: "deny", by: "nobody" }, third.id);
+
+    expect(read("notes").slice(before.length)).toBe(
+      "[write_file waits to be allowed or denied by a client]\n" +
+        "[write_file allowed]\n" +
+        "[write_file waits to be allowed or denied by a client]\n" +
+        '[write_file denied: "Use git mv"]\n' +
+        "[write_file waits to be allowed or denied by a client]\n" +
+        "[write_file denied: nobody can answer in this run]\n",
+    );
+  });
+
+  test("says at once that a client asked to stop while a call waits for permission", () => {
+    const { log, read } = setup(false);
+    const { prompt, call, item } = asked(log);
+    log.append({ kind: "permission_asked", item, name: "write_file" }, call);
+    const before = read("notes");
+
+    log.append({ kind: "cancel_requested", source: "client" }, prompt);
+    log.append(
+      { kind: "tool_run_skipped", item, name: "write_file", reason: "stopped", rounds: 1 },
+      call,
+    );
+
+    expect(read("notes").slice(before.length)).toBe(
+      "[a client asked to stop the run]\n[write_file not run: the turn was stopped first]\n",
+    );
+  });
+
   test("cuts a long result short and says how much more there was", () => {
     const { log, read } = setup(false);
     const { call, item } = asked(log);

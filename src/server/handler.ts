@@ -218,6 +218,7 @@ const REFUSALS: Record<Refusal, string> = {
   arriving: "The reply that holds that item is still arriving",
   unknown_provider: "No provider of that name is set up",
   not_editable: "That item cannot be edited: reasoning is signed, and a call already ran",
+  not_waiting: "No ask with that id is waiting for an answer",
 };
 
 /** The request's body as text, or `undefined` once it is longer than `limit` characters. */

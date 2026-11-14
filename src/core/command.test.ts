@@ -145,6 +145,33 @@ describe("parseCommand", () => {
     });
   });
 
+  test("accepts an allow or a deny that names its ask, a deny with the user's words trimmed", () => {
+    expect(parseCommand({ kind: "allow", ask: 31, text: "ignored" })).toStrictEqual({
+      ok: true,
+      command: { kind: "allow", ask: 31 },
+    });
+    expect(parseCommand({ kind: "deny", ask: 31, text: "  Use git mv instead " })).toStrictEqual({
+      ok: true,
+      command: { kind: "deny", ask: 31, text: "Use git mv instead" },
+    });
+    expect(parseCommand({ kind: "deny", ask: 31, text: "   " })).toStrictEqual({
+      ok: true,
+      command: { kind: "deny", ask: 31 },
+    });
+  });
+
+  test("refuses an allow or a deny without an ask, and a deny whose words are not text", () => {
+    expect(parseCommand({ kind: "allow" })).toStrictEqual({
+      ok: false,
+      problem: 'An allow command needs an "ask": the id of a permission_asked event',
+    });
+    expect(parseCommand({ kind: "deny", ask: "31" })).toMatchObject({ ok: false });
+    expect(parseCommand({ kind: "deny", ask: 31, text: 5 })).toStrictEqual({
+      ok: false,
+      problem: 'A deny command\'s "text", when given, must be a string',
+    });
+  });
+
   test("names the kind it does not know", () => {
     expect(parseCommand({ kind: "shell", text: "rm -rf /" })).toStrictEqual({
       ok: false,

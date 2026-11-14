@@ -39,7 +39,7 @@ The known weakness is the shell tool. Its input is an opaque command string, so 
 
 - The agent loop gains an explicit suspended state while waiting for a decision.
 - Every tool must declare whether it is read-only; getting that flag wrong is a security bug, so it is part of tool review.
-- The UI needs a prompt flow before any writing tool ships; Milestone 6 tools that write or execute stay behind a hard-coded "ask" until Milestone 7 lands the rule engine. _Milestone 6 builds that ask ([ADR-0025](0025-writes-and-commands-ask-first-and-an-edit-checks-what-was-read.md), 2026-11-14): Allow once or Deny, in the page, and a run with no page denies._
+- The UI needs a prompt flow before any writing tool ships; Milestone 6 tools that write or execute stay behind a hard-coded "ask" until Milestone 7 lands the rule engine. _Milestone 6 builds that ask ([ADR-0025](0025-writes-and-commands-ask-first-and-an-edit-checks-what-was-read.md), 2026-11-14): Allow once or Deny, in the page, and a run with no page denies. Built in core in Milestone 6's increment 3: a call is checked before anyone is asked about it, and an answer names the wait it answers._
 - The permission layer is a mitigation, not a boundary. Commands the user approves still run with the user's full privileges.
 
 ## Revisit when

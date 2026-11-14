@@ -219,4 +219,13 @@ describe("statusOf, while tools run", () => {
       "idle",
     );
   });
+
+  test("stays working after a call is denied, since the loop goes on to the next round", () => {
+    const asked = [PROMPT, call(1), under(2, ASKS), under(2, ASKED)];
+    const denied = (reason: "denied" | "nobody_to_ask") =>
+      under(2, { kind: "tool_run_skipped", item: 3, name: "writer", reason, rounds: 1 });
+
+    expect(statusOf(after(...asked, denied("denied")))).toBe("working");
+    expect(statusOf(after(...asked, denied("nobody_to_ask")))).toBe("working");
+  });
 });

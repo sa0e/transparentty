@@ -69,42 +69,80 @@ export type ToolOutcome =
 /** A call as the runner needs it: the tool's name, and its input as read when its block ended. */
 export type ToolCallInput = { readonly name: string; readonly parsed: ParsedInput };
 
+/** A call that may run: its tool, and its input as the tool's check gave it back. */
+export type PreparedCall = { readonly tool: Tool; readonly value: unknown };
+
 /**
- * Runs one call: finds its tool, checks the input and runs the tool on it.
- * A run that settles is its result, even if the stop came meanwhile; a run
- * that throws after the stop was stopped by it, and is cancelled.
+ * Finds a call's tool and checks its input, so that nobody is asked about a
+ * call that could not run (ADR-0004: the policy sees validated calls only).
+ * Runs nothing.
+ */
+export function prepareToolCall(
+  tools: readonly Tool[],
+  call: ToolCallInput,
+):
+  | { readonly ok: true; readonly call: PreparedCall }
+  | { readonly ok: false; readonly outcome: ToolOutcome } {
+  const tool = tools.find((each) => each.name === call.name);
+  if (tool === undefined) return refused(failed("no_such_tool", noSuchTool(call.name, tools)));
+  const name = JSON.stringify(tool.name);
+  if (!call.parsed.ok) return refused(failed("not_json", `The input of ${name} is not JSON.`));
+  const checked = tool.check(call.parsed.value);
+  if (!checked.ok) {
+    const lines = checked.problems.map((problem) => `- ${problem}`);
+    return refused(
+      failed(
+        "input_refused",
+        [`The input of ${name} does not fit its schema:`, ...lines].join("\n"),
+      ),
+    );
+  }
+  return { ok: true, call: { tool, value: checked.value } };
+}
+
+/**
+ * Runs a prepared call. Whoever calls it has asked the user first for a tool
+ * that does not only read. A run that settles is its result, even if the stop
+ * came meanwhile; a run that throws after the stop was stopped by it, and is
+ * cancelled.
+ */
+export async function runPreparedCall(
+  { tool, value }: PreparedCall,
+  signal: AbortSignal,
+): Promise<ToolOutcome> {
+  if (signal.aborted) return { kind: "cancelled" };
+  try {
+    const result = await tool.run(value, signal);
+    return result.failed ? failed("tool_failed", result.text) : { kind: "done", text: result.text };
+  } catch (error) {
+    if (signal.aborted) return { kind: "cancelled" };
+    return failed("tool_threw", `${JSON.stringify(tool.name)} failed: ${describe(error)}`);
+  }
+}
+
+/**
+ * Prepares and runs one call, for a caller that cannot ask the user: a tool
+ * that does not only read is refused, so nothing that writes runs unasked.
  */
 export async function runToolCall(
   tools: readonly Tool[],
   call: ToolCallInput,
   signal: AbortSignal,
 ): Promise<ToolOutcome> {
-  const tool = tools.find((each) => each.name === call.name);
-  if (tool === undefined) return failed("no_such_tool", noSuchTool(call.name, tools));
-  const name = JSON.stringify(tool.name);
-  if (!call.parsed.ok) return failed("not_json", `The input of ${name} is not JSON.`);
-  if (!tool.readOnly) {
+  const prepared = prepareToolCall(tools, call);
+  if (!prepared.ok) return prepared.outcome;
+  if (!prepared.call.tool.readOnly) {
+    const name = JSON.stringify(prepared.call.tool.name);
     return failed(
       "not_read_only",
-      `${name} may not run: it is not read-only, and this harness cannot ask the user yet.`,
+      `${name} may not run: it does not only read, and nothing here can ask the user first.`,
     );
   }
-  const checked = tool.check(call.parsed.value);
-  if (!checked.ok) {
-    const lines = checked.problems.map((problem) => `- ${problem}`);
-    return failed(
-      "input_refused",
-      [`The input of ${name} does not fit its schema:`, ...lines].join("\n"),
-    );
-  }
-  if (signal.aborted) return { kind: "cancelled" };
-  try {
-    const result = await tool.run(checked.value, signal);
-    return result.failed ? failed("tool_failed", result.text) : { kind: "done", text: result.text };
-  } catch (error) {
-    if (signal.aborted) return { kind: "cancelled" };
-    return failed("tool_threw", `${name} failed: ${describe(error)}`);
-  }
+  return runPreparedCall(prepared.call, signal);
+}
+
+function refused(outcome: ToolOutcome): { readonly ok: false; readonly outcome: ToolOutcome } {
+  return { ok: false, outcome };
 }
 
 function noSuchTool(name: string, tools: readonly Tool[]): string {

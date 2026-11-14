@@ -43,7 +43,13 @@ export type Command =
       readonly provider?: string;
     }
   /** Start a conversation from nothing, answered by the provider named, or else by the first. */
-  | { readonly kind: "start"; readonly provider?: string };
+  | { readonly kind: "start"; readonly provider?: string }
+  /**
+   * Answer a wait for permission, named by its `permission_asked` event:
+   * run the call once, or do not, with words for the model if given.
+   */
+  | { readonly kind: "allow"; readonly ask: EventId }
+  | { readonly kind: "deny"; readonly ask: EventId; readonly text?: string };
 
 export type ParsedCommand =
   | { readonly ok: true; readonly command: Command }
@@ -70,6 +76,7 @@ export type CommandOutcome =
  * - `not_editable`: the item is reasoning, which is signed, or a call, which already ran.
  * - `unknown_conversation`: the log holds no conversation with that id.
  * - `arriving`: the reply that holds the item is still arriving, so a split after it would have no fixed beginning.
+ * - `not_waiting`: no ask with that id is waiting for an answer: it was answered, its turn was stopped, or there is none.
  */
 export type Refusal =
   | "busy"
@@ -80,7 +87,8 @@ export type Refusal =
   | "unknown_conversation"
   | "arriving"
   | "unknown_provider"
-  | "not_editable";
+  | "not_editable"
+  | "not_waiting";
 
 export type CommandHandler = (command: Command) => CommandOutcome;
 
@@ -89,7 +97,8 @@ export function parseCommand(value: unknown): ParsedCommand {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return { ok: false, problem: "A command must be a JSON object" };
   }
-  const { kind, text, item, after, conversation, provider } = value as {
+  const { kind, text, item, after, conversation, provider, ask } = value as {
+    readonly ask?: unknown;
     readonly kind?: unknown;
     readonly text?: unknown;
     readonly item?: unknown;
@@ -105,6 +114,21 @@ export function parseCommand(value: unknown): ParsedCommand {
   }
   const where = conversation === undefined ? {} : { conversation };
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
+  if (kind === "allow" || kind === "deny") {
+    if (!isEventId(ask)) {
+      return {
+        ok: false,
+        problem: `An ${kind} command needs an "ask": the id of a permission_asked event`,
+      };
+    }
+    if (kind === "allow") return { ok: true, command: { kind, ask } };
+    if (text !== undefined && typeof text !== "string") {
+      return { ok: false, problem: 'A deny command\'s "text", when given, must be a string' };
+    }
+    // Words that say nothing are no words: the model is told only that it was denied.
+    const said = typeof text === "string" && text.trim() !== "" ? { text: text.trim() } : {};
+    return { ok: true, command: { kind, ask, ...said } };
+  }
   if (kind === "edit" || kind === "revert") {
     if (!isEventId(item)) {
       return {

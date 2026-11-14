@@ -54,8 +54,8 @@ export type ToolResultBlock = {
   readonly name: string;
   readonly text: string;
   readonly failed: boolean;
-  /** What became of the run: it ended, failed, was stopped, or never ran. */
-  readonly ended: "done" | "failed" | "cancelled" | "not_run";
+  /** What became of the run: it ended, failed, was stopped, never ran, or was denied. */
+  readonly ended: "done" | "failed" | "cancelled" | "not_run" | "denied";
 };
 
 /**
@@ -254,21 +254,33 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       return run === undefined ? history : withResult(history, event.id, run, resultOf(event));
     }
     case "tool_run_skipped": {
-      const { id, parent, item, name, reason, rounds } = event;
+      const { id, parent, item, name } = event;
       if (parent === undefined) return history;
-      const text =
-        reason === "stopped"
-          ? "Not run: the user stopped the turn first."
-          : `Not run: this prompt reached its limit of ${rounds} rounds.`;
-      return withResult(
-        history,
-        id,
-        { call: parent, item, name },
-        { text, failed: true, ended: "not_run" },
-      );
+      return withResult(history, id, { call: parent, item, name }, skippedResult(event));
     }
     default:
       return history;
+  }
+}
+
+/** What a call that was not run tells the model: why, and the user's words with a denial. */
+function skippedResult(event: Extract<AgentEvent, { kind: "tool_run_skipped" }>): Ending {
+  switch (event.reason) {
+    case "stopped":
+      return { text: "Not run: the user stopped the turn first.", failed: true, ended: "not_run" };
+    case "round_limit": {
+      const text = `Not run: this prompt reached its limit of ${event.rounds} rounds.`;
+      return { text, failed: true, ended: "not_run" };
+    }
+    case "denied": {
+      // Quoted, so the user's words stand apart from the harness's.
+      const said = event.said === undefined ? "" : ` They said: ${JSON.stringify(event.said)}`;
+      return { text: `The user did not allow this to run.${said}`, failed: true, ended: "denied" };
+    }
+    case "nobody_to_ask": {
+      const text = "Not run: this tool asks the user first, and nobody can answer in this run.";
+      return { text, failed: true, ended: "denied" };
+    }
   }
 }
 

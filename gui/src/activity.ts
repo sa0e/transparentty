@@ -72,6 +72,8 @@ export function applyActivityEvent(activity: Activity, event: AgentEvent): Activ
       return call !== undefined && activity.stopping.has(call) ? closed(activity, call) : activity;
     }
     case "tool_run_skipped":
+      // A stop or the limit of rounds ends the turn; after a denial the loop goes on.
+      if (event.reason === "denied" || event.reason === "nobody_to_ask") return activity;
       return event.parent === undefined ? activity : closed(activity, event.parent);
     case "round_limit_reached":
       return [...activity.open]

@@ -69,7 +69,7 @@ import {
   textInForce,
 } from "./selection.ts";
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
-import { offersOf, runToolCall, type Tool, type ToolOutcome } from "./tool.ts";
+import { offersOf, prepareToolCall, runPreparedCall, type Tool, type ToolOutcome } from "./tool.ts";
 import type { WireObserver } from "./wire-observer.ts";
 
 /** How many model calls one prompt may make when nothing else is said. */
@@ -172,7 +172,23 @@ export type Turns = {
    */
   edit(item: EventId, text: string, conversation?: EventId): ContextEdit;
   revert(item: EventId, conversation?: EventId): ContextEdit;
+  /**
+   * Answers a wait for permission, named by its `permission_asked` event, and
+   * records the answer (ADR-0025, decision 1). Refused as `not_waiting` when
+   * no such wait is open: it was answered, its turn was stopped, or there is none.
+   */
+  allow(ask: EventId): Answering;
+  deny(ask: EventId, text?: string): Answering;
 };
+
+/** What became of an answer to a wait for permission. */
+export type Answering = { readonly accepted: EventId } | { readonly refused: "not_waiting" };
+
+/** How a wait for permission ended. */
+type Answer =
+  | { readonly answer: "allow" }
+  | { readonly answer: "deny"; readonly by: "client" | "nobody"; readonly text?: string }
+  | { readonly answer: "stopped" };
 
 /** What became of a request to start a conversation from nothing. */
 export type Start =
@@ -240,11 +256,19 @@ export type TurnsOptions = {
   readonly secrets?: readonly Secret[];
   /** How many model calls one prompt may make, 1 or more. `DEFAULT_MAX_ROUNDS` when not given. */
   readonly maxRounds?: number;
+  /**
+   * Whether a client can answer a wait for permission. Without one, a call
+   * whose tool does not only read is denied at once (ADR-0004).
+   */
+  readonly canAsk?: boolean;
 };
 
 export function createTurns(options: TurnsOptions): Turns {
   const { log, providers, settings, tools = [], maxRounds = DEFAULT_MAX_ROUNDS } = options;
   const secrets = maskable(options.secrets ?? []);
+  const canAsk = options.canAsk ?? false;
+  // The waits for permission that are open, by the id of their `permission_asked` event.
+  const waits = new Map<EventId, (answer: Answer) => void>();
   // What every request says about the tools: the same list each time, so a request's bytes stay stable.
   const offers = offersOf(tools);
   // One prompt at a time in each conversation: a second one has nowhere to wait.
@@ -310,10 +334,23 @@ export function createTurns(options: TurnsOptions): Turns {
         }
         await Promise.all(
           batch.map(async ({ id, name, input, parsed }) => {
-            // Each start is recorded before the first run awaits anything, so the starts keep the reply's order.
+            const prepared = prepareToolCall(tools, { name, parsed: parsed ?? parseInput(input) });
+            // A call whose tool does not only read waits for the user; one that cannot run is not asked about.
+            if (prepared.ok && !prepared.call.tool.readOnly) {
+              const answer = await permission(turn, call, id, name);
+              if (answer.answer !== "allow") {
+                log.append(
+                  { kind: "tool_run_skipped", item: id, name, ...skipOf(answer), rounds: round },
+                  call,
+                );
+                return;
+              }
+            }
+            // Each start of a group is recorded before the first run awaits anything, so the starts keep the reply's order.
             const started = log.append({ kind: "tool_run_started", item: id, name }, call);
-            const run = { name, parsed: parsed ?? parseInput(input) };
-            const outcome = await runToolCall(tools, run, turn.controller.signal);
+            const outcome = prepared.ok
+              ? await runPreparedCall(prepared.call, turn.controller.signal)
+              : prepared.outcome;
             log.append(
               { kind: "tool_run_finished", ...maskedOutcome(outcome, secrets) },
               started.id,
@@ -323,6 +360,48 @@ export function createTurns(options: TurnsOptions): Turns {
       }
       if (turn.stop !== undefined) return { completed: false, cancelled: turn.stop };
     }
+  }
+
+  /**
+   * Asks the user about a call and waits for the answer, or for the turn's
+   * stop. With nobody to ask, the call is denied at once, and that is recorded.
+   */
+  function permission(
+    turn: RunningTurn,
+    call: EventId,
+    item: EventId,
+    name: string,
+  ): Promise<Answer> {
+    const asked = log.append({ kind: "permission_asked", item, name }, call);
+    if (!canAsk) {
+      log.append({ kind: "permission_answered", answer: "deny", by: "nobody" }, asked.id);
+      return Promise.resolve({ answer: "deny", by: "nobody" });
+    }
+    const { signal } = turn.controller;
+    return new Promise((resolve) => {
+      const settle = (answer: Answer): void => {
+        waits.delete(asked.id);
+        signal.removeEventListener("abort", stopped);
+        resolve(answer);
+      };
+      const stopped = (): void => settle({ answer: "stopped" });
+      if (signal.aborted) return stopped();
+      signal.addEventListener("abort", stopped, { once: true });
+      waits.set(asked.id, settle);
+    });
+  }
+
+  /** Records a client's answer to an open wait, then lets the wait go on. */
+  function answerWait(ask: EventId, answer: Exclude<Answer, { answer: "stopped" }>): Answering {
+    const settle = waits.get(ask);
+    if (settle === undefined) return { refused: "not_waiting" };
+    const text = answer.answer === "deny" && answer.text !== undefined ? { text: answer.text } : {};
+    const answered = log.append(
+      { kind: "permission_answered", answer: answer.answer, by: "client", ...text },
+      ask,
+    );
+    settle(answer);
+    return { accepted: answered.id };
   }
 
   /** The calls of a reply that completed asking for tools; none for any other reply. */
@@ -538,6 +617,9 @@ export function createTurns(options: TurnsOptions): Turns {
       if (editsIn(edits, conversation).edited?.has(item) !== true) return { refused: "no_change" };
       return { accepted: log.append({ kind: "context_item_reverted", item }, conversation).id };
     },
+    allow: (ask) => answerWait(ask, { answer: "allow" }),
+    deny: (ask, text) =>
+      answerWait(ask, { answer: "deny", by: "client", ...(text === undefined ? {} : { text }) }),
   };
 
   /**
@@ -587,6 +669,16 @@ function batchesOf<C extends { readonly name: string }>(
     else batches.push({ reads, calls: [call] });
   }
   return batches.map(({ calls: grouped }) => grouped);
+}
+
+/** Why a call the user was asked about did not run, as its `tool_run_skipped` says. */
+function skipOf(answer: Exclude<Answer, { answer: "allow" }>): {
+  readonly reason: "stopped" | "denied" | "nobody_to_ask";
+  readonly said?: string;
+} {
+  if (answer.answer === "stopped") return { reason: "stopped" };
+  if (answer.by === "nobody") return { reason: "nobody_to_ask" };
+  return { reason: "denied", ...(answer.text === undefined ? {} : { said: answer.text }) };
 }
 
 /** An outcome with the program's own secrets masked in its text, and how many were. */

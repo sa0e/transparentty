@@ -60,6 +60,29 @@ export function formatToolSkipped(
   return `[${name} not run: ${why}]\n`;
 }
 
+/** Says that a call waits for the user, who answers from a client of the local server. */
+export function formatPermissionAsked(name: string): string {
+  return `[${name} waits to be allowed or denied by a client]\n`;
+}
+
+/** Says how a wait for permission was answered; the user's words, if any, quoted as they came. */
+export function formatPermissionAnswered(
+  name: string,
+  {
+    answer,
+    by,
+    text,
+  }: {
+    readonly answer: "allow" | "deny";
+    readonly by: "client" | "nobody";
+    readonly text?: string;
+  },
+): string {
+  if (answer === "allow") return `[${name} allowed]\n`;
+  if (by === "nobody") return `[${name} denied: nobody can answer in this run]\n`;
+  return text === undefined ? `[${name} denied]\n` : `[${name} denied: ${JSON.stringify(text)}]\n`;
+}
+
 /** Says that a prompt made as many model calls as it may, and the turn ended there. */
 export function formatRoundLimit(rounds: number): string {
   return `[this prompt reached its limit of ${rounds} rounds, so the turn ends here]\n`;

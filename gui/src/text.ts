@@ -142,7 +142,7 @@ export function toolUseText(use: ToolUse | undefined): string {
   const parts = [
     countOf(use.calls, "call"),
     ...(use.running > 0 ? [`${use.running} running`] : []),
-    ...(["done", "failed", "cancelled", "not_run"] as const)
+    ...(["done", "failed", "cancelled", "not_run", "denied"] as const)
       .filter((ended) => use.ended[ended] > 0)
       .map((ended) => `${use.ended[ended]} ${TOOL_STATES[ended]}`),
   ];
@@ -160,6 +160,7 @@ const TOOL_STATES: Record<ToolState["state"], string> = {
   failed: "failed",
   cancelled: "stopped",
   not_run: "not run",
+  denied: "denied",
 };
 
 /** An event's kind, and for a step of a reply the kind of step. */

@@ -1389,6 +1389,7 @@ describe("createTurns, with tools", () => {
     tools: readonly Tool[],
     maxRounds?: number,
     secrets?: readonly Secret[],
+    canAsk?: boolean,
   ) {
     const log = createEventLog(() => 0);
     const { provider, asked } = standIn(scripts);
@@ -1399,6 +1400,7 @@ describe("createTurns, with tools", () => {
       tools,
       ...(maxRounds === undefined ? {} : { maxRounds }),
       ...(secrets === undefined ? {} : { secrets }),
+      ...(canAsk === undefined ? {} : { canAsk }),
     });
     return { log, asked, turns };
   }
@@ -1487,14 +1489,18 @@ describe("createTurns, with tools", () => {
 
     await accepted(turns.submit("Go", "client")).finished;
 
-    const runs = log.since().filter(({ kind }) => kind.startsWith("tool_run_"));
+    // With nobody to ask, the writer is asked about and denied at once, between the two reads.
+    const runs = log
+      .since()
+      .filter(({ kind }) => kind.startsWith("tool_run_") || kind.startsWith("permission_"));
     expect(
       runs.map((event) => ("name" in event ? `${event.kind} ${event.name}` : event.kind)),
     ).toEqual([
       "tool_run_started reader",
       "tool_run_finished",
-      "tool_run_started writer",
-      "tool_run_finished",
+      "permission_asked writer",
+      "permission_answered",
+      "tool_run_skipped writer",
       "tool_run_started reader",
       "tool_run_finished",
     ]);
@@ -1565,6 +1571,141 @@ describe("createTurns, with tools", () => {
     expect(log.since().find(({ kind }) => kind === "tool_run_finished")).not.toHaveProperty(
       "masked",
     );
+  });
+
+  describe("asking first", () => {
+    const wrote: unknown[] = [];
+    const writer: Tool = {
+      ...fakeTool("writer", async (input) => {
+        wrote.push(input);
+        return { text: "wrote", failed: false };
+      }),
+      readOnly: false,
+    };
+    /** The id of the newest `permission_asked`, once the turn has reached it. */
+    async function waitingAsk(log: ReturnType<typeof createEventLog>): Promise<number> {
+      for (;;) {
+        const ask = log.since().findLast(({ kind }) => kind === "permission_asked");
+        if (ask !== undefined) return ask.id;
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+    }
+
+    test("with nobody to ask, denies at once, says why, and goes on", async () => {
+      const { log, asked, turns } = loop([asking(["writer", "{}"]), REPLY], [writer]);
+
+      const end = await accepted(turns.submit("Write", "client")).finished;
+
+      expect(end).toEqual({ completed: true });
+      expect(wrote).toEqual([]);
+      const ask = log.since().find(({ kind }) => kind === "permission_asked");
+      expect(log.since().find(({ kind }) => kind === "permission_answered")).toMatchObject({
+        parent: ask?.id,
+        answer: "deny",
+        by: "nobody",
+      });
+      expect(asked[1]?.request.messages[2]?.blocks).toMatchObject([
+        {
+          text: "Not run: this tool asks the user first, and nobody can answer in this run.",
+          failed: true,
+        },
+      ]);
+    });
+
+    test("waits for Allow, then runs the call once", async () => {
+      wrote.length = 0;
+      const { log, turns } = loop(
+        [asking(["writer", '{"n": 1}']), REPLY],
+        [writer],
+        undefined,
+        undefined,
+        true,
+      );
+      const finished = accepted(turns.submit("Write", "client")).finished;
+      const ask = await waitingAsk(log);
+      expect(wrote).toEqual([]);
+
+      const answered = turns.allow(ask);
+      await finished;
+
+      expect(answered).toEqual({ accepted: ask + 1 });
+      expect(wrote).toEqual([{ n: 1 }]);
+      expect(
+        log
+          .since()
+          .slice(ask - 1, ask + 2)
+          .map(({ kind }) => kind),
+      ).toEqual(["permission_asked", "permission_answered", "tool_run_started"]);
+      expect(turns.allow(ask)).toEqual({ refused: "not_waiting" });
+    });
+
+    test("on Deny runs nothing, and the model reads the user's words", async () => {
+      wrote.length = 0;
+      const { log, asked, turns } = loop(
+        [asking(["writer", "{}"]), REPLY],
+        [writer],
+        undefined,
+        undefined,
+        true,
+      );
+      const finished = accepted(turns.submit("Write", "client")).finished;
+      const ask = await waitingAsk(log);
+
+      turns.deny(ask, "Use git mv instead");
+      await finished;
+
+      expect(wrote).toEqual([]);
+      expect(log.since().find(({ kind }) => kind === "tool_run_skipped")).toMatchObject({
+        reason: "denied",
+        said: "Use git mv instead",
+      });
+      expect(asked[1]?.request.messages[2]?.blocks).toMatchObject([
+        {
+          text: 'The user did not allow this to run. They said: "Use git mv instead"',
+          failed: true,
+        },
+      ]);
+    });
+
+    test("a stop ends the wait, the call is not run, and a late answer is refused", async () => {
+      wrote.length = 0;
+      const { log, turns } = loop([asking(["writer", "{}"])], [writer], undefined, undefined, true);
+      const finished = accepted(turns.submit("Write", "client")).finished;
+      const ask = await waitingAsk(log);
+
+      turns.cancel("client");
+      const end = await finished;
+
+      expect(end).toMatchObject({ completed: false });
+      expect(wrote).toEqual([]);
+      expect(log.since().find(({ kind }) => kind === "tool_run_skipped")).toMatchObject({
+        reason: "stopped",
+      });
+      expect(log.since().some(({ kind }) => kind === "permission_answered")).toBe(false);
+      expect(turns.deny(ask)).toEqual({ refused: "not_waiting" });
+    });
+
+    test("does not ask about a call whose input does not fit, and refuses an answer to no ask", async () => {
+      const strict: Tool = {
+        ...writer,
+        check: () => ({ ok: false, problems: ['"path" is missing'] }),
+      };
+      const { log, turns } = loop(
+        [asking(["writer", "{}"]), REPLY],
+        [strict],
+        undefined,
+        undefined,
+        true,
+      );
+
+      await accepted(turns.submit("Write", "client")).finished;
+
+      expect(log.since().some(({ kind }) => kind === "permission_asked")).toBe(false);
+      expect(log.since().find(({ kind }) => kind === "tool_run_finished")).toMatchObject({
+        outcome: { kind: "failed", reason: "input_refused" },
+      });
+      expect(turns.allow(999)).toEqual({ refused: "not_waiting" });
+    });
   });
 
   test("answers a call for a tool it does not have with a failure, which goes back to the model", async () => {

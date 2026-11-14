@@ -204,17 +204,37 @@ export type EventBody =
       readonly masked?: number;
     }
   /**
-   * A call the reply asked for that was not run, because the turn was
-   * stopped first or the prompt reached its limit of rounds. Its parent is the
-   * model call whose reply asked. `rounds` is how many model calls the prompt
-   * had made.
+   * A call the reply asked for that was not run: the turn was stopped first,
+   * the prompt reached its limit of rounds, the user denied it, or nobody could
+   * be asked (ADR-0025, decision 1). Its parent is the model call whose reply
+   * asked. `rounds` is how many model calls the prompt had made; `said` is
+   * what the user wrote with a denial.
    */
   | {
       readonly kind: "tool_run_skipped";
       readonly item: EventId;
       readonly name: string;
-      readonly reason: "stopped" | "round_limit";
+      readonly reason: "stopped" | "round_limit" | "denied" | "nobody_to_ask";
       readonly rounds: number;
+      readonly said?: string;
+    }
+  /**
+   * The loop waits for the user before running a call whose tool does not
+   * only read (ADR-0004, ADR-0025). Its parent is the model call whose reply
+   * asked; `item` is the call. Its id is what an `allow` or `deny` names.
+   */
+  | { readonly kind: "permission_asked"; readonly item: EventId; readonly name: string }
+  /**
+   * The answer to a `permission_asked`, its parent: from a client, or a
+   * denial because nobody can answer in this run. `text` is what the user
+   * wrote with a denial. A wait that a stop ended has no answer; the call's
+   * `tool_run_skipped` says it was stopped.
+   */
+  | {
+      readonly kind: "permission_answered";
+      readonly answer: "allow" | "deny";
+      readonly by: "client" | "nobody";
+      readonly text?: string;
     }
   /**
    * The prompt made as many model calls as one prompt may, and the last reply

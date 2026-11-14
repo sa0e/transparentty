@@ -7,6 +7,8 @@ import {
   formatCancelRequest,
   formatConversation,
   formatFailure,
+  formatPermissionAnswered,
+  formatPermissionAsked,
   formatRetry,
   formatRoundLimit,
   formatStopReason,
@@ -83,6 +85,11 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
   let lastShown: EventId | undefined;
   /** Each tool run, by its `tool_run_started` event: the model call whose reply asked, and the tool's name. */
   const runs = new Map<EventId, { readonly call: EventId | undefined; readonly name: string }>();
+  /** Each wait for permission, by its `permission_asked` event: the call whose reply asked, the tool's call and its name. */
+  const asks = new Map<
+    EventId,
+    { readonly call: EventId | undefined; readonly item: EventId; readonly name: string }
+  >();
   /** The reply that prints as it arrives, by its call. A reply whose events name no call has `undefined`. */
   let live: { readonly call: EventId | undefined } | undefined;
   /** What arrived while that reply was printing, in the order of the log. */
@@ -98,7 +105,10 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
       case "retry_scheduled":
       case "tool_run_started":
       case "tool_run_skipped":
+      case "permission_asked":
         return event.parent;
+      case "permission_answered":
+        return event.parent === undefined ? NONE : (asks.get(event.parent)?.call ?? NONE);
       case "tool_run_finished":
         return event.parent === undefined ? NONE : (runs.get(event.parent)?.call ?? NONE);
       case "round_limit_reached":
@@ -160,6 +170,8 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
     }
     if (event.kind === "tool_run_started")
       runs.set(event.id, { call: event.parent, name: event.name });
+    if (event.kind === "permission_asked")
+      asks.set(event.id, { call: event.parent, item: event.item, name: event.name });
     if (event.kind === "context_item_edited") {
       const before = textInForce(history, editsIn(edits, event.parent), event.item);
       if (before !== undefined) replaced.set(event.id, before.length);
@@ -186,6 +198,8 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
     let clientAskedToStop = false;
     /** The tool runs that have started and not ended: a stop during one is said at once, since no reply follows. */
     const running = new Set<EventId>();
+    /** The calls that wait for permission, by their item: a stop during a wait is said at once too. */
+    const waiting = new Set<EventId>();
 
     /**
      * Shows what was held back, closes the reply, and gets ready for the next
@@ -243,8 +257,23 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         }
         case "tool_run_skipped":
-          notes(formatToolSkipped(event.name, event.reason, event.rounds));
+          waiting.delete(event.item);
+          // A denied call's line is its answer's, printed when the answer came.
+          if (event.reason === "stopped" || event.reason === "round_limit") {
+            notes(formatToolSkipped(event.name, event.reason, event.rounds));
+          }
           return;
+        case "permission_asked":
+          waiting.add(event.item);
+          notes(formatPermissionAsked(event.name));
+          return;
+        case "permission_answered": {
+          const ask = event.parent === undefined ? undefined : asks.get(event.parent);
+          if (ask !== undefined && event.answer === "allow") waiting.delete(ask.item);
+          const name = ask?.name;
+          notes(formatPermissionAnswered(name ?? "a tool", event));
+          return;
+        }
         case "round_limit_reached":
           notes(formatRoundLimit(event.rounds));
           return;
@@ -258,7 +287,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
         case "cancel_requested":
           // An interrupt was typed into this terminal; a client's request was not.
           if (event.source !== "client") return;
-          if (running.size > 0) notes(formatCancelRequest("run"));
+          if (running.size > 0 || waiting.size > 0) notes(formatCancelRequest("run"));
           else clientAskedToStop = true;
           return;
         case "reply_cancelled":

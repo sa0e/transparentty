@@ -135,6 +135,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
     retry: { policy: DEFAULT_RETRY_POLICY, wait, random: Math.random },
     tools,
     secrets,
+    // Only a client of the local server can answer a wait; a run without one denies at once (ADR-0004).
+    canAsk: values.serve,
     ...(config.maxRounds === undefined ? {} : { maxRounds: config.maxRounds }),
   });
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.
@@ -180,6 +182,10 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return turns.edit(command.item, command.text, command.conversation);
           case "revert":
             return turns.revert(command.item, command.conversation);
+          case "allow":
+            return turns.allow(command.ask);
+          case "deny":
+            return turns.deny(command.ask, command.text);
         }
       },
       ...(pages === undefined ? {} : { pages }),

@@ -235,7 +235,7 @@ describe("toolUseText", () => {
     const use = {
       calls: 4,
       running: 1,
-      ended: { done: 2, failed: 0, cancelled: 1, not_run: 0 },
+      ended: { done: 2, failed: 0, cancelled: 1, not_run: 0, denied: 0 },
       last: undefined,
     };
 
