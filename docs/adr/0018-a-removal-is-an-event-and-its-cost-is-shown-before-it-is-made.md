@@ -42,7 +42,7 @@ Shown in the discussion and not objected to:
 7. **Removal and restore are commands,** from the page or any protocol client. The terminal takes one prompt per run and cannot remove anything by itself.
 8. **The increments, in this order:** a live test, approved first; whatever the test shows must change in what is sent today; removal in core, proven with curl; the page.
 9. **The page works out the next request with the function the agent uses,** `selectContext`, which it may import because it is in core.
-10. **Not part of C1:** editing or trimming an item (Milestone 5), an estimate of cache cost (Milestone 10), pinning (Milestone 11).
+10. **Not part of C1:** editing or trimming an item (Milestone 5), an estimate of cache cost (Milestone 10), pinning (Milestone 11). _Editing, a tool result's included, is C3's ([ADR-0024](0024-an-edit-is-a-new-version-of-an-item-made-between-turns.md)): an edit is an event, like a removal, and the edited text a new version of the item._
 
 Mine, stated here and not discussed:
 

@@ -365,26 +365,26 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 
 ## Roadmap
 
-| #     | Milestone                                                 | Main concept                                     |
-| ----- | --------------------------------------------------------- | ------------------------------------------------ |
-| 0     | Scaffold and decisions                                    | Toolchain, ADRs                                  |
-| 1     | Hello, model                                              | Messages API request shape                       |
-| 2     | Streaming                                                 | SSE framing, assembly as a fold                  |
-| G1    | Event log and first panels                                | One event stream, a process boundary             |
-| 3     | Conversation                                              | History, cancellation, retry and backoff         |
-| C1    | Remove and restore                                        | What a change to the context costs               |
-| C2    | Fork                                                      | One log, more than one conversation              |
-| 4     | Second provider                                           | What the abstraction must hide                   |
-| 5     | Tools and the agent loop                                  | Tool-use protocol, the loop                      |
-| C3    | Edit and trim                                             | Changing what was said, waiting before a request |
-| 6     | Core toolset                                              | Edit staleness, shell control, parallel reads    |
-| 7     | Permissions                                               | Policy between loop and tools                    |
-| 8     | Sessions                                                  | Event log, resume                                |
-| 9     | System prompt, project instructions and agent definitions | Prompt assembly                                  |
-| 10    | Caching and cost                                          | Prefix stability, usage accounting               |
-| 11    | Compaction                                                | Context budgeting                                |
-| 12    | SDK swap                                                  | Testing the abstraction                          |
-| 13–16 | Slash commands and skills, hooks, MCP client, subagents   | Extension points                                 |
+| #     | Milestone                                                 | Main concept                                  |
+| ----- | --------------------------------------------------------- | --------------------------------------------- |
+| 0     | Scaffold and decisions                                    | Toolchain, ADRs                               |
+| 1     | Hello, model                                              | Messages API request shape                    |
+| 2     | Streaming                                                 | SSE framing, assembly as a fold               |
+| G1    | Event log and first panels                                | One event stream, a process boundary          |
+| 3     | Conversation                                              | History, cancellation, retry and backoff      |
+| C1    | Remove and restore                                        | What a change to the context costs            |
+| C2    | Fork                                                      | One log, more than one conversation           |
+| 4     | Second provider                                           | What the abstraction must hide                |
+| 5     | Tools and the agent loop                                  | Tool-use protocol, the loop                   |
+| C3    | Edit and trim                                             | Changing what was said, between turns         |
+| 6     | Core toolset                                              | Edit staleness, shell control, parallel reads |
+| 7     | Permissions                                               | Policy between loop and tools                 |
+| 8     | Sessions                                                  | Event log, resume                             |
+| 9     | System prompt, project instructions and agent definitions | Prompt assembly                               |
+| 10    | Caching and cost                                          | Prefix stability, usage accounting            |
+| 11    | Compaction                                                | Context budgeting                             |
+| 12    | SDK swap                                                  | Testing the abstraction                       |
+| 13–16 | Slash commands and skills, hooks, MCP client, subagents   | Extension points                              |
 
 Milestones 0 to 5, G1, C1 and C2 are complete. Each milestone begins with a short design discussion and may add ADRs.
 
@@ -452,7 +452,12 @@ What a prompt names was decided with orchestration in view, so that a worker's c
 5. The loop: the tools in the request, results sent back in each provider's form, a call kept with its result by the selection, each run an event under its call, a stop that reaches a running tool, the limit of rounds, and the terminal's lines. A live run, approved first. Built, as one increment by the owner's choice: the events `tool_run_started`, `tool_run_finished`, `tool_run_skipped` and `round_limit_reached`; one round's results as a history message of role `tool`, which Anthropic gets as a user message of `tool_result` blocks and the endpoint as one `tool` message per result; a result for every call that did not run to its end, saying why; `TRANSPARENTTY_MAX_ROUNDS`, 10 by default. Tried live on both providers on 2026-11-13: two calls in one round, two rounds in a row, and a stopped run whose result went back with the next prompt were accepted on both.
 6. The page: calls and results in the Conversation and History panels, and piles on the desk for the tools offered and the results that came back. Built: the Conversation panel keeps every round of a turn (it had dropped every round after the first since increment 5) and shows each call as a card with its state and result; the desk has a "Tool use" pile, each call next to its result, and a read-only "Tools offered" pile, from a new start event, `tools_available`; both request readers give tools, calls and results kinds of their own, which the Context panel lists with their sizes. At the owner's request, a Tools panel lists every tool the run offers, read-only or not, its input read into fields, its use this run and its schema.
 
-Editing and trimming, which the table below had placed in Milestone 5, is a context milestone of its own after it, **C3**, by the owner's choice on 2026-11-13: changing an item's text and cutting a tool result down, with a switch that makes the loop wait before each next request so that a result can be trimmed before it is first sent. Nothing of it is designed.
+Editing and trimming, which the table below had placed in Milestone 5, is a context milestone of its own after it, **C3**, by the owner's choice on 2026-11-13. **C3 is planned.** Its design discussion was held on 2026-11-14 ([ADR-0024](adr/0024-an-edit-is-a-new-version-of-an-item-made-between-turns.md)). Any text item can be edited, a prompt, a reply's text or a tool result, and a result is cut down by editing its text; a reasoning block and a call's input cannot be edited. An edit is an event, and the edited text is a new version of the item with the event's id, so the rule for reasoning sees the change without being touched and each request records which version it sent; putting the original back is an event too. Editing happens between turns: the switch that would have made the loop wait inside a turn is left to Milestone 6's design discussion, and so is throwing a tool off the desk. Its increments, each with a brief of its own:
+
+1. A live test, approved first: an edited prompt, an edited reply and an edited tool result on Anthropic, each with the reasoning written after it, and whether a thinking block keeps fitting when only text after it in its own message changes.
+2. Whatever the test shows needs changing in what is sent. It may be empty, as C1's was.
+3. Editing in core: a command and an event, the newest version sent in the item's place under its own id, putting the original back, a split taking over its origin's edits, and the terminal's line. Proven with a protocol client.
+4. The page: Edit beside Throw away on the desk, warning first when an edit costs reasoning, and an edited item marked in the panels that show it. Briefed with mockups first.
 
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
@@ -478,7 +483,7 @@ The first four have open parts. Named scopes recombine parts that exist elsewher
 | ------------------ | -------------------------------------------------------------------------------------- | --------------------- |
 | See                | Every item of the request as it was sent, with its size, read-only                     | G1, the context panel |
 | Remove and restore | Evict an item from what is sent, and bring it back                                     | C1, after Milestone 3 |
-| Edit and trim      | Change an item's text or cut a tool result down                                        | C3, after Milestone 5 |
+| Edit and trim      | Change an item's text, a tool result's included, between turns                         | C3, after Milestone 5 |
 | Preview            | See the next request and the estimated cache cost of pending changes before they apply | Milestone 10          |
 | Pin                | Mark items that compaction and clearing must leave alone; edit a summary first         | Milestone 11          |
 
@@ -491,7 +496,7 @@ The first four have open parts. Named scopes recombine parts that exist elsewher
 - **The desk's piles are the first of more.** Today there are three, for what the user said, the model's reasoning and its replies. The owner wants the desk to grow the kinds another harness shows for its context, a system prompt, the tools' definitions, MCP tools and skills, as each comes to exist here, and to show free space: how much room is left in the model's window (2026-11-12, ADR-0020). Free space needs the window's size, which the program does not hold, and sizes in tokens, which the provider gives only for a whole request.
 - **Control of the context has limits, and the panel shows each one where it applies:**
   - A thinking block is signed by the provider. It can be dropped but not edited. On current Anthropic models the signature is also tied to everything before the block, so removing or editing an earlier item makes every later thinking block invalid: the reasoning from that item onward is lost, and on newer accounts a request that still carries those blocks is refused (the provider's documentation, read on 2026-11-11 and again on 2026-11-12; ADR-0013 and ADR-0018 have the detail). The harness leaves such blocks out itself, working out which they are from what each call recorded as sent. Tested by us on 2026-11-11: a history that is only added to, replayed with its thinking block, is accepted. Tested on 2026-11-12: with an earlier turn removed and a later thinking block replayed, the request is refused on the owner's account with nothing set, and accepted once that block is left out ([`research/2026-11-12-edited-history-probe.md`](research/2026-11-12-edited-history-probe.md)). Not yet tested: an edit, and a thinking block removed from the middle.
-  - A tool call and its result are a pair, and the provider rejects one without the other. Removing a result means replacing its content with a short note.
+  - A tool call and its result are a pair, and the provider rejects one without the other. Throwing one away takes the other with it (ADR-0023); a result is cut down by editing its text, which keeps the pair whole (ADR-0024).
   - Editing the model's own words changes what it believes it said. It is allowed, and an edited item stays marked as edited.
   - Every change costs cache from the changed item onward, because caching is a prefix match.
 - **Permission rules are deterministic and each has an id.** A classifier or a second model is not the default approver, because it leaves no rule to name.
