@@ -10,6 +10,7 @@ import {
   ConfigError,
   type Environment,
   loadConfig,
+  MAX_COMMAND_SECONDS,
   type ProviderConfig,
 } from "./config/config.ts";
 import type { EventId, PromptSource } from "./core/agent-event.ts";
@@ -112,8 +113,18 @@ async function main(argv: string[], env: Environment): Promise<number> {
   log.append(providersAvailable(choices));
   // The file tools reach only the folder the program was started in (ADR-0025, decision 7).
   const folder = await openFolder(process.cwd());
-  const { resultChars, searchSeconds } = config;
-  const tools = createTools({ now: () => new Date(), wait, folder, resultChars, searchSeconds });
+  const { resultChars, searchSeconds, commandSeconds } = config;
+  // A command gets the user's environment without the program's own variables (ADR-0025, decision 8).
+  const { kept, withheld } = commandEnvironment(env);
+  const commands = { env: kept, seconds: commandSeconds, maxSeconds: MAX_COMMAND_SECONDS };
+  const tools = createTools({
+    now: () => new Date(),
+    wait,
+    folder,
+    resultChars,
+    searchSeconds,
+    commands,
+  });
   // A token made here exists only in this process and on the user's terminal. No token is ever appended to the log.
   const token = config.serverToken ?? randomBytes(32).toString("base64url");
   // No result may carry the program's own keys or token: an allowed command can read them.
@@ -124,6 +135,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
     folder: folder.root,
     resultChars,
     searchSeconds,
+    commandSeconds,
+    withheldFromCommands: withheld,
     secretsMasked: secrets.map(({ name }) => name),
   });
   const turns = createTurns({
@@ -268,6 +281,27 @@ try {
   process.exitCode = await main(process.argv.slice(2), process.env);
 } catch (error) {
   process.exitCode = report(error);
+}
+
+/**
+ * The environment a command runs with, and the names left out of it, sorted:
+ * the program's own settings, its keys and its token among them, which no
+ * command it runs may see.
+ */
+function commandEnvironment(env: Environment): {
+  readonly kept: Record<string, string>;
+  readonly withheld: string[];
+} {
+  // Here rather than beside the function: `main` runs before the module's later constants exist.
+  const WITHHELD = /^(ANTHROPIC_|OPENAI_|TRANSPARENTTY_)/;
+  const kept: Record<string, string> = {};
+  const withheld: string[] = [];
+  for (const [name, value] of Object.entries(env)) {
+    if (value === undefined) continue;
+    if (WITHHELD.test(name)) withheld.push(name);
+    else kept[name] = value;
+  }
+  return { kept, withheld: withheld.sort() };
 }
 
 /** Each key the configuration holds, and the server's token, by the name of the setting it comes from. */

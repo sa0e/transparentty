@@ -263,6 +263,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
             notes(formatToolSkipped(event.name, event.reason, event.rounds));
           }
           return;
+        case "tool_run_output":
+          // Only a run's result line is printed, as for every tool (the owner's choice); its output is in the log.
+          return;
         case "permission_asked":
           waiting.add(event.item);
           notes(formatPermissionAsked(event.name, event.preview));

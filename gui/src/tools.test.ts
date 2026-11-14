@@ -4,7 +4,14 @@ import { historyOf } from "../../src/core/history.ts";
 import { DONE_UTC, numbered, toolRound, toolRoundBodies } from "../../test/fixtures/tool-round.ts";
 
 /** Where the file tools work, as `tools_available` records it. */
-const WHERE = { folder: "/work", resultChars: 30_000, searchSeconds: 10, secretsMasked: [] };
+const WHERE = {
+  folder: "/work",
+  resultChars: 30_000,
+  searchSeconds: 10,
+  commandSeconds: 120,
+  withheldFromCommands: [],
+  secretsMasked: [],
+};
 
 import { applyToolsEvent, fieldsOf, NO_TOOLS, sizeOfTool, useOf } from "./tools.ts";
 

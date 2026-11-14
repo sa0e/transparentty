@@ -155,7 +155,7 @@ describe("defineTool", () => {
 });
 
 describe("createTools", () => {
-  test("gives the read-only tools, and edit_file and write_file, which ask first", async () => {
+  test("gives the read-only tools, and edit_file, write_file and run_command, which ask first", async () => {
     const folder = await openFolder(tmpdir());
     const tools = createTools({
       now: () => NOV_13,
@@ -163,6 +163,7 @@ describe("createTools", () => {
       folder,
       resultChars: 30_000,
       searchSeconds: 10,
+      commands: { env: {}, seconds: 120, maxSeconds: 600 },
     });
     expect(tools.map((tool) => [tool.name, tool.readOnly])).toEqual([
       ["clock", true],
@@ -172,9 +173,10 @@ describe("createTools", () => {
       ["search", true],
       ["edit_file", false],
       ["write_file", false],
+      ["run_command", false],
     ]);
     expect(await call(tools, "stopwatch", {})).toMatchObject({
-      text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file, list_files, search, edit_file, write_file.',
+      text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file, list_files, search, edit_file, write_file, run_command.',
     });
   });
 });

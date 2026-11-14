@@ -40,7 +40,11 @@ export type FileChange = {
  * conversation last read or wrote it (ADR-0025, decision 4), so a tool can
  * refuse to change a file the model has not seen as it is.
  */
-export type RunContext = { readonly seen: (path: string) => string | undefined };
+export type RunContext = {
+  readonly seen: (path: string) => string | undefined;
+  /** Where a run reports output as it arrives, which the turn records live; absent where nothing listens. */
+  readonly output?: (text: string, stream: "stdout" | "stderr") => void;
+};
 
 /**
  * What a tool would do, worked out before the user is asked (ADR-0025,

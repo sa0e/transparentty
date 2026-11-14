@@ -4,6 +4,7 @@ import { createEditFile } from "./edit-file.ts";
 import type { Folder } from "./folder.ts";
 import { createListFiles } from "./list-files.ts";
 import { createReadFile } from "./read-file.ts";
+import { createRunCommand } from "./run-command.ts";
 import { createSearch } from "./search.ts";
 import { createTimer } from "./timer.ts";
 import { createWriteFile } from "./write-file.ts";
@@ -19,11 +20,17 @@ export type ToolNeeds = {
   readonly folder: Folder;
   readonly resultChars: number;
   readonly searchSeconds: number;
+  /** What a command runs with: the environment, without the program's own variables, and its limits. */
+  readonly commands: {
+    readonly env: Readonly<Record<string, string>>;
+    readonly seconds: number;
+    readonly maxSeconds: number;
+  };
 };
 
 /** Every tool the run offers, in the order offered. `main.ts` wires them in with the loop. */
 export function createTools(needs: ToolNeeds): readonly Tool[] {
-  const { now, wait, folder, resultChars, searchSeconds } = needs;
+  const { now, wait, folder, resultChars, searchSeconds, commands } = needs;
   return [
     createClock(now),
     createTimer(wait),
@@ -32,5 +39,12 @@ export function createTools(needs: ToolNeeds): readonly Tool[] {
     createSearch(folder, resultChars, searchSeconds * 1000),
     createEditFile(folder),
     createWriteFile(folder),
+    createRunCommand({
+      folder,
+      env: commands.env,
+      defaultMs: commands.seconds * 1000,
+      maxSeconds: commands.maxSeconds,
+      resultChars,
+    }),
   ];
 }

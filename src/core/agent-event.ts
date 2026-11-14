@@ -86,6 +86,10 @@ export type EventBody =
       readonly resultChars: number;
       /** How long one search may run, in seconds (`TRANSPARENTTY_SEARCH_SECONDS`). */
       readonly searchSeconds: number;
+      /** How long a command may run unless it asks for more, in seconds (`TRANSPARENTTY_COMMAND_SECONDS`). */
+      readonly commandSeconds: number;
+      /** The variables left out of a command's environment, by name. Never a value. */
+      readonly withheldFromCommands: readonly string[];
       /** The settings whose values are masked in every result, by name. Never a value. */
       readonly secretsMasked: readonly string[];
     }
@@ -221,6 +225,20 @@ export type EventBody =
       readonly reason: "stopped" | "round_limit" | "denied" | "nobody_to_ask";
       readonly rounds: number;
       readonly said?: string;
+    }
+  /**
+   * A piece of a command's output as it arrives, from its stdout or its
+   * stderr, under the run's `tool_run_started`. Held until a line ends, so a
+   * secret is masked whole; `masked` counts the secrets replaced. `capped`
+   * marks the last: what the run prints after it is not recorded live, and its
+   * result holds the start and the end.
+   */
+  | {
+      readonly kind: "tool_run_output";
+      readonly stream: "stdout" | "stderr";
+      readonly text: string;
+      readonly masked?: number;
+      readonly capped?: true;
     }
   /**
    * The loop waits for the user before running a call whose tool does not

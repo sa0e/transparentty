@@ -3,11 +3,19 @@ import { fakeClock, settled } from "../../test/fixtures/fake-clock.ts";
 import type { AgentEvent } from "./agent-event.ts";
 import { ApiError, NetworkError, SilenceError } from "./errors.ts";
 import { createEventLog } from "./event-log.ts";
-import type { Secret } from "./mask.ts";
+import { maskable, type Secret } from "./mask.ts";
 import type { CallOptions, ModelRequest, Provider } from "./provider.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { Tool } from "./tool.ts";
-import { createTurns, providersAvailable, type Submission, type TurnSettings } from "./turn.ts";
+import {
+  createTurns,
+  LIVE_OUTPUT_CHARS,
+  liveOutput,
+  OUTPUT_LINE_CHARS,
+  providersAvailable,
+  type Submission,
+  type TurnSettings,
+} from "./turn.ts";
 import { silentWireObserver, type WireObserver } from "./wire-observer.ts";
 import { createWireRecorder } from "./wire-recorder.ts";
 
@@ -1825,6 +1833,65 @@ describe("createTurns, with tools", () => {
       seen: { path: "a.txt", sha256: "after" },
       change: { path: "a.txt", diff: "+KEY=[the value of ANTHROPIC_API_KEY]" },
       masked: 1,
+    });
+  });
+
+  describe("output as it arrives", () => {
+    const key = { name: "ANTHROPIC_API_KEY", value: "sk-ant-not-a-real-key" };
+
+    function recorded() {
+      const log = createEventLog(() => 0);
+      const run = log.append({ kind: "tool_run_started", item: 1, name: "run_command" });
+      const live = liveOutput(log, run.id, maskable([key]));
+      const output = () =>
+        log
+          .since()
+          .filter((event) => event.kind === "tool_run_output")
+          .map((event) => ("text" in event ? event.text : ""));
+      return { log, live, output };
+    }
+
+    test("is recorded a line at a time, by stream, and what is left at the end", () => {
+      const { live, output } = recorded();
+
+      live.write("one\ntw", "stdout");
+      live.write("o\nthr", "stdout");
+      live.write("err\n", "stderr");
+      live.flush();
+
+      expect(output()).toEqual(["one\n", "two\n", "err\n", "thr"]);
+    });
+
+    test("masks a secret that arrives cut in two pieces", () => {
+      const { log, live, output } = recorded();
+
+      live.write("KEY=sk-ant-not-a-", "stdout");
+      live.write("real-key\n", "stdout");
+
+      expect(output()).toEqual(["KEY=[the value of ANTHROPIC_API_KEY]\n"]);
+      expect(log.since().at(-1)).toMatchObject({ masked: 1 });
+    });
+
+    test("masks a secret in a line with no end, whichever way the line is cut", () => {
+      for (const before of [OUTPUT_LINE_CHARS - 520, OUTPUT_LINE_CHARS - 500, OUTPUT_LINE_CHARS]) {
+        const { live, output } = recorded();
+
+        live.write(`${"x".repeat(before)}${key.value}${"y".repeat(OUTPUT_LINE_CHARS)}`, "stdout");
+        live.flush();
+
+        expect(output().join("")).not.toContain("sk-ant");
+        expect(output().join("")).toContain("[the value of ANTHROPIC_API_KEY]");
+      }
+    });
+
+    test("stops being recorded live past its cap, and says so once", () => {
+      const { live, output, log } = recorded();
+      const line = `${"z".repeat(999)}\n`;
+
+      for (let n = 0; n < LIVE_OUTPUT_CHARS / 1000 + 5; n += 1) live.write(line, "stdout");
+
+      expect(output()).toHaveLength(LIVE_OUTPUT_CHARS / 1000 + 1);
+      expect(log.since().at(-1)).toMatchObject({ kind: "tool_run_output", text: "", capped: true });
     });
   });
 

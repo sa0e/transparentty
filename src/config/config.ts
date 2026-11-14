@@ -84,6 +84,11 @@ export type Config = {
    * by the owner's choice, like the cap of a result.
    */
   searchSeconds: number;
+  /**
+   * How long a command may run before it is ended, unless the model asks for
+   * more, up to `MAX_COMMAND_SECONDS`. A setting by the owner's choice.
+   */
+  commandSeconds: number;
 };
 
 /** About 7,500 tokens: one result costs that much on every later request until it is trimmed. */
@@ -91,6 +96,11 @@ export const DEFAULT_RESULT_CHARS = 30_000;
 
 /** Long enough to search this repository many times over; a pattern that runs away is ended. */
 export const DEFAULT_SEARCH_SECONDS = 10;
+
+/** Two minutes: enough for a test run or a build of this size (ADR-0025, decision 8). */
+export const DEFAULT_COMMAND_SECONDS = 120;
+/** The most a command may run, whatever it asks for, and the most the setting may be. */
+export const MAX_COMMAND_SECONDS = 600;
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -130,6 +140,7 @@ export function loadConfig(env: Environment): Config {
     maxTokens: DEFAULT_MAX_TOKENS,
     resultChars: readResultChars(env),
     searchSeconds: readSearchSeconds(env),
+    commandSeconds: readCommandSeconds(env),
     ...(serverToken === undefined ? {} : { serverToken }),
     ...(serverPort === undefined ? {} : { serverPort }),
     ...(maxRounds === undefined ? {} : { maxRounds }),
@@ -232,6 +243,19 @@ function readResultChars(env: Environment): number {
     );
   }
   return chars;
+}
+
+/** A command's default limit: from 1 second to the most any command may run. */
+function readCommandSeconds(env: Environment): number {
+  const value = read(env, "TRANSPARENTTY_COMMAND_SECONDS");
+  if (value === undefined) return DEFAULT_COMMAND_SECONDS;
+  const seconds = /^\d{1,3}$/.test(value) ? Number(value) : 0;
+  if (!(seconds >= 1 && seconds <= MAX_COMMAND_SECONDS)) {
+    throw new ConfigError(
+      `TRANSPARENTTY_COMMAND_SECONDS must be a whole number of seconds from 1 to ${MAX_COMMAND_SECONDS}.`,
+    );
+  }
+  return seconds;
 }
 
 /** A search must be allowed to run, and must end: from 1 to 300 seconds. */

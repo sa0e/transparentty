@@ -390,9 +390,15 @@ export function createTurns(options: TurnsOptions): Turns {
             }
             // Each start of a group is recorded before the first run awaits anything, so the starts keep the reply's order.
             const started = log.append({ kind: "tool_run_started", item: id, name }, call);
+            // Output as it arrives is recorded under the run's start, held to whole lines and masked.
+            const live = liveOutput(log, started.id, secrets);
             const ran: Ran = prepared.ok
-              ? await runPreparedCall(prepared.call, turn.controller.signal, context)
+              ? await runPreparedCall(prepared.call, turn.controller.signal, {
+                  ...context,
+                  output: live.write,
+                })
               : { outcome: prepared.outcome };
+            live.flush();
             log.append({ kind: "tool_run_finished", ...maskedRun(ran, secrets) }, started.id);
           }),
         );
@@ -720,6 +726,77 @@ function skipOf(answer: Exclude<Answer, { answer: "allow" }>): {
   if (answer.answer === "stopped") return { reason: "stopped" };
   if (answer.by === "nobody") return { reason: "nobody_to_ask" };
   return { reason: "denied", ...(answer.text === undefined ? {} : { said: answer.text }) };
+}
+
+/** The most characters of one run's output recorded live; the result holds its start and end. */
+export const LIVE_OUTPUT_CHARS = 1_000_000;
+/** A line longer than this is recorded in pieces, the last characters held back for the next. */
+export const OUTPUT_LINE_CHARS = 8 * 1024;
+
+/**
+ * Records a run's output as `tool_run_output` events as it arrives. Each
+ * stream is held until a line ends, so that a secret is never cut in two and
+ * so missed by the mask; a line with no end is recorded in pieces, keeping
+ * back enough characters to hold the longest secret whole.
+ */
+export function liveOutput(
+  log: EventLog,
+  run: EventId,
+  secrets: readonly Secret[],
+): {
+  readonly write: (text: string, stream: "stdout" | "stderr") => void;
+  readonly flush: () => void;
+} {
+  const keep = Math.max(512, ...secrets.map(({ value }) => value.length));
+  const held = { stdout: "", stderr: "" };
+  let recorded = 0;
+  let capped = false;
+  const record = (stream: "stdout" | "stderr", text: string): void => {
+    if (capped || text === "") return;
+    const { text: masked, count } = mask(text, secrets);
+    if (recorded + masked.length > LIVE_OUTPUT_CHARS) {
+      capped = true;
+      log.append({ kind: "tool_run_output", stream, text: "", capped: true }, run);
+      return;
+    }
+    recorded += masked.length;
+    log.append(
+      { kind: "tool_run_output", stream, text: masked, ...(count === 0 ? {} : { masked: count }) },
+      run,
+    );
+  };
+  return {
+    write(text, stream) {
+      let pending = held[stream] + text;
+      const end = pending.lastIndexOf("\n");
+      if (end !== -1) {
+        record(stream, pending.slice(0, end + 1));
+        pending = pending.slice(end + 1);
+      }
+      if (pending.length > OUTPUT_LINE_CHARS) {
+        const cut = cutOutside(pending, pending.length - keep, secrets);
+        record(stream, pending.slice(0, cut));
+        pending = pending.slice(cut);
+      }
+      held[stream] = pending;
+    },
+    flush() {
+      for (const stream of ["stdout", "stderr"] as const) {
+        record(stream, held[stream]);
+        held[stream] = "";
+      }
+    },
+  };
+}
+
+/** Where to cut a text near `at` without cutting a secret in it: before any secret the cut would fall inside. */
+function cutOutside(text: string, at: number, secrets: readonly Secret[]): number {
+  let cut = at;
+  for (const { value } of secrets) {
+    const found = text.indexOf(value, Math.max(0, cut - value.length + 1));
+    if (found !== -1 && found < cut) cut = found;
+  }
+  return cut;
 }
 
 /** A preview with the program's own secrets masked in its summary and diff, and how many were. */

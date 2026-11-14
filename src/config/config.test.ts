@@ -18,6 +18,7 @@ describe("loadConfig", () => {
       maxTokens: 16_000,
       resultChars: 30_000,
       searchSeconds: 10,
+      commandSeconds: 120,
     });
   });
 
@@ -191,6 +192,22 @@ describe("loadConfig", () => {
       loadConfig({ ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_RESULT_CHARS: "100000" })
         .resultChars,
     ).toBe(100_000);
+  });
+
+  test("ends a command after 120 seconds unless told otherwise", () => {
+    expect(loadConfig({ ANTHROPIC_API_KEY: "test-key" }).commandSeconds).toBe(120);
+    expect(
+      loadConfig({ ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_COMMAND_SECONDS: "30" })
+        .commandSeconds,
+    ).toBe(30);
+  });
+
+  test.each(["0", "601", "two", "1.5"])("rejects %p as the limit of a command", (value) => {
+    const env = { ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_COMMAND_SECONDS: value };
+
+    expect(() => loadConfig(env)).toThrow(
+      "TRANSPARENTTY_COMMAND_SECONDS must be a whole number of seconds from 1 to 600.",
+    );
   });
 
   test("ends a search after 10 seconds unless told otherwise", () => {

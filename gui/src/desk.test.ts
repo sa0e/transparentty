@@ -592,6 +592,8 @@ describe("deskOf, with the providers the run offers", () => {
           folder: "/work",
           resultChars: 30_000,
           searchSeconds: 10,
+          commandSeconds: 120,
+          withheldFromCommands: [],
           secretsMasked: [],
         },
       ]),

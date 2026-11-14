@@ -44,6 +44,8 @@ Shown in the discussion and not objected to:
    - **Environment:** the user's, minus the program's own variables (`ANTHROPIC_*`, `OPENAI_*`, `TRANSPARENTTY_*`).
    - **Time limit:** two minutes unless the model asks for more, ten at most. A stop or the limit ends the whole process group.
    - **Output:** each piece is an event as it arrives, so the page can show it live. The result carries the exit code and is capped by decision 2.
+
+   _Built in increment 5. By the owner's choice the default limit is a setting, `TRANSPARENTTY_COMMAND_SECONDS`, with the 10-minute ceiling fixed, and a non-zero exit marks the result failed. When the shell ends, what it left running in its group is ended too, so nothing outlives its call. Live output is held to whole lines before it is masked and recorded, so a secret is never cut in two; the names left out of a command's environment are recorded at start._
 9. **Reads run side by side.** Read-only calls that stand together in one reply run at the same time. A call that asks runs alone, in the reply's order. Results go back in the reply's order whatever order the runs end in. This answers ADR-0023's decision 13. _Built in increment 2b: the history places each result at its call's position. A search is ended after `TRANSPARENTTY_SEARCH_SECONDS`, 10 by default, a setting by the owner's choice, and says how many lines took too long to match: Bun's engine gives up on one such line after about 250 ms and reports no match._
 10. **Every write records its diff in the log.** Undo is not in this milestone. When it comes, it reads those events.
 11. **Walking and searching are hand-written with `node:fs`**, with no ripgrep. They skip `.git` and `node_modules`. `.gitignore` is not read yet.
