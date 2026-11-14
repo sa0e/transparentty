@@ -29,8 +29,11 @@ import { judgeReasoning, type ReasoningPolicy } from "./reasoning.ts";
  * - `removed`: the user took it out of what is sent.
  * - `unmodelled`: a block of a kind the harness does not model. Its content
  *   was not kept whole, so it cannot be sent back as it was.
- * - `unanswered`: a tool call with no result. The provider refuses a call
- *   without its result (ADR-0023).
+ * - `unanswered`: a tool call whose result is not sent, because it has none
+ *   or the user removed it. Anthropic refuses a call without its result
+ *   (ADR-0023, decision 15).
+ * - `unasked`: a tool result whose call is not sent. Anthropic refuses a
+ *   result without its call.
  * - `unsigned`: reasoning with none of the provider's data that must go back
  *   with it, under a provider whose policy needs it.
  * - `unbound`: reasoning that no longer fits, because what stands before it
@@ -46,6 +49,7 @@ export type OmissionReason =
   | "removed"
   | "unmodelled"
   | "unanswered"
+  | "unasked"
   | "unsigned"
   | "unbound"
   | "not_sent_back"
@@ -154,6 +158,18 @@ export function selectContext(history: History, view: ContextView): Selection {
   );
   // What goes out so far, reasoning apart from the rest.
   const now = { plain: [] as EventId[], thinking: [] as EventId[] };
+  // A call and its result go together or not at all: the calls that have a result to go with
+  // them, and the calls that went, which a result follows.
+  const pairs = {
+    answered: new Set(
+      history.messages.flatMap(({ blocks }) =>
+        blocks.flatMap((block) =>
+          block.type === "tool_result" && !view.removed.has(block.id) ? [block.answers] : [],
+        ),
+      ),
+    ),
+    sent: new Set<EventId>(),
+  };
 
   for (const message of history.messages) {
     if (message.role === "assistant" && message.outcome.status !== "completed") {
@@ -182,18 +198,15 @@ export function selectContext(history: History, view: ContextView): Selection {
     for (const block of message.blocks) {
       const reason = view.removed.has(block.id)
         ? "removed"
-        : whyNot(block, view, then, now, author);
-      if (reason === undefined) {
-        // Rebuilt field by field: a block in a request carries no id.
-        if (block.type === "text") blocks.push({ type: "text", text: block.text });
-        if (block.type === "thinking") {
-          const { text, providerMetadata } = block;
-          blocks.push({ type: "thinking", text, providerMetadata });
-        }
+        : whyNot(block, view, then, now, author, pairs);
+      const out = reason === undefined ? toModelBlock(block) : undefined;
+      if (out !== undefined) {
+        blocks.push(out);
+        if (block.type === "tool_call") pairs.sent.add(block.id);
         sent.push(block.id);
         (block.type === "thinking" ? now.thinking : now.plain).push(block.id);
       } else {
-        omitted.push({ id: block.id, reason });
+        omitted.push({ id: block.id, reason: reason ?? "unmodelled" });
       }
       // The provider wrote a reply's later blocks with its earlier ones before it.
       (block.type === "thinking" ? then?.thinking : then?.plain)?.push(block.id);
@@ -207,6 +220,28 @@ export function selectContext(history: History, view: ContextView): Selection {
   return { messages, sent, omitted };
 }
 
+/** A block as a request holds it, rebuilt field by field: it carries no id. */
+function toModelBlock(block: HistoryBlock): ModelBlock | undefined {
+  switch (block.type) {
+    case "text":
+      return { type: "text", text: block.text };
+    case "thinking": {
+      const { text, providerMetadata } = block;
+      return { type: "thinking", text, providerMetadata };
+    }
+    case "tool_call": {
+      const { callId, name, input, providerMetadata } = block;
+      return { type: "tool_call", callId, name, input, providerMetadata };
+    }
+    case "tool_result": {
+      const { callId, text, failed } = block;
+      return { type: "tool_result", callId, text, failed };
+    }
+    case "unrecognized":
+      return undefined;
+  }
+}
+
 /** Why a block cannot be sent, or `undefined` when it can. */
 function whyNot(
   block: HistoryBlock,
@@ -214,10 +249,11 @@ function whyNot(
   then: { plain: EventId[]; thinking: EventId[] } | undefined,
   now: { plain: EventId[]; thinking: EventId[] },
   author: Answerer | undefined,
+  pairs: { readonly answered: ReadonlySet<EventId>; readonly sent: ReadonlySet<EventId> },
 ): OmissionReason | undefined {
   if (block.type === "unrecognized") return "unmodelled";
-  // Nothing runs a tool before Milestone 5's loop, so no call has a result yet.
-  if (block.type === "tool_call") return "unanswered";
+  if (block.type === "tool_call") return pairs.answered.has(block.id) ? undefined : "unanswered";
+  if (block.type === "tool_result") return pairs.sent.has(block.answers) ? undefined : "unasked";
   if (block.type !== "thinking") return undefined;
   // Reasoning goes back only to the provider and the model that wrote it.
   const { asked } = view;

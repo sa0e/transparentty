@@ -17,11 +17,42 @@ import type { WireObserver } from "./wire-observer.ts";
  */
 export type ModelBlock =
   | { readonly type: "text"; readonly text: string }
-  | { readonly type: "thinking"; readonly text: string; readonly providerMetadata?: unknown };
+  | { readonly type: "thinking"; readonly text: string; readonly providerMetadata?: unknown }
+  /**
+   * A tool the model asked for (ADR-0023). `input` is the JSON text as it
+   * arrived; `providerMetadata` is what else the provider sent with the call.
+   */
+  | {
+      readonly type: "tool_call";
+      readonly callId: string;
+      readonly name: string;
+      readonly input: string;
+      readonly providerMetadata?: unknown;
+    }
+  /** What a run gave back for the call `callId` names, and whether it failed. */
+  | {
+      readonly type: "tool_result";
+      readonly callId: string;
+      readonly text: string;
+      readonly failed: boolean;
+    };
 
+/**
+ * `tool` is a message of tool results, one round's (ADR-0023, decision 14):
+ * neither the user nor the model wrote it. Each adapter sends it in its
+ * provider's own form.
+ */
 export type ModelMessage = {
-  readonly role: "user" | "assistant";
+  readonly role: "user" | "assistant" | "tool";
   readonly blocks: readonly ModelBlock[];
+};
+
+/** A tool as a request offers it: what the model reads about it. */
+export type ToolOffer = {
+  readonly name: string;
+  readonly description: string;
+  /** The JSON Schema of its input, sent as it is. */
+  readonly inputSchema: { readonly [keyword: string]: unknown };
 };
 
 export type ModelRequest = {
@@ -29,6 +60,8 @@ export type ModelRequest = {
   /** The most tokens the reply may have. */
   readonly maxTokens: number;
   readonly system?: string;
+  /** The tools the model may ask for. Absent when none are offered. */
+  readonly tools?: readonly ToolOffer[];
   /** The conversation to answer, oldest first. */
   readonly messages: readonly ModelMessage[];
 };

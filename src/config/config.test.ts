@@ -176,6 +176,26 @@ describe("loadConfig", () => {
     expect(() => loadConfig(env)).toThrow("TRANSPARENTTY_SERVER_PORT must be a whole number");
   });
 
+  test("takes a limit of rounds, and leaves it to the turns when none is set", () => {
+    expect(
+      loadConfig({ ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_MAX_ROUNDS: "3" }).maxRounds,
+    ).toBe(3);
+    expect(Object.keys(loadConfig({ ANTHROPIC_API_KEY: "test-key" }))).not.toContain("maxRounds");
+  });
+
+  test.each([
+    ["zero, which would end every turn before it began", "0"],
+    ["a fraction", "2.5"],
+    ["a word", "many"],
+    ["a negative number", "-1"],
+  ])("rejects %s as the limit of rounds", (_label, value) => {
+    const env = { ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_MAX_ROUNDS: value };
+
+    expect(() => loadConfig(env)).toThrow(
+      "TRANSPARENTTY_MAX_ROUNDS must be a whole number, 1 or more.",
+    );
+  });
+
   test.each([
     ["nothing", {}],
     ["an empty key", { ANTHROPIC_API_KEY: "" }],

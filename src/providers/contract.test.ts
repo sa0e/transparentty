@@ -133,7 +133,11 @@ function meant(request: ModelRequest) {
       ? []
       : [{ role: "system", kind: "text" as const, text: request.system }]),
     ...request.messages.flatMap((message) =>
-      message.blocks.map((block) => ({ role: message.role, kind: block.type, text: block.text })),
+      message.blocks.flatMap((block) =>
+        block.type === "text" || block.type === "thinking"
+          ? [{ role: message.role, kind: block.type, text: block.text }]
+          : [],
+      ),
     ),
   ];
 }
@@ -218,6 +222,59 @@ describe.each(ADAPTERS)("the $name adapter keeps the contract", (adapter) => {
     ]);
     expect(new Set(calls.map(({ callId }) => callId)).size).toBe(2);
     expect(calls.every(({ callId }) => callId !== "")).toBe(true);
+  });
+
+  test("sends its own calls back with their results, and its reader shows the tools, each call and each result", async () => {
+    const asked = await collect(
+      setup(() => streamResponse(bodyOf([recording(adapter.toolRecording)]))).provider.stream(
+        PROMPT,
+      ),
+    );
+    const calls = completeReply(asked.reduce(applyStreamEvent, EMPTY_DRAFT)).blocks.flatMap(
+      (block): ModelBlock[] =>
+        block.type === "tool_call"
+          ? [
+              {
+                type: "tool_call",
+                callId: block.callId,
+                name: block.name,
+                input: block.input,
+                providerMetadata: block.providerMetadata,
+              },
+            ]
+          : [],
+    );
+    const results = calls.map(
+      (call, at): ModelBlock => ({
+        type: "tool_result",
+        callId: call.type === "tool_call" ? call.callId : "",
+        text: `result ${at + 1}`,
+        failed: at === 1,
+      }),
+    );
+    const clock = { name: "clock", description: "The time.", inputSchema: { type: "object" } };
+    const request: ModelRequest = {
+      ...PROMPT,
+      tools: [clock],
+      messages: [
+        ...PROMPT.messages,
+        { role: "assistant", blocks: calls },
+        { role: "tool", blocks: results },
+      ],
+    };
+    const { provider } = setup();
+    const { observer, reports } = recordingObserver();
+
+    await collect(provider.stream(request, { observer }));
+    const outline = adapter.reader(reports[0]?.request as WireRequest);
+    const items = JSON.stringify(outline.items);
+
+    expect(outline.unread).toBeUndefined();
+    expect(outline.settings.find(({ name }) => name === "tools")?.value).toContain('"clock"');
+    for (const call of calls)
+      expect(items).toContain(call.type === "tool_call" ? call.callId : "?");
+    expect(items).toContain("result 1");
+    expect(items).toContain("result 2");
   });
 
   test("reports its exchange in order, on one request object, with every byte it was served", async () => {

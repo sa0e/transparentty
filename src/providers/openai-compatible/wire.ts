@@ -8,11 +8,34 @@
 import type { ModelMessage, ModelRequest } from "../../core/provider.ts";
 import { isRecord } from "../json.ts";
 
-/** One message as the API takes it. `reasoning_content` is how this family names reasoning. */
+/**
+ * One message as the API takes it. `reasoning_content` is how this family
+ * names reasoning; an assistant's calls are its `tool_calls`, and each result
+ * is a message of its own, `role: "tool"`, that names its call.
+ */
 export type ChatMessage = {
-  readonly role: "user" | "assistant" | "system";
+  readonly role: "user" | "assistant" | "system" | "tool";
   readonly content: string;
   readonly reasoning_content?: string;
+  readonly tool_calls?: readonly ChatToolCall[];
+  readonly tool_call_id?: string;
+};
+
+/** A call as an assistant message carries it: the input as the text it arrived as. */
+export type ChatToolCall = {
+  readonly id: string;
+  readonly type: "function";
+  readonly function: { readonly name: string; readonly arguments: string };
+};
+
+/** A tool as the API takes it. */
+export type ChatTool = {
+  readonly type: "function";
+  readonly function: {
+    readonly name: string;
+    readonly description: string;
+    readonly parameters: { readonly [keyword: string]: unknown };
+  };
 };
 
 /** The request body. The client adds `stream: true`. */
@@ -21,6 +44,7 @@ export type ChatRequest = {
   readonly max_tokens: number;
   /** Token counts come only when asked for; the provider of the probe sent none otherwise. */
   readonly stream_options: { readonly include_usage: true };
+  readonly tools?: readonly ChatTool[];
   readonly messages: readonly ChatMessage[];
 };
 
@@ -28,32 +52,65 @@ export type ChatRequest = {
  * Turns a request in the harness's terms into a Chat Completions body. A
  * message's text blocks become its `content`. Reasoning that reached this far
  * goes back as `reasoning_content`; under this provider's rule, `never`, the
- * selection has left it out already.
+ * selection has left it out already. A message of tool results becomes one
+ * `tool` message per result. The format has no mark for a result that failed,
+ * so a failure is said only in its text, which says what went wrong.
  */
 export function toChatRequest(request: ModelRequest): ChatRequest {
+  const { tools = [] } = request;
   return {
     model: request.model,
     max_tokens: request.maxTokens,
     stream_options: { include_usage: true },
+    ...(tools.length === 0
+      ? {}
+      : {
+          tools: tools.map(({ name, description, inputSchema }) => ({
+            type: "function" as const,
+            function: { name, description, parameters: inputSchema },
+          })),
+        }),
     messages: [
       ...(request.system === undefined
         ? []
         : [{ role: "system" as const, content: request.system }]),
-      ...request.messages.map(toChatMessage),
+      ...request.messages.flatMap(toChatMessages),
     ],
   };
 }
 
-function toChatMessage(message: ModelMessage): ChatMessage {
+function toChatMessages(message: ModelMessage): ChatMessage[] {
+  if (message.role === "tool") {
+    return message.blocks.flatMap((block) =>
+      block.type === "tool_result"
+        ? [{ role: "tool" as const, tool_call_id: block.callId, content: block.text }]
+        : [],
+    );
+  }
   const text = message.blocks.flatMap((block) => (block.type === "text" ? [block.text] : []));
   const reasoning = message.blocks.flatMap((block) =>
     block.type === "thinking" ? [block.text] : [],
   );
-  return {
-    role: message.role,
-    content: text.join(""),
-    ...(reasoning.length === 0 ? {} : { reasoning_content: reasoning.join("") }),
-  };
+  const calls = message.blocks.flatMap((block): ChatToolCall[] =>
+    block.type === "tool_call"
+      ? [
+          {
+            id: block.callId,
+            type: "function",
+            // A call that sent no input text is sent as an empty object, which is how it was read.
+            function: { name: block.name, arguments: block.input === "" ? "{}" : block.input },
+          },
+        ]
+      : [],
+  );
+  return [
+    {
+      role: message.role,
+      content: text.join(""),
+      ...(reasoning.length === 0 ? {} : { reasoning_content: reasoning.join("") }),
+      ...(calls.length === 0 ? {} : { tool_calls: calls }),
+    },
+  ];
 }
 
 /**

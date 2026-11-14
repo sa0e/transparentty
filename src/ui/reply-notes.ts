@@ -1,4 +1,5 @@
 import type { AgentEvent, ErrorDescription, EventId, UsageReport } from "../core/agent-event.ts";
+import type { ToolOutcome } from "../core/tool.ts";
 
 /**
  * Notes printed around a model's reply: the things that are part of the
@@ -29,6 +30,44 @@ export function formatUsage(usage: UsageReport): string {
 /** One line for a tool the model asks for, once its call has ended: the tool's name and its input as it arrived. */
 export function formatToolCall(name: string, input: string): string {
   return input === "" ? `[asks for ${name}]\n` : `[asks for ${name} ${input}]\n`;
+}
+
+/** How much of a result is printed; the rest is counted, not shown. */
+const RESULT_SHOWN = 500;
+
+/** One line for a run that ended: what the tool gave back, that it failed, or that it was stopped. */
+export function formatToolRun(name: string, outcome: ToolOutcome): string {
+  switch (outcome.kind) {
+    case "done":
+      return `[${name}: ${shortened(outcome.text)}]\n`;
+    case "failed":
+      return `[${name} failed: ${shortened(outcome.text)}]\n`;
+    case "cancelled":
+      return `[${name} stopped]\n`;
+  }
+}
+
+/** One line for a call that was not run, and why. */
+export function formatToolSkipped(
+  name: string,
+  reason: "stopped" | "round_limit",
+  rounds: number,
+): string {
+  const why =
+    reason === "stopped"
+      ? "the turn was stopped first"
+      : `this prompt reached its limit of ${rounds} rounds`;
+  return `[${name} not run: ${why}]\n`;
+}
+
+/** Says that a prompt made as many model calls as it may, and the turn ended there. */
+export function formatRoundLimit(rounds: number): string {
+  return `[this prompt reached its limit of ${rounds} rounds, so the turn ends here]\n`;
+}
+
+function shortened(text: string): string {
+  const more = text.length - RESULT_SHOWN;
+  return more <= 0 ? text : `${text.slice(0, RESULT_SHOWN)}… (${more} more characters)`;
 }
 
 /** States why the model stopped, for a reason other than having finished its turn. */
@@ -74,8 +113,8 @@ export function formatConversation(conversation: EventId): string {
   return `[conversation ${conversation}]\n`;
 }
 
-export function formatCancelRequest(): string {
-  return "[a client asked to stop the reply]\n";
+export function formatCancelRequest(what: "reply" | "run" = "reply"): string {
+  return `[a client asked to stop the ${what}]\n`;
 }
 
 /** Says that the reply ends here because it was stopped, so what was printed is not all of it. */

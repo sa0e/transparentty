@@ -102,15 +102,16 @@ describe("statusOf", () => {
     expect(statusOf(after(PROMPT, call(1), under(2, RETRY), under(1, CANCEL)))).toBe("stopping");
   });
 
+  // Two calls open at once answer two prompts, in two conversations: a prompt's own calls are rounds, one after another.
   test("is working while one of two open calls is on the wire and the other waits", () => {
-    expect(statusOf(after(PROMPT, call(1), call(1), under(3, RETRY)))).toBe("working");
+    expect(statusOf(after(PROMPT, PROMPT, call(1), call(2), under(4, RETRY)))).toBe("working");
   });
 
   test("stays working while another call is open, and keeps the calls apart by their links", () => {
-    const activity = after(PROMPT, call(1), call(1), under(3, COMPLETED));
+    const activity = after(PROMPT, PROMPT, call(1), call(2), under(4, COMPLETED));
 
     expect(statusOf(activity)).toBe("working");
-    expect([...activity.open]).toEqual([2]);
+    expect([...activity.open]).toEqual([3]);
   });
 });
 
@@ -156,5 +157,66 @@ describe("statusOf, with calls in more than one conversation", () => {
 
     expect(statusOf(activityOf(activity, () => false))).toBe("idle");
     expect(statusOf(activityOf(activity, () => true))).toBe("retrying");
+  });
+});
+
+describe("statusOf, while tools run", () => {
+  const ASKS: EventBody = {
+    kind: "reply",
+    event: {
+      type: "block_start",
+      index: 0,
+      block: { type: "tool_call", callId: "c", name: "timer", input: "" },
+    },
+  };
+  const ASKED: EventBody = { ...COMPLETED, stop: "tool", stopReason: "tool_use" };
+  const run = (call: number): Linked =>
+    under(call, { kind: "tool_run_started", item: 3, name: "timer" });
+  const ran = (
+    run: number,
+    outcome: { kind: "cancelled" } | { kind: "done"; text: string },
+  ): Linked => under(run, { kind: "tool_run_finished", outcome });
+
+  test("stays working from a reply that asks for tools, through their runs, to the next round", () => {
+    const events = [
+      PROMPT,
+      call(1),
+      under(2, ASKS),
+      under(2, ASKED),
+      run(2),
+      ran(5, { kind: "done", text: "ok" }),
+    ];
+
+    expect(statusOf(after(...events))).toBe("working");
+    const next = after(...events, call(1));
+    expect([...next.open]).toEqual([7]);
+    expect(statusOf(after(...events, call(1), under(7, COMPLETED)))).toBe("idle");
+  });
+
+  test("closes a call whose reply stopped for tools but asked for none", () => {
+    expect(statusOf(after(PROMPT, call(1), under(2, ASKED)))).toBe("idle");
+  });
+
+  test("is stopping while a stopped run winds down, and idle once it has ended", () => {
+    const events = [PROMPT, call(1), under(2, ASKS), under(2, ASKED), run(2), under(1, CANCEL)];
+
+    expect(statusOf(after(...events))).toBe("stopping");
+    expect(statusOf(after(...events, ran(5, { kind: "cancelled" })))).toBe("idle");
+  });
+
+  test("is idle once a call is skipped or the prompt reaches its limit of rounds", () => {
+    const asked = [PROMPT, call(1), under(2, ASKS), under(2, ASKED)];
+    const skipped = under(2, {
+      kind: "tool_run_skipped",
+      item: 3,
+      name: "timer",
+      reason: "round_limit",
+      rounds: 1,
+    });
+
+    expect(statusOf(after(...asked, skipped))).toBe("idle");
+    expect(statusOf(after(...asked, under(1, { kind: "round_limit_reached", rounds: 1 })))).toBe(
+      "idle",
+    );
   });
 });

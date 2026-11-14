@@ -5,6 +5,7 @@ import { ApiError, NetworkError, SilenceError } from "./errors.ts";
 import { createEventLog } from "./event-log.ts";
 import type { CallOptions, ModelRequest, Provider } from "./provider.ts";
 import type { StreamEvent } from "./stream-event.ts";
+import type { Tool } from "./tool.ts";
 import { createTurns, providersAvailable, type Submission, type TurnSettings } from "./turn.ts";
 import { silentWireObserver, type WireObserver } from "./wire-observer.ts";
 import { createWireRecorder } from "./wire-recorder.ts";
@@ -1010,7 +1011,9 @@ function heldOpen() {
 
 /** What each message of a request says, block by block. */
 const said = (request: ModelRequest | undefined) =>
-  request?.messages.map(({ blocks }) => blocks.map(({ text }) => text));
+  request?.messages.map(({ blocks }) =>
+    blocks.map((block) => (block.type === "tool_call" ? block.input : block.text)),
+  );
 
 /** The id of the newest block of a reply: what a removal or a split names. */
 const newestReplyBlock = (log: ReturnType<typeof createEventLog>) =>
@@ -1344,5 +1347,233 @@ describe("createTurns, with more than one provider", () => {
       refused: "unknown_provider",
     });
     expect(log.since()).toHaveLength(count);
+  });
+});
+
+describe("createTurns, with tools", () => {
+  /** A reply that asks for each tool named, with the input given, and stops for them. */
+  const asking = (...calls: ReadonlyArray<readonly [string, string]>): readonly StreamEvent[] => [
+    { type: "message_start", id: "msg_t", model: "m", usage: {} },
+    ...calls.flatMap(([name, input], index): StreamEvent[] => [
+      {
+        type: "block_start",
+        index,
+        block: { type: "tool_call", callId: `call_${index}`, name, input: "" },
+      },
+      { type: "tool_input_delta", index, text: input },
+      { type: "block_stop", index },
+    ]),
+    { type: "message_delta", stop: "tool", stopReason: "tool_use", usage: {} },
+    { type: "message_end" },
+  ];
+
+  /** A read-only tool whose check passes anything, and whose run does what it is given. */
+  function fakeTool(name: string, run: Tool["run"]): Tool {
+    return {
+      name,
+      description: `The ${name} tool`,
+      inputSchema: { type: "object" },
+      check: (input) => ({ ok: true, value: input }),
+      readOnly: true,
+      run,
+    };
+  }
+  const clock = fakeTool("clock", async (input) => ({
+    text: `noon ${JSON.stringify(input)}`,
+    failed: false,
+  }));
+
+  function loop(
+    scripts: ReadonlyArray<readonly StreamEvent[]>,
+    tools: readonly Tool[],
+    maxRounds?: number,
+  ) {
+    const log = createEventLog(() => 0);
+    const { provider, asked } = standIn(scripts);
+    const turns = createTurns({
+      log,
+      providers: only(provider),
+      settings: SETTINGS,
+      tools,
+      ...(maxRounds === undefined ? {} : { maxRounds }),
+    });
+    return { log, asked, turns };
+  }
+
+  /** Every event's kind and parent, from the first model call on. */
+  const outline = (log: ReturnType<typeof createEventLog>) =>
+    log
+      .since()
+      .filter(({ kind }) => kind !== "reply")
+      .map(({ id, kind, parent }) => [id, kind, parent]);
+
+  test("runs what the reply asks for under its call, then asks again with the call and its result", async () => {
+    const { log, asked, turns } = loop([asking(["clock", '{"zone": "UTC"}']), REPLY], [clock]);
+
+    const end = await accepted(turns.submit("Time?", "client")).finished;
+
+    expect(end).toEqual({ completed: true });
+    expect(outline(log)).toEqual([
+      [1, "conversation_started", undefined],
+      [2, "prompt_submitted", 1],
+      [3, "model_call_started", 2],
+      [4, "context_selected", 3],
+      [11, "reply_completed", 3],
+      [12, "tool_run_started", 3],
+      [13, "tool_run_finished", 12],
+      [14, "model_call_started", 2],
+      [15, "context_selected", 14],
+      [22, "reply_completed", 14],
+    ]);
+    expect(log.since()[12]).toMatchObject({
+      outcome: { kind: "done", text: 'noon {"zone":"UTC"}' },
+    });
+    expect(log.since()[14]).toMatchObject({ sent: [2, 6, 13] });
+    const [first, second] = asked.map(({ request }) => request);
+    expect(first?.tools).toEqual([
+      { name: "clock", description: "The clock tool", inputSchema: { type: "object" } },
+    ]);
+    expect(second?.messages).toStrictEqual([
+      { role: "user", blocks: [{ type: "text", text: "Time?" }] },
+      {
+        role: "assistant",
+        blocks: [
+          {
+            type: "tool_call",
+            callId: "call_0",
+            name: "clock",
+            input: '{"zone": "UTC"}',
+            providerMetadata: undefined,
+          },
+        ],
+      },
+      {
+        role: "tool",
+        blocks: [
+          { type: "tool_result", callId: "call_0", text: 'noon {"zone":"UTC"}', failed: false },
+        ],
+      },
+    ]);
+  });
+
+  test("runs the calls of one reply one after another, in the reply's order", async () => {
+    const order: string[] = [];
+    const slow = fakeTool("slow", async (input) => {
+      order.push(`start ${JSON.stringify(input)}`);
+      await Promise.resolve();
+      order.push(`end ${JSON.stringify(input)}`);
+      return { text: "ok", failed: false };
+    });
+    const { turns } = loop([asking(["slow", "1"], ["slow", "2"]), REPLY], [slow]);
+
+    await accepted(turns.submit("Go", "client")).finished;
+
+    expect(order).toEqual(["start 1", "end 1", "start 2", "end 2"]);
+  });
+
+  test("answers a call for a tool it does not have with a failure, which goes back to the model", async () => {
+    const { log, asked, turns } = loop([asking(["clocks", "{}"]), REPLY], [clock]);
+
+    await accepted(turns.submit("Time?", "client")).finished;
+
+    expect(log.since().find(({ kind }) => kind === "tool_run_finished")).toMatchObject({
+      outcome: { kind: "failed", reason: "no_such_tool" },
+    });
+    expect(asked[1]?.request.messages[2]?.blocks).toEqual([
+      {
+        type: "tool_result",
+        callId: "call_0",
+        text: 'There is no tool named "clocks". The tools are: clock.',
+        failed: true,
+      },
+    ]);
+  });
+
+  test("stops a running tool, ends the turn as cancelled, and sends what became of it with the next prompt", async () => {
+    let started = (): void => {};
+    const running = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const timer = fakeTool("timer", (_input, signal) => {
+      started();
+      return new Promise((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    });
+    const { log, asked, turns } = loop([asking(["timer", '{"seconds": 30}']), REPLY], [timer]);
+
+    const submission = accepted(turns.submit("Wait.", "client"));
+    await running;
+    const cancel = turns.cancel("client");
+    const end = await submission.finished;
+
+    expect(cancel).toEqual({ accepted: [13] });
+    expect(end).toEqual({ completed: false, cancelled: 13 });
+    expect(log.since().at(-1)).toMatchObject({
+      kind: "tool_run_finished",
+      outcome: { kind: "cancelled" },
+    });
+    expect(asked).toHaveLength(1);
+
+    await accepted(turns.submit("Never mind.", "client")).finished;
+    expect(said(asked[1]?.request)).toEqual([
+      ["Wait."],
+      ['{"seconds": 30}'],
+      ["The run was stopped by the user before it finished."],
+      ["Never mind."],
+    ]);
+  });
+
+  test("runs none of the reply's other calls once the turn is stopped, and says so for each", async () => {
+    const turnsRef: { current?: ReturnType<typeof createTurns> } = {};
+    const stopping = fakeTool("stop", async () => {
+      turnsRef.current?.cancel("client");
+      return { text: "finished anyway", failed: false };
+    });
+    const { log, turns } = loop([asking(["stop", "{}"], ["clock", "{}"])], [stopping, clock]);
+    turnsRef.current = turns;
+
+    const end = await accepted(turns.submit("Go", "client")).finished;
+
+    expect(end).toMatchObject({ completed: false });
+    const runs = log.since().filter(({ kind }) => kind.startsWith("tool_run_"));
+    expect(runs.map((event) => event.kind)).toEqual([
+      "tool_run_started",
+      "tool_run_finished",
+      "tool_run_skipped",
+    ]);
+    expect(runs[1]).toMatchObject({ outcome: { kind: "done", text: "finished anyway" } });
+    expect(runs[2]).toMatchObject({ item: 9, name: "clock", reason: "stopped", rounds: 1 });
+  });
+
+  test("stops at the limit of rounds: the last reply's calls are not run, and the prompt says so", async () => {
+    const { log, asked, turns } = loop(
+      [asking(["clock", "{}"]), asking(["clock", "{}"])],
+      [clock],
+      2,
+    );
+
+    const end = await accepted(turns.submit("Time?", "client")).finished;
+
+    expect(end).toEqual({ completed: true });
+    expect(asked).toHaveLength(2);
+    expect(log.since().slice(-2)).toMatchObject([
+      { kind: "tool_run_skipped", parent: 14, reason: "round_limit", rounds: 2 },
+      { kind: "round_limit_reached", parent: 2, rounds: 2 },
+    ]);
+  });
+
+  test("goes on when the next prompt comes, its request holding the call that was not run and why", async () => {
+    const { asked, turns } = loop([asking(["clock", "{}"]), REPLY], [clock], 1);
+
+    await accepted(turns.submit("Time?", "client")).finished;
+    await accepted(turns.submit("Again.", "client")).finished;
+
+    expect(said(asked[1]?.request)).toEqual([
+      ["Time?"],
+      ["{}"],
+      ["Not run: this prompt reached its limit of 1 rounds."],
+      ["Again."],
+    ]);
   });
 });

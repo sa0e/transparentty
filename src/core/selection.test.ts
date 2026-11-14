@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { conversation } from "../../test/fixtures/conversation.ts";
+import { DONE_UTC, toolRound } from "../../test/fixtures/tool-round.ts";
 import type { AgentEvent, EventBody, UsageReport } from "./agent-event.ts";
-import { historyOf } from "./history.ts";
+import { historyOf, lineOf } from "./history.ts";
 import {
   applyEditEvent,
   EMPTY_EDIT_RECORD,
@@ -522,5 +523,98 @@ describe("selectContext, asked of another provider or model than wrote the reaso
 
   test("sends reasoning back to the provider and model that wrote it", () => {
     expect(askedOf("test", "m").sent).toEqual([one.prompt, one.thinking, one.text]);
+  });
+});
+
+describe("selectContext: a call goes with its result", () => {
+  const view = (removed: readonly number[] = []) => ({
+    removed: new Set(removed),
+    sentByCall: new Map(),
+    reasoning: "while_unchanged" as const,
+  });
+  const calls = [
+    {
+      type: "tool_call",
+      callId: "call_utc",
+      name: "clock",
+      input: '{"zone": "UTC"}',
+      providerMetadata: undefined,
+    },
+    {
+      type: "tool_call",
+      callId: "call_tokyo",
+      name: "clock",
+      input: '{"zone": "Asia/Tokyo"}',
+      providerMetadata: undefined,
+    },
+  ] as const;
+
+  test("sends the calls, then their results as one message of role tool", () => {
+    const selection = selectContext(lineOf(historyOf(toolRound()), 1), view());
+
+    expect(selection.messages).toStrictEqual([
+      { role: "user", blocks: [{ type: "text", text: "What time is it?" }] },
+      { role: "assistant", blocks: calls },
+      {
+        role: "tool",
+        blocks: [
+          { type: "tool_result", callId: "call_utc", text: "12:00 in UTC", failed: false },
+          { type: "tool_result", callId: "call_tokyo", text: "21:00 in Asia/Tokyo", failed: false },
+        ],
+      },
+    ]);
+    expect(selection.sent).toEqual([2, 5, 8, 14, 16]);
+    expect(selection.omitted).toEqual([]);
+  });
+
+  test("sends a failed result marked as failed", () => {
+    const failing = { kind: "failed", reason: "input_refused", text: "No." } as const;
+    const selection = selectContext(
+      lineOf(historyOf(toolRound([], [failing, DONE_UTC])), 1),
+      view(),
+    );
+
+    expect(selection.messages[2]?.blocks[0]).toEqual({
+      type: "tool_result",
+      callId: "call_utc",
+      text: "No.",
+      failed: true,
+    });
+  });
+
+  test("takes the call out with a result that was thrown away, and leaves the other pair", () => {
+    const selection = selectContext(lineOf(historyOf(toolRound()), 1), view([14]));
+
+    expect(selection.sent).toEqual([2, 8, 16]);
+    expect(selection.omitted).toEqual([
+      { id: 5, reason: "unanswered" },
+      { id: 14, reason: "removed" },
+    ]);
+  });
+
+  test("takes the result out with a call that was thrown away", () => {
+    const selection = selectContext(lineOf(historyOf(toolRound()), 1), view([8]));
+
+    expect(selection.sent).toEqual([2, 5, 14]);
+    expect(selection.omitted).toEqual([
+      { id: 8, reason: "removed" },
+      { id: 16, reason: "unasked" },
+    ]);
+  });
+
+  test("leaves out a round whose calls were all thrown away, the reply and its results emptied", () => {
+    const selection = selectContext(lineOf(historyOf(toolRound()), 1), view([5, 8]));
+
+    expect(selection.messages).toStrictEqual([
+      { role: "user", blocks: [{ type: "text", text: "What time is it?" }] },
+    ]);
+    expect(selection.omitted).toEqual([
+      { id: 5, reason: "removed" },
+      { id: 8, reason: "removed" },
+      { id: 4, reason: "empty" },
+      // The results' message shares its id with its first result, as a prompt does with its block.
+      { id: 14, reason: "unasked" },
+      { id: 16, reason: "unasked" },
+    ]);
   });
 });

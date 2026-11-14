@@ -466,7 +466,8 @@ describe("offText", () => {
     ["failed", "its reply failed"],
     ["cancelled", "its reply was cancelled"],
     ["arriving", "still arriving"],
-    ["unanswered", "a tool call with no result"],
+    ["unanswered", "a tool call whose result is not sent"],
+    ["unasked", "a tool result whose call is not sent"],
   ] as const)("says why an item is off the desk: %s", (reason, words) => {
     expect(offText(reason)).toBe(words);
   });

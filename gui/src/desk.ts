@@ -49,6 +49,8 @@ export type DeskView = {
   readonly reasoning: ReasoningPolicy | undefined;
   /** For each prompt, the first model call that was made for it. */
   readonly calls: ReadonlyMap<EventId, EventId>;
+  /** For each model call, the prompt it was made for: a prompt that used tools has a call per round. */
+  readonly promptOf: ReadonlyMap<EventId, EventId>;
 };
 
 export const EMPTY_DESK_VIEW: DeskView = {
@@ -57,6 +59,7 @@ export const EMPTY_DESK_VIEW: DeskView = {
   providers: [],
   reasoning: undefined,
   calls: new Map(),
+  promptOf: new Map(),
 };
 
 /** The view after one more event. An event that says nothing new returns the view it was given. */
@@ -68,8 +71,16 @@ export function applyDeskEvent(view: DeskView, event: AgentEvent): DeskView {
       prompt === undefined || view.calls.has(prompt)
         ? view.calls
         : new Map(view.calls).set(prompt, event.id);
+    const promptOf =
+      prompt === undefined ? view.promptOf : new Map(view.promptOf).set(event.id, prompt);
     // The history reads this event too: it is how a reply learns its conversation.
-    return { ...view, reasoning, calls, history: applyHistoryEvent(view.history, event) };
+    return {
+      ...view,
+      reasoning,
+      calls,
+      promptOf,
+      history: applyHistoryEvent(view.history, event),
+    };
   }
   const history = applyHistoryEvent(view.history, event);
   const edits = applyEditEvent(view.edits, event);
@@ -195,7 +206,9 @@ export function deskOf(view: DeskView, conversation?: EventId): Desk | undefined
 
 function kindOf(role: Message["role"], block: HistoryBlock): ItemKind {
   // A pile of their own for calls and results comes with Milestone 5's page (ADR-0023).
-  if (block.type === "unrecognized" || block.type === "tool_call") return "other";
+  if (block.type === "unrecognized" || block.type === "tool_call" || block.type === "tool_result") {
+    return "other";
+  }
   if (role === "user") return "you";
   return block.type === "thinking" ? "reasoning" : "reply";
 }
@@ -353,16 +366,21 @@ export function turnOf(view: DeskView, id: EventId, conversation?: EventId): rea
   const { messages } = shownLine(view, conversation);
   const holder = messages.find(({ blocks }) => blocks.some((block) => block.id === id));
   if (holder === undefined) return [];
-  // A turn is a prompt and the call made for it. A reply names its call; a prompt's is looked up.
-  const call = holder.role === "user" ? view.calls.get(holder.id) : holder.call;
+  // A turn is a prompt and every call made for it, a round each, with the results between them.
   const prompt =
-    holder.role === "user" ? holder.id : [...view.calls].find(([, made]) => made === call)?.[0];
+    holder.role === "user"
+      ? holder.id
+      : holder.call === undefined
+        ? undefined
+        : view.promptOf.get(holder.call);
+  const ofTurn = (call: EventId | undefined) =>
+    call !== undefined && prompt !== undefined && view.promptOf.get(call) === prompt;
   return messages
-    .filter((message) =>
-      message.role === "user"
-        ? message.id === prompt
-        : call !== undefined && message.call === call && message.outcome.status === "completed",
-    )
+    .filter((message) => {
+      if (message.role === "user") return message.id === prompt;
+      if (message.role === "tool") return ofTurn(message.call);
+      return ofTurn(message.call) && message.outcome.status === "completed";
+    })
     .flatMap(({ blocks }) => blocks.map((block) => block.id))
     .filter((item) => !shownEdits(view, conversation).removed.has(item));
 }

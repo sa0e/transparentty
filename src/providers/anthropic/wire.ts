@@ -14,10 +14,19 @@ import { isRecord, type JsonObject } from "../json.ts";
 
 // ── Request ────────────────────────────────────────────────────────────────
 
-/** A block of a message being sent. A thinking block goes back exactly as it arrived, signature included. */
+/**
+ * A block of a message being sent. A thinking block goes back exactly as it
+ * arrived, signature included, and a call with the fields that came with it
+ * (`caller`, today).
+ */
 export type WireRequestBlock =
   | { type: "text"; text: string }
-  | { type: "thinking"; thinking: string; signature: string };
+  | { type: "thinking"; thinking: string; signature: string }
+  | { type: "tool_use"; id: string; name: string; input: JsonObject; [field: string]: unknown }
+  | { type: "tool_result"; tool_use_id: string; content: string; is_error?: true };
+
+/** A tool as the Messages API takes it. */
+export type WireTool = { name: string; description: string; input_schema: JsonObject };
 
 /** `content` is plain text for a message that is one text, and a list of blocks otherwise. */
 export type WireRequestMessage = {
@@ -37,6 +46,7 @@ export type MessagesRequest = {
   max_tokens: number;
   system?: string;
   thinking?: typeof SUMMARIZED_THINKING;
+  tools?: WireTool[];
   messages: WireRequestMessage[];
   /** Asks for the reply as a server-sent event stream. The client sets it; callers leave it out. */
   stream?: boolean;
@@ -59,37 +69,88 @@ export type AnthropicSettings = { readonly thinking: "summarized" | "omitted" };
  * Turns a request in the harness's terms into the body of a Messages API
  * request, with this adapter's settings.
  *
- * @throws {UnsendableRequestError} if a thinking block does not carry a signature of this provider.
+ * A message of tool results is a user message of `tool_result` blocks, as the
+ * API wants them, right after the calls they answer.
+ *
+ * @throws {UnsendableRequestError} if a thinking block does not carry a
+ * signature of this provider, or a call's input is not a JSON object.
  */
 export function toMessagesRequest(
   request: ModelRequest,
   settings: AnthropicSettings,
 ): MessagesRequest {
+  const { tools = [] } = request;
   return {
     model: request.model,
     max_tokens: request.maxTokens,
     ...(request.system === undefined ? {} : { system: request.system }),
     ...(settings.thinking === "summarized" ? { thinking: SUMMARIZED_THINKING } : {}),
+    ...(tools.length === 0
+      ? {}
+      : {
+          tools: tools.map(({ name, description, inputSchema }) => ({
+            name,
+            description,
+            input_schema: { ...inputSchema },
+          })),
+        }),
     messages: request.messages.map(toWireMessage),
   };
 }
 
 function toWireMessage(message: ModelMessage, at: number): WireRequestMessage {
+  const role = message.role === "tool" ? "user" : message.role;
   const [only, ...more] = message.blocks;
   // One text is sent as plain text, which is what a single prompt has always looked like.
-  if (only?.type === "text" && more.length === 0) return { role: message.role, content: only.text };
-  return { role: message.role, content: message.blocks.map((block) => toWireBlock(block, at)) };
+  if (only?.type === "text" && more.length === 0) return { role, content: only.text };
+  return { role, content: message.blocks.map((block) => toWireBlock(block, at)) };
 }
 
 function toWireBlock(block: ModelBlock, at: number): WireRequestBlock {
-  if (block.type === "text") return { type: "text", text: block.text };
-  const { signature } = isRecord(block.providerMetadata) ? block.providerMetadata : {};
-  if (typeof signature !== "string" || signature === "") {
+  switch (block.type) {
+    case "text":
+      return { type: "text", text: block.text };
+    case "thinking": {
+      const { signature } = isRecord(block.providerMetadata) ? block.providerMetadata : {};
+      if (typeof signature !== "string" || signature === "") {
+        throw new UnsendableRequestError(
+          `Message ${at + 1} holds a thinking block without an Anthropic signature, which the API would refuse.`,
+        );
+      }
+      return { type: "thinking", thinking: block.text, signature };
+    }
+    case "tool_call": {
+      const { callId, name, providerMetadata } = block;
+      const input = inputOf(block.input, at);
+      const extra = isRecord(providerMetadata) ? providerMetadata : {};
+      return { type: "tool_use", id: callId, name, input, ...extra };
+    }
+    case "tool_result": {
+      const { callId, text, failed } = block;
+      return {
+        type: "tool_result",
+        tool_use_id: callId,
+        content: text,
+        ...(failed ? { is_error: true } : {}),
+      };
+    }
+  }
+}
+
+/** A call's input as the API takes it: an object. The text that arrived empty is an empty object. */
+function inputOf(text: string, at: number): JsonObject {
+  let value: unknown;
+  try {
+    value = text.trim() === "" ? {} : JSON.parse(text);
+  } catch {
+    value = undefined;
+  }
+  if (!isRecord(value)) {
     throw new UnsendableRequestError(
-      `Message ${at + 1} holds a thinking block without an Anthropic signature, which the API would refuse.`,
+      `Message ${at + 1} holds a tool call whose input is not a JSON object, which the API would refuse.`,
     );
   }
-  return { type: "thinking", thinking: block.text, signature };
+  return value;
 }
 
 // ── Response ───────────────────────────────────────────────────────────────

@@ -130,6 +130,102 @@ describe("toMessagesRequest", () => {
   );
 });
 
+describe("toMessagesRequest, with tools", () => {
+  const CLOCK = {
+    name: "clock",
+    description: "The time.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  };
+  const ROUND: ModelRequest = {
+    ...PROMPT,
+    tools: [CLOCK],
+    messages: [
+      { role: "user", blocks: [{ type: "text", text: "Time?" }] },
+      {
+        role: "assistant",
+        blocks: [
+          {
+            type: "tool_call",
+            callId: "toolu_1",
+            name: "clock",
+            input: '{"zone": "UTC"}',
+            providerMetadata: { caller: { type: "direct" } },
+          },
+          { type: "tool_call", callId: "toolu_2", name: "clock", input: "" },
+        ],
+      },
+      {
+        role: "tool",
+        blocks: [
+          { type: "tool_result", callId: "toolu_1", text: "12:00", failed: false },
+          { type: "tool_result", callId: "toolu_2", text: "No zone.", failed: true },
+        ],
+      },
+    ],
+  };
+
+  test("offers the tools, sends each call with what came with it, and the results as one user message", () => {
+    expect(build(ROUND)).toEqual({
+      model: "claude-opus-5-5",
+      max_tokens: 1024,
+      tools: [
+        {
+          name: "clock",
+          description: "The time.",
+          input_schema: { type: "object", properties: {}, additionalProperties: false },
+        },
+      ],
+      messages: [
+        { role: "user", content: "Time?" },
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool_use",
+              id: "toolu_1",
+              name: "clock",
+              input: { zone: "UTC" },
+              caller: { type: "direct" },
+            },
+            { type: "tool_use", id: "toolu_2", name: "clock", input: {} },
+          ],
+        },
+        {
+          role: "user",
+          content: [
+            { type: "tool_result", tool_use_id: "toolu_1", content: "12:00" },
+            { type: "tool_result", tool_use_id: "toolu_2", content: "No zone.", is_error: true },
+          ],
+        },
+      ],
+    });
+  });
+
+  test("puts the tools before the messages, so a request's bytes keep one order", () => {
+    expect(Object.keys(build(ROUND, SUMMARIZED))).toEqual([
+      "model",
+      "max_tokens",
+      "thinking",
+      "tools",
+      "messages",
+    ]);
+  });
+
+  test("sends no tools field when none are offered", () => {
+    expect(build({ ...PROMPT, tools: [] })).not.toHaveProperty("tools");
+  });
+
+  test("refuses a call whose input is not a JSON object, which the API would refuse", () => {
+    const call = { type: "tool_call", callId: "c", name: "clock", input: "[1, 2]" } as const;
+    const request: ModelRequest = { ...PROMPT, messages: [{ role: "assistant", blocks: [call] }] };
+
+    expect(() => build(request)).toThrow(UnsendableRequestError);
+    expect(() => build(request)).toThrow(
+      "Message 1 holds a tool call whose input is not a JSON object",
+    );
+  });
+});
+
 describe("parseBlock", () => {
   test("models a text block", () => {
     expect(parseBlock({ type: "text", text: "Hello" }, 0, {})).toEqual({

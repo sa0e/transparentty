@@ -25,11 +25,18 @@
  * counts as failed, like a connection that dropped.
  *
  * A turn can be stopped. It owns the switch (an `AbortController`), and the
- * switch's signal goes with every call the turn makes. Whoever wants the turn
- * stopped asks here, so the request is on the record before anything stops.
+ * switch's signal goes with every call the turn makes and every tool it runs.
+ * Whoever wants the turn stopped asks here, so the request is on the record
+ * before anything stops.
+ *
+ * A turn is a loop (ADR-0023). While a reply completes asking for tools, its
+ * calls are run one after another, each run recorded under the call whose
+ * reply asked, and the conversation is sent again with the results. It ends
+ * when a reply asks for nothing more, when the turn is stopped, or when the
+ * prompt has made as many model calls as one prompt may.
  */
 
-import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "./accumulator.ts";
+import { applyStreamEvent, completeReply, EMPTY_DRAFT, parseInput } from "./accumulator.ts";
 import {
   type Answerer,
   type CancelSource,
@@ -44,6 +51,7 @@ import type { EventLog } from "./event-log.ts";
 import {
   applyHistoryEvent,
   firstConversation,
+  type HistoryBlock,
   historyOf,
   lineOf,
   type Message,
@@ -58,7 +66,11 @@ import {
   selectContext,
 } from "./selection.ts";
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
+import { runToolCall, type Tool } from "./tool.ts";
 import type { WireObserver } from "./wire-observer.ts";
+
+/** How many model calls one prompt may make when nothing else is said. */
+export const DEFAULT_MAX_ROUNDS = 10;
 
 /** What every request carries besides its model and its messages. */
 export type TurnSettings = Pick<ModelRequest, "maxTokens" | "system">;
@@ -202,10 +214,20 @@ export type TurnsOptions = {
     /** A number from 0 up to, not including, 1, for spreading the waits. */
     readonly random: () => number;
   };
+  /** The tools every request offers. Without them, a turn is one request and one reply. */
+  readonly tools?: readonly Tool[];
+  /** How many model calls one prompt may make, 1 or more. `DEFAULT_MAX_ROUNDS` when not given. */
+  readonly maxRounds?: number;
 };
 
 export function createTurns(options: TurnsOptions): Turns {
-  const { log, providers, settings } = options;
+  const { log, providers, settings, tools = [], maxRounds = DEFAULT_MAX_ROUNDS } = options;
+  // What every request says about the tools: the same list each time, so a request's bytes stay stable.
+  const offers = tools.map(({ name, description, inputSchema }) => ({
+    name,
+    description,
+    inputSchema,
+  }));
   // One prompt at a time in each conversation: a second one has nowhere to wait.
   const running = new Map<EventId, RunningTurn>();
   // The conversation so far, kept up to date with every event the log records.
@@ -236,11 +258,63 @@ export function createTurns(options: TurnsOptions): Turns {
   }
 
   /**
-   * Asks for a reply to the conversation as it stands, the new prompt
-   * included, and records everything about the call under one event that
-   * names the prompt.
+   * Answers the prompt: asks for a reply, runs the tools it asks for, and asks
+   * again with their results, until a reply asks for nothing more, the turn is
+   * stopped, or the prompt has made `maxRounds` model calls.
    */
   async function answer(turn: RunningTurn): Promise<TurnEnd> {
+    for (let round = 1; ; round += 1) {
+      const { end, call } = await ask(turn);
+      const calls = end.completed ? callsAskedIn(call) : [];
+      if (calls.length === 0) return end;
+      if (round >= maxRounds) {
+        // The calls of a reply the prompt cannot answer any more are not run, and each says so.
+        for (const { id, name } of calls) {
+          log.append(
+            { kind: "tool_run_skipped", item: id, name, reason: "round_limit", rounds: round },
+            call,
+          );
+        }
+        log.append({ kind: "round_limit_reached", rounds: round }, turn.prompt);
+        return end;
+      }
+      // One after another, in the order the reply gives them (ADR-0023, decision 13).
+      for (const block of calls) {
+        const { id, name, input, parsed } = block;
+        if (turn.stop !== undefined) {
+          log.append(
+            { kind: "tool_run_skipped", item: id, name, reason: "stopped", rounds: round },
+            call,
+          );
+          continue;
+        }
+        const started = log.append({ kind: "tool_run_started", item: id, name }, call);
+        const run = { name, parsed: parsed ?? parseInput(input) };
+        const outcome = await runToolCall(tools, run, turn.controller.signal);
+        log.append({ kind: "tool_run_finished", outcome }, started.id);
+      }
+      if (turn.stop !== undefined) return { completed: false, cancelled: turn.stop };
+    }
+  }
+
+  /** The calls of a reply that completed asking for tools; none for any other reply. */
+  function callsAskedIn(call: EventId): Extract<HistoryBlock, { type: "tool_call" }>[] {
+    const reply = history.messages.findLast(
+      (message) => message.role === "assistant" && message.call === call,
+    );
+    if (reply?.role !== "assistant" || reply.outcome.status !== "completed") return [];
+    if (reply.outcome.stop !== "tool") return [];
+    return reply.blocks.filter((block) => block.type === "tool_call");
+  }
+
+  /**
+   * Asks for a reply to the conversation as it stands, the new prompt and the
+   * results so far included, and records everything about the call under one
+   * event that names the prompt.
+   */
+  async function ask(
+    turn: RunningTurn,
+  ): Promise<{ readonly end: TurnEnd; readonly call: EventId }> {
     const { provider, model, silence } = choiceFor(turn.conversation);
     const { maxTokens } = settings;
     const { name, settings: adapterSettings, reasoning } = provider;
@@ -256,12 +330,18 @@ export function createTurns(options: TurnsOptions): Turns {
       turn.prompt,
     );
     const call = started.id;
+    const ended = (end: TurnEnd) => ({ end, call });
     const line = lineOf(history, turn.conversation);
     const own = editsIn(edits, turn.conversation);
     const asked = { provider: name, model };
     const { messages, sent, omitted } = selectContext(line, { ...own, reasoning, asked });
     log.append({ kind: "context_selected", sent, omitted }, call);
-    const request: ModelRequest = { ...settings, model, messages };
+    const request: ModelRequest = {
+      ...settings,
+      model,
+      ...(offers.length === 0 ? {} : { tools: offers }),
+      messages,
+    };
     const stop = turn.controller.signal;
     const observer = options.observe?.(call, name);
     /** Whether any event of the reply is in the log. From then on the call is not sent again. */
@@ -282,7 +362,7 @@ export function createTurns(options: TurnsOptions): Turns {
             draft = applyStreamEvent(draft, event);
           }
           log.append(replyCompleted(completeReply(draft)), call);
-          return { completed: true };
+          return ended({ completed: true });
         } catch (thrown) {
           // When the watch ended the attempt, that is why it failed, whatever the ended call threw.
           const error = watch?.fired() ?? thrown;
@@ -315,10 +395,10 @@ export function createTurns(options: TurnsOptions): Turns {
       // request, the reply ended because of it.
       if (turn.stop !== undefined) {
         log.append({ kind: "reply_cancelled", by: turn.stop }, call);
-        return { completed: false, cancelled: turn.stop };
+        return ended({ completed: false, cancelled: turn.stop });
       }
       log.append({ kind: "reply_failed", error: describeError(error) }, call);
-      return { completed: false, error };
+      return ended({ completed: false, error });
     } finally {
       lastRequest.delete(call);
     }

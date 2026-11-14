@@ -68,6 +68,11 @@ export type Config = {
    * set, the operating system chooses a free one for every run.
    */
   serverPort?: number;
+  /**
+   * How many model calls one prompt may make while the model asks for tools
+   * (ADR-0023). When it is not set, the turns use their own default.
+   */
+  maxRounds?: number;
 };
 
 export type Environment = Readonly<Record<string, string | undefined>>;
@@ -102,11 +107,13 @@ export function loadConfig(env: Environment): Config {
   }
   const serverToken = readServerToken(env);
   const serverPort = readServerPort(env);
+  const maxRounds = readMaxRounds(env);
   return {
     providers: [first, ...others],
     maxTokens: DEFAULT_MAX_TOKENS,
     ...(serverToken === undefined ? {} : { serverToken }),
     ...(serverPort === undefined ? {} : { serverPort }),
+    ...(maxRounds === undefined ? {} : { maxRounds }),
   };
 }
 
@@ -182,6 +189,17 @@ function readServerPort(env: Environment): number | undefined {
     throw new ConfigError("TRANSPARENTTY_SERVER_PORT must be a whole number from 1024 to 65535.");
   }
   return port;
+}
+
+/** The limit of rounds can be raised or lowered, but not switched off: a loop must end. */
+function readMaxRounds(env: Environment): number | undefined {
+  const value = read(env, "TRANSPARENTTY_MAX_ROUNDS");
+  if (value === undefined) return undefined;
+  const rounds = /^\d{1,4}$/.test(value) ? Number(value) : 0;
+  if (rounds < 1) {
+    throw new ConfigError("TRANSPARENTTY_MAX_ROUNDS must be a whole number, 1 or more.");
+  }
+  return rounds;
 }
 
 /**

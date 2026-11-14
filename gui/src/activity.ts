@@ -2,7 +2,10 @@
  * Whether the agent is answering a prompt, computed from the event log.
  *
  * A model call is open from its `model_call_started` event until an outcome
- * names it as its parent (ADR-0014). The page works this out itself and is
+ * names it as its parent (ADR-0014). A reply that completes asking for tools
+ * leaves its call open while the tools run (ADR-0023): until the prompt's
+ * next round begins, a run ends after a stop, a call is skipped, or the
+ * prompt reaches its limit of rounds. The page works this out itself and is
  * told nothing else, so what it says is what the log says.
  *
  * It is what the log last said, not what the agent is doing now: a page that
@@ -22,6 +25,10 @@ export type Activity = {
   readonly waiting: ReadonlySet<EventId>;
   /** The prompt each open call answers, which is what a request to stop names. */
   readonly promptOf: ReadonlyMap<EventId, EventId | undefined>;
+  /** The open calls whose reply holds a tool call, so that a stop for tools leaves them open. */
+  readonly asking: ReadonlySet<EventId>;
+  /** Each tool run, by its `tool_run_started` event, to the call whose reply asked for it. */
+  readonly runs: ReadonlyMap<EventId, EventId>;
 };
 
 export const NO_ACTIVITY: Activity = {
@@ -29,17 +36,47 @@ export const NO_ACTIVITY: Activity = {
   stopping: new Set(),
   waiting: new Set(),
   promptOf: new Map(),
+  asking: new Set(),
+  runs: new Map(),
 };
 
 /** The activity after one more event. An event that says nothing new returns the activity it was given. */
 export function applyActivityEvent(activity: Activity, event: AgentEvent): Activity {
   switch (event.kind) {
-    case "model_call_started":
+    case "model_call_started": {
+      // A prompt's next round ends its last: the tools that round asked for have run.
+      const earlier = [...activity.open].filter(
+        (call) => activity.promptOf.get(call) === event.parent,
+      );
+      const rest = earlier.reduce(closed, activity);
       return {
-        ...activity,
-        open: new Set(activity.open).add(event.id),
-        promptOf: new Map(activity.promptOf).set(event.id, event.parent),
+        ...rest,
+        open: new Set(rest.open).add(event.id),
+        promptOf: new Map(rest.promptOf).set(event.id, event.parent),
       };
+    }
+    case "reply": {
+      const { parent: call, event: step } = event;
+      const asks = step.type === "block_start" && step.block.type === "tool_call";
+      return call === undefined || !asks || !activity.open.has(call) || activity.asking.has(call)
+        ? activity
+        : { ...activity, asking: new Set(activity.asking).add(call) };
+    }
+    case "tool_run_started":
+      return event.parent === undefined
+        ? activity
+        : { ...activity, runs: new Map(activity.runs).set(event.id, event.parent) };
+    case "tool_run_finished": {
+      // A run that ends after a stop ends its turn; any other is followed by the next.
+      const call = event.parent === undefined ? undefined : activity.runs.get(event.parent);
+      return call !== undefined && activity.stopping.has(call) ? closed(activity, call) : activity;
+    }
+    case "tool_run_skipped":
+      return event.parent === undefined ? activity : closed(activity, event.parent);
+    case "round_limit_reached":
+      return [...activity.open]
+        .filter((call) => activity.promptOf.get(call) === event.parent)
+        .reduce(closed, activity);
     case "cancel_requested": {
       // A request to stop names a prompt; one that names none is taken to be about every open call.
       const asked = [...activity.open].filter(
@@ -61,22 +98,32 @@ export function applyActivityEvent(activity: Activity, event: AgentEvent): Activ
         ? activity
         : { ...activity, waiting: without(activity.waiting, event.parent) };
     case "reply_completed":
+      // A reply that asks for tools keeps its call open while they run.
+      return event.parent === undefined ||
+        (event.stop === "tool" && activity.asking.has(event.parent))
+        ? activity
+        : closed(activity, event.parent);
     case "reply_failed":
-    case "reply_cancelled": {
-      const call = event.parent;
-      if (call === undefined || !activity.open.has(call)) return activity;
-      const promptOf = new Map(activity.promptOf);
-      promptOf.delete(call);
-      return {
-        open: without(activity.open, call),
-        stopping: without(activity.stopping, call),
-        waiting: without(activity.waiting, call),
-        promptOf,
-      };
-    }
+    case "reply_cancelled":
+      return event.parent === undefined ? activity : closed(activity, event.parent);
     default:
       return activity;
   }
+}
+
+/** The activity without this call: it has its outcome, or its turn went on or ended. */
+function closed(activity: Activity, call: EventId): Activity {
+  if (!activity.open.has(call)) return activity;
+  const promptOf = new Map(activity.promptOf);
+  promptOf.delete(call);
+  return {
+    ...activity,
+    open: without(activity.open, call),
+    stopping: without(activity.stopping, call),
+    waiting: without(activity.waiting, call),
+    asking: without(activity.asking, call),
+    promptOf,
+  };
 }
 
 /**
@@ -103,6 +150,8 @@ export function activityOf(activity: Activity, keep: (call: EventId) => boolean)
     stopping: only(activity.stopping),
     waiting: only(activity.waiting),
     promptOf: new Map([...activity.promptOf].filter(([call]) => keep(call))),
+    asking: only(activity.asking),
+    runs: new Map([...activity.runs].filter(([, call]) => keep(call))),
   };
 }
 

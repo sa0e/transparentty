@@ -206,9 +206,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 5 has begun.</strong> The probe asked both providers what a tool call looks like: both make two calls in one reply, a reply can begin with a call, and only Anthropic refuses a call without its result. A call is understood when it arrives, from both; the schema builder describes and checks a tool's input; and the first two tools, a clock and a timer, run behind a port in core. Next comes the loop that puts them in front of the model.</p>
+      <p><strong>Milestone 5 has begun.</strong> The probe asked both providers what a tool call looks like: both make two calls in one reply, a reply can begin with a call, and only Anthropic refuses a call without its result. The loop now runs: the model asks for the clock or the timer, the harness runs them and answers, round after round, on both providers, tried live. A stopped run's result goes back with the next prompt and both accept it. Last comes the page, where calls and results get a place of their own.</p>
     </div>
-    <p class="next">next: Milestone 5<br>step 5, the loop</p>
+    <p class="next">next: Milestone 5<br>step 6, the page</p>
   </div>
 
   <section aria-labelledby="map">
@@ -290,25 +290,25 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Tools behind a port in core, run without a model.</p>
           <p class="how">Built: a call ends done, failed with its reason and a text the model reads, or stopped; nothing is thrown, and a tool that is not read-only never runs. The clock answers <code>2026-11-13T14:05:09+01:00 (Friday, Europe/Oslo)</code>. Tried by tests only, by your choice.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">ed467e9</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">5</span>
         <div class="body">
           <h3>The loop</h3>
           <p class="gets">Tools offered, results sent back in each provider's form, a call kept with its result, Stop reaching a running tool, the limit of rounds.</p>
-          <p class="how">Each run an event under its call; a live run once you approve it.</p>
+          <p class="how">Built as one step, by your choice: every run an event under its call, a result for every call even when it did not run, <code>TRANSPARENTTY_MAX_ROUNDS</code>, a line per run in the terminal. Tried live on both providers: 8 billed requests, about 5 cents.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">6</span>
         <div class="body">
           <h3>The page</h3>
           <p class="gets">Calls and results in the Conversation and History panels, and piles on the desk for the tools offered and the results.</p>
-          <p class="how">A brief with mockups first.</p>
+          <p class="how">A brief with mockups first. The request readers learn calls and results too, which today show as raw JSON.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
     </ol>
   </section>
@@ -458,5 +458,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, with Milestone 5's increment 4, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, with Milestone 5's increment 5, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

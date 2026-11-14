@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { DONE_UTC, numbered, toolRound, toolRoundBodies } from "../../test/fixtures/tool-round.ts";
 import type { AgentEvent, EventBody, UsageReport } from "./agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY, historyOf, lineOf, type Message } from "./history.ts";
 import type { StreamEvent } from "./stream-event.ts";
+import type { ToolOutcome } from "./tool.ts";
 
 const USAGE: UsageReport = { inputTokens: 15, outputTokens: 26 };
 
@@ -445,5 +447,125 @@ describe("lineOf", () => {
 
   test("keeps everything that was said in the history itself, whatever the conversation", () => {
     expect(historyOf(split).messages).toHaveLength(5);
+  });
+});
+
+describe("tool results", () => {
+  const STOPPED: ToolOutcome = { kind: "cancelled" };
+  const NO_ZONE: ToolOutcome = { kind: "failed", reason: "tool_failed", text: "No such zone." };
+
+  test("makes one round's results one message of role tool, after the reply, each naming its call", () => {
+    const history = historyOf(toolRound());
+
+    expect(history.messages.map(({ role }) => role)).toEqual(["user", "assistant", "tool"]);
+    expect(history.messages[2]).toStrictEqual({
+      role: "tool",
+      id: 14,
+      call: 3,
+      conversation: 1,
+      blocks: [
+        {
+          id: 14,
+          type: "tool_result",
+          answers: 5,
+          callId: "call_utc",
+          name: "clock",
+          text: "12:00 in UTC",
+          failed: false,
+        },
+        {
+          id: 16,
+          type: "tool_result",
+          answers: 8,
+          callId: "call_tokyo",
+          name: "clock",
+          text: "21:00 in Asia/Tokyo",
+          failed: false,
+        },
+      ],
+    });
+  });
+
+  test("marks a failed run's result as failed, with the text the runner gave", () => {
+    const [, tool] = lineOf(historyOf(toolRound([], [NO_ZONE, STOPPED])), 1).messages.slice(1);
+    expect(
+      tool?.blocks.map((block) => block.type === "tool_result" && [block.text, block.failed]),
+    ).toEqual([
+      ["No such zone.", true],
+      ["The run was stopped by the user before it finished.", true],
+    ]);
+  });
+
+  test("gives a call that was never run a result that says why", () => {
+    const events = numbered([
+      ...toolRoundBodies().slice(0, 12),
+      { kind: "tool_run_skipped", item: 5, name: "clock", reason: "stopped", rounds: 1, parent: 3 },
+      {
+        kind: "tool_run_skipped",
+        item: 8,
+        name: "clock",
+        reason: "round_limit",
+        rounds: 10,
+        parent: 3,
+      },
+    ]);
+    const tool = historyOf(events).messages.at(-1);
+
+    expect(tool?.role).toBe("tool");
+    expect(
+      tool?.blocks.map((block) => block.type === "tool_result" && [block.answers, block.text]),
+    ).toEqual([
+      [5, "Not run: the user stopped the turn first."],
+      [8, "Not run: this prompt reached its limit of 10 rounds."],
+    ]);
+  });
+
+  test("keeps a round's results in its conversation's line, and the next round's reply after them", () => {
+    const history = historyOf(
+      toolRound([
+        {
+          kind: "model_call_started",
+          provider: "p",
+          model: "m",
+          maxTokens: 100,
+          settings: {},
+          reasoning: "while_unchanged",
+          parent: 2,
+        },
+        {
+          kind: "reply",
+          event: { type: "message_start", id: "msg_2", model: "m", usage: {} },
+          parent: 17,
+        },
+        {
+          kind: "reply_completed",
+          stop: "end",
+          stopReason: "end_turn",
+          model: "m",
+          usage: USAGE,
+          parent: 17,
+        },
+      ]),
+    );
+
+    expect(lineOf(history, 1).messages.map(({ role, id }) => [role, id])).toEqual([
+      ["user", 2],
+      ["assistant", 4],
+      ["tool", 14],
+      ["assistant", 18],
+    ]);
+  });
+
+  test("leaves the history as it was for a run that names no start it knows", () => {
+    const history = historyOf(toolRound().slice(0, 12));
+    const orphan: AgentEvent = {
+      id: 99,
+      time: 0,
+      parent: 50,
+      kind: "tool_run_finished",
+      outcome: DONE_UTC,
+    };
+
+    expect(applyHistoryEvent(history, orphan)).toBe(history);
   });
 });

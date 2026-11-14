@@ -6,7 +6,10 @@ import {
   formatConversation,
   formatFailure,
   formatRetry,
+  formatRoundLimit,
   formatStopReason,
+  formatToolRun,
+  formatToolSkipped,
   formatUsage,
 } from "./reply-notes.ts";
 import {
@@ -57,6 +60,8 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
   const promptOf = new Map<EventId, EventId>();
   /** The calls whose heading has been printed. */
   const headed = new Set<EventId>();
+  /** Each tool run, by its `tool_run_started` event: the model call whose reply asked, and the tool's name. */
+  const runs = new Map<EventId, { readonly call: EventId | undefined; readonly name: string }>();
   /** The reply that prints as it arrives, by its call. A reply whose events name no call has `undefined`. */
   let live: { readonly call: EventId | undefined } | undefined;
   /** What arrived while that reply was printing, in the order of the log. */
@@ -70,7 +75,13 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
       case "reply_failed":
       case "reply_cancelled":
       case "retry_scheduled":
+      case "tool_run_started":
+      case "tool_run_skipped":
         return event.parent;
+      case "tool_run_finished":
+        return event.parent === undefined ? NONE : (runs.get(event.parent)?.call ?? NONE);
+      case "round_limit_reached":
+        return (event.parent === undefined ? undefined : callFor.get(event.parent)) ?? NONE;
       case "cancel_requested": {
         const call = event.parent === undefined ? undefined : callFor.get(event.parent);
         // A request to stop for a prompt not seen here is taken to be about the reply printing.
@@ -126,6 +137,8 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
       callFor.set(event.parent, event.id);
       promptOf.set(event.id, event.parent);
     }
+    if (event.kind === "tool_run_started")
+      runs.set(event.id, { call: event.parent, name: event.name });
     if (event.kind.startsWith("wire_")) {
       print(event);
       return;
@@ -144,6 +157,8 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
     const held: StreamEvent[] = [];
     /** Whether a client asked for the reply to be stopped, and that has not been said yet. */
     let clientAskedToStop = false;
+    /** The tool runs that have started and not ended: a stop during one is said at once, since no reply follows. */
+    const running = new Set<EventId>();
 
     /**
      * Shows what was held back, closes the reply, and gets ready for the next
@@ -184,8 +199,26 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
           return;
         case "reply_completed":
           endReply();
-          if (event.stop !== "end") notes(formatStopReason(event.stopReason));
+          // A reply that asks for tools is followed by their runs, which say what happened.
+          if (event.stop !== "end" && event.stop !== "tool")
+            notes(formatStopReason(event.stopReason));
           notes(formatUsage(event.usage));
+          return;
+        case "tool_run_started":
+          // The call's own line was printed when it arrived; the run's line comes when it ends.
+          running.add(event.id);
+          return;
+        case "tool_run_finished": {
+          if (event.parent !== undefined) running.delete(event.parent);
+          const name = event.parent === undefined ? undefined : runs.get(event.parent)?.name;
+          notes(formatToolRun(name ?? "a tool", event.outcome));
+          return;
+        }
+        case "tool_run_skipped":
+          notes(formatToolSkipped(event.name, event.reason, event.rounds));
+          return;
+        case "round_limit_reached":
+          notes(formatRoundLimit(event.rounds));
           return;
         case "reply_failed":
           endReply();
@@ -196,7 +229,9 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
           return;
         case "cancel_requested":
           // An interrupt was typed into this terminal; a client's request was not.
-          clientAskedToStop = event.source === "client";
+          if (event.source !== "client") return;
+          if (running.size > 0) notes(formatCancelRequest("run"));
+          else clientAskedToStop = true;
           return;
         case "reply_cancelled":
           endReply();

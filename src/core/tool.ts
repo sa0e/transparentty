@@ -8,18 +8,14 @@
  * wrong becomes an outcome the model can read; nothing is thrown.
  */
 
+import type { ToolOffer } from "./provider.ts";
 import type { ParsedInput } from "./reply.ts";
 
 /** What a tool's run gives back: the text the model reads, and whether it says the tool failed. */
 export type ToolResult = { readonly text: string; readonly failed: boolean };
 
-export type Tool = {
-  /** The name the model calls it by. */
-  readonly name: string;
-  /** What the model reads to decide when to call it. */
-  readonly description: string;
-  /** The JSON Schema of its input, sent as it is. */
-  readonly inputSchema: { readonly [keyword: string]: unknown };
+/** A tool: what a request offers about it (its name, its description, its schema), and how it is run. */
+export type Tool = ToolOffer & {
   /** Checks an input from the model; each problem names the field it is about. */
   readonly check: (
     input: unknown,

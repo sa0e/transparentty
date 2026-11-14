@@ -26,6 +26,7 @@ import { MalformedChunkError } from "./providers/openai-compatible/stream.ts";
 import { LOOPBACK } from "./server/handler.ts";
 import { startProtocolServer } from "./server/listener.ts";
 import { loadPages } from "./server/pages.ts";
+import { createTools } from "./tools/tools.ts";
 import { formatOpenAddress } from "./ui/server-notes.ts";
 import { createTerminalView } from "./ui/terminal-view.ts";
 
@@ -107,6 +108,9 @@ async function main(argv: string[], env: Environment): Promise<number> {
     // One recorder per model call, so each request is recorded under the call it was sent for.
     observe: (call, provider) => createWireRecorder(log, readerOf(provider), call),
     retry: { policy: DEFAULT_RETRY_POLICY, wait, random: Math.random },
+    // Every request offers the tools, which touch nothing (ADR-0023); the loop runs what the model asks for.
+    tools: createTools({ now: () => new Date(), wait }),
+    ...(config.maxRounds === undefined ? {} : { maxRounds: config.maxRounds }),
   });
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.
   // With nothing to stop, or a stop already asked for, it ends the program.

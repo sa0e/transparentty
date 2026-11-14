@@ -394,3 +394,128 @@ describe("createTerminalView with more than one conversation", () => {
     );
   });
 });
+
+describe("createTerminalView with tools", () => {
+  const ASKED: EventBody = { ...COMPLETED, stop: "tool", stopReason: "tool_use" };
+
+  /** A model call whose reply asks for the clock, and the id of that call. */
+  function asked(log: ReturnType<typeof createEventLog>) {
+    const prompt = log.append({ kind: "prompt_submitted", text: "Time?", source: "command_line" });
+    const call = log.append(
+      {
+        kind: "model_call_started",
+        provider: "p",
+        model: "m",
+        maxTokens: 1,
+        settings: {},
+        reasoning: "while_unchanged",
+      },
+      prompt.id,
+    ).id;
+    const block = { type: "tool_call", callId: "c", name: "clock", input: "" } as const;
+    const start = log.append(
+      { kind: "reply", event: { type: "block_start", index: 0, block } },
+      call,
+    );
+    log.append(
+      { kind: "reply", event: { type: "tool_input_delta", index: 0, text: '{"zone": "UTC"}' } },
+      call,
+    );
+    log.append({ kind: "reply", event: { type: "block_stop", index: 0 } }, call);
+    log.append(ASKED, call);
+    return { prompt: prompt.id, call, item: start.id };
+  }
+
+  test("prints the call when it arrives and its result when its run ends, with no line for the stop", () => {
+    const { log, read } = setup(false);
+
+    const { call, item } = asked(log);
+    const run = log.append({ kind: "tool_run_started", item, name: "clock" }, call);
+    const before = read("notes");
+    log.append(
+      { kind: "tool_run_finished", outcome: { kind: "done", text: "12:00 (Friday, UTC)" } },
+      run.id,
+    );
+
+    expect(before).toBe('[asks for clock {"zone": "UTC"}]\n[tokens] 3 in · 5 out\n');
+    expect(read("notes")).toBe(`${before}[clock: 12:00 (Friday, UTC)]\n`);
+  });
+
+  test("says that a run failed, or was stopped", () => {
+    const { log, read } = setup(false);
+    const { call, item } = asked(log);
+    const first = log.append({ kind: "tool_run_started", item, name: "clock" }, call);
+    log.append(
+      {
+        kind: "tool_run_finished",
+        outcome: { kind: "failed", reason: "tool_failed", text: "No zone." },
+      },
+      first.id,
+    );
+    const second = log.append({ kind: "tool_run_started", item, name: "timer" }, call);
+    log.append({ kind: "tool_run_finished", outcome: { kind: "cancelled" } }, second.id);
+
+    expect(read("notes")).toEndWith("[clock failed: No zone.]\n[timer stopped]\n");
+  });
+
+  test("says which calls were not run and why, and that the prompt reached its limit", () => {
+    const { log, read } = setup(false);
+    const { prompt, call, item } = asked(log);
+    log.append(
+      { kind: "tool_run_skipped", item, name: "clock", reason: "round_limit", rounds: 10 },
+      call,
+    );
+    log.append({ kind: "round_limit_reached", rounds: 10 }, prompt);
+    log.append(
+      { kind: "tool_run_skipped", item, name: "timer", reason: "stopped", rounds: 3 },
+      call,
+    );
+
+    expect(read("notes")).toEndWith(
+      "[clock not run: this prompt reached its limit of 10 rounds]\n" +
+        "[this prompt reached its limit of 10 rounds, so the turn ends here]\n" +
+        "[timer not run: the turn was stopped first]\n",
+    );
+  });
+
+  test("cuts a long result short and says how much more there was", () => {
+    const { log, read } = setup(false);
+    const { call, item } = asked(log);
+    const run = log.append({ kind: "tool_run_started", item, name: "read" }, call);
+    log.append(
+      { kind: "tool_run_finished", outcome: { kind: "done", text: "x".repeat(520) } },
+      run.id,
+    );
+
+    expect(read("notes")).toEndWith(`[read: ${"x".repeat(500)}… (20 more characters)]\n`);
+  });
+});
+
+describe("createTerminalView, asked to stop while a tool runs", () => {
+  test("says at once that a client asked to stop the run, and not again with the next reply", () => {
+    const { log, read } = setup(false);
+    const prompt = log.append({ kind: "prompt_submitted", text: "Wait.", source: "command_line" });
+    const call = log.append(
+      {
+        kind: "model_call_started",
+        provider: "p",
+        model: "m",
+        maxTokens: 1,
+        settings: {},
+        reasoning: "while_unchanged",
+      },
+      prompt.id,
+    ).id;
+    log.append({ ...COMPLETED, stop: "tool", stopReason: "tool_use" }, call);
+    const run = log.append({ kind: "tool_run_started", item: 3, name: "timer" }, call);
+    log.append({ kind: "cancel_requested", source: "client" }, prompt.id);
+    log.append({ kind: "tool_run_finished", outcome: { kind: "cancelled" } }, run.id);
+    const afterStop = read("notes");
+    log.append(TEXT_START);
+    log.append(text("Next."));
+    log.append(COMPLETED);
+
+    expect(afterStop).toEndWith("[a client asked to stop the run]\n[timer stopped]\n");
+    expect(read("notes").slice(afterStop.length)).toBe("[tokens] 3 in · 5 out\n");
+  });
+});

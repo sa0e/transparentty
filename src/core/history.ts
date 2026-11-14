@@ -20,6 +20,11 @@
  * conversation as its parent, and a reply belongs to the conversation of the
  * prompt its call was made for. The fold reads the whole log; `lineOf` gives
  * the messages of one conversation, which is what a request is built from.
+ *
+ * The tools a reply asks for are run, and their results are a message of
+ * their own, with the role `tool`, that follows the reply (ADR-0023). A run
+ * names the model call whose reply asked as its parent, and that is what
+ * puts its result in the right message.
  */
 
 import { applyStreamEvent, EMPTY_DRAFT, type ReplyDraft } from "./accumulator.ts";
@@ -35,11 +40,29 @@ import type {
 import type { AssistantBlock, StopKind } from "./reply.ts";
 
 /**
- * One piece of a message. Its `id` is the id of the event that started it: a
- * prompt's `prompt_submitted` event, or a reply block's `block_start` event.
- * The id never changes, and no two blocks share one.
+ * What became of a call the model made, as the history holds it. `answers` is
+ * the id of the call's block, and `callId` the provider's id for the call,
+ * which the result is sent with. A call that was not run to its end has a
+ * result too, written here, saying why: the model then sees what became of
+ * every call it made, and Anthropic, which refuses a call without its result,
+ * takes the next request.
  */
-export type HistoryBlock = AssistantBlock & { readonly id: EventId };
+export type ToolResultBlock = {
+  readonly type: "tool_result";
+  readonly answers: EventId;
+  readonly callId: string;
+  readonly name: string;
+  readonly text: string;
+  readonly failed: boolean;
+};
+
+/**
+ * One piece of a message. Its `id` is the id of the event that started it: a
+ * prompt's `prompt_submitted` event, a reply block's `block_start` event, or
+ * the event that ended a run or skipped it, for a result. The id never
+ * changes, and no two blocks share one.
+ */
+export type HistoryBlock = (AssistantBlock | ToolResultBlock) & { readonly id: EventId };
 
 /** What became of a reply. `arriving` means its events are still coming in. */
 export type ReplyOutcome =
@@ -86,7 +109,21 @@ export type AssistantMessage = {
   readonly outcome: ReplyOutcome;
 };
 
-export type Message = UserMessage | AssistantMessage;
+/**
+ * The results of one round, in the order their runs ended (ADR-0023, decision
+ * 14). Its id is that of its first result; `call` is the model call whose
+ * reply asked for the tools, which it follows.
+ */
+export type ToolMessage = {
+  readonly role: "tool";
+  readonly id: EventId;
+  readonly call: EventId;
+  /** The conversation of the prompt the call was made for. Absent when the log does not say. */
+  readonly conversation?: EventId;
+  readonly blocks: readonly HistoryBlock[];
+};
+
+export type Message = UserMessage | AssistantMessage | ToolMessage;
 
 export type History = {
   /** In the order the log recorded them, whatever conversation they were said in. */
@@ -107,7 +144,12 @@ export type History = {
    * next `reply` event of that call is folded into.
    */
   readonly open: ReadonlyMap<EventId | undefined, OpenReply>;
+  /** Every run that started, by the id of its `tool_run_started` event: what its result answers. */
+  readonly runs: ReadonlyMap<EventId, Run>;
 };
+
+/** A run, as its result needs it: the model call whose reply asked, the call's block, the tool's name. */
+type Run = { readonly call: EventId; readonly item: EventId; readonly name: string };
 
 /** What has to be remembered about a reply between two of its events. */
 type OpenReply = {
@@ -125,6 +167,7 @@ export const EMPTY_HISTORY: History = {
   answeredBy: new Map(),
   writtenBy: new Map(),
   open: new Map(),
+  runs: new Map(),
 };
 
 /** The history a list of events gives, in one go. */
@@ -197,9 +240,70 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       return close(history, event, { status: "failed", error: event.error });
     case "reply_cancelled":
       return close(history, event, { status: "cancelled", by: event.by });
+    case "tool_run_started": {
+      const { id, parent, item, name } = event;
+      if (parent === undefined) return history;
+      return { ...history, runs: new Map(history.runs).set(id, { call: parent, item, name }) };
+    }
+    case "tool_run_finished": {
+      const run = event.parent === undefined ? undefined : history.runs.get(event.parent);
+      return run === undefined ? history : withResult(history, event.id, run, resultOf(event));
+    }
+    case "tool_run_skipped": {
+      const { id, parent, item, name, reason, rounds } = event;
+      if (parent === undefined) return history;
+      const text =
+        reason === "stopped"
+          ? "Not run: the user stopped the turn first."
+          : `Not run: this prompt reached its limit of ${rounds} rounds.`;
+      return withResult(history, id, { call: parent, item, name }, { text, failed: true });
+    }
     default:
       return history;
   }
+}
+
+/** What a run that ended tells the model. A run the stop ended says so. */
+function resultOf({ outcome }: Extract<AgentEvent, { kind: "tool_run_finished" }>): {
+  readonly text: string;
+  readonly failed: boolean;
+} {
+  if (outcome.kind === "cancelled") {
+    return { text: "The run was stopped by the user before it finished.", failed: true };
+  }
+  return { text: outcome.text, failed: outcome.kind === "failed" };
+}
+
+/** The history with one more result, in the message of its round: the one that answers its call, or a new one. */
+function withResult(
+  history: History,
+  id: EventId,
+  run: Run,
+  { text, failed }: { readonly text: string; readonly failed: boolean },
+): History {
+  const { messages } = history;
+  const asked = messages.find((held) => held.role === "assistant" && held.call === run.call);
+  const call = asked?.blocks.find((block) => block.id === run.item);
+  const callId = call?.type === "tool_call" ? call.callId : "";
+  const { item: answers, name } = run;
+  const block: HistoryBlock = { id, type: "tool_result", answers, callId, name, text, failed };
+  const at = messages.findLastIndex((held) => held.role === "tool" && held.call === run.call);
+  const round = messages[at];
+  if (round !== undefined && at !== -1) {
+    return {
+      ...history,
+      messages: messages.with(at, { ...round, blocks: [...round.blocks, block] }),
+    };
+  }
+  const conversation = history.callsIn.get(run.call);
+  const message: ToolMessage = {
+    role: "tool",
+    id,
+    call: run.call,
+    ...(conversation === undefined ? {} : { conversation }),
+    blocks: [block],
+  };
+  return { ...history, messages: [...messages, message] };
 }
 
 /**

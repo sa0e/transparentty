@@ -7,7 +7,7 @@
 
 import type { AgentEvent, Answerer, UsageReport } from "../../src/core/agent-event.ts";
 import type { ContextItem } from "../../src/core/context.ts";
-import type { Message } from "../../src/core/history.ts";
+import type { Message, ToolResultBlock } from "../../src/core/history.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { OmissionReason } from "../../src/core/selection.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
@@ -160,18 +160,22 @@ export function inputTokensText(usage: UsageReport): string | undefined {
 }
 
 /** What a block of the history is, in the words `itemLabel` uses for an item of a request. */
-export function blockLabel(role: string, block: AssistantBlock): string {
+export function blockLabel(role: string, block: AssistantBlock | ToolResultBlock): string {
   if (block.type === "unrecognized") return `${role} other (${block.providerType})`;
   if (block.type === "tool_call") return `${role} tool call (${block.name})`;
+  if (block.type === "tool_result") {
+    return `${role} result (${block.name})${block.failed ? " · failed" : ""}`;
+  }
   const signed = block.type === "thinking" && block.providerMetadata !== undefined;
   return `${role} ${block.type}${signed ? " · signed" : ""}`;
 }
 
 /**
  * A block's content as text. A block the harness does not model is shown as
- * the JSON that arrived, and a tool call as its input as it arrived.
+ * the JSON that arrived, a tool call as its input as it arrived, and a result
+ * as the text the model reads.
  */
-export function blockText(block: AssistantBlock): string {
+export function blockText(block: AssistantBlock | ToolResultBlock): string {
   if (block.type === "unrecognized") return JSON.stringify(block.raw, null, 2);
   return block.type === "tool_call" ? block.input : block.text;
 }
@@ -181,6 +185,7 @@ export function messageLine(message: Message): string {
   if (message.role === "user") {
     return `Prompt · from ${message.source === "client" ? "a client" : "the command line"}`;
   }
+  if (message.role === "tool") return `Tool results · for model call ${message.call}`;
   const { outcome } = message;
   if (outcome.status === "arriving") return "Reply · arriving";
   if (outcome.status === "completed") return `Reply · completed, ${outcome.stopReason}`;
@@ -195,7 +200,8 @@ const REASONS: Record<OmissionReason, string> = {
   removed: "removed by you",
   unbound: "its reasoning no longer fits what is sent",
   unmodelled: "a kind the harness does not model",
-  unanswered: "a tool call with no result",
+  unanswered: "a tool call whose result is not sent",
+  unasked: "a tool result whose call is not sent",
   unsigned: "no provider data to send back with it",
   not_sent_back: "never sent back to this provider",
   other_model: "written by another model",
@@ -272,6 +278,7 @@ const WHO: Record<ItemKind, string> = {
 export function whoText(item: DeskItem): string {
   const { block } = item;
   if (block.type === "tool_call") return `tool call (${block.name})`;
+  if (block.type === "tool_result") return `result (${block.name})`;
   return block.type === "unrecognized" ? `other (${block.providerType})` : WHO[item.kind];
 }
 
@@ -297,7 +304,8 @@ const OFF: Record<OmissionReason, string> = {
   removed: "thrown away by you",
   unbound: "its reasoning no longer fits",
   unmodelled: "a kind the harness does not model",
-  unanswered: "a tool call with no result",
+  unanswered: "a tool call whose result is not sent",
+  unasked: "a tool result whose call is not sent",
   unsigned: "no provider data to send back with it",
   not_sent_back: "never sent back to this provider",
   other_model: "written by another model",

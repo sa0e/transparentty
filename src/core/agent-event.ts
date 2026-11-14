@@ -13,6 +13,7 @@ import type { ReasoningPolicy } from "./reasoning.ts";
 import type { AssistantReply, StopKind } from "./reply.ts";
 import type { Omission } from "./selection.ts";
 import type { StreamEvent } from "./stream-event.ts";
+import type { ToolOutcome } from "./tool.ts";
 import type { WireHeaders, WireRequest } from "./wire-observer.ts";
 
 /** An event's position in its log, counted from 1. A later event has a larger id. */
@@ -53,10 +54,11 @@ export type UsageReport = {
  * four that follow a request name its `wire_request_sent` event as their
  * parent, and so does `context_sent`.
  *
- * Everything done to answer a prompt hangs under one `model_call_started`
- * event, which names the prompt as its parent (ADR-0014): the choice of what
- * to send, each request sent, each step of the reply, and the reply's outcome.
- * A request to stop hangs under the prompt, beside the call.
+ * Everything done to answer a prompt hangs under its `model_call_started`
+ * events, one per round, each naming the prompt as its parent (ADR-0014,
+ * ADR-0023): the choice of what to send, each request sent, each step of the
+ * reply, the reply's outcome, and the tools it asked for. A request to stop
+ * hangs under the prompt, beside the calls.
  */
 export type EventBody =
   /**
@@ -161,6 +163,35 @@ export type EventBody =
    * this one. It is not a failure: nothing went wrong.
    */
   | { readonly kind: "reply_cancelled"; readonly by: EventId }
+  /**
+   * A tool the reply asked for began to run (ADR-0023, decision 4). Its
+   * parent is the model call whose reply asked; `item` is the id of the call's
+   * block in that reply. The calls of one reply run one after another.
+   */
+  | { readonly kind: "tool_run_started"; readonly item: EventId; readonly name: string }
+  /**
+   * How the run ended: done, failed with its reason and the text the model
+   * reads, or cancelled by a stop. Its parent is the run's `tool_run_started`.
+   */
+  | { readonly kind: "tool_run_finished"; readonly outcome: ToolOutcome }
+  /**
+   * A call the reply asked for that was not run, because the turn was
+   * stopped first or the prompt reached its limit of rounds. Its parent is the
+   * model call whose reply asked. `rounds` is how many model calls the prompt
+   * had made.
+   */
+  | {
+      readonly kind: "tool_run_skipped";
+      readonly item: EventId;
+      readonly name: string;
+      readonly reason: "stopped" | "round_limit";
+      readonly rounds: number;
+    }
+  /**
+   * The prompt made as many model calls as one prompt may, and the last reply
+   * asked for tools again, so the turn ended there. Its parent is the prompt.
+   */
+  | { readonly kind: "round_limit_reached"; readonly rounds: number }
   /**
    * A prompt was taken for a model call, from the command line or from a
    * protocol client. Its parent is the conversation it was said in.

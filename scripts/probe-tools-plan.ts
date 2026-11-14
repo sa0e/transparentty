@@ -444,9 +444,12 @@ function renameIds(text: string, placeholder: (value: string, n: number) => stri
 
 /** An Anthropic stream fit to keep as a recording that the adapter's tests can read. */
 export function anthropicRecordingOf(body: string): string {
-  return renameIds(body, (_value, n) => `toolu_01Recorded${n}`)
-    .replace(/("signature":\s*")[^"]*(")/g, `$1${PLACEHOLDER_SIGNATURE}$2`)
-    .replace(/\bmsg_[A-Za-z0-9]+/g, "msg_01RecordedStream");
+  return (
+    renameIds(body, (_value, n) => `toolu_01Recorded${n}`)
+      // Only a signature that was sent: a thinking block starts with an empty one, which stays empty.
+      .replace(/("signature":\s*")[^"]+(")/g, `$1${PLACEHOLDER_SIGNATURE}$2`)
+      .replace(/\bmsg_[A-Za-z0-9]+/g, "msg_01RecordedStream")
+  );
 }
 
 /** An endpoint stream fit to keep as a recording. */

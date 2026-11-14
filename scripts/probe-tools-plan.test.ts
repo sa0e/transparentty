@@ -230,6 +230,8 @@ describe("what is written down", () => {
     const kept = anthropicRecordingOf(TWO_CALLS);
 
     expect(kept).not.toMatch(/c2lnbmVk|msg_01Abc|toolu_01Oslo|toolu_01Tokyo/);
+    // The empty signature a thinking block starts with stays empty, as the stream sent it.
+    expect(kept).toContain('"thinking":"","signature":""');
     expect(chatCallsOf(kept)).toEqual([]);
     expect(readAnthropic(200, kept).calls.map(({ id }) => id)).toEqual([
       "toolu_01Recorded1",
