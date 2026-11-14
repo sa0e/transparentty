@@ -116,6 +116,35 @@ describe("parseCommand", () => {
     },
   );
 
+  test("accepts an edit with the item and its new text, and a revert with the item", () => {
+    expect(parseCommand({ kind: "edit", item: 7, text: "No.", conversation: 1 })).toStrictEqual({
+      ok: true,
+      command: { kind: "edit", item: 7, text: "No.", conversation: 1 },
+    });
+    expect(parseCommand({ kind: "revert", item: 7, text: "ignored" })).toStrictEqual({
+      ok: true,
+      command: { kind: "revert", item: 7 },
+    });
+  });
+
+  test.each([undefined, "", "  \n", 5])("refuses an edit whose text is %p", (text) => {
+    expect(parseCommand({ kind: "edit", item: 7, text })).toStrictEqual({
+      ok: false,
+      problem: 'An edit command needs a non-empty "text" string',
+    });
+  });
+
+  test("refuses an edit or a revert that names no item", () => {
+    expect(parseCommand({ kind: "edit", text: "No." })).toStrictEqual({
+      ok: false,
+      problem: 'An edit command needs an "item": the id of an item of the history',
+    });
+    expect(parseCommand({ kind: "revert", item: "7" })).toStrictEqual({
+      ok: false,
+      problem: 'A revert command needs an "item": the id of an item of the history',
+    });
+  });
+
   test("names the kind it does not know", () => {
     expect(parseCommand({ kind: "shell", text: "rm -rf /" })).toStrictEqual({
       ok: false,

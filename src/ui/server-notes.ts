@@ -78,18 +78,49 @@ export function formatSplit(split: {
   return `[a client started conversation ${id} after item ${from.after} of conversation ${from.conversation}${off}${by}]\n`;
 }
 
+/** How much of an edited text is printed; the rest is counted, as a tool's result is. */
+const EDIT_SHOWN = 500;
+
 /**
- * Says that a client took an item out of what is sent to the model, or put it
- * back. `conversation` is given when it was done in another than the first.
+ * Says that a client took an item out of what is sent to the model, put it
+ * back, edited its text or put its original back. `conversation` is given
+ * when it was done in another than the first; `was` is how many characters
+ * the item was sent with before an edit.
  */
 export function formatContextEdit(
-  edit: Extract<AgentEvent, { kind: "context_item_removed" | "context_item_restored" }>,
+  edit: Extract<
+    AgentEvent,
+    {
+      kind:
+        | "context_item_removed"
+        | "context_item_restored"
+        | "context_item_edited"
+        | "context_item_reverted";
+    }
+  >,
   conversation?: EventId,
+  was?: number,
 ): string {
   const where = conversation === undefined ? "" : ` in conversation ${conversation}`;
-  return edit.kind === "context_item_removed"
-    ? `[a client removed item ${edit.item} from what is sent to the model${where}]\n`
-    : `[a client restored item ${edit.item} to what is sent to the model${where}]\n`;
+  switch (edit.kind) {
+    case "context_item_removed":
+      return `[a client removed item ${edit.item} from what is sent to the model${where}]\n`;
+    case "context_item_restored":
+      return `[a client restored item ${edit.item} to what is sent to the model${where}]\n`;
+    case "context_item_reverted":
+      return `[a client put back the original of item ${edit.item} in what is sent to the model${where}]\n`;
+    case "context_item_edited": {
+      // The text is the client's: quoted as JSON, so a line break or a control character cannot steer the terminal.
+      const shown = edit.text.slice(0, EDIT_SHOWN);
+      const more = edit.text.length - shown.length;
+      const rest = more > 0 ? `… (${more} more characters)` : "";
+      const sizes =
+        was === undefined
+          ? `now ${edit.text.length} characters`
+          : `${was} characters, now ${edit.text.length}`;
+      return `[a client edited item ${edit.item} in what is sent to the model${where}: ${JSON.stringify(shown)}${rest} (${sizes})]\n`;
+    }
+  }
 }
 
 /** Text from an untrusted sender with every control character spelled out, so it cannot steer the terminal. */

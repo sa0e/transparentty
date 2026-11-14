@@ -63,7 +63,9 @@ import {
   type EditRecord,
   EMPTY_EDIT_RECORD,
   editsIn,
+  isEditable,
   selectContext,
+  textInForce,
 } from "./selection.ts";
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
 import { offersOf, runToolCall, type Tool } from "./tool.ts";
@@ -161,6 +163,14 @@ export type Turns = {
    */
   remove(item: EventId, conversation?: EventId): ContextEdit;
   restore(item: EventId, conversation?: EventId): ContextEdit;
+  /**
+   * Changes the text of an item in what the conversation named, or else the
+   * first, sends, or puts its original back, and records that (ADR-0024).
+   * Only between turns: refused while that conversation is answering. `item`
+   * is a prompt, a reply's text or a tool result in the conversation's line.
+   */
+  edit(item: EventId, text: string, conversation?: EventId): ContextEdit;
+  revert(item: EventId, conversation?: EventId): ContextEdit;
 };
 
 /** What became of a request to start a conversation from nothing. */
@@ -170,15 +180,24 @@ export type Start =
   /** `unknown_provider`: no provider of the name given is set up. */
   | { readonly refused: "unknown_provider" };
 
-/** What became of a request to remove or restore an item. */
+/** What became of a request to remove, restore, edit or revert an item. */
 export type ContextEdit =
   /** The id of the event that recorded it. */
   | { readonly accepted: EventId }
   /**
    * `unknown_item`: the conversation's line holds no such item. `no_change`:
-   * it is already in that state. `unknown_conversation`: the log holds no such conversation.
+   * it is already in that state, or already has that text. `unknown_conversation`:
+   * the log holds no such conversation. For an edit only, `busy`: that
+   * conversation is answering; `not_editable`: the item is reasoning or a call.
    */
-  | { readonly refused: "unknown_item" | "no_change" | "unknown_conversation" };
+  | {
+      readonly refused:
+        | "unknown_item"
+        | "no_change"
+        | "unknown_conversation"
+        | "busy"
+        | "not_editable";
+    };
 
 /** The turn that is being answered. */
 type RunningTurn = {
@@ -330,8 +349,9 @@ export function createTurns(options: TurnsOptions): Turns {
     const line = lineOf(history, turn.conversation);
     const own = editsIn(edits, turn.conversation);
     const asked = { provider: name, model };
-    const { messages, sent, omitted } = selectContext(line, { ...own, reasoning, asked });
-    log.append({ kind: "context_selected", sent, omitted }, call);
+    const { messages, sent, edited, omitted } = selectContext(line, { ...own, reasoning, asked });
+    const versions = edited.length === 0 ? {} : { edited };
+    log.append({ kind: "context_selected", sent, ...versions, omitted }, call);
     const request: ModelRequest = {
       ...settings,
       model,
@@ -456,13 +476,16 @@ export function createTurns(options: TurnsOptions): Turns {
       }
       // What the split takes over, and of that what was thrown away in its origin, in the order sent.
       const taken = line.slice(0, line.indexOf(message) + 1).flatMap(({ blocks }) => blocks);
-      const thrownAway = editsIn(edits, conversation).removed;
-      const removed = taken.map(({ id }) => id).filter((id) => thrownAway.has(id));
+      const there = editsIn(edits, conversation);
+      const removed = taken.map(({ id }) => id).filter((id) => there.removed.has(id));
+      // And of what was edited there, the versions in force, by the ids of their edits.
+      const edited = taken.flatMap(({ id }) => there.edited?.get(id)?.id ?? []);
       const from = { conversation, after };
       const started = {
         kind: "conversation_started",
         from,
         removed,
+        ...(edited.length === 0 ? {} : { edited }),
         ...answererOf(choice),
       } as const;
       return { accepted: log.append(started).id };
@@ -487,7 +510,39 @@ export function createTurns(options: TurnsOptions): Turns {
       if (!editsIn(edits, conversation).removed.has(item)) return { refused: "no_change" };
       return { accepted: log.append({ kind: "context_item_restored", item }, conversation).id };
     },
+    edit(item, text, conversation = first) {
+      const refused = cannotChangeText(item, conversation);
+      if (refused !== undefined) return { refused };
+      const line = lineOf(history, conversation);
+      if (textInForce(line, editsIn(edits, conversation), item) === text) {
+        return { refused: "no_change" };
+      }
+      return { accepted: log.append({ kind: "context_item_edited", item, text }, conversation).id };
+    },
+    revert(item, conversation = first) {
+      const refused = cannotChangeText(item, conversation);
+      if (refused !== undefined) return { refused };
+      if (editsIn(edits, conversation).edited?.has(item) !== true) return { refused: "no_change" };
+      return { accepted: log.append({ kind: "context_item_reverted", item }, conversation).id };
+    },
   };
+
+  /**
+   * Why this item's text cannot be changed in this conversation now, or
+   * `undefined` when it can: only a text or a result, and only between turns.
+   */
+  function cannotChangeText(
+    item: EventId,
+    conversation: EventId,
+  ): "unknown_item" | "unknown_conversation" | "busy" | "not_editable" | undefined {
+    const refused = cannotEdit(item, conversation);
+    if (refused !== undefined) return refused;
+    if (running.has(conversation)) return "busy";
+    const block = lineOf(history, conversation)
+      .messages.flatMap(({ blocks }) => blocks)
+      .find(({ id }) => id === item);
+    return block !== undefined && isEditable(block) ? undefined : "not_editable";
+  }
 
   /** Why this item cannot be removed or restored in this conversation, or `undefined` when it can. */
   function cannotEdit(

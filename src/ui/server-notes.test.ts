@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   formatClientPrompt,
+  formatContextEdit,
   formatOpenAddress,
   formatRefusal,
   formatServerStarted,
@@ -98,5 +99,23 @@ describe("formatStarted", () => {
     expect(formatStarted({ id: 80, provider: "openai-compatible", model: "local" })).toBe(
       "[a client started conversation 80 from nothing, answered by openai-compatible · local]\n",
     );
+  });
+});
+
+describe("formatContextEdit", () => {
+  test("cuts an edited text at 500 characters, and names the conversation it was done in", () => {
+    const text = "a".repeat(520);
+
+    expect(
+      formatContextEdit({ kind: "context_item_edited", item: 7, text, id: 9, time: 0 }, 3, 40),
+    ).toBe(
+      `[a client edited item 7 in what is sent to the model in conversation 3: "${"a".repeat(500)}"… (20 more characters) (40 characters, now 520)]\n`,
+    );
+  });
+
+  test("says only the new size when the old one is not known", () => {
+    expect(
+      formatContextEdit({ kind: "context_item_edited", item: 7, text: "No.", id: 9, time: 0 }),
+    ).toBe('[a client edited item 7 in what is sent to the model: "No." (now 3 characters)]\n');
   });
 });

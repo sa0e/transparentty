@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>C3 is in progress.</strong> Its live test ran. After an edited prompt, an edited reply or a cut-down tool result, Anthropic drops exactly the reasoning written after the edit and nothing before it. It accepts the request the program will send, so nothing needs to change before editing is built. Next is editing in core: a command and an event, with the newest version sent in the item's place.</p>
+      <p><strong>C3 is in progress.</strong> Editing works in core. A client can change the text of a prompt, a reply or a tool result between turns, and put the original back. The next request sends the newest text, and the reasoning written after it is left out. The page does not show edits yet; that is the last step.</p>
     </div>
-    <p class="next">next: C3<br>step 3, editing in core</p>
+    <p class="next">next: C3<br>step 4, the page</p>
   </div>
 
   <section aria-labelledby="map">
@@ -262,23 +262,23 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">no commit</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">3</span>
         <div class="body">
           <h3>Editing in core</h3>
-          <p class="gets">A command and an event; the newest version sent in the item's place; putting the original back; a split takes its origin's edits.</p>
-          <p class="how">Proven with a protocol client; a line in the terminal for each edit.</p>
+          <p class="gets">The edit and revert commands, taken only between turns. The newest version is sent in the item's place, and each request records which version went out. A split takes over its origin's edits.</p>
+          <p class="how">Proven with a protocol client; the terminal prints the new text with both sizes.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">ADR-0024 notes</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">4</span>
         <div class="body">
           <h3>The page</h3>
           <p class="gets">Edit beside Throw away on the desk, a warning first when an edit costs reasoning, an edited item marked where it is shown.</p>
           <p class="how">A brief with mockups first.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
     </ol>
   </section>
@@ -439,5 +439,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with C3's live test, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with C3's editing in core, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

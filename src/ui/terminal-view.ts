@@ -1,4 +1,6 @@
 import type { AgentEvent, EventId } from "../core/agent-event.ts";
+import { applyHistoryEvent, EMPTY_HISTORY } from "../core/history.ts";
+import { applyEditEvent, EMPTY_EDIT_RECORD, editsIn, textInForce } from "../core/selection.ts";
 import type { StreamEvent } from "../core/stream-event.ts";
 import {
   formatCancelled,
@@ -51,6 +53,14 @@ export type TerminalViewOptions = {
  */
 export function createTerminalView(options: TerminalViewOptions): (event: AgentEvent) => void {
   const { notes } = options;
+  /**
+   * The conversation and what was edited in it, read by core's own folds, so
+   * an edit's line can say how long the text it replaced was. Worked out when
+   * the edit arrives, since its line may be printed later.
+   */
+  let history = EMPTY_HISTORY;
+  let edits = EMPTY_EDIT_RECORD;
+  const replaced = new Map<EventId, number>();
   const print = createPrinter(options);
   /** The first conversation, whose replies need no heading. */
   let first: EventId | undefined;
@@ -143,6 +153,12 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
     }
     if (event.kind === "tool_run_started")
       runs.set(event.id, { call: event.parent, name: event.name });
+    if (event.kind === "context_item_edited") {
+      const before = textInForce(history, editsIn(edits, event.parent), event.item);
+      if (before !== undefined) replaced.set(event.id, before.length);
+    }
+    history = applyHistoryEvent(history, event);
+    edits = applyEditEvent(edits, event);
     if (event.kind.startsWith("wire_")) {
       print(event);
       return;
@@ -250,9 +266,13 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
           }
           return;
         case "context_item_removed":
-        case "context_item_restored": {
+        case "context_item_restored":
+        case "context_item_edited":
+        case "context_item_reverted": {
           const elsewhere = event.parent !== undefined && event.parent !== first;
-          notes(formatContextEdit(event, elsewhere ? event.parent : undefined));
+          notes(
+            formatContextEdit(event, elsewhere ? event.parent : undefined, replaced.get(event.id)),
+          );
           return;
         }
         case "server_started":

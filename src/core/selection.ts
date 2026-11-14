@@ -13,9 +13,15 @@
  * one set for each conversation (ADR-0021).
  * Whether reasoning may go back is the provider's rule and not this
  * function's: it asks `judgeReasoning` with the policy it was given.
+ *
+ * What the user edited is in the log the same way (ADR-0024). An edit is a
+ * new version of an item, named by the id of its event, and the newest
+ * version is sent in the item's place. The rule for reasoning compares ids,
+ * so it is given the version's id where the item stands: reasoning written
+ * after the item then no longer fits, and reasoning written before it does.
  */
 
-import type { AgentEvent, Answerer, EventId } from "./agent-event.ts";
+import type { AgentEvent, Answerer, EditedItem, EventId } from "./agent-event.ts";
 import type { History, HistoryBlock } from "./history.ts";
 import type { ModelBlock, ModelMessage } from "./provider.ts";
 import { judgeReasoning, type ReasoningPolicy } from "./reasoning.ts";
@@ -62,51 +68,133 @@ export type Omission = { readonly id: EventId; readonly reason: OmissionReason }
 export type Selection = {
   /** What to send, oldest first. */
   readonly messages: readonly ModelMessage[];
-  /** The ids of the blocks in `messages`, in the order they are sent. */
+  /** The ids of the blocks in `messages`, in the order they are sent: the items, edited or not. */
   readonly sent: readonly EventId[];
+  /** The items of `sent` that went out as an edited version, and which. */
+  readonly edited: readonly EditedItem[];
   /** In the order the history has them. */
   readonly omitted: readonly Omission[];
 };
 
+/** An edited version of an item: the id of the edit that made it, and its text. */
+export type Version = { readonly id: EventId; readonly text: string };
+
 /**
  * What the log holds, beside the history, that decides what one
  * conversation's next request holds: the items the user removed in it, and
- * what each model call sent, by the id of the call.
+ * what each model call sent, by the id of the call. `edited` and
+ * `versionsByCall` say the same of edits; absent, nothing was edited.
  */
 export type ContextEdits = {
   readonly removed: ReadonlySet<EventId>;
   readonly sentByCall: ReadonlyMap<EventId, readonly EventId[]>;
+  /** The items edited in this conversation, by item: the version in force. */
+  readonly edited?: ReadonlyMap<EventId, Version>;
+  /** For each model call, the items it sent as an edited version: by item, the version's id. */
+  readonly versionsByCall?: ReadonlyMap<EventId, ReadonlyMap<EventId, EventId>>;
 };
 
-export const NO_EDITS: ContextEdits = { removed: new Set(), sentByCall: new Map() };
+export const NO_EDITS: ContextEdits = {
+  removed: new Set(),
+  sentByCall: new Map(),
+  edited: new Map(),
+  versionsByCall: new Map(),
+};
 
 /**
- * The same for every conversation: what was removed, by the conversation it
- * was removed in. `undefined` holds removals that name no conversation.
+ * The same for every conversation: what was removed, and what was edited, by
+ * the conversation it was done in. `undefined` holds what names no conversation.
  */
 export type EditRecord = {
   readonly removedIn: ReadonlyMap<EventId | undefined, ReadonlySet<EventId>>;
   readonly sentByCall: ReadonlyMap<EventId, readonly EventId[]>;
+  /** Every version an edit made, by the edit's id: the item it is of, and its text. */
+  readonly versions: ReadonlyMap<EventId, { readonly item: EventId; readonly text: string }>;
+  /** For each item edited in a conversation, the id of the version in force there. */
+  readonly editedIn: ReadonlyMap<EventId | undefined, ReadonlyMap<EventId, EventId>>;
+  readonly versionsByCall: ReadonlyMap<EventId, ReadonlyMap<EventId, EventId>>;
 };
 
-export const EMPTY_EDIT_RECORD: EditRecord = { removedIn: new Map(), sentByCall: new Map() };
+export const EMPTY_EDIT_RECORD: EditRecord = {
+  removedIn: new Map(),
+  sentByCall: new Map(),
+  versions: new Map(),
+  editedIn: new Map(),
+  versionsByCall: new Map(),
+};
 
 /** What decides the next request of one conversation. */
 export function editsIn(record: EditRecord, conversation: EventId | undefined): ContextEdits {
+  const edited = new Map<EventId, Version>();
+  for (const [item, id] of record.editedIn.get(conversation) ?? []) {
+    const version = record.versions.get(id);
+    if (version !== undefined) edited.set(item, { id, text: version.text });
+  }
   return {
     removed: record.removedIn.get(conversation) ?? NO_EDITS.removed,
     sentByCall: record.sentByCall,
+    edited,
+    versionsByCall: record.versionsByCall,
   };
+}
+
+/** Whether a block's text can be edited: a prompt's or a reply's text, or a tool result. */
+export function isEditable(block: HistoryBlock): boolean {
+  return block.type === "text" || block.type === "tool_result";
+}
+
+/**
+ * The text an item is sent with now: its version in force, or what was said.
+ * `undefined` when the history holds no such item, or it cannot be edited.
+ */
+export function textInForce(
+  history: History,
+  edits: ContextEdits,
+  item: EventId,
+): string | undefined {
+  const block = history.messages.flatMap(({ blocks }) => blocks).find(({ id }) => id === item);
+  if (block === undefined || (block.type !== "text" && block.type !== "tool_result")) {
+    return undefined;
+  }
+  return edits.edited?.get(item)?.text ?? block.text;
 }
 
 /** The record after one more event. An event that says nothing new returns the record it was given. */
 export function applyEditEvent(record: EditRecord, event: AgentEvent): EditRecord {
   switch (event.kind) {
-    case "conversation_started":
-      // A split begins with what its origin had thrown away of the line it takes over.
-      return event.removed === undefined || event.removed.length === 0
-        ? record
-        : { ...record, removedIn: new Map(record.removedIn).set(event.id, new Set(event.removed)) };
+    case "conversation_started": {
+      // A split begins with what its origin had thrown away of the line it takes over, and had edited.
+      const { id, removed = [], edited = [] } = event;
+      const thrown =
+        removed.length === 0
+          ? record
+          : { ...record, removedIn: new Map(record.removedIn).set(id, new Set(removed)) };
+      const inForce = new Map(
+        edited.flatMap((version) => {
+          const of = record.versions.get(version)?.item;
+          return of === undefined ? [] : [[of, version] as const];
+        }),
+      );
+      return inForce.size === 0
+        ? thrown
+        : { ...thrown, editedIn: new Map(thrown.editedIn).set(id, inForce) };
+    }
+    case "context_item_edited": {
+      const { id, item, text, parent } = event;
+      const inForce = new Map(record.editedIn.get(parent)).set(item, id);
+      return {
+        ...record,
+        versions: new Map(record.versions).set(id, { item, text }),
+        editedIn: new Map(record.editedIn).set(parent, inForce),
+      };
+    }
+    case "context_item_reverted": {
+      const inForce = record.editedIn.get(event.parent);
+      if (inForce?.has(event.item) !== true) return record;
+      const rest = new Map(inForce);
+      rest.delete(event.item);
+      return { ...record, editedIn: new Map(record.editedIn).set(event.parent, rest) };
+    }
     case "context_item_removed": {
       const removed = editsIn(record, event.parent).removed;
       if (removed.has(event.item)) return record;
@@ -119,11 +207,19 @@ export function applyEditEvent(record: EditRecord, event: AgentEvent): EditRecor
       rest.delete(event.item);
       return withRemoved(record, event.parent, rest);
     }
-    case "context_selected":
+    case "context_selected": {
       // A choice names the call it was made for. One that names none cannot be looked up later.
-      return event.parent === undefined
-        ? record
-        : { ...record, sentByCall: new Map(record.sentByCall).set(event.parent, event.sent) };
+      const { parent, sent, edited = [] } = event;
+      if (parent === undefined) return record;
+      const sentByCall = new Map(record.sentByCall).set(parent, sent);
+      if (edited.length === 0) return { ...record, sentByCall };
+      const versions = new Map(edited.map(({ item, version }) => [item, version]));
+      return {
+        ...record,
+        sentByCall,
+        versionsByCall: new Map(record.versionsByCall).set(parent, versions),
+      };
+    }
     default:
       return record;
   }
@@ -150,7 +246,9 @@ export type ContextView = ContextEdits & {
 export function selectContext(history: History, view: ContextView): Selection {
   const messages: ModelMessage[] = [];
   const sent: EventId[] = [];
+  const asVersions: EditedItem[] = [];
   const omitted: Omission[] = [];
+  const edited: ReadonlyMap<EventId, Version> = view.edited ?? new Map();
   const isThinking = new Set(
     history.messages.flatMap(({ blocks }) =>
       blocks.flatMap((block) => (block.type === "thinking" ? [block.id] : [])),
@@ -181,11 +279,18 @@ export function selectContext(history: History, view: ContextView): Selection {
       message.role === "assistant" && message.call !== undefined
         ? view.sentByCall.get(message.call)
         : undefined;
+    // An item that call sent as an edited version stood there as that version.
+    const wasSentAs =
+      message.role === "assistant" && message.call !== undefined
+        ? view.versionsByCall?.get(message.call)
+        : undefined;
     const then =
       written === undefined
         ? undefined
         : {
-            plain: written.filter((id) => !isThinking.has(id)),
+            plain: written
+              .filter((id) => !isThinking.has(id))
+              .map((id) => wasSentAs?.get(id) ?? id),
             thinking: written.filter((id) => isThinking.has(id)),
           };
 
@@ -199,12 +304,15 @@ export function selectContext(history: History, view: ContextView): Selection {
       const reason = view.removed.has(block.id)
         ? "removed"
         : whyNot(block, view, then, now, author, pairs);
-      const out = reason === undefined ? toModelBlock(block) : undefined;
+      const version = isEditable(block) ? edited.get(block.id) : undefined;
+      const out = reason === undefined ? toModelBlock(block, version?.text) : undefined;
       if (out !== undefined) {
         blocks.push(out);
         if (block.type === "tool_call") pairs.sent.add(block.id);
         sent.push(block.id);
-        (block.type === "thinking" ? now.thinking : now.plain).push(block.id);
+        if (version !== undefined) asVersions.push({ item: block.id, version: version.id });
+        // The rule for reasoning sees the version where the item stands.
+        (block.type === "thinking" ? now.thinking : now.plain).push(version?.id ?? block.id);
       } else {
         omitted.push({ id: block.id, reason: reason ?? "unmodelled" });
       }
@@ -217,14 +325,17 @@ export function selectContext(history: History, view: ContextView): Selection {
       omitted.push({ id: message.id, reason: "empty" });
     }
   }
-  return { messages, sent, omitted };
+  return { messages, sent, edited: asVersions, omitted };
 }
 
-/** A block as a request holds it, rebuilt field by field: it carries no id. */
-function toModelBlock(block: HistoryBlock): ModelBlock | undefined {
+/**
+ * A block as a request holds it, rebuilt field by field: it carries no id.
+ * `text`, when given, is an edited version's, sent in place of a text's or a result's.
+ */
+function toModelBlock(block: HistoryBlock, text?: string): ModelBlock | undefined {
   switch (block.type) {
     case "text":
-      return { type: "text", text: block.text };
+      return { type: "text", text: text ?? block.text };
     case "thinking": {
       const { text, providerMetadata } = block;
       return { type: "thinking", text, providerMetadata };
@@ -234,8 +345,8 @@ function toModelBlock(block: HistoryBlock): ModelBlock | undefined {
       return { type: "tool_call", callId, name, input, providerMetadata };
     }
     case "tool_result": {
-      const { callId, text, failed } = block;
-      return { type: "tool_result", callId, text, failed };
+      const { callId, failed } = block;
+      return { type: "tool_result", callId, text: text ?? block.text, failed };
     }
     case "unrecognized":
       return undefined;
@@ -265,7 +376,7 @@ function whyNot(
     hasProviderData: block.providerMetadata !== undefined,
     whenWritten: then,
     now,
-    anythingRemoved: view.removed.size > 0,
+    anythingChanged: view.removed.size > 0 || (view.edited?.size ?? 0) > 0,
   });
 }
 

@@ -84,6 +84,8 @@ export type EventBody =
    * `from`, it was split from another conversation and takes over the
    * beginning of that one's line, and `removed` lists what of that beginning
    * was thrown away there, which is thrown away here too from the start.
+   * `edited` lists, by the ids of their `context_item_edited` events, the
+   * edited versions in force there, which are in force here too (ADR-0024).
    * `provider` and `model` say who answers it (ADR-0022); the harness always
    * names both, and a reader of a log without them takes the first provider.
    */
@@ -91,6 +93,7 @@ export type EventBody =
       readonly kind: "conversation_started";
       readonly from?: ConversationOrigin;
       readonly removed?: readonly EventId[];
+      readonly edited?: readonly EventId[];
       readonly provider?: string;
       readonly model?: string;
     }
@@ -210,11 +213,14 @@ export type EventBody =
    * What of the history was chosen for the request about to be made: the ids
    * of the blocks sent, in order, and what was left out, with the reason.
    * Recorded before the request is sent. `context_sent` then says what went out.
-   * Its parent is the model call it was chosen for.
+   * Its parent is the model call it was chosen for. `edited` names the items
+   * of `sent` that went out as an edited version, and which; it is absent when
+   * none did (ADR-0024, with a note).
    */
   | {
       readonly kind: "context_selected";
       readonly sent: readonly EventId[];
+      readonly edited?: readonly EditedItem[];
       readonly omitted: readonly Omission[];
     }
   /**
@@ -226,6 +232,16 @@ export type EventBody =
    */
   | { readonly kind: "context_item_removed"; readonly item: EventId }
   | { readonly kind: "context_item_restored"; readonly item: EventId }
+  /**
+   * The user changed the text of an item of what is sent, or put its original
+   * back (ADR-0024). `item` is the id of a prompt, a reply's text or a tool
+   * result. The history is not touched: the edited text is a new version of
+   * the item, named by this event's id, and the conversation's next request
+   * carries the newest version in the item's place. Done only between turns.
+   * Like a removal, the parent is the conversation it was done in.
+   */
+  | { readonly kind: "context_item_edited"; readonly item: EventId; readonly text: string }
+  | { readonly kind: "context_item_reverted"; readonly item: EventId }
   /** The local protocol server began listening. Its token is never recorded. */
   | { readonly kind: "server_started"; readonly host: string; readonly port: number }
   /** The server turned a request away before reading anything but its headers. */
@@ -247,6 +263,9 @@ export type EventBody =
  * message is taken over either way.
  */
 export type ConversationOrigin = { readonly conversation: EventId; readonly after: EventId };
+
+/** An item that went out as an edited version: the item's id, and the id of the edit that made the version. */
+export type EditedItem = { readonly item: EventId; readonly version: EventId };
 
 /** A tool as the run lists it: what a request offers, and whether it only reads. */
 export type ToolListing = ToolOffer & { readonly readOnly: boolean };

@@ -187,6 +187,7 @@ const REFUSALS: Record<Refusal, string> = {
   unknown_conversation: "The log holds no conversation with that id",
   arriving: "The reply that holds that item is still arriving",
   unknown_provider: "No provider of that name is set up",
+  not_editable: "That item cannot be edited: reasoning is signed, and a call already ran",
 };
 
 /** The request's body as text, or `undefined` once it is longer than `limit` characters. */

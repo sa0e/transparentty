@@ -49,8 +49,11 @@ export function conversation(reasoning: ReasoningPolicy = "while_unchanged") {
       },
       asked,
     );
-    const { sent, omitted } = next();
-    add({ kind: "context_selected", sent, omitted }, call);
+    const { sent, edited, omitted } = next();
+    add(
+      { kind: "context_selected", sent, ...(edited.length === 0 ? {} : { edited }), omitted },
+      call,
+    );
     add(reply({ type: "message_start", id: "msg_1", model: "m", usage: {} }), call);
     return { asked, call };
   }
@@ -109,6 +112,13 @@ export function conversation(reasoning: ReasoningPolicy = "while_unchanged") {
     },
     restore(...items: number[]): void {
       for (const item of items) add({ kind: "context_item_restored", item });
+    },
+    /** Gives an item a new text. Returns the id of the version it makes. */
+    edit(item: number, text: string): number {
+      return add({ kind: "context_item_edited", item, text });
+    },
+    revert(item: number): void {
+      add({ kind: "context_item_reverted", item });
     },
   };
 }

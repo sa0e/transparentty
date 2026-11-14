@@ -10,6 +10,7 @@ import {
   NO_EDITS,
   type Selection,
   selectContext,
+  textInForce,
 } from "./selection.ts";
 import type { StreamEvent } from "./stream-event.ts";
 
@@ -55,6 +56,7 @@ describe("selectContext", () => {
     expect(select(prompt("hi"))).toStrictEqual({
       messages: [{ role: "user", blocks: [{ type: "text", text: "hi" }] }],
       sent: [1],
+      edited: [],
       omitted: [],
     });
   });
@@ -83,6 +85,7 @@ describe("selectContext", () => {
         { role: "user", blocks: [{ type: "text", text: "again" }] },
       ],
       sent: [1, 3, 6, 10],
+      edited: [],
       omitted: [],
     });
   });
@@ -197,7 +200,7 @@ describe("selectContext", () => {
   });
 
   test("is empty for an empty history", () => {
-    expect(select()).toStrictEqual({ messages: [], sent: [], omitted: [] });
+    expect(select()).toStrictEqual({ messages: [], sent: [], edited: [], omitted: [] });
   });
 });
 
@@ -616,5 +619,193 @@ describe("selectContext: a call goes with its result", () => {
       { id: 14, reason: "unasked" },
       { id: 16, reason: "unasked" },
     ]);
+  });
+});
+
+describe("selectContext, with items the user edited", () => {
+  test("sends an edited prompt's text in its place, names its version, and leaves out the reasoning after it", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+    const version = c.edit(two.prompt, "and again?");
+
+    const selection = c.next();
+
+    expect(selection.sent).toEqual([one.prompt, one.thinking, one.text, two.prompt, two.text]);
+    expect(selection.edited).toEqual([{ item: two.prompt, version }]);
+    expect(reasonsOf(selection)).toEqual({ [two.thinking]: "unbound" });
+    expect(selection.messages[2]).toStrictEqual({
+      role: "user",
+      blocks: [{ type: "text", text: "and again?" }],
+    });
+  });
+
+  test("keeps the reasoning before an edited text in the same reply", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+    c.edit(one.text, "No.");
+
+    const selection = c.next();
+
+    expect(selection.sent).toEqual([one.prompt, one.thinking, one.text, two.prompt, two.text]);
+    expect(reasonsOf(selection)).toEqual({ [two.thinking]: "unbound" });
+    expect(selection.messages[1]?.blocks).toStrictEqual([
+      { type: "thinking", text: "Hm.", providerMetadata: SIGNED },
+      { type: "text", text: "No." },
+    ]);
+  });
+
+  test("sends the newest of two edits", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    c.edit(one.text, "First.");
+    const newest = c.edit(one.text, "Second.");
+
+    const selection = c.next();
+
+    expect(selection.edited).toEqual([{ item: one.text, version: newest }]);
+    expect(selection.messages[1]?.blocks[1]).toEqual({ type: "text", text: "Second." });
+  });
+
+  test("puts the original back, and the reasoning written with it fits again", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    const two = c.turn("again");
+    c.edit(one.text, "No.");
+    c.revert(one.text);
+
+    const selection = c.next();
+
+    expect(selection.sent).toEqual([
+      one.prompt,
+      one.thinking,
+      one.text,
+      two.prompt,
+      two.thinking,
+      two.text,
+    ]);
+    expect(selection.edited).toEqual([]);
+    expect(selection.messages[1]?.blocks[1]).toEqual({ type: "text", text: "Reply to why?" });
+  });
+
+  test("keeps reasoning written while an edit stood, and leaves it out once the original is back", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    c.edit(one.text, "No.");
+    // Written with "No." in view, which its call recorded as a version.
+    const two = c.turn("again");
+
+    expect(c.next().sent).toContain(two.thinking);
+    c.revert(one.text);
+    expect(reasonsOf(c.next())).toEqual({ [two.thinking]: "unbound" });
+  });
+
+  test("an item thrown away and edited stays thrown away, and comes back as its newest version", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    c.remove(one.text);
+    const version = c.edit(one.text, "No.");
+
+    expect(reasonsOf(c.next())).toEqual({ [one.text]: "removed" });
+    expect(c.next().edited).toEqual([]);
+    c.restore(one.text);
+    expect(c.next().edited).toEqual([{ item: one.text, version }]);
+  });
+
+  test("an edit counts as a change for reasoning whose origin the log does not record", () => {
+    const history = historyOf(
+      log(prompt("why?"), START, ...thinking(0, SIGNED), ...text(1, "Because."), END, completed),
+    );
+    const edited = new Map([[5, { id: 99, text: "No." }]]);
+
+    expect(
+      selectContext(history, { ...NO_EDITS, edited, reasoning: "while_unchanged" }).omitted,
+    ).toEqual([{ id: 3, reason: "unbound" }]);
+  });
+
+  test("sends an edited tool result with its call, its failure mark kept", () => {
+    const view = {
+      ...NO_EDITS,
+      edited: new Map([[14, { id: 99, text: "12:00" }]]),
+      reasoning: "while_unchanged" as const,
+    };
+    const selection = selectContext(lineOf(historyOf(toolRound()), 1), view);
+
+    expect(selection.sent).toEqual([2, 5, 8, 14, 16]);
+    expect(selection.edited).toEqual([{ item: 14, version: 99 }]);
+    expect(selection.messages[2]?.blocks[0]).toEqual({
+      type: "tool_result",
+      callId: "call_utc",
+      text: "12:00",
+      failed: false,
+    });
+  });
+});
+
+describe("applyEditEvent and textInForce, with edits", () => {
+  const event = (id: number, body: EventBody, parent?: number): AgentEvent => ({
+    ...body,
+    id,
+    time: 0,
+    ...(parent === undefined ? {} : { parent }),
+  });
+  const inForce = (record: ReturnType<typeof applyEditEvent>, conversation?: number) => [
+    ...(editsIn(record, conversation).edited ?? []),
+  ];
+
+  test("keeps an edit as a version in force in its conversation, until it is reverted", () => {
+    const edited = [event(9, { kind: "context_item_edited", item: 5, text: "new" }, 1)].reduce(
+      applyEditEvent,
+      EMPTY_EDIT_RECORD,
+    );
+    const reverted = applyEditEvent(
+      edited,
+      event(10, { kind: "context_item_reverted", item: 5 }, 1),
+    );
+
+    expect(inForce(edited, 1)).toEqual([[5, { id: 9, text: "new" }]]);
+    expect(inForce(edited, 2)).toEqual([]);
+    expect(inForce(reverted, 1)).toEqual([]);
+    // Reverting an item with no edit says nothing new.
+    expect(applyEditEvent(reverted, event(11, { kind: "context_item_reverted", item: 5 }, 1))).toBe(
+      reverted,
+    );
+  });
+
+  test("starts a split with the versions its event lists, apart from its origin's", () => {
+    const record = [
+      event(9, { kind: "context_item_edited", item: 5, text: "new" }, 1),
+      event(12, { kind: "conversation_started", from: { conversation: 1, after: 6 }, edited: [9] }),
+      event(13, { kind: "context_item_reverted", item: 5 }, 1),
+    ].reduce(applyEditEvent, EMPTY_EDIT_RECORD);
+
+    expect(inForce(record, 12)).toEqual([[5, { id: 9, text: "new" }]]);
+    expect(inForce(record, 1)).toEqual([]);
+  });
+
+  test("keeps the versions each call sent, by the call", () => {
+    const chosen = event(
+      4,
+      { kind: "context_selected", sent: [1, 5], edited: [{ item: 5, version: 3 }], omitted: [] },
+      2,
+    );
+
+    expect([...(applyEditEvent(EMPTY_EDIT_RECORD, chosen).versionsByCall.get(2) ?? [])]).toEqual([
+      [5, 3],
+    ]);
+  });
+
+  test("gives the text an item is sent with now, and nothing for what cannot be edited", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    c.edit(one.text, "No.");
+    const history = historyOf(c.events);
+    const edits = editsIn(c.events.reduce(applyEditEvent, EMPTY_EDIT_RECORD), undefined);
+
+    expect(textInForce(history, edits, one.text)).toBe("No.");
+    expect(textInForce(history, edits, one.prompt)).toBe("why?");
+    expect(textInForce(history, edits, one.thinking)).toBeUndefined();
+    expect(textInForce(history, edits, 999)).toBeUndefined();
   });
 });

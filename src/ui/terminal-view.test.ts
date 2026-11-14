@@ -227,6 +227,25 @@ describe("createTerminalView and the protocol server", () => {
     expect(read("answer")).toBe("");
   });
 
+  test("says when a client edits an item, with the new text and both sizes, and when it puts the original back", () => {
+    const { log, read } = setup(false);
+    const prompt = log.append({ kind: "prompt_submitted", text: "Say hi", source: "client" }).id;
+    read("notes");
+
+    log.append({ kind: "context_item_edited", item: prompt, text: "Say hello\nplease" });
+    log.append({ kind: "context_item_edited", item: prompt, text: "Hello" });
+    log.append({ kind: "context_item_reverted", item: prompt });
+
+    expect(read("notes")).toEndWith(
+      [
+        `[a client edited item ${prompt} in what is sent to the model: "Say hello\\nplease" (6 characters, now 16)]`,
+        `[a client edited item ${prompt} in what is sent to the model: "Hello" (16 characters, now 5)]`,
+        `[a client put back the original of item ${prompt} in what is sent to the model]`,
+        "",
+      ].join("\n"),
+    );
+  });
+
   test("says where the server listens", () => {
     const { log, read } = setup(false);
 

@@ -156,6 +156,10 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return turns.remove(command.item, command.conversation);
           case "restore":
             return turns.restore(command.item, command.conversation);
+          case "edit":
+            return turns.edit(command.item, command.text, command.conversation);
+          case "revert":
+            return turns.revert(command.item, command.conversation);
         }
       },
       ...(pages === undefined ? {} : { pages }),

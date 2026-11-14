@@ -46,15 +46,15 @@ export type ReasoningQuestion<Id> = {
   readonly whenWritten: Before<Id> | undefined;
   /** What stands before it in the request being built. */
   readonly now: Before<Id>;
-  /** Whether the user has taken anything out of what is sent. */
-  readonly anythingRemoved: boolean;
+  /** Whether the user has taken anything out of what is sent, or edited anything in it. */
+  readonly anythingChanged: boolean;
 };
 
 const RULES: Record<ReasoningPolicy, <Id>(question: ReasoningQuestion<Id>) => ReasoningVerdict> = {
-  while_unchanged({ hasProviderData, whenWritten, now, anythingRemoved }) {
+  while_unchanged({ hasProviderData, whenWritten, now, anythingChanged }) {
     if (!hasProviderData) return "unsigned";
     // Without a record of what it was written with, it is taken to fit only an untouched conversation.
-    if (whenWritten === undefined) return anythingRemoved ? "unbound" : undefined;
+    if (whenWritten === undefined) return anythingChanged ? "unbound" : undefined;
     // Everything else before it must be exactly what was there. Earlier
     // reasoning may have gone from the front, oldest first, but what is left
     // must be an unbroken run that ends just before this block.

@@ -456,7 +456,12 @@ Editing and trimming, which the table below had placed in Milestone 5, is a cont
 
 1. A live test, approved first: an edited prompt, an edited reply and an edited tool result on Anthropic, each with the reasoning written after it, and whether a thinking block keeps fitting when only text after it in its own message changes. Done on 2026-11-14, ten requests; the answers are in [`research/2026-11-14-edits-probe.md`](research/2026-11-14-edits-probe.md). Each kind of edit made the provider drop exactly the reasoning written after it. Reasoning before the edited text, in the same reply, kept fitting. The request the selection will send was accepted with nothing set.
 2. Whatever the test shows needs changing in what is sent. It may be empty, as C1's was. Empty: the test showed nothing to change.
-3. Editing in core: a command and an event, the newest version sent in the item's place under its own id, putting the original back, a split taking over its origin's edits, and the terminal's line. Proven with a protocol client.
+3. Editing in core: a command and an event, the newest version sent in the item's place under its own id, putting the original back, a split taking over its origin's edits, and the terminal's line. Proven with a protocol client. Built:
+   - **Commands:** `edit`, with an item and its new text, and `revert`, which puts the original back. Each is refused as `busy` while the conversation is answering, as `not_editable` for reasoning or a call, and as `no_change` when nothing would change.
+   - **Events:** `context_item_edited` and `context_item_reverted`, each under its conversation.
+   - **What a request records:** `context_selected` keeps item ids in `sent` and names each edited item's version in `edited`. The rule for reasoning is given the version's id where the item stands.
+   - **Splits:** a split's `conversation_started` lists in `edited` the versions it takes over.
+   - **The terminal:** a line with the new text, cut at 500 characters, and the sizes before and after.
 4. The page: Edit beside Throw away on the desk, warning first when an edit costs reasoning, and an edited item marked in the panels that show it. Briefed with mockups first.
 
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.

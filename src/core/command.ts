@@ -20,6 +20,18 @@ export type Command =
   | { readonly kind: "remove"; readonly item: EventId; readonly conversation?: EventId }
   | { readonly kind: "restore"; readonly item: EventId; readonly conversation?: EventId }
   /**
+   * Change the text of an item in what the conversation named, or else the
+   * first, sends, or put its original back (ADR-0024). `item` is a prompt, a
+   * reply's text or a tool result. Taken only between turns.
+   */
+  | {
+      readonly kind: "edit";
+      readonly item: EventId;
+      readonly text: string;
+      readonly conversation?: EventId;
+    }
+  | { readonly kind: "revert"; readonly item: EventId; readonly conversation?: EventId }
+  /**
    * Start a conversation that takes over the line of the one named, or else the
    * one `after` was said in, up to the message that holds `after`, a block's id.
    * It is answered by the provider named, or else by its origin's (ADR-0022).
@@ -48,11 +60,14 @@ export type CommandOutcome =
 /**
  * Why a command was not taken.
  *
- * - `busy`: a prompt is already being answered in that conversation. There is no queue yet.
+ * - `busy`: a prompt is already being answered in that conversation. There is no
+ *   queue yet, and an item is edited only between turns.
  * - `idle`: there is no reply to stop.
  * - `stopping`: the reply was already asked to stop.
  * - `unknown_item`: the conversation's line holds no item with that id.
- * - `no_change`: the item is already removed, or is not removed and so cannot be restored.
+ * - `no_change`: the item is already removed, or is not removed and so cannot be
+ *   restored; it already has that text, or has no edit to take back.
+ * - `not_editable`: the item is reasoning, which is signed, or a call, which already ran.
  * - `unknown_conversation`: the log holds no conversation with that id.
  * - `arriving`: the reply that holds the item is still arriving, so a split after it would have no fixed beginning.
  */
@@ -64,7 +79,8 @@ export type Refusal =
   | "no_change"
   | "unknown_conversation"
   | "arriving"
-  | "unknown_provider";
+  | "unknown_provider"
+  | "not_editable";
 
 export type CommandHandler = (command: Command) => CommandOutcome;
 
@@ -89,6 +105,20 @@ export function parseCommand(value: unknown): ParsedCommand {
   }
   const where = conversation === undefined ? {} : { conversation };
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
+  if (kind === "edit" || kind === "revert") {
+    if (!isEventId(item)) {
+      return {
+        ok: false,
+        problem: `${kind === "edit" ? "An edit" : "A revert"} command needs an "item": the id of an item of the history`,
+      };
+    }
+    if (kind === "revert") return { ok: true, command: { kind, item, ...where } };
+    // A provider refuses a text with nothing in it, so an edit cannot leave one.
+    if (typeof text !== "string" || text.trim() === "") {
+      return { ok: false, problem: 'An edit command needs a non-empty "text" string' };
+    }
+    return { ok: true, command: { kind, item, text, ...where } };
+  }
   if (kind === "remove" || kind === "restore") {
     return isEventId(item)
       ? { ok: true, command: { kind, item, ...where } }

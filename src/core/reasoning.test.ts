@@ -5,7 +5,7 @@ const SIGNED: ReasoningQuestion<number> = {
   hasProviderData: true,
   whenWritten: { plain: [1, 8, 12], thinking: [5] },
   now: { plain: [1, 8, 12], thinking: [5] },
-  anythingRemoved: false,
+  anythingChanged: false,
 };
 
 describe("judgeReasoning, for a provider that binds reasoning", () => {
@@ -73,7 +73,7 @@ describe("judgeReasoning, for a provider that binds reasoning", () => {
     const unknown = { ...SIGNED, whenWritten: undefined };
 
     expect(judgeReasoning("while_unchanged", unknown)).toBeUndefined();
-    expect(judgeReasoning("while_unchanged", { ...unknown, anythingRemoved: true })).toBe(
+    expect(judgeReasoning("while_unchanged", { ...unknown, anythingChanged: true })).toBe(
       "unbound",
     );
   });
@@ -85,7 +85,7 @@ describe("judgeReasoning, for a provider whose reasoning is free", () => {
       hasProviderData: false,
       whenWritten: SIGNED.whenWritten,
       now: { plain: [], thinking: [9] },
-      anythingRemoved: true,
+      anythingChanged: true,
     };
 
     expect(judgeReasoning("always", worst)).toBeUndefined();

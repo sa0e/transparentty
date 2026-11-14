@@ -1577,3 +1577,109 @@ describe("createTurns, with tools", () => {
     ]);
   });
 });
+
+describe("createTurns, with items edited", () => {
+  /** The id an accepted edit, revert or split was recorded with. */
+  const idOf = (outcome: { accepted: number } | { refused: string }): number => {
+    if (!("accepted" in outcome))
+      throw new Error(`expected it to be taken, not ${outcome.refused}`);
+    return outcome.accepted;
+  };
+
+  test("records an edit and a revert as events that name the item, under the first conversation", async () => {
+    const { log, turns } = setup([REPLY]);
+    await accepted(turns.submit("Say hi", "client")).finished;
+    const before = log.since().length;
+
+    expect(turns.edit(2, "Say hello")).toEqual({ accepted: before + 1 });
+    expect(turns.revert(2)).toEqual({ accepted: before + 2 });
+    expect(log.since(before)).toStrictEqual([
+      {
+        id: before + 1,
+        time: 0,
+        parent: 1,
+        kind: "context_item_edited",
+        item: 2,
+        text: "Say hello",
+      },
+      { id: before + 2, time: 0, parent: 1, kind: "context_item_reverted", item: 2 },
+    ]);
+  });
+
+  test("sends the edited text in the next request, and records which version went out", async () => {
+    const { log, asked, turns } = setup([REPLY, REPLY]);
+    await accepted(turns.submit("one", "client")).finished;
+    const text = newestReplyBlock(log);
+
+    const version = idOf(turns.edit(text, "Hello"));
+    await accepted(turns.submit("two", "client")).finished;
+
+    expect(said(asked[1]?.request)).toEqual([["one"], ["Hello"], ["two"]]);
+    const choices = log.since().filter((event) => event.kind === "context_selected");
+    expect(choices[1]).toMatchObject({
+      sent: expect.arrayContaining([2, text]),
+      edited: [{ item: text, version }],
+    });
+    // A request that sent no edited version records none, so its event is as before.
+    expect(choices[0]).not.toHaveProperty("edited");
+  });
+
+  test("refuses reasoning, which is signed, an item no line holds, and a conversation the log does not hold", async () => {
+    const { log, turns } = setup([THOUGHTFUL]);
+    await accepted(turns.submit("one", "client")).finished;
+    const reasoning = log
+      .since()
+      .find(
+        (event) =>
+          event.kind === "reply" &&
+          event.event.type === "block_start" &&
+          event.event.block.type === "thinking",
+      )?.id as number;
+    const before = log.since().length;
+
+    expect(turns.edit(reasoning, "Something else.")).toEqual({ refused: "not_editable" });
+    expect(turns.revert(reasoning)).toEqual({ refused: "not_editable" });
+    expect(turns.edit(99, "x")).toEqual({ refused: "unknown_item" });
+    expect(turns.edit(2, "x", 99)).toEqual({ refused: "unknown_conversation" });
+    expect(log.since()).toHaveLength(before);
+  });
+
+  test("refuses an edit that changes nothing, and a revert of an item with no edit", async () => {
+    const { turns } = setup([REPLY]);
+    await accepted(turns.submit("Say hi", "client")).finished;
+
+    expect(turns.edit(2, "Say hi")).toEqual({ refused: "no_change" });
+    expect(turns.revert(2)).toEqual({ refused: "no_change" });
+    turns.edit(2, "Say hello");
+    expect(turns.edit(2, "Say hello")).toEqual({ refused: "no_change" });
+  });
+
+  test("refuses an edit while its conversation is answering, and takes it once the turn has ended", async () => {
+    const gate = Promise.withResolvers<void>();
+    const { turns } = setup([REPLY], gate.promise);
+    const first = accepted(turns.submit("one", "client"));
+    await Promise.resolve();
+
+    expect(turns.edit(2, "uno")).toEqual({ refused: "busy" });
+    expect(turns.revert(2)).toEqual({ refused: "busy" });
+    gate.resolve();
+    await first.finished;
+    expect(turns.edit(2, "uno")).toMatchObject({ accepted: expect.any(Number) });
+  });
+
+  test("lists on a split the versions it takes over, and keeps each side's edits apart", async () => {
+    const { log, asked, turns } = setup([REPLY, REPLY, REPLY]);
+    await accepted(turns.submit("one", "client")).finished;
+    const text = newestReplyBlock(log);
+    const version = idOf(turns.edit(text, "Hello"));
+
+    const split = idOf(turns.fork(text));
+    turns.revert(text);
+    await accepted(turns.submit("two", "client")).finished;
+    await accepted(turns.submit("two, another way", "client", split)).finished;
+
+    expect(log.since().find((event) => event.id === split)).toMatchObject({ edited: [version] });
+    expect(said(asked[1]?.request)).toEqual([["one"], ["Hi"], ["two"]]);
+    expect(said(asked[2]?.request)).toEqual([["one"], ["Hello"], ["two, another way"]]);
+  });
+});
