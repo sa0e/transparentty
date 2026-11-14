@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ToolResult } from "../core/tool.ts";
+import { NOTHING_SEEN, type ToolResult } from "../core/tool.ts";
 import { openFolder } from "./folder.ts";
 import { createSearch, report } from "./search.ts";
 
@@ -38,7 +38,7 @@ async function search(
   limitMs = 10_000,
   signal = new AbortController().signal,
 ): Promise<ToolResult> {
-  return createSearch(await openFolder(base), 30_000, limitMs).run(input, signal);
+  return createSearch(await openFolder(base), 30_000, limitMs).run(input, signal, NOTHING_SEEN);
 }
 
 describe("search", () => {

@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>The loop can wait for you.</strong> A call whose tool changes something now waits for Allow once or Deny, and a denial can carry your words to the model. Stop ends the wait. No such tool exists yet: editing and writing files come next, and the page's buttons with step 6.</p>
+      <p><strong>The model can change your files, when you allow it.</strong> <code>edit_file</code> and <code>write_file</code> wait for Allow once or Deny, and are refused when the file changed since the model last read it. Every change's diff is in the log. Next, the change is worked out before you are asked, so you see the diff first.</p>
     </div>
-    <p class="next">next: Milestone 6<br>step 4, editing files</p>
+    <p class="next">next: Milestone 6<br>step 4b, the change first</p>
   </div>
 
   <section aria-labelledby="map">
@@ -278,14 +278,23 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">A call that changes something waits; <code>allow</code> or <code>deny</code> answers it, a denial with your words if you like; Stop ends the wait.</p>
           <p class="how">With no page to answer, it is denied at once. Tried with a throwaway tool that asks.</p>
         </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">4652631</span></div>
+      </li>
+      <li class="step">
+        <span class="num">4a</span>
+        <div class="body">
+          <h3>Editing files</h3>
+          <p class="gets"><code>edit_file</code>, with <code>replace_all</code>, and <code>write_file</code>, both asking first, refused when the file changed since the model last read it.</p>
+          <p class="how">A hash per file per conversation, in the log; a hand-written diff recorded for every write.</p>
+        </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
       <li class="step next-up">
-        <span class="num">4</span>
+        <span class="num">4b</span>
         <div class="body">
-          <h3>Editing files</h3>
-          <p class="gets"><code>edit_file</code> and <code>write_file</code>, refused when the file changed since the model last read or wrote it.</p>
-          <p class="how">A hash per file per conversation, in the log; a diff recorded for every write.</p>
+          <h3>The change before you are asked</h3>
+          <p class="gets">A dry run before the ask: an edit that would fail fails without asking, and the ask carries the diff.</p>
+          <p class="how">Checked again after Allow, in case the file changed while it waited.</p>
         </div>
         <div class="meta"><span class="pill plan">next</span></div>
       </li>
@@ -484,5 +493,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with Milestone 6's step 3, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with Milestone 6's step 4a, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

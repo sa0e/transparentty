@@ -4,7 +4,7 @@
  * it out from the definition.
  */
 
-import type { Tool, ToolResult } from "../core/tool.ts";
+import type { RunContext, Tool, ToolResult } from "../core/tool.ts";
 import type { Schema } from "./schema.ts";
 
 export type ToolDefinition<T> = {
@@ -13,7 +13,7 @@ export type ToolDefinition<T> = {
   /** The input, an object at the top level, as both providers require. */
   readonly input: Schema<T>;
   readonly readOnly: boolean;
-  readonly run: (input: T, signal: AbortSignal) => Promise<ToolResult>;
+  readonly run: (input: T, signal: AbortSignal, context: RunContext) => Promise<ToolResult>;
 };
 
 /** @throws {TypeError} if the input is not an object: such a tool could never be offered. */
@@ -28,10 +28,10 @@ export function defineTool<T>(definition: ToolDefinition<T>): Tool {
     check: (value) => input.check(value),
     // Checked again here, so the typed `run` never sees an input its check refused,
     // even if a caller skips the core's runner.
-    run(value, signal) {
+    run(value, signal, context) {
       const checked = input.check(value);
       if (!checked.ok) return Promise.reject(new TypeError(checked.problems.join("; ")));
-      return run(checked.value, signal);
+      return run(checked.value, signal, context);
     },
     readOnly,
   };

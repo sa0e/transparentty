@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Tool } from "../core/tool.ts";
+import { NOTHING_SEEN, type Tool } from "../core/tool.ts";
+import { sha256Of } from "./file-check.ts";
 import { openFolder } from "./folder.ts";
 import { createReadFile, MAX_FILE_BYTES, MAX_LINE_CHARS, numbered } from "./read-file.ts";
 
@@ -21,7 +22,8 @@ async function readTool(resultChars = 30_000): Promise<Tool> {
   return createReadFile(await openFolder(base), resultChars);
 }
 
-const run = (tool: Tool, input: unknown) => tool.run(input, new AbortController().signal);
+const run = (tool: Tool, input: unknown) =>
+  tool.run(input, new AbortController().signal, NOTHING_SEEN);
 
 describe("read_file", () => {
   test("gives a file's lines numbered, under a heading that says which they are", async () => {
@@ -30,6 +32,8 @@ describe("read_file", () => {
     expect(await run(await readTool(), { path: "src/a.ts" })).toEqual({
       text: "src/a.ts, lines 1–3 of 3:\n     1\tone\n     2\ttwo\n     3\tthree",
       failed: false,
+      // The file as read, for the edit check: its path past any link, and the hash of its bytes.
+      seen: { path: "src/a.ts", sha256: sha256Of(new TextEncoder().encode("one\ntwo\nthree\n")) },
     });
   });
 
@@ -61,7 +65,7 @@ describe("read_file", () => {
       text: "src is a folder, not a file.",
       failed: true,
     });
-    expect(await run(tool, { path: "empty.txt" })).toEqual({
+    expect(await run(tool, { path: "empty.txt" })).toMatchObject({
       text: "empty.txt is empty.",
       failed: false,
     });

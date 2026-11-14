@@ -10,13 +10,19 @@
  */
 
 import { realpath } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export type Folder = {
   /** The folder's absolute path, with any link on it followed. */
   readonly root: string;
   /** Where a path from the model leads, if a tool may open it. */
   resolve(path: string): Promise<Resolved>;
+  /**
+   * Where a write to a path from the model would land, whether a file is
+   * there yet or not, if a tool may write it: not on the deny list and not
+   * under `.git` (ADR-0025, decision 7).
+   */
+  resolveForWrite(path: string): Promise<WriteTarget>;
 };
 
 export type Resolved =
@@ -26,7 +32,13 @@ export type Resolved =
       readonly real: string;
       /** The path as the model should see it, relative to the folder. */
       readonly shown: string;
+      /** The path every link leads to, relative to the folder: one name for one file, to record what was seen. */
+      readonly canonical: string;
     }
+  | { readonly ok: false; readonly problem: string };
+
+export type WriteTarget =
+  | (Extract<Resolved, { ok: true }> & { readonly exists: boolean })
   | { readonly ok: false; readonly problem: string };
 
 /** @throws the system's error if `root` does not exist. */
@@ -64,9 +76,52 @@ export async function openFolder(root: string): Promise<Folder> {
           `${given} leads to ${leadsTo}, which is on the deny list: no tool reads or writes it.`,
         );
       }
-      return { ok: true, real: followed, shown };
+      return { ok: true, real: followed, shown, canonical: leadsTo };
+    },
+    async resolveForWrite(path) {
+      const given = JSON.stringify(path);
+      const absolute = isAbsolute(path) ? resolve(path) : resolve(real, path);
+      const shown = within(absolute);
+      if (shown === undefined)
+        return refused(`${given} is outside the folder this agent works in.`);
+      if (shown === ".") return refused(`${given} is the folder itself, not a file.`);
+      if (isDeniedForWrite(shown))
+        return refused(`${given} may not be written: ${denyReason(shown)}`);
+      // The nearest part of the path that exists, its links followed, and the names below it still to be made.
+      let existing = absolute;
+      const toMake: string[] = [];
+      let followed: string;
+      for (;;) {
+        try {
+          followed = join(await realpath(existing), ...toMake);
+          break;
+        } catch (error) {
+          if (codeOf(error) !== "ENOENT")
+            return refused(`${given} cannot be written (${codeOf(error)}).`);
+          toMake.unshift(basename(existing));
+          existing = dirname(existing);
+        }
+      }
+      const leadsTo = within(followed);
+      if (leadsTo === undefined)
+        return refused(`${given} is a link, or lies in one, that leads outside the folder.`);
+      if (isDeniedForWrite(leadsTo)) {
+        return refused(
+          `${given} leads to ${leadsTo}, which may not be written: ${denyReason(leadsTo)}`,
+        );
+      }
+      return { ok: true, real: followed, shown, canonical: leadsTo, exists: toMake.length === 0 };
     },
   };
+}
+
+/** Whether no tool may write the path: what no tool reads, and anything under `.git`. */
+export function isDeniedForWrite(path: string): boolean {
+  return isDenied(path) || path.split(/[\\/]/).some((part) => part.toLowerCase() === ".git");
+}
+
+function denyReason(path: string): string {
+  return isDenied(path) ? "it is on the deny list." : "nothing under .git is written.";
 }
 
 /**
@@ -80,7 +135,7 @@ export function isDenied(path: string): boolean {
   });
 }
 
-function refused(problem: string): Resolved {
+function refused(problem: string): { readonly ok: false; readonly problem: string } {
   return { ok: false, problem };
 }
 

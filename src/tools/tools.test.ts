@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
-import { runToolCall, type Tool } from "../core/tool.ts";
+import { NOTHING_SEEN, runToolCall, type Tool } from "../core/tool.ts";
 import { createClock } from "./clock.ts";
 import { defineTool } from "./define.ts";
 import { openFolder } from "./folder.ts";
@@ -137,7 +137,7 @@ describe("defineTool", () => {
 
   test("never lets its typed run see an input the check refuses", async () => {
     const timer = createTimer(fakeWait().wait);
-    await expect(timer.run({ seconds: "5" }, going)).rejects.toThrow(
+    await expect(timer.run({ seconds: "5" }, going, NOTHING_SEEN)).rejects.toThrow(
       '"seconds" must be an integer, and it is a string',
     );
   });
@@ -155,7 +155,7 @@ describe("defineTool", () => {
 });
 
 describe("createTools", () => {
-  test("gives the clock, the timer, read_file, list_files and search, all read-only", async () => {
+  test("gives the read-only tools, and edit_file and write_file, which ask first", async () => {
     const folder = await openFolder(tmpdir());
     const tools = createTools({
       now: () => NOV_13,
@@ -170,9 +170,11 @@ describe("createTools", () => {
       ["read_file", true],
       ["list_files", true],
       ["search", true],
+      ["edit_file", false],
+      ["write_file", false],
     ]);
     expect(await call(tools, "stopwatch", {})).toMatchObject({
-      text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file, list_files, search.',
+      text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file, list_files, search, edit_file, write_file.',
     });
   });
 });

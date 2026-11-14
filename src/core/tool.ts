@@ -12,8 +12,38 @@ import type { ToolListing } from "./agent-event.ts";
 import type { ToolOffer } from "./provider.ts";
 import type { ParsedInput } from "./reply.ts";
 
-/** What a tool's run gives back: the text the model reads, and whether it says the tool failed. */
-export type ToolResult = { readonly text: string; readonly failed: boolean };
+/**
+ * What a tool's run gives back: the text the model reads, and whether it says
+ * the tool failed. A file tool also says which file it saw as it now is, and
+ * what it changed, which the log records and the model is not sent.
+ */
+export type ToolResult = {
+  readonly text: string;
+  readonly failed: boolean;
+  readonly seen?: Seen;
+  readonly change?: FileChange;
+};
+
+/** A file as the run left it or found it: the path the folder's links lead to, and a SHA-256 of its bytes. */
+export type Seen = { readonly path: string; readonly sha256: string };
+
+/** What a write did to a file: its hashes before (none for a new file) and after, and a line diff. */
+export type FileChange = {
+  readonly path: string;
+  readonly before?: string;
+  readonly after: string;
+  readonly diff: string;
+};
+
+/**
+ * What a run is told about its conversation: the hash of each file as the
+ * conversation last read or wrote it (ADR-0025, decision 4), so a tool can
+ * refuse to change a file the model has not seen as it is.
+ */
+export type RunContext = { readonly seen: (path: string) => string | undefined };
+
+/** A context that has seen nothing, for a run outside any conversation. */
+export const NOTHING_SEEN: RunContext = { seen: () => undefined };
 
 /** A tool: what a request offers about it (its name, its description, its schema), and how it is run. */
 export type Tool = ToolOffer & {
@@ -30,7 +60,7 @@ export type Tool = ToolOffer & {
    * failure the tool expects is a result marked `failed`; anything it throws
    * is caught by the runner.
    */
-  readonly run: (input: unknown, signal: AbortSignal) => Promise<ToolResult>;
+  readonly run: (input: unknown, signal: AbortSignal, context: RunContext) => Promise<ToolResult>;
 };
 
 /** What a request says about each tool: the same list, in the same order, every time. */
@@ -109,16 +139,31 @@ export function prepareToolCall(
 export async function runPreparedCall(
   { tool, value }: PreparedCall,
   signal: AbortSignal,
-): Promise<ToolOutcome> {
-  if (signal.aborted) return { kind: "cancelled" };
+  context: RunContext = NOTHING_SEEN,
+): Promise<Ran> {
+  if (signal.aborted) return { outcome: { kind: "cancelled" } };
   try {
-    const result = await tool.run(value, signal);
-    return result.failed ? failed("tool_failed", result.text) : { kind: "done", text: result.text };
+    const { text, failed: didFail, seen, change } = await tool.run(value, signal, context);
+    const outcome: ToolOutcome = didFail ? failed("tool_failed", text) : { kind: "done", text };
+    return {
+      outcome,
+      ...(seen === undefined ? {} : { seen }),
+      ...(change === undefined ? {} : { change }),
+    };
   } catch (error) {
-    if (signal.aborted) return { kind: "cancelled" };
-    return failed("tool_threw", `${JSON.stringify(tool.name)} failed: ${describe(error)}`);
+    if (signal.aborted) return { outcome: { kind: "cancelled" } };
+    return {
+      outcome: failed("tool_threw", `${JSON.stringify(tool.name)} failed: ${describe(error)}`),
+    };
   }
 }
+
+/** How a run ended, and what it saw and changed, for its `tool_run_finished`. */
+export type Ran = {
+  readonly outcome: ToolOutcome;
+  readonly seen?: Seen;
+  readonly change?: FileChange;
+};
 
 /**
  * Prepares and runs one call, for a caller that cannot ask the user: a tool
@@ -138,7 +183,7 @@ export async function runToolCall(
       `${name} may not run: it does not only read, and nothing here can ask the user first.`,
     );
   }
-  return runPreparedCall(prepared.call, signal);
+  return (await runPreparedCall(prepared.call, signal)).outcome;
 }
 
 function refused(outcome: ToolOutcome): { readonly ok: false; readonly outcome: ToolOutcome } {

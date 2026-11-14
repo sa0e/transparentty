@@ -14,7 +14,7 @@ import type { ReasoningPolicy } from "./reasoning.ts";
 import type { AssistantReply, StopKind } from "./reply.ts";
 import type { Omission } from "./selection.ts";
 import type { StreamEvent } from "./stream-event.ts";
-import type { ToolOutcome } from "./tool.ts";
+import type { FileChange, Seen, ToolOutcome } from "./tool.ts";
 import type { WireHeaders, WireRequest } from "./wire-observer.ts";
 
 /** An event's position in its log, counted from 1. A later event has a larger id. */
@@ -202,6 +202,10 @@ export type EventBody =
       readonly kind: "tool_run_finished";
       readonly outcome: ToolOutcome;
       readonly masked?: number;
+      /** A file the run read or wrote, as it now is: the record the edit check reads (ADR-0025, decision 4). */
+      readonly seen?: Seen;
+      /** What a write did to a file, with its diff, which the model is not sent (ADR-0025, decision 10). */
+      readonly change?: FileChange;
     }
   /**
    * A call the reply asked for that was not run: the turn was stopped first,

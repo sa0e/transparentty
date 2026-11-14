@@ -1,12 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { listingOf, runToolCall, type Tool, type ToolResult } from "./tool.ts";
+import { listingOf, runToolCall, type Tool } from "./tool.ts";
 
 /** A tool whose check passes anything but `"bad"`, and whose run does what it is given. */
-function fakeTool(
-  name: string,
-  run: (input: unknown, signal: AbortSignal) => Promise<ToolResult>,
-  readOnly = true,
-): Tool {
+function fakeTool(name: string, run: Tool["run"], readOnly = true): Tool {
   return {
     name,
     description: `The ${name} tool`,

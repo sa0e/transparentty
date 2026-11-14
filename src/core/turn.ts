@@ -69,7 +69,14 @@ import {
   textInForce,
 } from "./selection.ts";
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
-import { offersOf, prepareToolCall, runPreparedCall, type Tool, type ToolOutcome } from "./tool.ts";
+import {
+  offersOf,
+  prepareToolCall,
+  type Ran,
+  type RunContext,
+  runPreparedCall,
+  type Tool,
+} from "./tool.ts";
 import type { WireObserver } from "./wire-observer.ts";
 
 /** How many model calls one prompt may make when nothing else is said. */
@@ -279,9 +286,24 @@ export function createTurns(options: TurnsOptions): Turns {
   let edits: EditRecord = log.since().reduce(applyEditEvent, EMPTY_EDIT_RECORD);
   // For each call that is being made, the request sent last for it, so a retry can name the attempt it follows.
   const lastRequest = new Map<EventId, EventId>();
+  // What each conversation last read or wrote of each file, by the path its links lead to
+  // (ADR-0025, decision 4). A split starts with nothing: its model must read again.
+  const seenBy = new Map<EventId, Map<string, string>>();
   log.subscribe((event) => {
     history = applyHistoryEvent(history, event);
     edits = applyEditEvent(edits, event);
+    if (
+      event.kind === "tool_run_finished" &&
+      event.seen !== undefined &&
+      event.parent !== undefined
+    ) {
+      const run = history.runs.get(event.parent);
+      const conversation = run === undefined ? undefined : history.callsIn.get(run.call);
+      if (conversation !== undefined) {
+        const seen = seenBy.get(conversation) ?? new Map<string, string>();
+        seenBy.set(conversation, seen.set(event.seen.path, event.seen.sha256));
+      }
+    }
     if (event.kind === "wire_request_sent" && event.parent !== undefined) {
       lastRequest.set(event.parent, event.id);
     }
@@ -348,13 +370,14 @@ export function createTurns(options: TurnsOptions): Turns {
             }
             // Each start of a group is recorded before the first run awaits anything, so the starts keep the reply's order.
             const started = log.append({ kind: "tool_run_started", item: id, name }, call);
-            const outcome = prepared.ok
-              ? await runPreparedCall(prepared.call, turn.controller.signal)
-              : prepared.outcome;
-            log.append(
-              { kind: "tool_run_finished", ...maskedOutcome(outcome, secrets) },
-              started.id,
-            );
+            // A run is told what its conversation last read or wrote of each file.
+            const context: RunContext = {
+              seen: (path) => seenBy.get(turn.conversation)?.get(path),
+            };
+            const ran: Ran = prepared.ok
+              ? await runPreparedCall(prepared.call, turn.controller.signal, context)
+              : { outcome: prepared.outcome };
+            log.append({ kind: "tool_run_finished", ...maskedRun(ran, secrets) }, started.id);
           }),
         );
       }
@@ -681,14 +704,28 @@ function skipOf(answer: Exclude<Answer, { answer: "allow" }>): {
   return { reason: "denied", ...(answer.text === undefined ? {} : { said: answer.text }) };
 }
 
-/** An outcome with the program's own secrets masked in its text, and how many were. */
-function maskedOutcome(
-  outcome: ToolOutcome,
+/**
+ * A run with the program's own secrets masked in the text the model reads and
+ * in the diff of a change, and how many were. What it saw is kept as it is.
+ */
+function maskedRun(
+  { outcome, seen, change }: Ran,
   secrets: readonly Secret[],
-): { readonly outcome: ToolOutcome; readonly masked?: number } {
-  if (outcome.kind === "cancelled") return { outcome };
-  const { text, count } = mask(outcome.text, secrets);
-  return count === 0 ? { outcome } : { outcome: { ...outcome, text }, masked: count };
+): Omit<Extract<EventBody, { kind: "tool_run_finished" }>, "kind"> {
+  const result = outcome.kind === "cancelled" ? undefined : mask(outcome.text, secrets);
+  const diff = change === undefined ? undefined : mask(change.diff, secrets);
+  const count = (result?.count ?? 0) + (diff?.count ?? 0);
+  return {
+    outcome:
+      result === undefined || outcome.kind === "cancelled"
+        ? outcome
+        : { ...outcome, text: result.text },
+    ...(count === 0 ? {} : { masked: count }),
+    ...(seen === undefined ? {} : { seen }),
+    ...(change === undefined || diff === undefined
+      ? {}
+      : { change: { ...change, diff: diff.text } }),
+  };
 }
 
 function answererOf({ provider, model }: ProviderChoice): Answerer {

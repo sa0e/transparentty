@@ -10,6 +10,7 @@
 import { readFile, stat } from "node:fs/promises";
 import type { Tool, ToolResult } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
+import { sha256Of } from "./file-check.ts";
 import { codeOf, type Folder } from "./folder.ts";
 import { s } from "./schema.ts";
 
@@ -57,9 +58,11 @@ export function createReadFile(folder: Folder, resultChars: number): Tool {
           `${shown} is ${mebibytes(facts.size)} MiB; read_file reads files of up to 10 MiB.`,
         );
       }
+      let bytes: Uint8Array;
       let text: string;
       try {
-        text = new TextDecoder("utf-8", { fatal: true }).decode(await readFile(real, { signal }));
+        bytes = await readFile(real, { signal });
+        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
       } catch (error) {
         if (signal.aborted) throw error;
         if (error instanceof TypeError)
@@ -68,7 +71,10 @@ export function createReadFile(folder: Folder, resultChars: number): Tool {
       }
       if (text.includes("\u0000"))
         return failure(`${shown} is not a text file: it holds NUL characters.`);
-      return numbered(shown, text, offset, limit, resultChars);
+      // Whatever part is read, the file is seen as it is: the record the edit check reads.
+      const result = numbered(shown, text, offset, limit, resultChars);
+      if (result.failed) return result;
+      return { ...result, seen: { path: where.canonical, sha256: sha256Of(bytes) } };
     },
   });
 }

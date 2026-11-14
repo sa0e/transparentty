@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isDenied, openFolder } from "./folder.ts";
+import { isDenied, isDeniedForWrite, openFolder } from "./folder.ts";
 
 /** A real folder in the system's temp directory, with a sibling outside it, removed after each test. */
 let base: string;
@@ -32,6 +32,7 @@ describe("a path inside the folder", () => {
       ok: true,
       real: join(inside, "src", "a.ts"),
       shown: "src/a.ts",
+      canonical: "src/a.ts",
     });
   });
 
@@ -39,7 +40,12 @@ describe("a path inside the folder", () => {
     const folder = await openFolder(inside);
 
     expect(await folder.resolve(join(inside, "src", "a.ts"))).toMatchObject({ shown: "src/a.ts" });
-    expect(await folder.resolve(".")).toEqual({ ok: true, real: inside, shown: "." });
+    expect(await folder.resolve(".")).toEqual({
+      ok: true,
+      real: inside,
+      shown: ".",
+      canonical: ".",
+    });
     expect(await folder.resolve("src/../src/./a.ts")).toMatchObject({ shown: "src/a.ts" });
   });
 
@@ -51,6 +57,7 @@ describe("a path inside the folder", () => {
       ok: true,
       real: join(inside, "src", "a.ts"),
       shown: "code/a.ts",
+      canonical: "src/a.ts",
     });
   });
 
@@ -111,6 +118,60 @@ describe("a path the tools may not open", () => {
       problem: 'There is nothing at "src/missing.ts".',
     });
     expect(await folder.resolve("src/a.ts/below")).toMatchObject({ ok: false });
+  });
+});
+
+describe("a path to write", () => {
+  test("may name a file that exists, or one to make in folders still to be made", async () => {
+    await symlink(join(inside, "src"), join(inside, "code"));
+    const folder = await openFolder(inside);
+
+    expect(await folder.resolveForWrite("code/a.ts")).toEqual({
+      ok: true,
+      real: join(inside, "src", "a.ts"),
+      shown: "code/a.ts",
+      canonical: "src/a.ts",
+      exists: true,
+    });
+    expect(await folder.resolveForWrite("src/new/deeper/b.ts")).toEqual({
+      ok: true,
+      real: join(inside, "src", "new", "deeper", "b.ts"),
+      shown: "src/new/deeper/b.ts",
+      canonical: "src/new/deeper/b.ts",
+      exists: false,
+    });
+  });
+
+  test("is refused outside the folder, through a link that leads out, under .git and on the deny list", async () => {
+    await symlink(outside, join(inside, "docs"));
+    await symlink(join(inside, ".env"), join(inside, "config"));
+    const folder = await openFolder(inside);
+
+    expect(await folder.resolveForWrite("../elsewhere/x.txt")).toMatchObject({ ok: false });
+    expect(await folder.resolveForWrite("docs/new.txt")).toEqual({
+      ok: false,
+      problem: '"docs/new.txt" is a link, or lies in one, that leads outside the folder.',
+    });
+    expect(await folder.resolveForWrite(".git/hooks/pre-commit")).toEqual({
+      ok: false,
+      problem: '".git/hooks/pre-commit" may not be written: nothing under .git is written.',
+    });
+    expect(await folder.resolveForWrite("config")).toEqual({
+      ok: false,
+      problem: '"config" leads to .env, which may not be written: it is on the deny list.',
+    });
+    expect(await folder.resolveForWrite(".")).toMatchObject({ ok: false });
+    expect(await folder.resolveForWrite("src/a.ts/below")).toMatchObject({ ok: false });
+  });
+});
+
+describe("isDeniedForWrite", () => {
+  test.each([".git/config", "sub/.GIT/x", ".env"])("denies %p", (path) => {
+    expect(isDeniedForWrite(path)).toBe(true);
+  });
+
+  test.each([".gitignore", "src/git/x.ts", ".github/workflows/ci.yml"])("allows %p", (path) => {
+    expect(isDeniedForWrite(path)).toBe(false);
   });
 });
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Tool } from "../core/tool.ts";
+import { NOTHING_SEEN, type Tool } from "../core/tool.ts";
 import { openFolder } from "./folder.ts";
 import { createListFiles, listing, MAX_PATHS } from "./list-files.ts";
 
@@ -25,7 +25,7 @@ afterEach(async () => {
 
 async function list(input: unknown): Promise<{ text: string; failed: boolean }> {
   const tool: Tool = createListFiles(await openFolder(base), 30_000);
-  return tool.run(input, new AbortController().signal);
+  return tool.run(input, new AbortController().signal, NOTHING_SEEN);
 }
 
 describe("list_files", () => {

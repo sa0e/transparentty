@@ -1708,6 +1708,61 @@ describe("createTurns, with tools", () => {
     });
   });
 
+  test("tells each run what its conversation last saw of a file, and a split starts knowing nothing", async () => {
+    const told: (string | undefined)[] = [];
+    const reader = fakeTool("reader", async () => ({
+      text: "read",
+      failed: false,
+      seen: { path: "src/a.ts", sha256: "hash-1" },
+    }));
+    const checker = fakeTool("checker", async (_input, _signal, context) => {
+      told.push(context.seen("src/a.ts"));
+      return { text: "checked", failed: false };
+    });
+    const { log, turns } = loop(
+      [
+        asking(["checker", "{}"]),
+        REPLY,
+        asking(["reader", "{}"]),
+        REPLY,
+        asking(["checker", "{}"]),
+        REPLY,
+        asking(["checker", "{}"]),
+        REPLY,
+      ],
+      [reader, checker],
+    );
+
+    await accepted(turns.submit("Check", "client")).finished;
+    await accepted(turns.submit("Read", "client")).finished;
+    await accepted(turns.submit("Check again", "client")).finished;
+    const prompt = log.since().findLast(({ kind }) => kind === "prompt_submitted");
+    const split = turns.fork(prompt?.id ?? 0);
+    if (!("accepted" in split)) throw new Error("The split was refused");
+    await accepted(turns.submit("Check in the split", "client", split.accepted)).finished;
+
+    expect(told).toEqual([undefined, "hash-1", undefined]);
+  });
+
+  test("records what a run saw and changed, the diff masked like the text", async () => {
+    const key = { name: "ANTHROPIC_API_KEY", value: "sk-ant-not-a-real-key" };
+    const writer = fakeTool("writer", async () => ({
+      text: "wrote",
+      failed: false,
+      seen: { path: "a.txt", sha256: "after" },
+      change: { path: "a.txt", before: "before", after: "after", diff: `+KEY=${key.value}` },
+    }));
+    const { log, turns } = loop([asking(["writer", "{}"]), REPLY], [writer], undefined, [key]);
+
+    await accepted(turns.submit("Write", "client")).finished;
+
+    expect(log.since().find(({ kind }) => kind === "tool_run_finished")).toMatchObject({
+      seen: { path: "a.txt", sha256: "after" },
+      change: { path: "a.txt", diff: "+KEY=[the value of ANTHROPIC_API_KEY]" },
+      masked: 1,
+    });
+  });
+
   test("answers a call for a tool it does not have with a failure, which goes back to the model", async () => {
     const { log, asked, turns } = loop([asking(["clocks", "{}"]), REPLY], [clock]);
 

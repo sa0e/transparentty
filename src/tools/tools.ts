@@ -1,10 +1,12 @@
 import type { Tool } from "../core/tool.ts";
 import { createClock } from "./clock.ts";
+import { createEditFile } from "./edit-file.ts";
 import type { Folder } from "./folder.ts";
 import { createListFiles } from "./list-files.ts";
 import { createReadFile } from "./read-file.ts";
 import { createSearch } from "./search.ts";
 import { createTimer } from "./timer.ts";
+import { createWriteFile } from "./write-file.ts";
 
 /**
  * What the tools need from outside: the time, a wait that a stop ends early,
@@ -28,5 +30,7 @@ export function createTools(needs: ToolNeeds): readonly Tool[] {
     createReadFile(folder, resultChars),
     createListFiles(folder, resultChars),
     createSearch(folder, resultChars, searchSeconds * 1000),
+    createEditFile(folder),
+    createWriteFile(folder),
   ];
 }
