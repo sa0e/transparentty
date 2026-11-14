@@ -53,3 +53,23 @@ export function createLineWriter(write: (text: string) => void): LineWriter {
     },
   };
 }
+
+/** A control character written out the way JSON writes one, as `\u001b`. */
+export function spelledOut(character: string): string {
+  return `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`;
+}
+
+/**
+ * Text with every control character but a line break and a tab written out,
+ * so a reply, a tool's result or the wire cannot move the cursor, retitle the
+ * window or write the clipboard (the review of 2026-11-14). A carriage return
+ * just before a line break is dropped, since files often end lines that way;
+ * one cut off from its line break by the end of a piece is written out.
+ */
+export function printable(text: string): string {
+  return text.replace(/\r\n/g, "\n").replace(UNPRINTABLE, spelledOut);
+}
+
+/** Every C0 and C1 control character and DEL, except a tab and a line break. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it finds.
+const UNPRINTABLE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;

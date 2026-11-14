@@ -22,8 +22,12 @@ export interface EventLog {
    * @throws RangeError if `parent` is not the id of an event already in the log.
    */
   append(body: EventBody, parent?: EventId): AgentEvent;
-  /** The events after the one with id `after`, in order; all of them when it is omitted. */
-  since(after?: EventId): readonly AgentEvent[];
+  /**
+   * The events after the one with id `after`, in order; all of them when it
+   * is omitted. With `limit`, at most that many, so a reader far behind can
+   * take the log a piece at a time.
+   */
+  since(after?: EventId, limit?: number): readonly AgentEvent[];
   /**
    * Calls `listener` for every event appended from now on, and returns a
    * function that stops it. A listener must not throw and must not append:
@@ -61,7 +65,8 @@ export function createEventLog(clock: Clock): EventLog {
       }
       return event;
     },
-    since: (after = 0) => events.slice(after),
+    since: (after = 0, limit) =>
+      events.slice(after, limit === undefined ? undefined : after + limit),
     subscribe(listener) {
       const subscription = { listener };
       subscriptions.add(subscription);

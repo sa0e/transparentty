@@ -52,5 +52,5 @@ When the owner says they are stopping, rewrite `docs/agents/next-session.md`:
 - Presentation lives only in `src/ui/` (the terminal) and `gui/` (the graphical interface). No ANSI codes, colours, or display formatting elsewhere, and UI code styles through semantic tokens, never hard-coded colours. A polished, themeable UI is a later goal; do not build it early, but do not block it.
 - Dependencies are added only when first needed, and each one needs a stated reason. `src/` has no run-time dependency; the GUI has its own in `gui/package.json`, each recorded in an ADR. SSE parsing, HTTP retry, and JSON-RPC are hand-written on purpose.
 - Unit tests sit next to their source as `*.test.ts`; shared fixtures live in `test/fixtures/`.
-- Tests must not hit the network. Live smoke tests are opt-in behind an environment variable.
+- Tests must not hit the network. Live smoke tests are opt-in behind an environment variable. The one exception is the listener's own tests (`src/server/listener.test.ts`), which open a socket on loopback at a port the system picks; no other test opens a socket.
 - Never read, print, or commit `.env`.

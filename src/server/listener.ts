@@ -73,16 +73,36 @@ async function relay(
     return;
   }
   const reader = response.body.getReader();
+  let gone = false;
   // A client that goes away ends its stream, which unsubscribes it from the log.
   outgoing.on("close", () => {
+    gone = true;
     void reader.cancel();
   });
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) break;
-    outgoing.write(value);
+    if (done || gone) break;
+    // A client that reads slowly is not sent more until the socket has taken what it has.
+    if (!outgoing.write(value)) await drained(outgoing, () => gone);
   }
   outgoing.end();
+}
+
+/** Settles once the socket has taken what was written to it, or the client has gone. */
+function drained(outgoing: ServerResponse, gone: () => boolean): Promise<void> {
+  return new Promise((resolve) => {
+    if (gone()) {
+      resolve();
+      return;
+    }
+    const done = (): void => {
+      outgoing.off("drain", done);
+      outgoing.off("close", done);
+      resolve();
+    };
+    outgoing.on("drain", done);
+    outgoing.on("close", done);
+  });
 }
 
 /** @throws TypeError if the request line or a header cannot be represented. */

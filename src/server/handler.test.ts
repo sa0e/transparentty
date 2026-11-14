@@ -2,7 +2,11 @@ import { describe, expect, test } from "bun:test";
 import type { EventBody } from "../core/agent-event.ts";
 import type { Command, CommandOutcome } from "../core/command.ts";
 import { createEventLog, type EventLog } from "../core/event-log.ts";
-import { createProtocolHandler, MAX_RECORDED_REFUSALS } from "./handler.ts";
+import {
+  createProtocolHandler,
+  MAX_RECORDED_REFUSALS,
+  STREAM_HIGH_WATER_BYTES,
+} from "./handler.ts";
 import type { Pages } from "./pages.ts";
 
 const TOKEN = "the-test-token";
@@ -425,6 +429,53 @@ describe("GET /events", () => {
 
     expect(listeners()).toBe(0);
     expect(() => log.append(chunk("nobody is reading"))).not.toThrow();
+  });
+
+  test("reads the log only as fast as the client takes records, so a slow client holds no copy of it", async () => {
+    const log = createEventLog(() => 0);
+    let given = 0;
+    const watched: EventLog = {
+      ...log,
+      since(after, limit) {
+        const events = log.since(after, limit);
+        given = Math.max(given, events.at(-1)?.id ?? 0);
+        return events;
+      },
+    };
+    const handle = createProtocolHandler({
+      log: watched,
+      token: TOKEN,
+      port: PORT,
+      submit: () => ({ accepted: 1 }),
+    });
+    const text = "x".repeat(64 * 1024);
+    for (let n = 0; n < 64; n += 1) log.append(chunk(text));
+    const record = `id: 1\ndata: ${JSON.stringify(log.since(0, 1)[0])}\n\n`.length;
+
+    const stream = reading(await handle(request("/events")));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    // Nothing read yet: the stream holds what fits under its mark, and the rest stays in the log.
+    expect(given).toBeGreaterThanOrEqual(Math.floor(STREAM_HIGH_WATER_BYTES / record));
+    expect(given).toBeLessThanOrEqual(Math.ceil(STREAM_HIGH_WATER_BYTES / record) + 1);
+    const ids: number[] = [];
+    for (let n = 0; n < 64; n += 1) ids.push(Number(/^id: (\d+)/.exec(await stream.next())?.[1]));
+    expect(ids).toEqual(Array.from({ length: 64 }, (_, n) => n + 1));
+    await stream.cancel();
+  });
+
+  test("waits for the next event when it has given every one, and ends the wait when the client goes away", async () => {
+    const { handle, log, listeners } = setup();
+    log.append(chunk("only"));
+    const stream = reading(await handle(request("/events")));
+    await stream.next();
+    const waiting = stream.next();
+
+    const later = log.append(chunk("later"));
+
+    expect(await waiting).toBe(`id: 2\ndata: ${JSON.stringify(later)}\n\n`);
+    await stream.cancel();
+    expect(listeners()).toBe(0);
   });
 
   test.each(["abc", "-1", "1.5", "", "1e3"])("answers 400 to Last-Event-ID %p", async (id) => {

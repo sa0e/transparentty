@@ -68,6 +68,16 @@ describe("since", () => {
     expect(log.since(3)).toEqual([]);
   });
 
+  test("returns at most `limit` events, so a reader far behind can take a piece at a time", () => {
+    const log = createEventLog(() => 0);
+    for (const text of ["a", "b", "c", "d"]) log.append(chunk(text));
+
+    expect(log.since(0, 2).map((event) => event.id)).toEqual([1, 2]);
+    expect(log.since(2, 1).map((event) => event.id)).toEqual([3]);
+    expect(log.since(3, 5).map((event) => event.id)).toEqual([4]);
+    expect(log.since(4, 1)).toEqual([]);
+  });
+
   test("returns a copy, so a caller cannot change the log", () => {
     const log = createEventLog(() => 0);
     log.append(chunk("a"));

@@ -36,7 +36,7 @@ Shown in the discussion and not objected to:
    - the socket half's missing test;
    - whether a decision sent through the server is allowed.
 
-   This milestone sends one decision per call and never a setting.
+   This milestone sends one decision per call and never a setting. _Done on 2026-11-14 ([the review](../research/2026-11-14-local-server-review.md)). It fixed a slow client's queue, tested the listener over loopback, and made the terminal write out control characters. It adds two rules by the owner's choice. Every exact value of the program's own keys and token is masked in a tool's result before it is recorded, and the result's event says how many were masked (increments 2, 4 and 5). A decision names the wait it answers by event id, and is refused once that wait is closed (increment 3, mine)._
 6. **Six tools.** `read_file`, `list_files` and `search` only read, and run without asking. `edit_file`, `write_file` and `run_command` ask first. The clock and the timer stay. Listing and searching are tools of their own, not shell commands, so they never need to ask, which is ADR-0004's point that typed tools are easier to gate than shell text.
 7. **Tools reach only the folder the program was started in.** Paths are resolved, links included, and anything outside is refused. The folder is recorded as an event when the run starts. A fixed deny list applies to every tool: nothing reads or writes `.env` or `.env.*`, except `.env.example`, and nothing writes under `.git/`. Rules that change the list are Milestone 7's.
 8. **A command is a fresh `bash -c` per call.**

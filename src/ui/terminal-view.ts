@@ -23,6 +23,7 @@ import {
   formatStarted,
 } from "./server-notes.ts";
 import { createStreamRenderer } from "./stream-renderer.ts";
+import { printable } from "./text.ts";
 import { createWirePrinter } from "./wire-printer.ts";
 
 /** Stands for "no reply" where `undefined` already means a reply whose events name no call. */
@@ -51,7 +52,13 @@ export type TerminalViewOptions = {
  * the log once that reply has ended. A reply in another conversation than the
  * first is headed by a line that names it. The wire is printed at once.
  */
-export function createTerminalView(options: TerminalViewOptions): (event: AgentEvent) => void {
+export function createTerminalView(given: TerminalViewOptions): (event: AgentEvent) => void {
+  // Everything printed passes here, so no text from the model, a tool or the wire can steer the terminal.
+  const options: TerminalViewOptions = {
+    ...given,
+    answer: (text) => given.answer(printable(text)),
+    notes: (text) => given.notes(printable(text)),
+  };
   const { notes } = options;
   /**
    * The conversation and what was edited in it, read by core's own folds, so

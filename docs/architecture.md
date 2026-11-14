@@ -468,7 +468,7 @@ Editing and trimming, which the table below had placed in Milestone 5, is a cont
    - **While the conversation answers:** both buttons are hidden, and a note says edits wait for the reply to end.
    - **The History panel:** a block sent as an edit is marked "sent, edited", with the text that went out under it.
 
-**Milestone 6, the core toolset, is planned and not started.** Its design discussion was held on 2026-11-14 ([ADR-0025](adr/0025-writes-and-commands-ask-first-and-an-edit-checks-what-was-read.md)).
+**Milestone 6, the core toolset, is in progress: increment 1 is built.** Its design discussion was held on 2026-11-14 ([ADR-0025](adr/0025-writes-and-commands-ask-first-and-an-edit-checks-what-was-read.md)).
 
 - **The tools:** six of them, which read, change and search files and run commands. `read_file`, `list_files` and `search` only read and run without asking. `edit_file`, `write_file` and `run_command` ask first, in the page, with Allow once and Deny; a run with no page denies them.
 - **Where they reach:** only the folder the program was started in. Nothing reads or writes `.env`, and nothing writes under `.git/`.
@@ -479,7 +479,7 @@ Editing and trimming, which the table below had placed in Milestone 5, is a cont
 
 Its increments, each with a brief of its own:
 
-1. The review of the local server, before any tool that reads a file or runs a command is wired in: the program's secrets in the environment and in `.env`, a slow client's queue, the socket half's missing test, and decisions sent through the server. Fixes for what the tools make urgent; the rest becomes debts.
+1. The review of the local server, before any tool that reads a file or runs a command is wired in: the program's secrets in the environment and in `.env`, a slow client's queue, the socket half's missing test, and decisions sent through the server. Fixes for what the tools make urgent; the rest becomes debts. Built: [the review](research/2026-11-14-local-server-review.md) found nine things. A client's event stream is now a cursor into the log, and the listener waits for the socket to drain, so a client that stops reading costs no copy of the log. The listener is tested over loopback, the one place tests may open a socket. The terminal writes out every control character but a line break and a tab. Two rules go to later increments: the program's own secrets are masked in tool results, and a decision names the wait it answers.
 2. The read tools: the folder and the deny list, `read_file`, `list_files` and `search`, hand-written with `node:fs`, with their caps, and read-only calls in one reply run side by side.
 3. The ask in core: the loop waits before a call that is not read-only, a command decides, the wait and the decision are events, a denial goes back as an error result, a stop ends the wait, and the terminal prints a line. Proven with a protocol client.
 4. `edit_file` and `write_file`: the exact text, the record of what each conversation read or wrote, the check against it, and a diff recorded for every write.
@@ -630,7 +630,7 @@ Everything below is mine, from the discussion. The owner has neither agreed nor 
 - The canonical model is Anthropic-shaped; a third provider with a different structure (for example a stateful responses-style API) would test it hard.
 - Shell commands are opaque strings to the permission layer; rule matching on them is inherently approximate ([ADR-0004](adr/0004-permission-model.md)).
 - Two interfaces mean every new kind of event is presented twice. The terminal one is kept plain to hold that cost down; if it grows, the cost returns.
-- The local protocol server will be able to cause shell commands to run once tools exist. Loopback and a token are not enough on their own (see the design rules above, and the three checks in [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)), and it needs a deliberate review before tools or approval settings are exposed through it. Today a slow client is not bounded and the socket part has no unit test.
+- The local protocol server will be able to cause shell commands to run once tools exist. Loopback and a token are not enough on their own (see the design rules above, and the three checks in [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)), and it needs a deliberate review before tools or approval settings are exposed through it. It was reviewed on 2026-11-14, before Milestone 6's tools ([`research/2026-11-14-local-server-review.md`](research/2026-11-14-local-server-review.md)): a slow client is now bounded and the socket part is tested over loopback.
 - A long conversation or event log must render only the rows on screen, or the GUI will stutter.
 - Hand-editing the context can make the model refer to something it can no longer see, and most users of other harnesses are never asked to curate context at all. Full control is aimed at a user who wants it; the automatic path (compaction) still has to work for a session nobody curates.
 - Transparency so far covers HTTP traffic only, printed on demand. Full wire traces are large, so what is kept, where, and for how long needs a deliberate design.

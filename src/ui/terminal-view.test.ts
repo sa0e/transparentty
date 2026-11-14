@@ -69,6 +69,15 @@ describe("createTerminalView without the wire", () => {
     expect(read("notes")).toBe("[tokens] 3 in · 5 out\n");
   });
 
+  test("writes out control characters in the reply, keeping line breaks and tabs", () => {
+    const { log, read } = setup(false);
+
+    log.append(TEXT_START);
+    log.append(text("\u001b]0;renamed\u0007Hi\tthere\r\n\u009b2Jnext\u007f"));
+
+    expect(read("answer")).toBe("\\u001b]0;renamed\\u0007Hi\tthere\n\\u009b2Jnext\\u007f");
+  });
+
   test("states the stop reason when the model did not simply finish its turn", () => {
     const { log, read } = setup(false);
 
@@ -470,6 +479,22 @@ describe("createTerminalView with tools", () => {
 
     expect(before).toBe('[asks for clock {"zone": "UTC"}]\n[tokens] 3 in · 5 out\n');
     expect(read("notes")).toBe(`${before}[clock: 12:00 (Friday, UTC)]\n`);
+  });
+
+  test("writes out control characters in a result, so a file's escape codes cannot steer the terminal", () => {
+    const { log, read } = setup(false);
+    const { call, item } = asked(log);
+    const run = log.append({ kind: "tool_run_started", item, name: "clock" }, call);
+
+    log.append(
+      {
+        kind: "tool_run_finished",
+        outcome: { kind: "done", text: "one\r\ntwo\u001b[2J\u001b]52;c;aGk=\u0007" },
+      },
+      run.id,
+    );
+
+    expect(read("notes")).toEndWith("[clock: one\ntwo\\u001b[2J\\u001b]52;c;aGk=\\u0007]\n");
   });
 
   test("says that a run failed, or was stopped", () => {

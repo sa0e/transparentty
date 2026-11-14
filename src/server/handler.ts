@@ -10,7 +10,7 @@
  */
 
 import { createHash, timingSafeEqual } from "node:crypto";
-import type { AgentEvent, RefusalReason } from "../core/agent-event.ts";
+import type { RefusalReason } from "../core/agent-event.ts";
 import { type CommandHandler, parseCommand, type Refusal } from "../core/command.ts";
 import type { EventLog } from "../core/event-log.ts";
 import type { Pages } from "./pages.ts";
@@ -125,29 +125,59 @@ function digest(text: string): Buffer {
 }
 
 /**
+ * How many bytes of records a client's stream holds before it waits for the
+ * client to take them. Past that, what the client has not read yet stays in
+ * the log, which keeps every event anyway.
+ */
+export const STREAM_HIGH_WATER_BYTES = 1 << 20;
+
+/**
  * The log as server-sent events, one record per event: what is already in it
  * (after `Last-Event-ID`, when the client sends one), then every event as it
  * is appended, until the client goes away.
+ *
+ * The stream is a cursor into the log. An event is read and encoded only when
+ * the client has room for it, so a client that stops reading costs a place in
+ * the log and no more (the review of 2026-11-14, a note on ADR-0009).
  */
 function streamEvents(log: EventLog, request: Request): Response {
   const lastSeen = request.headers.get("last-event-id") ?? "0";
   if (!/^\d{1,15}$/.test(lastSeen)) return problem(400, "Last-Event-ID must be an event id");
 
   const encoder = new TextEncoder();
+  /** The id of the last event this client was given. */
+  let cursor = Number(lastSeen);
+  let closed = false;
+  /** Wakes a read that found nothing new, once an event is appended or the client goes away. */
+  let wake = (): void => {};
   let unsubscribe = (): void => {};
-  const body = new ReadableStream<Uint8Array>({
-    // Runs before the constructor returns, so nothing is appended between the two steps.
-    start(controller) {
-      // JSON never contains a raw line break, so one `data:` line always holds an event.
-      const send = (event: AgentEvent): void =>
+  const body = new ReadableStream<Uint8Array>(
+    {
+      start() {
+        unsubscribe = log.subscribe(() => wake());
+      },
+      // Called each time the client has room: gives the next event, waiting for one if need be.
+      async pull(controller) {
+        let [event] = log.since(cursor, 1);
+        while (event === undefined) {
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+          });
+          if (closed) return;
+          [event] = log.since(cursor, 1);
+        }
+        cursor = event.id;
+        // JSON never contains a raw line break, so one `data:` line always holds an event.
         controller.enqueue(encoder.encode(`id: ${event.id}\ndata: ${JSON.stringify(event)}\n\n`));
-      for (const event of log.since(Number(lastSeen))) send(event);
-      unsubscribe = log.subscribe(send);
+      },
+      cancel() {
+        closed = true;
+        unsubscribe();
+        wake();
+      },
     },
-    cancel() {
-      unsubscribe();
-    },
-  });
+    new ByteLengthQueuingStrategy({ highWaterMark: STREAM_HIGH_WATER_BYTES }),
+  );
   return new Response(body, {
     headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
   });

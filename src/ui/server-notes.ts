@@ -1,4 +1,5 @@
 import type { AgentEvent, ConversationOrigin, EventId } from "../core/agent-event.ts";
+import { spelledOut } from "./text.ts";
 
 /**
  * Notes about the local protocol server: that it is listening, what it
@@ -126,7 +127,5 @@ export function formatContextEdit(
 /** Text from an untrusted sender with every control character spelled out, so it cannot steer the terminal. */
 function visible(text: string): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this removes.
-  return text.replace(/[\u0000-\u001f\u007f-\u009f]/g, (character) => {
-    return `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`;
-  });
+  return text.replace(/[\u0000-\u001f\u007f-\u009f]/g, spelledOut);
 }
