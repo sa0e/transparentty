@@ -54,11 +54,11 @@ Shown in the discussion and not objected to:
 Mine, and not discussed beyond a sketch:
 
 12. **Names:** a block `tool_call`, a delta `tool_input_delta`, the stop word `tool`, events `tool_run_started` and `tool_run_finished`, and a setting `TRANSPARENTTY_MAX_ROUNDS` with 10 as its default. Each increment's brief settles its own.
-13. **Several calls in one reply run one after another,** in the order the reply gives them. Running reads at the same time is Milestone 6's.
+13. **Several calls in one reply run one after another,** in the order the reply gives them. Running reads at the same time is Milestone 6's. _[ADR-0025](0025-writes-and-commands-ask-first-and-an-edit-checks-what-was-read.md) (2026-11-14): read-only calls that stand together in a reply run side by side, and results go back in the reply's order._
 14. **The results of one round are one message in the history,** which each adapter sends in its own form: one user message of `tool_result` blocks, or one `tool` message per result.
 15. **The selection keeps a call and its result together.** One without the other is left out, with a reason, and throwing one away takes the other with it. Replacing a result's content with a note, which `architecture.md` names, is C3's.
 16. **A call written by one provider goes to another as a call in that provider's own form,** after a split that names another provider. Not tried.
-17. **The review of the local server that is due before tools moves to before Milestone 6,** since this milestone's tools touch nothing.
+17. **The review of the local server that is due before tools moves to before Milestone 6,** since this milestone's tools touch nothing. _ADR-0025 makes it Milestone 6's first increment, before any tool that reads a file or runs a command is wired in._
 
 Left to the briefs of the increments:
 
@@ -130,7 +130,7 @@ Six increments make this as large as Milestone 4. The probe comes first because 
 
 ## Revisit when
 
-- Milestone 6 adds tools that read and run things: whether reads run at the same time, and the review of the local server before they ship.
+- Milestone 6 adds tools that read and run things: whether reads run at the same time, and the review of the local server before they ship. _Answered by ADR-0025 on 2026-11-14._
 - Milestone 7 puts the permission step between the check and the run.
 - C3 brings the switch that makes the loop wait, and trimming a result.
 - An MCP client arrives (Milestones 13 to 16): its tools' schemas are written by others, and the builder checks only what it builds. Either their server checks their input, or the checker grows.

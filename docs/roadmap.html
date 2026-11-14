@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>C3 is closed.</strong> You can edit a prompt, a reply or a tool result between turns, from the desk, and put the original back. The page asks first when an edit costs reasoning, and marks what was edited. Next is Milestone 6, the core toolset: it starts with a design discussion.</p>
+      <p><strong>Milestone 6 is planned.</strong> C3 is closed. Milestone 6 brings tools that read, change and search files and run commands. Changing a file or running a command waits for Allow once or Deny in the page. An edit is refused when the file changed since the model last saw it. Results are capped instead of paused for cutting. It starts with a review of the local server.</p>
     </div>
-    <p class="next">next: Milestone 6<br>the design discussion</p>
+    <p class="next">next: Milestone 6<br>step 1, the server review</p>
   </div>
 
   <section aria-labelledby="map">
@@ -230,19 +230,82 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Next: Milestone 6 · Core toolset</h2>
-      <span class="pill plan">planned</span>
+      <h2 id="now">Now: Milestone 6 · Core toolset</h2>
+      <span class="pill now">in progress</span>
     </div>
-    <p class="lede">Tools that read and edit files and run shell commands. Its design discussion also decides what C3 left to it: a pause inside a turn, so a large result can be cut before the model reads it, and throwing a tool off the desk.</p>
+    <p class="lede">Tools that read, change and search files and run shell commands, in the folder the program was started in. A change or a command waits for you in the page. A pause to cut results, and throwing a tool off the desk, which C3 left here, are not in it.</p>
     <ol class="steps">
-      <li class="step next-up">
+      <li class="step">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">Which tools, how an edit to a file is checked, how a command is stopped, and whether reads run side by side.</p>
-          <p class="how">The review of the local server comes first (ADR-0023, decision 17). An ADR and the steps, no code.</p>
+          <p class="gets">Six tools; writes and commands ask first, in the page; an edit checks the file is as last seen; results capped, no pause; no tool off the desk yet.</p>
+          <p class="how">ADR-0025 and seven steps in <code>architecture.md</code>, no code.</p>
+        </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">ADR-0025</span></div>
+      </li>
+      <li class="step next-up">
+        <span class="num">1</span>
+        <div class="body">
+          <h3>The review of the local server</h3>
+          <p class="gets">What a token holder can do once tools run: the keys in the environment, <code>.env</code>, a slow client, the untested socket half.</p>
+          <p class="how">Before any tool that touches a file is wired in. Fixes for what is urgent; the rest becomes debts.</p>
         </div>
         <div class="meta"><span class="pill plan">next</span></div>
+      </li>
+      <li class="step">
+        <span class="num">2</span>
+        <div class="body">
+          <h3>The read tools</h3>
+          <p class="gets"><code>read_file</code>, <code>list_files</code> and <code>search</code> in the program's folder, with a deny list; reads in one reply run side by side.</p>
+          <p class="how">They only read, so they run without asking. Results are capped and say what was cut.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">3</span>
+        <div class="body">
+          <h3>The ask in core</h3>
+          <p class="gets">The loop waits before a call that changes something; a decision answers it; a denial goes back to the model as an error.</p>
+          <p class="how">Proven with a protocol client; a line in the terminal while it waits.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">4</span>
+        <div class="body">
+          <h3>Editing files</h3>
+          <p class="gets"><code>edit_file</code> and <code>write_file</code>, refused when the file changed since the model last read or wrote it.</p>
+          <p class="how">A hash per file per conversation, in the log; a diff recorded for every write.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">5</span>
+        <div class="body">
+          <h3>Running commands</h3>
+          <p class="gets"><code>run_command</code>: a fresh shell without the program's keys, a time limit, a stop that ends the whole process, output as it arrives.</p>
+          <p class="how">Two minutes unless the model asks for more, ten at most.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">6</span>
+        <div class="body">
+          <h3>The page</h3>
+          <p class="gets">Allow once and Deny on the call's card, a file change shown as a diff, a command's output live.</p>
+          <p class="how">A brief with mockups first.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">7</span>
+        <div class="body">
+          <h3>A live run</h3>
+          <p class="gets">Both providers reading, editing and running in this repository.</p>
+          <p class="how">Once you approve it.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
     </ol>
   </section>
@@ -370,7 +433,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">1</span><span>A live test: an edit costs exactly the reasoning written after it. <span class="c">556d4d1</span></span></li>
           <li><span class="n">2</span><span>Fix what the test showed: nothing needed fixing. <span class="c">no commit</span></span></li>
           <li><span class="n">3</span><span>Editing in core: edit, revert, versions in what is sent. <span class="c">60fc8b7</span></span></li>
-          <li><span class="n">4</span><span>The page: Edit and Put back the original on the desk, marked in History. <span class="c">with the close</span></span></li>
+          <li><span class="n">4</span><span>The page: Edit and Put back the original on the desk, marked in History. <span class="c">7349ea8</span></span></li>
         </ul>
       </details>
     </div>
@@ -380,7 +443,6 @@ footer { color: var(--muted); font-size: 0.8rem; }
     <h2 id="ahead">Ahead</h2>
     <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; nothing here is designed yet.</p>
     <ul class="ahead">
-      <li><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read and edit files, run shell commands.</span></li>
       <li><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules with ids between the model and its tools, each decision on the record.</span></li>
       <li><span class="id">8</span><span class="name">Sessions</span><span class="what">The log kept on disk; a session resumed.</span></li>
       <li><span class="id">9</span><span class="name">System prompt</span><span class="what">Project instructions assembled into the request. With them, by your choice on 2026-11-13, the agents you keep: each a name, a purpose, a provider and model, and a memory file, managed in a panel of their own. The memory comes earlier only if something needs it.</span></li>
@@ -413,5 +475,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with the close of C3, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with the plan of Milestone 6, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

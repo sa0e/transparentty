@@ -92,5 +92,5 @@ Making an edit a new version with an id of its own costs one more id per edit in
 ## Revisit when
 
 - The live test shows that Anthropic treats an edit differently from a removal.
-- Milestone 6 adds tools whose results are large: whether a pause inside a turn is wanted, and throwing a tool off the desk.
+- Milestone 6 adds tools whose results are large: whether a pause inside a turn is wanted, and throwing a tool off the desk. _Answered by [ADR-0025](0025-writes-and-commands-ask-first-and-an-edit-checks-what-was-read.md) on 2026-11-14: no pause, results are capped instead, and throwing a tool off the desk waits for named scopes or MCP._
 - Milestone 10 estimates what a change costs in cache, an edit included.

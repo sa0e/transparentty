@@ -468,6 +468,25 @@ Editing and trimming, which the table below had placed in Milestone 5, is a cont
    - **While the conversation answers:** both buttons are hidden, and a note says edits wait for the reply to end.
    - **The History panel:** a block sent as an edit is marked "sent, edited", with the text that went out under it.
 
+**Milestone 6, the core toolset, is planned and not started.** Its design discussion was held on 2026-11-14 ([ADR-0025](adr/0025-writes-and-commands-ask-first-and-an-edit-checks-what-was-read.md)).
+
+- **The tools:** six of them, which read, change and search files and run commands. `read_file`, `list_files` and `search` only read and run without asking. `edit_file`, `write_file` and `run_command` ask first, in the page, with Allow once and Deny; a run with no page denies them.
+- **Where they reach:** only the folder the program was started in. Nothing reads or writes `.env`, and nothing writes under `.git/`.
+- **The edit check:** an edit names the exact text to replace, which must appear once. The file must be unchanged since the model last read or wrote it in this conversation, checked by a hash in the log.
+- **Commands:** each is a fresh shell, without the program's keys in its environment, with a time limit, live output, and a stop that ends its whole process group.
+- **Results:** reads that stand together in a reply run at the same time. Results are capped and say what was cut, and there is no pause to cut them before the model reads them.
+- **Not in this milestone:** throwing a tool off the desk.
+
+Its increments, each with a brief of its own:
+
+1. The review of the local server, before any tool that reads a file or runs a command is wired in: the program's secrets in the environment and in `.env`, a slow client's queue, the socket half's missing test, and decisions sent through the server. Fixes for what the tools make urgent; the rest becomes debts.
+2. The read tools: the folder and the deny list, `read_file`, `list_files` and `search`, hand-written with `node:fs`, with their caps, and read-only calls in one reply run side by side.
+3. The ask in core: the loop waits before a call that is not read-only, a command decides, the wait and the decision are events, a denial goes back as an error result, a stop ends the wait, and the terminal prints a line. Proven with a protocol client.
+4. `edit_file` and `write_file`: the exact text, the record of what each conversation read or wrote, the check against it, and a diff recorded for every write.
+5. `run_command`: the process, its environment, its time limit, its stop, its output as events as it arrives, and its capped result.
+6. The page: the ask with Allow once and Deny, a file change shown as a diff, and a command's output live.
+7. A live run on both providers, approved first.
+
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
 ## Direction after the landscape check
