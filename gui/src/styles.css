@@ -17,6 +17,7 @@
   --waiting-surface: #f8ecd4;
   --waiting-text: #6f4708;
   --problem-text: #a32d2d;
+  --problem-surface: #fbe7e7;
   --focus: #2f6fbe;
   --chosen-surface: #e4eefa;
   --drop-surface: rgb(47 111 190 / 0.18);
@@ -36,6 +37,7 @@
     --waiting-surface: #45300a;
     --waiting-text: #fac775;
     --problem-text: #f09595;
+    --problem-surface: #4a1b1b;
     --focus: #85b7eb;
     --chosen-surface: #1d3350;
     --drop-surface: rgb(133 183 235 / 0.22);
@@ -435,6 +437,86 @@ p {
 .toolcard.cancelled .toolstate,
 .toolcard.not_run .toolstate {
   color: var(--waiting-text);
+}
+
+.toolcard.denied .toolstate {
+  color: var(--problem-text);
+}
+
+/* A call that waits for the user: its border and state in the waiting colour, its answers below. */
+.toolcard.waiting {
+  border-color: var(--waiting-text);
+}
+
+.toolcard.waiting .toolstate {
+  color: var(--waiting-text);
+}
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.asksummary {
+  font-size: 13px;
+}
+
+.askrow {
+  display: flex;
+  gap: 6px;
+}
+
+.askwords {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A diff, a line to a line: added and removed lines on their own surfaces, headings muted. */
+.diff {
+  max-height: 24em;
+  margin-top: 4px;
+  overflow: auto;
+  font: 12px / 1.45 var(--font-mono);
+}
+
+.diff span {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff .add {
+  background: var(--ok-surface);
+  color: var(--ok-text);
+}
+
+.diff .del {
+  background: var(--problem-surface);
+  color: var(--problem-text);
+}
+
+.diff .hunk,
+.diff .ctx {
+  color: var(--text-muted);
+}
+
+.changesummary {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* A command's output as it arrives, kept scrolled to its newest line. */
+.liveoutput {
+  max-height: 16em;
+  margin-top: 4px;
+  overflow: auto;
+  font: 12px / 1.45 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* A tool the run offers, in the Tools panel: folded to its name and description. */

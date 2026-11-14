@@ -228,4 +228,37 @@ describe("statusOf, while tools run", () => {
     expect(statusOf(after(...asked, denied("denied")))).toBe("working");
     expect(statusOf(after(...asked, denied("nobody_to_ask")))).toBe("working");
   });
+
+  test("is waiting while a call waits for the user, and working again once it is answered or stopped", () => {
+    const asked = [PROMPT, call(1), under(2, ASKS), under(2, ASKED)];
+    const ask = under(2, { kind: "permission_asked", item: 3, name: "writer" });
+    const waiting = after(...asked, ask);
+    const askId = [...waiting.asks.keys()][0] ?? 0;
+
+    expect(statusOf(waiting)).toBe("waiting");
+    expect(
+      statusOf(
+        after(
+          ...asked,
+          ask,
+          under(askId, { kind: "permission_answered", answer: "allow", by: "client" }),
+        ),
+      ),
+    ).toBe("working");
+    expect(
+      statusOf(
+        after(
+          ...asked,
+          ask,
+          under(2, {
+            kind: "tool_run_skipped",
+            item: 3,
+            name: "writer",
+            reason: "stopped",
+            rounds: 1,
+          }),
+        ),
+      ),
+    ).toBe("idle");
+  });
 });

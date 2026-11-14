@@ -1,8 +1,11 @@
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { ErrorDescription, EventId, UsageReport } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY, lineOf } from "../../src/core/history.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
+import type { Preview } from "../../src/core/tool.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
+import { applyCallsEvent, type CallView, diffLines, NO_CALLS } from "./calls.ts";
+import { sendCommand } from "./connection.ts";
 import {
   applyAgentEvent,
   blocksOf,
@@ -19,7 +22,16 @@ import { inConversation, shownConversation } from "./conversations.ts";
 import { useFollow } from "./follow.ts";
 import { PromptBox } from "./prompt-box.tsx";
 import { useSession } from "./session.ts";
-import { reasoningLabel, retryText, takenOverText, toolStateText } from "./text.ts";
+import {
+  askedText,
+  changeText,
+  DENY_WORDS_PLACEHOLDER,
+  reasoningLabel,
+  retryText,
+  takenOverText,
+  toolStateText,
+  WAITING_TEXT,
+} from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
@@ -35,6 +47,8 @@ export function ConversationPanel() {
   const turns = turnsIn(conversation, lineOf(history, shown), shown);
   // What became of each call, read from core's own history, where the runs and their results are.
   const tools = toolStatesOf(history);
+  // And what the page knows of each call beside: the ask it waits on, its change, its output so far.
+  const calls = useFold(store, applyCallsEvent, NO_CALLS).byItem;
   const from = shown === undefined ? undefined : history.conversations.get(shown);
   // Where what was said in this conversation begins: after the last turn it took over.
   const ownFrom = turns.findIndex(({ takenOver }) => !takenOver);
@@ -55,7 +69,7 @@ export function ConversationPanel() {
             {at === splitAt && from !== undefined && (
               <p className="note split">{takenOverText(from)}</p>
             )}
-            <TurnView turn={turn} reply={reply} tools={tools} />
+            <TurnView turn={turn} reply={reply} tools={tools} calls={calls} />
           </Fragment>
         ))}
         {splitAt === turns.length && from !== undefined && (
@@ -68,8 +82,13 @@ export function ConversationPanel() {
 }
 
 /** A turn: its prompt, and its reply unless the line it is shown in left the reply out. */
-function TurnView(props: { turn: Turn; reply: boolean; tools: ReadonlyMap<EventId, ToolState> }) {
-  const { turn, reply, tools } = props;
+function TurnView(props: {
+  turn: Turn;
+  reply: boolean;
+  tools: ReadonlyMap<EventId, ToolState>;
+  calls: ReadonlyMap<EventId, CallView>;
+}) {
+  const { turn, reply, tools, calls } = props;
   const { outcome } = turn;
   if (!reply) {
     return (
@@ -96,9 +115,14 @@ function TurnView(props: { turn: Turn; reply: boolean; tools: ReadonlyMap<EventI
         </p>
       ))}
       {rounds.map((round, at) => (
-        // A turn's rounds only ever grow at the end, so their position identifies them.
-        // biome-ignore lint/suspicious/noArrayIndexKey: see above.
-        <RoundView key={at} round={round} last={at === rounds.length - 1} tools={tools} />
+        <RoundView
+          // biome-ignore lint/suspicious/noArrayIndexKey: a turn's rounds only ever grow at the end, so their position identifies them.
+          key={at}
+          round={round}
+          last={at === rounds.length - 1}
+          tools={tools}
+          calls={calls}
+        />
       ))}
       {turn.unrecognizedEvents > 0 && (
         <p className="note">
@@ -117,8 +141,13 @@ function TurnView(props: { turn: Turn; reply: boolean; tools: ReadonlyMap<EventI
 }
 
 /** One round's reply, each call with what became of it, and the round's counts once it has ended. */
-function RoundView(props: { round: Round; last: boolean; tools: ReadonlyMap<EventId, ToolState> }) {
-  const { round, last, tools } = props;
+function RoundView(props: {
+  round: Round;
+  last: boolean;
+  tools: ReadonlyMap<EventId, ToolState>;
+  calls: ReadonlyMap<EventId, CallView>;
+}) {
+  const { round, last, tools, calls } = props;
   const blocks = blocksOf(round);
   return (
     <>
@@ -131,6 +160,7 @@ function RoundView(props: { round: Round; last: boolean; tools: ReadonlyMap<Even
             block={block}
             writing={last && round.outcome.status === "arriving" && index === blocks.length - 1}
             tool={start === undefined ? undefined : tools.get(start)}
+            call={start === undefined ? undefined : calls.get(start)}
           />
         );
       })}
@@ -161,8 +191,9 @@ function BlockView(props: {
   block: AssistantBlock;
   writing: boolean;
   tool: ToolState | undefined;
+  call: CallView | undefined;
 }) {
-  const { block, writing, tool } = props;
+  const { block, writing, tool, call } = props;
   switch (block.type) {
     case "text":
       return (
@@ -182,7 +213,7 @@ function BlockView(props: {
         </details>
       );
     case "tool_call":
-      return <ToolCard name={block.name} input={block.input} tool={tool} />;
+      return <ToolCard name={block.name} input={block.input} tool={tool} call={call} />;
     case "unrecognized":
       return <p className="note">Unrecognized content block “{block.providerType}”.</p>;
   }
@@ -191,22 +222,118 @@ function BlockView(props: {
 /**
  * A call and what became of it, together: they are sent together or not at
  * all. No state shows while the call is being written, or when it never ran
- * and has no result.
+ * and has no result. A call that waits for the user shows what it would do,
+ * with Allow once and Deny; a run shows its output as it arrives; a change to
+ * a file is folded under the result. Text is given to React as text, never as
+ * markup, so nothing a tool says can run.
  */
-function ToolCard(props: { name: string; input: string; tool: ToolState | undefined }) {
-  const { name, input, tool } = props;
+function ToolCard(props: {
+  name: string;
+  input: string;
+  tool: ToolState | undefined;
+  call: CallView | undefined;
+}) {
+  const { name, input, tool, call } = props;
+  const ask = call?.ask;
+  const waiting = ask?.open === true;
+  const asked =
+    ask !== undefined && !waiting && call?.change === undefined ? ask.preview : undefined;
   return (
-    <div className={`toolcard ${tool?.state ?? "asked"}`}>
+    <div className={`toolcard ${waiting ? "waiting" : (tool?.state ?? "asked")}`}>
       <p className="toolhead">
         <span>
           {name} <code>{input}</code>
         </span>
-        {tool !== undefined && <span className="toolstate">{toolStateText(tool.state)}</span>}
+        {waiting && <span className="toolstate">{WAITING_TEXT}</span>}
+        {!waiting && tool !== undefined && (
+          <span className="toolstate">{toolStateText(tool.state)}</span>
+        )}
       </p>
+      {waiting && <AskView id={ask.id} preview={ask.preview} />}
+      {tool?.state === "running" && call?.output !== undefined && <LiveOutput text={call.output} />}
       {tool !== undefined && tool.state !== "running" && (
         <pre className="toolresult">{tool.text}</pre>
       )}
+      {call?.change !== undefined && (
+        <details className="change">
+          <summary className="changesummary">{changeText(call.change.diff)}</summary>
+          <DiffView diff={call.change.diff} />
+        </details>
+      )}
+      {asked !== undefined && tool?.state !== "running" && (
+        <details className="change">
+          <summary className="changesummary">{askedText(asked.summary)}</summary>
+          {asked.change !== undefined && <DiffView diff={asked.change.diff} />}
+        </details>
+      )}
     </div>
+  );
+}
+
+/** What a waiting call would do, and the answers: Allow once, or Deny with the words in the field. */
+function AskView({ id, preview }: { id: EventId; preview: Preview | undefined }) {
+  const { token } = useSession();
+  const [words, setWords] = useState("");
+  const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState<string | undefined>();
+  async function answer(kind: "allow" | "deny") {
+    setSending(true);
+    setProblem(undefined);
+    const text = kind === "deny" && words.trim() !== "" ? { text: words.trim() } : {};
+    const result = await sendCommand(token, { kind, ask: id, ...text });
+    setSending(false);
+    if (!result.ok) setProblem(result.problem);
+  }
+  return (
+    <div className="ask">
+      {preview !== undefined && <p className="asksummary">{preview.summary}</p>}
+      {preview?.change !== undefined && <DiffView diff={preview.change.diff} />}
+      <div className="askrow">
+        <input
+          className="askwords"
+          type="text"
+          value={words}
+          onChange={(event) => setWords(event.target.value)}
+          placeholder={DENY_WORDS_PLACEHOLDER}
+          aria-label="Words for the model, if you deny"
+        />
+        <button type="button" disabled={sending} onClick={() => void answer("allow")}>
+          Allow once
+        </button>
+        <button type="button" disabled={sending} onClick={() => void answer("deny")}>
+          Deny
+        </button>
+      </div>
+      {problem !== undefined && <p className="problem">{problem}</p>}
+    </div>
+  );
+}
+
+/** A diff, a line to a line, each marked as added, removed, a hunk's heading or context. */
+function DiffView({ diff }: { diff: string }) {
+  return (
+    <pre className="diff">
+      {diffLines(diff).map(({ kind, text }, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a diff never changes once recorded, so a line's place identifies it.
+        <span key={at} className={kind}>
+          {text}
+        </span>
+      ))}
+    </pre>
+  );
+}
+
+/** A run's output as it arrives, kept scrolled to its newest line. */
+function LiveOutput({ text }: { text: string }) {
+  const ref = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    const shown = ref.current;
+    if (shown !== null && text !== "") shown.scrollTop = shown.scrollHeight;
+  }, [text]);
+  return (
+    <pre className="liveoutput" ref={ref}>
+      {text}
+    </pre>
   );
 }
 

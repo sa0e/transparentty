@@ -36,7 +36,7 @@ function ToolEntry({ tool, use }: { tool: ToolListing; use: ToolUse | undefined 
       <summary className="toolsummary">
         <span className="toolname">{tool.name}</span>
         <span className={`access ${tool.readOnly ? "reads" : "changes"}`}>
-          {tool.readOnly ? "read-only" : "changes things"}
+          {tool.readOnly ? "read-only" : "asks first"}
         </span>
         <span className="toolsize">{sizeText(sizeOfTool(tool))}</span>
         {/* Text is always given to React as text, never as markup, so nothing a tool says can run. */}

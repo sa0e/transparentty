@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>The model can run commands, when you allow them.</strong> Each one is a fresh shell in the project folder, without the agent's keys in its environment, ended with everything it started after a time limit you can set. Its output is recorded as it arrives, masked. The tools of this milestone are all there; next comes the page that lets you answer and watch them.</p>
+      <p><strong>You answer from the page.</strong> A call that would change something shows its diff with Allow once and Deny, and a field for words to the model; a finished change folds under its result; a command's output arrives live; and the bar says Waiting for you. One step is left in Milestone 6: a live run on both providers, once you approve it.</p>
     </div>
-    <p class="next">next: Milestone 6<br>step 6, the page</p>
+    <p class="next">next: Milestone 6<br>step 7, the live run</p>
   </div>
 
   <section aria-labelledby="map">
@@ -305,25 +305,25 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets"><code>run_command</code>: a fresh shell without the program's keys, ended with everything it started at a time limit, on Stop or when it is done; a non-zero exit marked failed; output recorded as it arrives, masked.</p>
           <p class="how">The limit is a setting, <code>TRANSPARENTTY_COMMAND_SECONDS</code>, 2 minutes by default, 10 at most.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">7d6f45d</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">6</span>
         <div class="body">
           <h3>The page</h3>
-          <p class="gets">Allow once and Deny on the call's card, a file change shown as a diff, a command's output live.</p>
-          <p class="how">A brief with mockups first.</p>
+          <p class="gets">Allow once and Deny on the call's card with a field for words, the diff before you answer, a finished change folded, a command's output live, Waiting for you in the bar.</p>
+          <p class="how">Screenshots and a mockup first; tried by clicks in the browser.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">7</span>
         <div class="body">
           <h3>A live run</h3>
           <p class="gets">Both providers reading, editing and running in this repository.</p>
           <p class="how">Once you approve it.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
     </ol>
   </section>
@@ -493,5 +493,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with Milestone 6's step 5, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with Milestone 6's step 6, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

@@ -341,7 +341,30 @@ const ACTIVITY: Record<ActivityStatus, string> = {
   working: "Working",
   retrying: "Retrying",
   stopping: "Stopping",
+  waiting: "Waiting for you",
 };
+
+/** A call that waits for the user, on its card. */
+export const WAITING_TEXT = "waiting for you";
+
+/** The field beside Allow once and Deny. */
+export const DENY_WORDS_PLACEHOLDER = "Words for the model, if you deny (optional)";
+
+/** A change folded under a call's result: "The change · +2 −1". */
+export function changeText(diff: string): string {
+  let added = 0;
+  let removed = 0;
+  for (const line of diff.split("\n")) {
+    if (line.startsWith("+") && !line.startsWith("+++")) added += 1;
+    if (line.startsWith("-") && !line.startsWith("---")) removed += 1;
+  }
+  return `The change · +${added} −${removed}`;
+}
+
+/** What a call asked to do, folded on its card once its ask is over and it changed nothing. */
+export function askedText(summary: string): string {
+  return `What it asked to do: ${summary}`;
+}
 
 /** What the agent is doing, in a word, for the bar. */
 export function activityText(status: ActivityStatus): string {
