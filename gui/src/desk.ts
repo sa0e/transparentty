@@ -24,6 +24,7 @@ import {
   lineOf,
   type Message,
 } from "../../src/core/history.ts";
+import type { ToolOffer } from "../../src/core/provider.ts";
 import type { ReasoningPolicy } from "../../src/core/reasoning.ts";
 import {
   applyEditEvent,
@@ -34,6 +35,7 @@ import {
   type OmissionReason,
   selectContext,
 } from "../../src/core/selection.ts";
+import { sizeOfTool } from "./tools.ts";
 
 export type DeskView = {
   readonly history: History;
@@ -51,6 +53,8 @@ export type DeskView = {
   readonly calls: ReadonlyMap<EventId, EventId>;
   /** For each model call, the prompt it was made for: a prompt that used tools has a call per round. */
   readonly promptOf: ReadonlyMap<EventId, EventId>;
+  /** The tools every request of the run offers, as `tools_available` recorded them. */
+  readonly tools: readonly ToolOffer[];
 };
 
 export const EMPTY_DESK_VIEW: DeskView = {
@@ -60,11 +64,13 @@ export const EMPTY_DESK_VIEW: DeskView = {
   reasoning: undefined,
   calls: new Map(),
   promptOf: new Map(),
+  tools: [],
 };
 
 /** The view after one more event. An event that says nothing new returns the view it was given. */
 export function applyDeskEvent(view: DeskView, event: AgentEvent): DeskView {
   if (event.kind === "providers_available") return { ...view, providers: event.providers };
+  if (event.kind === "tools_available") return { ...view, tools: event.tools };
   if (event.kind === "model_call_started") {
     const { parent: prompt, reasoning } = event;
     const calls =
@@ -89,13 +95,25 @@ export function applyDeskEvent(view: DeskView, event: AgentEvent): DeskView {
 
 /**
  * What an item is, which decides the pile it lies in: something the user
- * said, the model's reasoning, the model's reply, or a block of a kind the
- * harness does not model.
+ * said, the model's reasoning, the model's reply, a tool call or its result,
+ * which lie together since they are sent together or not at all, or a block
+ * of a kind the harness does not model.
  */
-export type ItemKind = "you" | "reasoning" | "reply" | "other";
+export type ItemKind = "you" | "reasoning" | "reply" | "tool_use" | "other";
 
 /** The piles in the order they are laid out. */
-const KINDS: readonly ItemKind[] = ["you", "reasoning", "reply", "other"];
+const KINDS: readonly ItemKind[] = ["you", "reasoning", "reply", "tool_use", "other"];
+
+/**
+ * A tool the next request offers. It is not an item of the history, so it
+ * cannot be thrown away. Its size is the characters of its name, description
+ * and schema: each provider writes them its own way, so this is not the bytes sent.
+ */
+export type OfferedTool = {
+  readonly name: string;
+  readonly description: string;
+  readonly characters: number;
+};
 
 /** One item of the history: a prompt, or a block of a reply. Its id is what a removal names. */
 export type DeskItem = {
@@ -125,6 +143,8 @@ export type Desk = {
   /** How many items are on the desk, and how many characters they hold together. */
   readonly items: number;
   readonly characters: number;
+  /** The tools the next request offers, beside the items, in the order they are offered. */
+  readonly offered: readonly OfferedTool[];
 };
 
 /**
@@ -199,16 +219,38 @@ export function deskOf(view: DeskView, conversation?: EventId): Desk | undefined
   }
   const piles = KINDS.map((kind): Pile => {
     const items = on.filter((item) => item.kind === kind);
-    return { kind, items, characters: total(items) };
+    return { kind, items: kind === "tool_use" ? paired(items) : items, characters: total(items) };
   }).filter(({ items }) => items.length > 0);
-  return { piles, off, items: on.length, characters: total(on) };
+  const offered = view.tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    characters: sizeOfTool(tool),
+  }));
+  return { piles, off, items: on.length, characters: total(on), offered };
+}
+
+/**
+ * Tool use in pairs: each call followed by its result, which the history
+ * keeps in the next message. A result whose call is not on the desk comes last.
+ */
+function paired(items: readonly DeskItem[]): DeskItem[] {
+  const results = new Map(
+    items.flatMap((item) =>
+      item.block.type === "tool_result" ? [[item.block.answers, item]] : [],
+    ),
+  );
+  const pairs = items.flatMap((item) => {
+    if (item.block.type !== "tool_call") return [];
+    const result = results.get(item.id);
+    results.delete(item.id);
+    return result === undefined ? [item] : [item, result];
+  });
+  return [...pairs, ...results.values()];
 }
 
 function kindOf(role: Message["role"], block: HistoryBlock): ItemKind {
-  // A pile of their own for calls and results comes with Milestone 5's page (ADR-0023).
-  if (block.type === "unrecognized" || block.type === "tool_call" || block.type === "tool_result") {
-    return "other";
-  }
+  if (block.type === "unrecognized") return "other";
+  if (block.type === "tool_call" || block.type === "tool_result") return "tool_use";
   if (role === "user") return "you";
   return block.type === "thinking" ? "reasoning" : "reply";
 }

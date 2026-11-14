@@ -206,9 +206,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 5 has begun.</strong> The probe asked both providers what a tool call looks like: both make two calls in one reply, a reply can begin with a call, and only Anthropic refuses a call without its result. The loop now runs: the model asks for the clock or the timer, the harness runs them and answers, round after round, on both providers, tried live. A stopped run's result goes back with the next prompt and both accept it. Last comes the page, where calls and results get a place of their own.</p>
+      <p><strong>Milestone 5 is built.</strong> The model asks for the clock or the timer, the harness checks the input, runs the tool and answers, round after round, on both providers, tried live. The page shows every round, a card per call, the tool use and the tools offered on the desk, and a Tools panel with every tool the run offers. It is yours to close; C3, editing and trimming, comes after it.</p>
     </div>
-    <p class="next">next: Milestone 5<br>step 6, the page</p>
+    <p class="next">next: close Milestone 5<br>then C3, edit and trim</p>
   </div>
 
   <section aria-labelledby="map">
@@ -299,16 +299,16 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Tools offered, results sent back in each provider's form, a call kept with its result, Stop reaching a running tool, the limit of rounds.</p>
           <p class="how">Built as one step, by your choice: every run an event under its call, a result for every call even when it did not run, <code>TRANSPARENTTY_MAX_ROUNDS</code>, a line per run in the terminal. Tried live on both providers: 8 billed requests, about 5 cents.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">0bb38a5</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">6</span>
         <div class="body">
           <h3>The page</h3>
           <p class="gets">Calls and results in the Conversation and History panels, and piles on the desk for the tools offered and the results.</p>
-          <p class="how">A brief with mockups first. The request readers learn calls and results too, which today show as raw JSON.</p>
+          <p class="how">Built: every round of a turn kept, a card per call with its state and result; a Tool use pile and a Tools offered pile; tools, calls and results as items of their own in the Context panel; and, at your request, a Tools panel with every tool the run offers.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
     </ol>
   </section>
@@ -458,5 +458,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, with Milestone 5's increment 5, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, with Milestone 5's increment 6, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

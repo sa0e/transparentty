@@ -14,7 +14,8 @@ export type PanelId =
   | "events"
   | "context"
   | "history"
-  | "conversations";
+  | "conversations"
+  | "tools";
 
 /** Where a panel is put when it is opened: next to another one, if that one is open. */
 export type Placement = {
@@ -37,6 +38,8 @@ export const PANELS: readonly PanelDescription[] = [
   { id: "inspector", title: "Inspector", opensAt: { beside: "conversation", direction: "right" } },
   { id: "events", title: "Events", opensAt: { beside: "inspector", direction: "within" } },
   { id: "context", title: "Context", opensAt: { beside: "inspector", direction: "within" } },
+  // What every request offers, beside what the requests held.
+  { id: "tools", title: "Tools", opensAt: { beside: "inspector", direction: "within" } },
   // Behind the conversation, so that it can stand beside the context: what was said, and what was sent.
   { id: "history", title: "History", opensAt: { beside: "conversation", direction: "within" } },
   // A narrow column at the left: the list that chooses what the others show.

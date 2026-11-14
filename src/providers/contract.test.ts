@@ -24,7 +24,7 @@ import {
   streamResponse,
 } from "../../test/fixtures/wire.ts";
 import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "../core/accumulator.ts";
-import type { RequestReader } from "../core/context.ts";
+import type { ContextItem, RequestReader } from "../core/context.ts";
 import { ApiError, NetworkError } from "../core/errors.ts";
 import type { ModelBlock, ModelMessage, ModelRequest, Provider } from "../core/provider.ts";
 import type { WireRequest } from "../core/wire-observer.ts";
@@ -50,6 +50,8 @@ type Adapter = {
   readonly itemFields: readonly string[];
   /** What its provider needs back with a thinking block, carried as the harness carries it. */
   readonly reasoningMetadata?: unknown;
+  /** Who its provider is told a tool's result comes from. */
+  readonly resultRole: string;
 };
 
 const ADAPTERS: readonly Adapter[] = [
@@ -62,8 +64,9 @@ const ADAPTERS: readonly Adapter[] = [
     recording: "anthropic/stream-thinking-summarized.sse",
     toolRecording: "anthropic/stream-tool-calls-two-cities.sse",
     reader: outlineMessagesRequest,
-    itemFields: ["system", "messages"],
+    itemFields: ["tools", "system", "messages"],
     reasoningMetadata: { signature: "c2lnbmVkIGJ5IHRoZSBwcm92aWRlcg==" },
+    resultRole: "user",
   },
   {
     name: "openai-compatible",
@@ -74,7 +77,8 @@ const ADAPTERS: readonly Adapter[] = [
     recording: "openai-compatible/stream-reasoning.sse",
     toolRecording: "openai-compatible/stream-tool-calls-two-cities.sse",
     reader: outlineChatRequest,
-    itemFields: ["messages"],
+    itemFields: ["tools", "messages"],
+    resultRole: "tool",
   },
 ];
 
@@ -123,24 +127,71 @@ function requestsFor(adapter: Adapter): Array<[string, ModelRequest]> {
         ],
       },
     ],
+    [
+      "tools offered, a call and its results",
+      {
+        ...PROMPT,
+        tools: [{ name: "clock", description: "The time.", inputSchema: { type: "object" } }],
+        messages: [
+          user("Time?"),
+          answer(
+            { type: "text", text: "Let me look." },
+            { type: "tool_call", callId: "call_1", name: "clock", input: '{"zone": "UTC"}' },
+          ),
+          {
+            role: "tool",
+            blocks: [
+              { type: "tool_result", callId: "call_1", text: "14:05", failed: false },
+              { type: "tool_result", callId: "call_1", text: "No.", failed: true },
+            ],
+          },
+        ],
+      },
+    ],
   ];
 }
 
-/** The items a request means, in the order a provider reads them: the system prompt, then each block. */
-function meant(request: ModelRequest) {
+/**
+ * The items a request means, in the order a provider reads them: the tools
+ * offered, the system prompt, then each block. A tool is compared by its name
+ * and a call by its input's JSON, since each provider writes both its own way.
+ */
+function meant(
+  request: ModelRequest,
+  adapter: Adapter,
+): Array<Pick<ContextItem, "role" | "kind" | "text">> {
   return [
+    ...(request.tools ?? []).map(({ name }) => ({ role: "", kind: "tool" as const, text: name })),
     ...(request.system === undefined
       ? []
       : [{ role: "system", kind: "text" as const, text: request.system }]),
     ...request.messages.flatMap((message) =>
-      message.blocks.flatMap((block) =>
-        block.type === "text" || block.type === "thinking"
-          ? [{ role: message.role, kind: block.type, text: block.text }]
-          : [],
-      ),
+      message.blocks.map((block) => {
+        switch (block.type) {
+          case "tool_call":
+            return { role: message.role, kind: block.type, text: comparable(block.input) };
+          case "tool_result":
+            return { role: adapter.resultRole, kind: block.type, text: block.text };
+          default:
+            return { role: message.role, kind: block.type, text: block.text };
+        }
+      }),
     ),
   ];
 }
+
+/** An item as `meant` gives it: a tool by its name, a call by its input's JSON. */
+function asMeant({
+  role,
+  kind,
+  text,
+  name,
+}: ContextItem): Pick<ContextItem, "role" | "kind" | "text"> {
+  if (kind === "tool") return { role, kind, text: name ?? "" };
+  return { role, kind, text: kind === "tool_call" ? comparable(text) : text };
+}
+
+const comparable = (json: string) => JSON.stringify(JSON.parse(json));
 
 /** Everything an observer was told and a call threw, as text, errors included field by field. */
 function everythingSaid(reports: readonly Report[], thrown: unknown): string {
@@ -270,7 +321,9 @@ describe.each(ADAPTERS)("the $name adapter keeps the contract", (adapter) => {
     const items = JSON.stringify(outline.items);
 
     expect(outline.unread).toBeUndefined();
-    expect(outline.settings.find(({ name }) => name === "tools")?.value).toContain('"clock"');
+    expect(outline.items.filter(({ kind }) => kind === "tool").map(({ name }) => name)).toEqual([
+      "clock",
+    ]);
     for (const call of calls)
       expect(items).toContain(call.type === "tool_call" ? call.callId : "?");
     expect(items).toContain("result 1");
@@ -368,9 +421,7 @@ describe.each(ADAPTERS)("the $name adapter keeps the contract", (adapter) => {
           ...adapter.itemFields.filter((field) => fields.includes(field)),
         ].sort(),
       );
-      expect(outline.items.map(({ role, kind, text }) => ({ role, kind, text }))).toEqual(
-        meant(request),
-      );
+      expect(outline.items.map(asMeant)).toEqual(meant(request, adapter));
     },
   );
 });

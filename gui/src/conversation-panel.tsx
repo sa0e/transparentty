@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import type { ErrorDescription, UsageReport } from "../../src/core/agent-event.ts";
+import type { ErrorDescription, EventId, UsageReport } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY, lineOf } from "../../src/core/history.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
@@ -7,14 +7,19 @@ import {
   applyAgentEvent,
   blocksOf,
   EMPTY_CONVERSATION,
+  type Outcome,
+  type Round,
+  roundsOf,
+  type ToolState,
   type Turn,
+  toolStatesOf,
   turnsIn,
 } from "./conversation.ts";
 import { inConversation, shownConversation } from "./conversations.ts";
 import { useFollow } from "./follow.ts";
 import { PromptBox } from "./prompt-box.tsx";
 import { useSession } from "./session.ts";
-import { reasoningLabel, retryText, takenOverText } from "./text.ts";
+import { reasoningLabel, retryText, takenOverText, toolStateText } from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
@@ -28,6 +33,8 @@ export function ConversationPanel() {
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
   const shown = shownConversation(history, chosenConversation);
   const turns = turnsIn(conversation, lineOf(history, shown), shown);
+  // What became of each call, read from core's own history, where the runs and their results are.
+  const tools = toolStatesOf(history);
   const from = shown === undefined ? undefined : history.conversations.get(shown);
   // Where what was said in this conversation begins: after the last turn it took over.
   const ownFrom = turns.findIndex(({ takenOver }) => !takenOver);
@@ -48,7 +55,7 @@ export function ConversationPanel() {
             {at === splitAt && from !== undefined && (
               <p className="note split">{takenOverText(from)}</p>
             )}
-            <TurnView turn={turn} reply={reply} />
+            <TurnView turn={turn} reply={reply} tools={tools} />
           </Fragment>
         ))}
         {splitAt === turns.length && from !== undefined && (
@@ -61,7 +68,8 @@ export function ConversationPanel() {
 }
 
 /** A turn: its prompt, and its reply unless the line it is shown in left the reply out. */
-function TurnView({ turn, reply }: { turn: Turn; reply: boolean }) {
+function TurnView(props: { turn: Turn; reply: boolean; tools: ReadonlyMap<EventId, ToolState> }) {
+  const { turn, reply, tools } = props;
   const { outcome } = turn;
   if (!reply) {
     return (
@@ -72,6 +80,7 @@ function TurnView({ turn, reply }: { turn: Turn; reply: boolean }) {
       </article>
     );
   }
+  const rounds = roundsOf(turn);
   return (
     <article className="turn">
       <Part label="You">
@@ -86,10 +95,10 @@ function TurnView({ turn, reply }: { turn: Turn; reply: boolean }) {
           {retryText(retry)}
         </p>
       ))}
-      {blocksOf(turn).map((block, index, all) => (
-        // A reply's blocks never change places, so their position identifies them.
+      {rounds.map((round, at) => (
+        // A turn's rounds only ever grow at the end, so their position identifies them.
         // biome-ignore lint/suspicious/noArrayIndexKey: see above.
-        <BlockView key={index} block={block} writing={isWriting(turn, index, all.length)} />
+        <RoundView key={at} round={round} last={at === rounds.length - 1} tools={tools} />
       ))}
       {turn.unrecognizedEvents > 0 && (
         <p className="note">
@@ -99,12 +108,6 @@ function TurnView({ turn, reply }: { turn: Turn; reply: boolean }) {
       {outcome.status === "arriving" && (
         <p className="note">{turn.waiting ? "Waiting to try again…" : "Arriving…"}</p>
       )}
-      {outcome.status === "completed" && (
-        <p className="facts">
-          {outcome.stop !== "end" && `Stopped: ${outcome.stopReason} · `}
-          {usageLine(outcome.usage)}
-        </p>
-      )}
       {outcome.status === "failed" && <p className="problem">{failureLine(outcome.error)}</p>}
       {outcome.status === "cancelled" && (
         <p className="note">Cancelled. The reply was stopped before it ended.</p>
@@ -113,9 +116,38 @@ function TurnView({ turn, reply }: { turn: Turn; reply: boolean }) {
   );
 }
 
-/** Whether a block is the one the reply is writing into now: the last of a reply still arriving. */
-function isWriting(turn: Turn, index: number, count: number): boolean {
-  return turn.outcome.status === "arriving" && index === count - 1;
+/** One round's reply, each call with what became of it, and the round's counts once it has ended. */
+function RoundView(props: { round: Round; last: boolean; tools: ReadonlyMap<EventId, ToolState> }) {
+  const { round, last, tools } = props;
+  const blocks = blocksOf(round);
+  return (
+    <>
+      {blocks.map((block, index) => {
+        const start = round.starts.get(index);
+        return (
+          <BlockView
+            // biome-ignore lint/suspicious/noArrayIndexKey: a reply's blocks never change places, so their position identifies them.
+            key={index}
+            block={block}
+            writing={last && round.outcome.status === "arriving" && index === blocks.length - 1}
+            tool={start === undefined ? undefined : tools.get(start)}
+          />
+        );
+      })}
+      {round.outcome.status === "completed" && <p className="facts">{factsLine(round.outcome)}</p>}
+    </>
+  );
+}
+
+/** A completed round in one line: why it stopped, unless it simply finished, and what it cost. */
+function factsLine(outcome: Extract<Outcome, { status: "completed" }>): string {
+  const stopped =
+    outcome.stop === "tool"
+      ? "Asked for tools · "
+      : outcome.stop === "end"
+        ? ""
+        : `Stopped: ${outcome.stopReason} · `;
+  return `${stopped}${usageLine(outcome.usage)}`;
 }
 
 /**
@@ -125,7 +157,12 @@ function isWriting(turn: Turn, index: number, count: number): boolean {
  * again. `open` is set only when `writing` changes, so a block the reader
  * opened stays open.
  */
-function BlockView({ block, writing }: { block: AssistantBlock; writing: boolean }) {
+function BlockView(props: {
+  block: AssistantBlock;
+  writing: boolean;
+  tool: ToolState | undefined;
+}) {
+  const { block, writing, tool } = props;
   switch (block.type) {
     case "text":
       return (
@@ -145,14 +182,32 @@ function BlockView({ block, writing }: { block: AssistantBlock; writing: boolean
         </details>
       );
     case "tool_call":
-      return (
-        <p className="note">
-          Asks for {block.name} {block.input}
-        </p>
-      );
+      return <ToolCard name={block.name} input={block.input} tool={tool} />;
     case "unrecognized":
       return <p className="note">Unrecognized content block “{block.providerType}”.</p>;
   }
+}
+
+/**
+ * A call and what became of it, together: they are sent together or not at
+ * all. No state shows while the call is being written, or when it never ran
+ * and has no result.
+ */
+function ToolCard(props: { name: string; input: string; tool: ToolState | undefined }) {
+  const { name, input, tool } = props;
+  return (
+    <div className={`toolcard ${tool?.state ?? "asked"}`}>
+      <p className="toolhead">
+        <span>
+          {name} <code>{input}</code>
+        </span>
+        {tool !== undefined && <span className="toolstate">{toolStateText(tool.state)}</span>}
+      </p>
+      {tool !== undefined && tool.state !== "running" && (
+        <pre className="toolresult">{tool.text}</pre>
+      )}
+    </div>
+  );
 }
 
 function Part({ label, children }: { label: string; children: React.ReactNode }) {

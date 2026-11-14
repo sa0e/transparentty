@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { runToolCall, type Tool, type ToolResult } from "./tool.ts";
+import { listingOf, runToolCall, type Tool, type ToolResult } from "./tool.ts";
 
 /** A tool whose check passes anything but `"bad"`, and whose run does what it is given. */
 function fakeTool(
@@ -28,6 +28,27 @@ function stopped(): AbortSignal {
   controller.abort();
   return controller.signal;
 }
+
+describe("listingOf", () => {
+  test("lists each tool as a request offers it, and whether it only reads", () => {
+    const writer = fakeTool("write", echo.run, false);
+
+    expect(listingOf([echo, writer])).toEqual([
+      {
+        name: "echo",
+        description: "The echo tool",
+        inputSchema: { type: "object" },
+        readOnly: true,
+      },
+      {
+        name: "write",
+        description: "The write tool",
+        inputSchema: { type: "object" },
+        readOnly: false,
+      },
+    ]);
+  });
+});
 
 describe("runToolCall", () => {
   test("runs the tool on the input and gives its text", async () => {

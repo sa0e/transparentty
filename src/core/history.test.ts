@@ -472,6 +472,7 @@ describe("tool results", () => {
           name: "clock",
           text: "12:00 in UTC",
           failed: false,
+          ended: "done",
         },
         {
           id: 16,
@@ -481,6 +482,7 @@ describe("tool results", () => {
           name: "clock",
           text: "21:00 in Asia/Tokyo",
           failed: false,
+          ended: "done",
         },
       ],
     });
@@ -493,6 +495,10 @@ describe("tool results", () => {
     ).toEqual([
       ["No such zone.", true],
       ["The run was stopped by the user before it finished.", true],
+    ]);
+    expect(tool?.blocks.map((block) => block.type === "tool_result" && block.ended)).toEqual([
+      "failed",
+      "cancelled",
     ]);
   });
 

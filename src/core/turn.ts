@@ -66,7 +66,7 @@ import {
   selectContext,
 } from "./selection.ts";
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
-import { runToolCall, type Tool } from "./tool.ts";
+import { offersOf, runToolCall, type Tool } from "./tool.ts";
 import type { WireObserver } from "./wire-observer.ts";
 
 /** How many model calls one prompt may make when nothing else is said. */
@@ -223,11 +223,7 @@ export type TurnsOptions = {
 export function createTurns(options: TurnsOptions): Turns {
   const { log, providers, settings, tools = [], maxRounds = DEFAULT_MAX_ROUNDS } = options;
   // What every request says about the tools: the same list each time, so a request's bytes stay stable.
-  const offers = tools.map(({ name, description, inputSchema }) => ({
-    name,
-    description,
-    inputSchema,
-  }));
+  const offers = offersOf(tools);
   // One prompt at a time in each conversation: a second one has nowhere to wait.
   const running = new Map<EventId, RunningTurn>();
   // The conversation so far, kept up to date with every event the log records.

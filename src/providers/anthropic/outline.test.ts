@@ -92,6 +92,77 @@ describe("outlineMessagesRequest", () => {
     ]);
   });
 
+  test("reads the tools offered first, then a call and its result, each as an item of its own", () => {
+    const request = toMessagesRequest(
+      {
+        model: "m",
+        maxTokens: 100,
+        tools: [{ name: "clock", description: "The time.", inputSchema: { type: "object" } }],
+        messages: [
+          { role: "user", blocks: [{ type: "text", text: "Time?" }] },
+          {
+            role: "assistant",
+            blocks: [
+              {
+                type: "tool_call",
+                callId: "toolu_1",
+                name: "clock",
+                input: '{"zone": "UTC"}',
+                providerMetadata: { caller: { type: "direct" } },
+              },
+            ],
+          },
+          {
+            role: "tool",
+            blocks: [
+              { type: "tool_result", callId: "toolu_1", text: "14:05", failed: false },
+              { type: "tool_result", callId: "toolu_1", text: "No.", failed: true },
+            ],
+          },
+        ],
+      },
+      { thinking: "omitted" },
+    );
+
+    const outline = outlineMessagesRequest(sent(request));
+
+    expect(outline.items).toStrictEqual([
+      {
+        role: "",
+        kind: "tool",
+        name: "clock",
+        text: '{"name":"clock","description":"The time.","input_schema":{"type":"object"}}',
+      },
+      { role: "user", kind: "text", text: "Time?" },
+      {
+        role: "assistant",
+        kind: "tool_call",
+        name: "clock",
+        callId: "toolu_1",
+        text: '{"zone":"UTC"}',
+      },
+      { role: "user", kind: "tool_result", callId: "toolu_1", text: "14:05" },
+      { role: "user", kind: "tool_result", callId: "toolu_1", text: "No.", failed: true },
+    ]);
+    expect(outline.settings.map(({ name }) => name)).toEqual(["model", "max_tokens"]);
+  });
+
+  test("keeps a call or a result of a shape it does not know whole", () => {
+    const call = { type: "tool_use", id: "t", name: "clock", input: {}, extra: 1 };
+    const result = {
+      type: "tool_result",
+      tool_use_id: "t",
+      content: [{ type: "text", text: "x" }],
+    };
+
+    expect(
+      outlineMessagesRequest(sent({ messages: [{ role: "user", content: [call, result] }] })).items,
+    ).toStrictEqual([
+      { role: "user", kind: "other", providerKind: "tool_use", text: JSON.stringify(call) },
+      { role: "user", kind: "other", providerKind: "tool_result", text: JSON.stringify(result) },
+    ]);
+  });
+
   test("keeps a message whole when it has a field this code does not know, or no role", () => {
     const timed = { role: "system", content: "Be terse.", clear_at: "next_user_message" };
 

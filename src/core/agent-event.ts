@@ -9,6 +9,7 @@
 
 import type { RequestOutline } from "./context.ts";
 import { ApiError } from "./errors.ts";
+import type { ToolOffer } from "./provider.ts";
 import type { ReasoningPolicy } from "./reasoning.ts";
 import type { AssistantReply, StopKind } from "./reply.ts";
 import type { Omission } from "./selection.ts";
@@ -69,6 +70,14 @@ export type EventBody =
    * provider was ever called. Never a key.
    */
   | { readonly kind: "providers_available"; readonly providers: readonly ProviderOffer[] }
+  /**
+   * The tools every request of this run offers, each as the model reads it
+   * (its name, its description and the JSON Schema of its input), and
+   * whether it only reads (ADR-0004, ADR-0023). Appended once, before the
+   * first conversation, so a reader can show what the next request will
+   * offer before one is sent.
+   */
+  | { readonly kind: "tools_available"; readonly tools: readonly ToolListing[] }
   /**
    * A conversation began: a line of prompts and replies of its own
    * (ADR-0021). Every prompt names its conversation as its parent. With
@@ -238,6 +247,9 @@ export type EventBody =
  * message is taken over either way.
  */
 export type ConversationOrigin = { readonly conversation: EventId; readonly after: EventId };
+
+/** A tool as the run lists it: what a request offers, and whether it only reads. */
+export type ToolListing = ToolOffer & { readonly readOnly: boolean };
 
 /** Who answers: a provider, as its adapter names itself, and the model it is asked for. */
 export type Answerer = { readonly provider: string; readonly model: string };

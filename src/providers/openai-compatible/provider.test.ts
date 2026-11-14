@@ -177,14 +177,53 @@ describe("outlineChatRequest", () => {
     const body = {
       messages: [
         { role: "assistant", content: "Hi", reasoning_content: "Hm." },
-        { role: "tool", tool_call_id: "x", content: "14:05" },
+        { role: "user", content: "Me.", name: "pat" },
       ],
     };
 
     expect(outlineChatRequest(sent(body)).items).toEqual([
       { role: "assistant", kind: "thinking", text: "Hm." },
       { role: "assistant", kind: "text", text: "Hi" },
-      { role: "tool", kind: "other", text: JSON.stringify(body.messages[1]) },
+      { role: "user", kind: "other", text: JSON.stringify(body.messages[1]) },
+    ]);
+  });
+
+  test("reads the tools offered, a message's calls and a tool's result, each as an item of its own", () => {
+    const clock = {
+      type: "function",
+      function: { name: "clock", description: "The time.", parameters: {} },
+    };
+    const body = {
+      tools: [clock],
+      messages: [
+        { role: "user", content: "Time?" },
+        {
+          role: "assistant",
+          content: "",
+          tool_calls: [
+            { id: "x", type: "function", function: { name: "clock", arguments: '{"zone":"UTC"}' } },
+          ],
+        },
+        { role: "tool", tool_call_id: "x", content: "14:05" },
+      ],
+    };
+
+    const outline = outlineChatRequest(sent(body));
+
+    expect(outline.items).toEqual([
+      { role: "", kind: "tool", name: "clock", text: JSON.stringify(clock) },
+      { role: "user", kind: "text", text: "Time?" },
+      { role: "assistant", kind: "tool_call", name: "clock", callId: "x", text: '{"zone":"UTC"}' },
+      { role: "tool", kind: "tool_result", callId: "x", text: "14:05" },
+    ]);
+    expect(outline.settings.map(({ name }) => name)).not.toContain("tools");
+  });
+
+  test("keeps a call it cannot read whole, with the message that holds it", () => {
+    const message = { role: "assistant", content: "", tool_calls: [{ id: "x", type: "custom" }] };
+
+    expect(outlineChatRequest(sent({ messages: [message] })).items).toEqual([
+      { role: "assistant", kind: "other", text: JSON.stringify(message) },
     ]);
   });
 

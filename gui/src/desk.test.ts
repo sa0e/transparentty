@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody, ProviderOffer } from "../../src/core/agent-event.ts";
 import { conversation } from "../../test/fixtures/conversation.ts";
+import { toolRound } from "../../test/fixtures/tool-round.ts";
 import {
   answererOf,
   applyDeskEvent,
@@ -565,10 +566,31 @@ describe("deskOf, with the providers the run offers", () => {
     expect(offReasons(other)).toEqual({ [one.thinking]: "other_model" });
   });
 
+  test("lays tool calls and their results in one pile, each call followed by its result", () => {
+    const made = desk(toolRound());
+
+    expect(pilesOf(made)).toEqual({ you: [2], tool_use: [5, 14, 8, 16] });
+  });
+
   test("is there before any call, with nothing on it", () => {
     const made = deskOf(view([offered({ name: "test", model: "m", reasoning: "never" })]));
 
-    expect(made).toEqual({ piles: [], off: [], items: 0, characters: 0 });
+    expect(made).toEqual({ piles: [], off: [], items: 0, characters: 0, offered: [] });
+  });
+
+  test("shows the tools the next request offers, each sized by its name, description and schema", () => {
+    const clock = { name: "clock", description: "The time.", inputSchema: { type: "object" } };
+    const made = deskOf(
+      view([
+        offered({ name: "test", model: "m", reasoning: "never" }),
+        { id: 2, time: 0, kind: "tools_available", tools: [{ ...clock, readOnly: true }] },
+      ]),
+    );
+
+    expect(made?.offered).toEqual([
+      { name: "clock", description: "The time.", characters: JSON.stringify(clock).length },
+    ]);
+    expect(made?.items).toBe(0);
   });
 
   test("finds who answers a conversation among the offers, and else takes the first", () => {

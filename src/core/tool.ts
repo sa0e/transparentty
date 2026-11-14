@@ -8,6 +8,7 @@
  * wrong becomes an outcome the model can read; nothing is thrown.
  */
 
+import type { ToolListing } from "./agent-event.ts";
 import type { ToolOffer } from "./provider.ts";
 import type { ParsedInput } from "./reply.ts";
 
@@ -31,6 +32,21 @@ export type Tool = ToolOffer & {
    */
   readonly run: (input: unknown, signal: AbortSignal) => Promise<ToolResult>;
 };
+
+/** What a request says about each tool: the same list, in the same order, every time. */
+export function offersOf(tools: readonly Tool[]): ToolOffer[] {
+  return tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+}
+
+/** What the run records about each tool at its start: its offer, and whether it only reads. */
+export function listingOf(tools: readonly Tool[]): ToolListing[] {
+  return tools.map(({ name, description, inputSchema, readOnly }) => ({
+    name,
+    description,
+    inputSchema,
+    readOnly,
+  }));
+}
 
 /** Why a call failed: the first four before its tool ran, the last two from the run. */
 export type ToolFailure =

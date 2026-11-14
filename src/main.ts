@@ -13,6 +13,7 @@ import { ApiError, NetworkError, SilenceError, StreamProtocolError } from "./cor
 import { createEventLog } from "./core/event-log.ts";
 import type { Provider } from "./core/provider.ts";
 import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
+import { listingOf } from "./core/tool.ts";
 import { createTurns, providersAvailable, type TurnEnd } from "./core/turn.ts";
 import { createWireRecorder } from "./core/wire-recorder.ts";
 import { AnthropicClient } from "./providers/anthropic/client.ts";
@@ -99,8 +100,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const choices = [choiceOf(head), ...tail.map(choiceOf)] as const;
   const readerOf = (name: string): RequestReader =>
     (choices.find(({ provider }) => provider.name === name) ?? choices[0]).reader;
-  // What this run can ask, on the record before its first conversation.
+  // What this run can ask, and the tools every request offers, on the record before its first conversation.
   log.append(providersAvailable(choices));
+  // The tools touch nothing (ADR-0023); the loop runs what the model asks for.
+  const tools = createTools({ now: () => new Date(), wait });
+  log.append({ kind: "tools_available", tools: listingOf(tools) });
   const turns = createTurns({
     log,
     providers: choices,
@@ -108,8 +112,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     // One recorder per model call, so each request is recorded under the call it was sent for.
     observe: (call, provider) => createWireRecorder(log, readerOf(provider), call),
     retry: { policy: DEFAULT_RETRY_POLICY, wait, random: Math.random },
-    // Every request offers the tools, which touch nothing (ADR-0023); the loop runs what the model asks for.
-    tools: createTools({ now: () => new Date(), wait }),
+    tools,
     ...(config.maxRounds === undefined ? {} : { maxRounds: config.maxRounds }),
   });
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.

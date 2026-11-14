@@ -54,6 +54,8 @@ export type ToolResultBlock = {
   readonly name: string;
   readonly text: string;
   readonly failed: boolean;
+  /** What became of the run: it ended, failed, was stopped, or never ran. */
+  readonly ended: "done" | "failed" | "cancelled" | "not_run";
 };
 
 /**
@@ -256,7 +258,12 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
         reason === "stopped"
           ? "Not run: the user stopped the turn first."
           : `Not run: this prompt reached its limit of ${rounds} rounds.`;
-      return withResult(history, id, { call: parent, item, name }, { text, failed: true });
+      return withResult(
+        history,
+        id,
+        { call: parent, item, name },
+        { text, failed: true, ended: "not_run" },
+      );
     }
     default:
       return history;
@@ -264,29 +271,38 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
 }
 
 /** What a run that ended tells the model. A run the stop ended says so. */
-function resultOf({ outcome }: Extract<AgentEvent, { kind: "tool_run_finished" }>): {
-  readonly text: string;
-  readonly failed: boolean;
-} {
+function resultOf({ outcome }: Extract<AgentEvent, { kind: "tool_run_finished" }>): Ending {
   if (outcome.kind === "cancelled") {
-    return { text: "The run was stopped by the user before it finished.", failed: true };
+    const text = "The run was stopped by the user before it finished.";
+    return { text, failed: true, ended: "cancelled" };
   }
-  return { text: outcome.text, failed: outcome.kind === "failed" };
+  return { text: outcome.text, failed: outcome.kind === "failed", ended: outcome.kind };
 }
+
+type Ending = Pick<ToolResultBlock, "text" | "failed" | "ended">;
 
 /** The history with one more result, in the message of its round: the one that answers its call, or a new one. */
 function withResult(
   history: History,
   id: EventId,
   run: Run,
-  { text, failed }: { readonly text: string; readonly failed: boolean },
+  { text, failed, ended }: Ending,
 ): History {
   const { messages } = history;
   const asked = messages.find((held) => held.role === "assistant" && held.call === run.call);
   const call = asked?.blocks.find((block) => block.id === run.item);
   const callId = call?.type === "tool_call" ? call.callId : "";
   const { item: answers, name } = run;
-  const block: HistoryBlock = { id, type: "tool_result", answers, callId, name, text, failed };
+  const block: HistoryBlock = {
+    id,
+    type: "tool_result",
+    answers,
+    callId,
+    name,
+    text,
+    failed,
+    ended,
+  };
   const at = messages.findLastIndex((held) => held.role === "tool" && held.call === run.call);
   const round = messages[at];
   if (round !== undefined && at !== -1) {

@@ -341,6 +341,18 @@ describe("createTerminalView with more than one conversation", () => {
     );
   });
 
+  test("heads a conversation once while its output goes on, round after round", () => {
+    const { log, read, other, ask } = split();
+    const a = ask("time?", other);
+    log.append({ ...COMPLETED, stop: "tool", stopReason: "tool_use" }, a);
+    const b = log.append(CALL, a - 1).id;
+    log.append(TEXT_START, b);
+    log.append(text("Noon."), b);
+    log.append(COMPLETED, b);
+
+    expect(read("notes").split("[conversation 2]").length - 1).toBe(1);
+  });
+
   test("holds a note that arrives while a reply prints until that reply has ended", () => {
     const { log, read, first, other, ask } = split();
     const a = ask("two", first);

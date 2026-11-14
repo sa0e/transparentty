@@ -12,11 +12,22 @@ import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { OmissionReason } from "../../src/core/selection.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { ActivityStatus } from "./activity.ts";
-import type { Retry } from "./conversation.ts";
+import type { Retry, ToolState } from "./conversation.ts";
 import type { ConversationRow } from "./conversations.ts";
-import type { ChainNode, Change, Cost, Desk, DeskItem, Fate, ItemKind, Pile } from "./desk.ts";
+import type {
+  ChainNode,
+  Change,
+  Cost,
+  Desk,
+  DeskItem,
+  Fate,
+  ItemKind,
+  OfferedTool,
+  Pile,
+} from "./desk.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
+import type { InputField, ToolUse } from "./tools.ts";
 
 /** A request as it went out: request line, headers, a blank line, the body. */
 export function requestText(request: WireRequest): string {
@@ -87,6 +98,70 @@ export function clock(time: number): string {
   return `${two(at.getHours())}:${two(at.getMinutes())}:${two(at.getSeconds())}.${thousandths}`;
 }
 
+/** How many tools the run offers, and how much they add to every request. */
+export function toolsSummaryText(count: number, characters: number): string {
+  if (count === 0) return "No tools are offered in this run.";
+  return `${countOf(count, "tool")}, offered with every request · ${countOf(characters, "character")}`;
+}
+
+/** What a field of a tool's input takes, in words: its kind, its limits, whether it is needed. */
+export function fieldKindText(field: InputField): string {
+  const { minimum, maximum } = field;
+  const limits =
+    minimum !== undefined && maximum !== undefined
+      ? `${minimum} to ${maximum}`
+      : minimum !== undefined
+        ? `at least ${minimum}`
+        : maximum !== undefined
+          ? `at most ${maximum}`
+          : undefined;
+  return [kindOfField(field), limits, field.required ? "required" : "optional"]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+}
+
+function kindOfField({ type, words, items }: InputField): string {
+  if (words !== undefined) return `one of ${words.map((word) => JSON.stringify(word)).join(", ")}`;
+  if (type === "array")
+    return items === undefined ? "list" : `list of ${FIELD_KINDS[items] ?? items}`;
+  return FIELD_KINDS[type] ?? type;
+}
+
+/** JSON Schema's words for a kind of value, in plain words. A kind not here is shown as JSON Schema names it. */
+const FIELD_KINDS: Readonly<Record<string, string>> = {
+  string: "text",
+  integer: "whole number",
+  number: "number",
+  boolean: "true or false",
+  object: "object",
+};
+
+/** How a tool was used in this run: its calls, and how they ended. */
+export function toolUseText(use: ToolUse | undefined): string {
+  if (use === undefined || use.calls === 0) return "Not called yet.";
+  const parts = [
+    countOf(use.calls, "call"),
+    ...(use.running > 0 ? [`${use.running} running`] : []),
+    ...(["done", "failed", "cancelled", "not_run"] as const)
+      .filter((ended) => use.ended[ended] > 0)
+      .map((ended) => `${use.ended[ended]} ${TOOL_STATES[ended]}`),
+  ];
+  return parts.join(" · ");
+}
+
+/** What became of a call, in a word or two, for its card. */
+export function toolStateText(state: ToolState["state"]): string {
+  return TOOL_STATES[state];
+}
+
+const TOOL_STATES: Record<ToolState["state"], string> = {
+  running: "running…",
+  done: "done",
+  failed: "failed",
+  cancelled: "stopped",
+  not_run: "not run",
+};
+
 /** An event's kind, and for a step of a reply the kind of step. */
 export function labelOf(event: AgentEvent): string {
   return event.kind === "reply" ? `reply · ${event.event.type}` : event.kind;
@@ -94,11 +169,24 @@ export function labelOf(event: AgentEvent): string {
 
 /** What an item is, in a few words: `user text`, `assistant thinking · signed`, `user other (image)`. */
 export function itemLabel(item: ContextItem): string {
-  const kind =
-    item.kind === "other" && item.providerKind !== undefined
-      ? `other (${item.providerKind})`
-      : item.kind;
-  return `${item.role === "" ? "" : `${item.role} `}${kind}${item.signed ? " · signed" : ""}`;
+  const marks = `${item.signed ? " · signed" : ""}${item.failed ? " · failed" : ""}`;
+  return `${item.role === "" ? "" : `${item.role} `}${kindWords(item)}${marks}`;
+}
+
+/** An item's kind in words: a tool and a call by their name, and no code name such as `tool_call`. */
+function kindWords({ kind, name, providerKind }: ContextItem): string {
+  switch (kind) {
+    case "tool":
+      return `tool (${name ?? "?"})`;
+    case "tool_call":
+      return `tool call (${name ?? "?"})`;
+    case "tool_result":
+      return "tool result";
+    case "other":
+      return providerKind === undefined ? "other" : `other (${providerKind})`;
+    default:
+      return kind;
+  }
 }
 
 /** The first line of a text that has anything on it, for a row that shows one line. */
@@ -178,6 +266,11 @@ export function blockLabel(role: string, block: AssistantBlock | ToolResultBlock
 export function blockText(block: AssistantBlock | ToolResultBlock): string {
   if (block.type === "unrecognized") return JSON.stringify(block.raw, null, 2);
   return block.type === "tool_call" ? block.input : block.text;
+}
+
+/** What a tile on the desk shows: a call with the name of its tool, anything else as `blockText`. */
+export function tileText(block: AssistantBlock | ToolResultBlock): string {
+  return block.type === "tool_call" ? `${block.name} ${block.input}` : blockText(block);
 }
 
 /** A message in one line: who it is from, and for a reply what became of it. */
@@ -271,6 +364,7 @@ const WHO: Record<ItemKind, string> = {
   you: "you",
   reasoning: "reasoning",
   reply: "reply",
+  tool_use: "tool use",
   other: "other",
 };
 
@@ -286,8 +380,18 @@ const PILES: Record<ItemKind, string> = {
   you: "You",
   reasoning: "Reasoning",
   reply: "Replies",
+  tool_use: "Tool use",
   other: "Other",
 };
+
+/** The heading of the pile of tools the next request offers. */
+export function offeredText(tools: readonly OfferedTool[]): { title: string; total: string } {
+  const characters = tools.reduce((sum, tool) => sum + tool.characters, 0);
+  return {
+    title: "Tools offered",
+    total: `${countOf(tools.length, "tool")} · ${countOf(characters, "character")}`,
+  };
+}
 
 /** The heading of a pile: what is in it, how many, and how much text they hold together. */
 export function pileText(pile: Pile): { title: string; total: string } {

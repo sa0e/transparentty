@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
 import { historyOf, lineOf } from "../../src/core/history.ts";
 import type { StreamEvent } from "../../src/core/stream-event.ts";
+import { DONE_UTC, toolRound } from "../../test/fixtures/tool-round.ts";
 import {
   applyAgentEvent,
   blocksOf,
@@ -9,6 +10,8 @@ import {
   count,
   EMPTY_CONVERSATION,
   EMPTY_TALLY,
+  roundsOf,
+  toolStatesOf,
   turnsIn,
 } from "./conversation.ts";
 
@@ -286,5 +289,92 @@ describe("applyAgentEvent, with replies of two calls arriving at once", () => {
     ]);
     expect(turnsIn(conversation, lineOf(history, 1), 1).map(({ turn }) => turn.id)).toEqual([2]);
     expect(turnsIn(conversation, lineOf(history, undefined), undefined)).toHaveLength(2);
+  });
+});
+
+describe("a turn that used tools", () => {
+  /** The fixture's round, then a second model call for the same prompt that answers. */
+  const twoRounds = (): AgentEvent[] =>
+    toolRound([
+      {
+        kind: "model_call_started",
+        provider: "p",
+        model: "m",
+        maxTokens: 100,
+        settings: {},
+        reasoning: "while_unchanged",
+        parent: 2,
+      },
+      {
+        kind: "reply",
+        event: { type: "message_start", id: "msg_2", model: "m", usage: {} },
+        parent: 17,
+      },
+      {
+        kind: "reply",
+        event: { type: "block_start", index: 0, block: { type: "text", text: "" } },
+        parent: 17,
+      },
+      { kind: "reply", event: { type: "text_delta", index: 0, text: "It is noon." }, parent: 17 },
+      { kind: "reply", event: { type: "block_stop", index: 0 }, parent: 17 },
+      { ...COMPLETED, parent: 17 },
+    ]);
+
+  test("keeps every round's reply, the first's calls and the second's answer", () => {
+    const [turn] = twoRounds().reduce(applyAgentEvent, EMPTY_CONVERSATION).turns;
+    if (turn === undefined) throw new Error("expected a turn");
+    const rounds = roundsOf(turn);
+
+    expect(rounds.map((round) => [round.call, round.outcome.status])).toEqual([
+      [3, "completed"],
+      [17, "completed"],
+    ]);
+    expect(blocksOf(rounds[0] ?? turn).map((block) => block.type)).toEqual([
+      "tool_call",
+      "tool_call",
+    ]);
+    expect(blocksOf(turn)).toEqual([{ type: "text", text: "It is noon." }]);
+    expect(turn.outcome).toMatchObject({ status: "completed", stop: "end" });
+  });
+
+  test("remembers which event started each block, which is what a run names", () => {
+    const [turn] = twoRounds().reduce(applyAgentEvent, EMPTY_CONVERSATION).turns;
+
+    expect([...(turn?.earlier[0]?.starts ?? [])]).toEqual([
+      [0, 5],
+      [1, 8],
+    ]);
+    expect([...(turn?.starts ?? [])]).toEqual([[0, 19]]);
+  });
+
+  test("reads what became of each call from core's history", () => {
+    const states = toolStatesOf(historyOf(toolRound([], [DONE_UTC, { kind: "cancelled" }])));
+
+    expect(states.get(5)).toEqual({ state: "done", text: "12:00 in UTC" });
+    expect(states.get(8)).toEqual({
+      state: "cancelled",
+      text: "The run was stopped by the user before it finished.",
+    });
+  });
+
+  test("calls a run that has started and not ended running, and a call never run not run", () => {
+    const started = toolRound().slice(0, 13);
+    expect(toolStatesOf(historyOf(started)).get(5)).toEqual({ state: "running" });
+
+    const skipped = [
+      ...toolRound().slice(0, 12),
+      {
+        id: 13,
+        time: 0,
+        parent: 3,
+        kind: "tool_run_skipped",
+        item: 5,
+        name: "clock",
+        reason: "round_limit",
+        rounds: 1,
+      } satisfies AgentEvent,
+    ];
+    expect(toolStatesOf(historyOf(skipped)).get(5)).toMatchObject({ state: "not_run" });
+    expect(toolStatesOf(historyOf(skipped)).has(8)).toBe(false);
   });
 });

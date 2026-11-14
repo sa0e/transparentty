@@ -9,6 +9,10 @@
  * call, and the call names its prompt (ADR-0014), which is how a reply finds
  * its turn while another conversation's reply is arriving too. Events that
  * name no call go to the newest turn that is still open.
+ *
+ * A turn that used tools has a reply per round (ADR-0023): each new model
+ * call for its prompt starts the next round, and the one before is kept,
+ * whole, in `earlier`.
  */
 
 import { applyStreamEvent, EMPTY_DRAFT, type ReplyDraft } from "../../src/core/accumulator.ts";
@@ -18,7 +22,7 @@ import type {
   EventId,
   UsageReport,
 } from "../../src/core/agent-event.ts";
-import type { History } from "../../src/core/history.ts";
+import type { History, ToolResultBlock } from "../../src/core/history.ts";
 import type { AssistantBlock, StopKind } from "../../src/core/reply.ts";
 
 export type Outcome =
@@ -39,6 +43,15 @@ export type Retry = Pick<
   "attempt" | "maxAttempts" | "waitMs" | "waitFrom" | "error"
 >;
 
+/** The reply of one round: its model call, what arrived, and how it ended. */
+export type Round = {
+  readonly call: EventId | undefined;
+  readonly draft: ReplyDraft;
+  readonly outcome: Outcome;
+  /** For each block of the draft, by its index, the id of the event that started it: what a run names. */
+  readonly starts: ReadonlyMap<number, EventId>;
+};
+
 /** One prompt and the reply to it, as far as it has arrived. */
 export type Turn = {
   /** The id of the event that opened the turn: its prompt's, when it has one. */
@@ -55,6 +68,10 @@ export type Turn = {
   readonly waiting: boolean;
   /** Stream events the harness could not translate. Counted, so they do not pass unseen. */
   readonly unrecognizedEvents: number;
+  /** For each block of the newest round's draft, the id of the event that started it. */
+  readonly starts: ReadonlyMap<number, EventId>;
+  /** The rounds before the newest, oldest first: each asked for tools, which ran before the next. */
+  readonly earlier: readonly Round[];
 };
 
 export type Conversation = {
@@ -75,8 +92,21 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
       const at = conversation.turns.findIndex((turn) => turn.id === prompt);
       const turn = conversation.turns[at];
       if (prompt === undefined || turn === undefined) return conversation;
+      // A second call for the prompt is its next round: the round before is kept as it ended.
+      const next: Turn =
+        turn.call === undefined
+          ? { ...turn, call: event.id }
+          : {
+              ...turn,
+              earlier: [...turn.earlier, roundOf(turn)],
+              call: event.id,
+              draft: EMPTY_DRAFT,
+              outcome: { status: "arriving" },
+              starts: new Map(),
+              waiting: false,
+            };
       return {
-        turns: conversation.turns.with(at, { ...turn, call: event.id }),
+        turns: conversation.turns.with(at, next),
         turnOfCall: new Map(conversation.turnOfCall).set(event.id, prompt),
       };
     }
@@ -85,6 +115,10 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
         ...turn,
         draft: fold(turn.draft, event),
         unrecognizedEvents: turn.unrecognizedEvents + (event.event.type === "unrecognized" ? 1 : 0),
+        starts:
+          event.event.type === "block_start"
+            ? new Map(turn.starts).set(event.event.index, event.id)
+            : turn.starts,
       }));
     case "reply_completed": {
       const { stop, stopReason, usage } = event;
@@ -128,9 +162,40 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
   }
 }
 
-/** A turn's blocks in the order the reply has them. */
-export function blocksOf(turn: Turn): readonly AssistantBlock[] {
-  return [...turn.draft.blocks].sort(([a], [b]) => a - b).map(([, block]) => block);
+/** A round's blocks in the order the reply has them: the newest round's, for a turn. */
+export function blocksOf(round: Pick<Round, "draft">): readonly AssistantBlock[] {
+  return [...round.draft.blocks].sort(([a], [b]) => a - b).map(([, block]) => block);
+}
+
+/** Every round of a turn, oldest first, the newest last. */
+export function roundsOf(turn: Turn): readonly Round[] {
+  return [...turn.earlier, roundOf(turn)];
+}
+
+function roundOf({ call, draft, outcome, starts }: Turn): Round {
+  return { call, draft, outcome, starts };
+}
+
+/**
+ * What became of a call, by the id of its block: running, or ended as its
+ * result says. A call with neither has not been run, or is still being written.
+ */
+export type ToolState =
+  | { readonly state: "running" }
+  | { readonly state: ToolResultBlock["ended"]; readonly text: string };
+
+/** The state of every call that was run or skipped, read from core's own history. */
+export function toolStatesOf(history: History): ReadonlyMap<EventId, ToolState> {
+  const states = new Map<EventId, ToolState>();
+  for (const { item } of history.runs.values()) states.set(item, { state: "running" });
+  for (const message of history.messages) {
+    for (const block of message.blocks) {
+      if (block.type === "tool_result") {
+        states.set(block.answers, { state: block.ended, text: block.text });
+      }
+    }
+  }
+  return states;
 }
 
 function openTurn(id: EventId, prompt: string | undefined): Turn {
@@ -143,6 +208,8 @@ function openTurn(id: EventId, prompt: string | undefined): Turn {
     retries: [],
     waiting: false,
     unrecognizedEvents: 0,
+    starts: new Map(),
+    earlier: [],
   };
 }
 

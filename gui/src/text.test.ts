@@ -13,6 +13,7 @@ import {
   deskLine,
   elapsedOf,
   fateText,
+  fieldKindText,
   firstLine,
   headerOf,
   inputTokensText,
@@ -24,6 +25,7 @@ import {
   messageLine,
   moreText,
   nodeText,
+  offeredText,
   offText,
   pileText,
   readableBody,
@@ -33,6 +35,10 @@ import {
   retryText,
   sizeText,
   tallyText,
+  tileText,
+  toolStateText,
+  toolsSummaryText,
+  toolUseText,
   whoText,
 } from "./text.ts";
 
@@ -191,8 +197,96 @@ describe("itemLabel", () => {
     [{ role: "assistant", kind: "thinking", text: "" }, "assistant thinking"],
     [{ role: "user", kind: "other", providerKind: "image", text: "" }, "user other (image)"],
     [{ role: "", kind: "other", text: "" }, "other"],
+    [{ role: "", kind: "tool", name: "clock", text: "" }, "tool (clock)"],
+    [
+      { role: "assistant", kind: "tool_call", name: "clock", text: "" },
+      "assistant tool call (clock)",
+    ],
+    [{ role: "tool", kind: "tool_result", text: "" }, "tool tool result"],
+    [{ role: "user", kind: "tool_result", text: "", failed: true }, "user tool result · failed"],
   ] as const)("names %j as %s", (item, label) => {
     expect(itemLabel(item)).toBe(label);
+  });
+});
+
+describe("fieldKindText", () => {
+  test.each([
+    [
+      { name: "s", type: "integer", required: true, minimum: 1, maximum: 60 },
+      "whole number · 1 to 60 · required",
+    ],
+    [{ name: "z", type: "string", required: false }, "text · optional"],
+    [{ name: "n", type: "number", required: false, minimum: 0 }, "number · at least 0 · optional"],
+    [
+      { name: "w", type: "string", required: true, words: ["a", "b"] },
+      'one of "a", "b" · required',
+    ],
+    [{ name: "g", type: "array", required: false, items: "string" }, "list of text · optional"],
+    [{ name: "b", type: "boolean", required: false }, "true or false · optional"],
+    [{ name: "x", type: "null", required: false }, "null · optional"],
+  ] as const)("says %j as %s", (field, words) => {
+    expect(fieldKindText(field)).toBe(words);
+  });
+});
+
+describe("toolUseText", () => {
+  test("counts the calls and how they ended, and says when there were none", () => {
+    const use = {
+      calls: 4,
+      running: 1,
+      ended: { done: 2, failed: 0, cancelled: 1, not_run: 0 },
+      last: undefined,
+    };
+
+    expect(toolUseText(use)).toBe("4 calls · 1 running · 2 done · 1 stopped");
+    expect(toolUseText(undefined)).toBe("Not called yet.");
+  });
+});
+
+describe("toolsSummaryText", () => {
+  test("says how many tools every request offers and how much they add", () => {
+    expect(toolsSummaryText(2, 683)).toBe("2 tools, offered with every request · 683 characters");
+    expect(toolsSummaryText(0, 0)).toBe("No tools are offered in this run.");
+  });
+});
+
+describe("tileText", () => {
+  test("names the tool of a call, and shows anything else as its text", () => {
+    const call = {
+      type: "tool_call",
+      callId: "c",
+      name: "clock",
+      input: '{"zone": "UTC"}',
+    } as const;
+
+    expect(tileText(call)).toBe('clock {"zone": "UTC"}');
+    expect(tileText({ type: "text", text: "Hi" })).toBe("Hi");
+  });
+});
+
+describe("toolStateText", () => {
+  test.each([
+    ["running", "running…"],
+    ["done", "done"],
+    ["failed", "failed"],
+    ["cancelled", "stopped"],
+    ["not_run", "not run"],
+  ] as const)("says %s as %s", (state, words) => {
+    expect(toolStateText(state)).toBe(words);
+  });
+});
+
+describe("offeredText", () => {
+  test("heads the tools offered with their count and size", () => {
+    const tools = [
+      { name: "clock", description: "", characters: 297 },
+      { name: "timer", description: "", characters: 263 },
+    ];
+
+    expect(offeredText(tools)).toEqual({
+      title: "Tools offered",
+      total: "2 tools · 560 characters",
+    });
   });
 });
 

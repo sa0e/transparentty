@@ -3,9 +3,10 @@
  * carried, and which items the model was given to read.
  *
  * It works from the body that was sent, not from what the harness meant to
- * send. Only shapes it knows exactly become `text` or `thinking` items. A
- * message or block with a field it does not know is kept whole as `other`, so
- * that nothing in a request goes unseen because this code is behind the API.
+ * send. Only shapes it knows exactly become `text`, `thinking`, `tool`,
+ * `tool_call` or `tool_result` items. A message or block with a field it does
+ * not know is kept whole as `other`, so that nothing in a request goes unseen
+ * because this code is behind the API.
  */
 
 import type { ContextItem, RequestOutline } from "../../core/context.ts";
@@ -22,13 +23,15 @@ export function outlineMessagesRequest(request: WireRequest): RequestOutline {
   if (!isRecord(body)) return unread("The request body is not a JSON object.");
 
   // Everything that is not for the model to read is a setting, whatever its name.
-  const { system, messages, ...settings } = body;
+  const { tools, system, messages, ...settings } = body;
   return {
     settings: Object.entries(settings).map(([name, value]) => ({
       name,
       value: JSON.stringify(value),
     })),
+    // In the order the API reads them: the tools, the system prompt, then the messages.
     items: [
+      ...(tools === undefined ? [] : toolItems(tools)),
       ...(system === undefined ? [] : contentItems("system", system)),
       ...(Array.isArray(messages) ? messages.flatMap(messageItems) : []),
       ...(messages === undefined || Array.isArray(messages)
@@ -36,6 +39,17 @@ export function outlineMessagesRequest(request: WireRequest): RequestOutline {
         : [other("", "messages", messages)]),
     ],
   };
+}
+
+/** Each tool offered, as it was sent. One that is not the shape the API takes is kept whole. */
+function toolItems(tools: unknown): ContextItem[] {
+  if (!Array.isArray(tools)) return [other("", "tools", tools)];
+  return tools.map((tool) => {
+    const { name } = isRecord(tool) ? tool : {};
+    return typeof name === "string"
+      ? { role: "", kind: "tool", name, text: JSON.stringify(tool) }
+      : other("", "tool", tool);
+  });
 }
 
 function unread(reason: string): RequestOutline {
@@ -67,6 +81,22 @@ function blockItem(role: string, block: unknown): ContextItem {
   if (type === "thinking" && fields === "signature,thinking,type" && typeof thinking === "string") {
     const signed = typeof signature === "string" && signature !== "";
     return { role, kind: "thinking", text: thinking, ...(signed ? { signed: true } : {}) };
+  }
+  // A call goes back with what came with it, `caller` today, which is read past.
+  const { id, name, input, content, tool_use_id: answers, is_error: isError } = block;
+  const call = /^(caller,)?id,input,name,type$/.test(fields);
+  if (type === "tool_use" && call && typeof id === "string" && typeof name === "string") {
+    return { role, kind: "tool_call", name, callId: id, text: JSON.stringify(input) };
+  }
+  const result = /^content,(is_error,)?tool_use_id,type$/.test(fields);
+  if (
+    type === "tool_result" &&
+    result &&
+    typeof answers === "string" &&
+    typeof content === "string"
+  ) {
+    const failed = isError === true ? { failed: true as const } : {};
+    return { role, kind: "tool_result", callId: answers, text: content, ...failed };
   }
   return other(role, typeof type === "string" ? type : undefined, block);
 }

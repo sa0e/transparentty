@@ -58,8 +58,12 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
   const conversationOf = new Map<EventId, EventId>();
   const callFor = new Map<EventId, EventId>();
   const promptOf = new Map<EventId, EventId>();
-  /** The calls whose heading has been printed. */
-  const headed = new Set<EventId>();
+  /**
+   * The conversation whose output was printed last. A heading names a
+   * conversation when the output turns to it, so the rounds of one prompt
+   * share one heading.
+   */
+  let lastShown: EventId | undefined;
   /** Each tool run, by its `tool_run_started` event: the model call whose reply asked, and the tool's name. */
   const runs = new Map<EventId, { readonly call: EventId | undefined; readonly name: string }>();
   /** The reply that prints as it arrives, by its call. A reply whose events name no call has `undefined`. */
@@ -117,12 +121,12 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
     }
   }
 
-  /** Names the conversation before the first thing printed about a call in another than the first. */
+  /** Names the conversation when the output turns to one other than the first. */
   function heading(call: EventId | undefined): void {
-    if (call === undefined || headed.has(call)) return;
-    headed.add(call);
-    const prompt = promptOf.get(call);
-    const conversation = prompt === undefined ? undefined : conversationOf.get(prompt);
+    const prompt = call === undefined ? undefined : promptOf.get(call);
+    const conversation = (prompt === undefined ? undefined : conversationOf.get(prompt)) ?? first;
+    if (conversation === lastShown) return;
+    lastShown = conversation;
     if (conversation !== undefined && conversation !== first)
       notes(formatConversation(conversation));
   }
@@ -188,6 +192,7 @@ export function createTerminalView(options: TerminalViewOptions): (event: AgentE
           else if (event.id !== first) notes(formatStarted(event));
           return;
         case "providers_available":
+        case "tools_available":
         case "model_call_started":
         case "context_selected":
         case "context_sent":

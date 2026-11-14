@@ -398,6 +398,127 @@ p {
   margin-bottom: 4px;
 }
 
+/* A tool call and what became of it, one card. */
+.toolcard {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-raised);
+}
+
+.toolhead {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.toolhead code {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.toolstate {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.toolcard.done .toolstate {
+  color: var(--ok-text);
+}
+
+.toolcard.failed .toolstate {
+  color: var(--problem-text);
+}
+
+.toolcard.cancelled .toolstate,
+.toolcard.not_run .toolstate {
+  color: var(--waiting-text);
+}
+
+/* A tool the run offers, in the Tools panel: folded to its name and description. */
+.toolentry {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-raised);
+}
+
+.toolsummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  cursor: pointer;
+}
+
+.toolentry h2 {
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.toolname {
+  font-family: var(--font-mono);
+}
+
+.access {
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.access.reads {
+  background: var(--ok-surface);
+  color: var(--ok-text);
+}
+
+.access.changes {
+  background: var(--waiting-surface);
+  color: var(--waiting-text);
+}
+
+.toolsize {
+  margin-left: auto;
+  color: var(--text-muted);
+  font: 12px var(--font-mono);
+}
+
+.tooldescription {
+  flex-basis: 100%;
+  font-size: 13px;
+}
+
+.fields {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.fields td {
+  padding: 2px 12px 2px 0;
+  vertical-align: top;
+}
+
+.fieldname {
+  font-family: var(--font-mono);
+}
+
+.fieldkind {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.toolresult {
+  max-height: 12em;
+  margin-top: 4px;
+  overflow: auto;
+  font: 12px / 1.45 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .note,
 .empty {
   color: var(--text-muted);

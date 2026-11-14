@@ -17,6 +17,7 @@ import {
   type Fate,
   fatesOf,
   nearestOf,
+  type OfferedTool,
   tileShape,
   turnOf,
 } from "./desk.ts";
@@ -30,9 +31,11 @@ import {
   fateText,
   moreText,
   nodeText,
+  offeredText,
   offText,
   pileText,
   sizeText,
+  tileText,
   whoText,
 } from "./text.ts";
 import { useFold } from "./use-fold.ts";
@@ -146,6 +149,7 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
             </section>
           );
         })}
+        {desk.offered.length > 0 && <OfferedPile tools={desk.offered} />}
       </div>
       <p className="note pad">{deskLine(desk, lastUsage)}</p>
       {desk.off.length > 0 && (
@@ -189,6 +193,44 @@ function classOf(base: string, fate: Fate | undefined): string {
 }
 
 /** One item on the desk. Its size on screen follows the size of its text. */
+/**
+ * The tools the next request offers. They are not items of the history, so
+ * they cannot be chosen or thrown away; each is shown by its name, its size
+ * and the start of its description.
+ */
+function OfferedPile({ tools }: { tools: readonly OfferedTool[] }) {
+  const { title, total } = offeredText(tools);
+  return (
+    <section className="pile" aria-label={title}>
+      <p className="pilehead">
+        <span>{title}</span>
+        <span>{total}</span>
+      </p>
+      <div className="tiles">
+        {tools.map((tool) => {
+          const { basis, lines, fills } = tileShape(tool.characters);
+          return (
+            // The shape is a length and a count, not a colour, so it is set here and not in the stylesheet.
+            <div
+              className="tile offered"
+              key={tool.name}
+              style={{ flexBasis: `${basis}px`, flexGrow: fills ? 1 : 0 }}
+            >
+              <p className="tilehead">
+                <span>{tool.name}</span>
+                <span>{sizeText(tool.characters)}</span>
+              </p>
+              <p className="tilebody" style={{ WebkitLineClamp: lines }}>
+                {tool.description}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function Tile(props: {
   item: DeskItem;
   open: boolean;
@@ -214,7 +256,7 @@ function Tile(props: {
         style={{ WebkitLineClamp: lines }}
         onClick={props.onOpen}
       >
-        {blockText(item.block).trim()}
+        {tileText(item.block).trim()}
       </button>
       {fate !== undefined && <p className="fate">{fateText(fate)}</p>}
     </div>
