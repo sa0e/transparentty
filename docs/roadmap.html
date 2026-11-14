@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>The model can change your files, when you allow it.</strong> <code>edit_file</code> and <code>write_file</code> wait for Allow once or Deny, and are refused when the file changed since the model last read it. Every change's diff is in the log. Next, the change is worked out before you are asked, so you see the diff first.</p>
+      <p><strong>You see the change before you allow it.</strong> <code>edit_file</code> and <code>write_file</code> work out their diff first, and the ask carries it; an edit that would fail fails without asking you, and one whose file changes while you decide is refused after Allow. Next, the model can run commands.</p>
     </div>
-    <p class="next">next: Milestone 6<br>step 4b, the change first</p>
+    <p class="next">next: Milestone 6<br>step 5, running commands</p>
   </div>
 
   <section aria-labelledby="map">
@@ -287,25 +287,25 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets"><code>edit_file</code>, with <code>replace_all</code>, and <code>write_file</code>, both asking first, refused when the file changed since the model last read it.</p>
           <p class="how">A hash per file per conversation, in the log; a hand-written diff recorded for every write.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">957e7d9</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">4b</span>
         <div class="body">
           <h3>The change before you are asked</h3>
-          <p class="gets">A dry run before the ask: an edit that would fail fails without asking, and the ask carries the diff.</p>
-          <p class="how">Checked again after Allow, in case the file changed while it waited.</p>
+          <p class="gets">A preview of its own beside each run: an edit that would fail fails without asking, and the ask carries the summary and the diff.</p>
+          <p class="how">Checked again after Allow. The terminal shows the diff under the wait line.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">5</span>
         <div class="body">
           <h3>Running commands</h3>
           <p class="gets"><code>run_command</code>: a fresh shell without the program's keys, a time limit, a stop that ends the whole process, output as it arrives.</p>
           <p class="how">Two minutes unless the model asks for more, ten at most.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">6</span>
@@ -493,5 +493,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with Milestone 6's step 4a, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with Milestone 6's step 4b, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

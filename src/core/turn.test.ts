@@ -1685,6 +1685,71 @@ describe("createTurns, with tools", () => {
       expect(turns.deny(ask)).toEqual({ refused: "not_waiting" });
     });
 
+    test("works out what the call would do first, and puts it on the ask, masked", async () => {
+      const key = { name: "ANTHROPIC_API_KEY", value: "sk-ant-not-a-real-key" };
+      const previewing: Tool = {
+        ...writer,
+        preview: async () => ({
+          ok: true,
+          preview: {
+            summary: "Writes a.txt: a new file of 1 line.",
+            change: { path: "a.txt", after: "h", diff: `+KEY=${key.value}` },
+          },
+        }),
+      };
+      const { log, turns } = loop(
+        [asking(["writer", "{}"]), REPLY],
+        [previewing],
+        undefined,
+        [key],
+        true,
+      );
+      const finished = accepted(turns.submit("Write", "client")).finished;
+      const ask = await waitingAsk(log);
+      turns.deny(ask);
+      await finished;
+
+      expect(log.since().find(({ kind }) => kind === "permission_asked")).toMatchObject({
+        preview: {
+          summary: "Writes a.txt: a new file of 1 line.",
+          change: { path: "a.txt", diff: "+KEY=[the value of ANTHROPIC_API_KEY]" },
+        },
+        masked: 1,
+      });
+    });
+
+    test("does not ask when the preview says the call would fail, and the model reads why", async () => {
+      wrote.length = 0;
+      const refusing: Tool = {
+        ...writer,
+        preview: async () => ({
+          ok: false,
+          text: "a.txt changed since you last read it. Read it again before changing it.",
+        }),
+      };
+      const { log, asked, turns } = loop(
+        [asking(["writer", "{}"]), REPLY],
+        [refusing],
+        undefined,
+        undefined,
+        true,
+      );
+
+      await accepted(turns.submit("Write", "client")).finished;
+
+      expect(wrote).toEqual([]);
+      expect(log.since().some(({ kind }) => kind === "permission_asked")).toBe(false);
+      expect(log.since().find(({ kind }) => kind === "tool_run_finished")).toMatchObject({
+        outcome: { kind: "failed", reason: "tool_failed" },
+      });
+      expect(asked[1]?.request.messages[2]?.blocks).toMatchObject([
+        {
+          text: "a.txt changed since you last read it. Read it again before changing it.",
+          failed: true,
+        },
+      ]);
+    });
+
     test("does not ask about a call whose input does not fit, and refuses an answer to no ask", async () => {
       const strict: Tool = {
         ...writer,

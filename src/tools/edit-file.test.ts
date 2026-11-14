@@ -191,3 +191,54 @@ describe("write_file", () => {
     expect((await run(write, { path: ".env", text: "KEY=1" }, NOTHING_SEEN)).failed).toBe(true);
   });
 });
+
+describe("the previews", () => {
+  const preview = (tool: Tool, input: unknown, context: RunContext) => {
+    if (tool.preview === undefined) throw new Error(`${tool.name} has no preview`);
+    return tool.preview(input, new AbortController().signal, context);
+  };
+
+  test("edit_file says what it would do and gives the diff, and writes nothing", async () => {
+    const edit = await tool(createEditFile);
+    const input = {
+      path: "src/a.ts",
+      old_text: "const limit = 10;",
+      new_text: "const limit = 20;",
+    };
+
+    const result = await preview(edit, input, await seeing("src/a.ts"));
+
+    expect(result).toMatchObject({
+      ok: true,
+      preview: { summary: "Edits src/a.ts at line 2: 1 line removed, 1 added." },
+    });
+    expect(result.ok && result.preview.change?.diff).toContain(
+      "-const limit = 10;\n+const limit = 20;",
+    );
+    expect(await onDisk("src/a.ts")).toBe(ORIGINAL);
+  });
+
+  test("edit_file's preview refuses what its run refuses, in the same words", async () => {
+    const edit = await tool(createEditFile);
+    const input = { path: "src/a.ts", old_text: "export", new_text: "x" };
+    const context = await seeing("src/a.ts");
+
+    const refused = await preview(edit, input, context);
+    const ran = await run(edit, input, context);
+
+    expect(refused).toEqual({ ok: false, text: ran.text });
+    expect(await preview(edit, input, NOTHING_SEEN)).toMatchObject({ ok: false });
+  });
+
+  test("write_file's preview says what it would write, and makes neither the file nor its folder", async () => {
+    const write = await tool(createWriteFile);
+
+    const result = await preview(write, { path: "src/new/b.ts", text: "one\n" }, NOTHING_SEEN);
+
+    expect(result).toMatchObject({
+      ok: true,
+      preview: { summary: "Writes src/new/b.ts: a new file of 1 line." },
+    });
+    await expect(readFile(join(base, "src", "new"))).rejects.toThrow();
+  });
+});

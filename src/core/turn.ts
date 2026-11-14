@@ -71,7 +71,9 @@ import {
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
 import {
   offersOf,
+  type Preview,
   prepareToolCall,
+  previewPreparedCall,
   type Ran,
   type RunContext,
   runPreparedCall,
@@ -357,9 +359,27 @@ export function createTurns(options: TurnsOptions): Turns {
         await Promise.all(
           batch.map(async ({ id, name, input, parsed }) => {
             const prepared = prepareToolCall(tools, { name, parsed: parsed ?? parseInput(input) });
-            // A call whose tool does not only read waits for the user; one that cannot run is not asked about.
+            // A run is told what its conversation last read or wrote of each file.
+            const context: RunContext = {
+              seen: (path) => seenBy.get(turn.conversation)?.get(path),
+            };
+            // A call whose tool does not only read works out what it would do, then waits for the user;
+            // one that cannot run, or whose preview fails, is not asked about.
             if (prepared.ok && !prepared.call.tool.readOnly) {
-              const answer = await permission(turn, call, id, name);
+              const previewed = await previewPreparedCall(
+                prepared.call,
+                turn.controller.signal,
+                context,
+              );
+              if (!previewed.ok) {
+                const started = log.append({ kind: "tool_run_started", item: id, name }, call);
+                log.append(
+                  { kind: "tool_run_finished", ...maskedRun(previewed.ran, secrets) },
+                  started.id,
+                );
+                return;
+              }
+              const answer = await permission(turn, call, id, name, previewed.preview);
               if (answer.answer !== "allow") {
                 log.append(
                   { kind: "tool_run_skipped", item: id, name, ...skipOf(answer), rounds: round },
@@ -370,10 +390,6 @@ export function createTurns(options: TurnsOptions): Turns {
             }
             // Each start of a group is recorded before the first run awaits anything, so the starts keep the reply's order.
             const started = log.append({ kind: "tool_run_started", item: id, name }, call);
-            // A run is told what its conversation last read or wrote of each file.
-            const context: RunContext = {
-              seen: (path) => seenBy.get(turn.conversation)?.get(path),
-            };
             const ran: Ran = prepared.ok
               ? await runPreparedCall(prepared.call, turn.controller.signal, context)
               : { outcome: prepared.outcome };
@@ -394,8 +410,10 @@ export function createTurns(options: TurnsOptions): Turns {
     call: EventId,
     item: EventId,
     name: string,
+    preview: Preview | undefined,
   ): Promise<Answer> {
-    const asked = log.append({ kind: "permission_asked", item, name }, call);
+    const shown = preview === undefined ? {} : maskedPreview(preview, secrets);
+    const asked = log.append({ kind: "permission_asked", item, name, ...shown }, call);
     if (!canAsk) {
       log.append({ kind: "permission_answered", answer: "deny", by: "nobody" }, asked.id);
       return Promise.resolve({ answer: "deny", by: "nobody" });
@@ -702,6 +720,23 @@ function skipOf(answer: Exclude<Answer, { answer: "allow" }>): {
   if (answer.answer === "stopped") return { reason: "stopped" };
   if (answer.by === "nobody") return { reason: "nobody_to_ask" };
   return { reason: "denied", ...(answer.text === undefined ? {} : { said: answer.text }) };
+}
+
+/** A preview with the program's own secrets masked in its summary and diff, and how many were. */
+function maskedPreview(
+  { summary, change }: Preview,
+  secrets: readonly Secret[],
+): { readonly preview: Preview; readonly masked?: number } {
+  const said = mask(summary, secrets);
+  const diff = change === undefined ? undefined : mask(change.diff, secrets);
+  const count = said.count + (diff?.count ?? 0);
+  const preview: Preview = {
+    summary: said.text,
+    ...(change === undefined || diff === undefined
+      ? {}
+      : { change: { ...change, diff: diff.text } }),
+  };
+  return { preview, ...(count === 0 ? {} : { masked: count }) };
 }
 
 /**

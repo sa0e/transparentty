@@ -569,6 +569,46 @@ describe("createTerminalView with tools", () => {
     );
   });
 
+  test("shows what a waiting call would do, with its diff under the line, cut after 40 lines", () => {
+    const { log, read } = setup(false);
+    const { call, item } = asked(log);
+    const before = read("notes");
+    const short = "--- a/n.txt\n+++ b/n.txt\n@@ -1,1 +1,1 @@\n-first\n+1st";
+    log.append(
+      {
+        kind: "permission_asked",
+        item,
+        name: "edit_file",
+        preview: {
+          summary: "Edits n.txt at line 1: 1 line removed, 1 added.",
+          change: { path: "n.txt", after: "h", diff: short },
+        },
+      },
+      call,
+    );
+    const long = Array.from({ length: 45 }, (_, n) => `+line ${n + 1}`).join("\n");
+    log.append(
+      {
+        kind: "permission_asked",
+        item,
+        name: "write_file",
+        preview: {
+          summary: "Writes big.txt: a new file of 45 lines.",
+          change: { path: "big.txt", after: "h", diff: long },
+        },
+      },
+      call,
+    );
+
+    const printed = read("notes").slice(before.length);
+    expect(printed).toStartWith(
+      "[edit_file waits to be allowed or denied by a client: Edits n.txt at line 1: 1 line removed, 1 added.]\n" +
+        "    --- a/n.txt\n    +++ b/n.txt\n    @@ -1,1 +1,1 @@\n    -first\n    +1st\n" +
+        "[write_file waits to be allowed or denied by a client: Writes big.txt: a new file of 45 lines.]\n",
+    );
+    expect(printed).toEndWith("    +line 40\n    … 5 more lines of the diff\n");
+  });
+
   test("says at once that a client asked to stop while a call waits for permission", () => {
     const { log, read } = setup(false);
     const { prompt, call, item } = asked(log);

@@ -4,7 +4,7 @@
  * it out from the definition.
  */
 
-import type { RunContext, Tool, ToolResult } from "../core/tool.ts";
+import type { PreviewResult, RunContext, Tool, ToolResult } from "../core/tool.ts";
 import type { Schema } from "./schema.ts";
 
 export type ToolDefinition<T> = {
@@ -14,11 +14,13 @@ export type ToolDefinition<T> = {
   readonly input: Schema<T>;
   readonly readOnly: boolean;
   readonly run: (input: T, signal: AbortSignal, context: RunContext) => Promise<ToolResult>;
+  /** What the run would do, worked out without doing it; for a tool that does not only read. */
+  readonly preview?: (input: T, signal: AbortSignal, context: RunContext) => Promise<PreviewResult>;
 };
 
 /** @throws {TypeError} if the input is not an object: such a tool could never be offered. */
 export function defineTool<T>(definition: ToolDefinition<T>): Tool {
-  const { name, description, input, readOnly, run } = definition;
+  const { name, description, input, readOnly, run, preview } = definition;
   const { type } = input.json;
   if (type !== "object") throw new TypeError(`The input of tool "${name}" must be an object`);
   return {
@@ -34,5 +36,14 @@ export function defineTool<T>(definition: ToolDefinition<T>): Tool {
       return run(checked.value, signal, context);
     },
     readOnly,
+    ...(preview === undefined
+      ? {}
+      : {
+          preview(value: unknown, signal: AbortSignal, context: RunContext) {
+            const checked = input.check(value);
+            if (!checked.ok) return Promise.reject(new TypeError(checked.problems.join("; ")));
+            return preview(checked.value, signal, context);
+          },
+        }),
   };
 }

@@ -265,7 +265,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "permission_asked":
           waiting.add(event.item);
-          notes(formatPermissionAsked(event.name));
+          notes(formatPermissionAsked(event.name, event.preview));
           return;
         case "permission_answered": {
           const ask = event.parent === undefined ? undefined : asks.get(event.parent);

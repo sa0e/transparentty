@@ -42,6 +42,18 @@ export type FileChange = {
  */
 export type RunContext = { readonly seen: (path: string) => string | undefined };
 
+/**
+ * What a tool would do, worked out before the user is asked (ADR-0025,
+ * decision 1, and 4b): a line to read, and for a file tool the change with
+ * its diff. Working it out changes nothing.
+ */
+export type Preview = { readonly summary: string; readonly change?: FileChange };
+
+/** A preview, or why the call would fail, which then fails without asking. */
+export type PreviewResult =
+  | { readonly ok: true; readonly preview: Preview }
+  | { readonly ok: false; readonly text: string };
+
 /** A context that has seen nothing, for a run outside any conversation. */
 export const NOTHING_SEEN: RunContext = { seen: () => undefined };
 
@@ -61,6 +73,16 @@ export type Tool = ToolOffer & {
    * is caught by the runner.
    */
   readonly run: (input: unknown, signal: AbortSignal, context: RunContext) => Promise<ToolResult>;
+  /**
+   * For a tool that does not only read: works out what the run would do, and
+   * only reads. It is a function of its own, so a preview cannot write by a
+   * tool forgetting a flag. The run checks everything again.
+   */
+  readonly preview?: (
+    input: unknown,
+    signal: AbortSignal,
+    context: RunContext,
+  ) => Promise<PreviewResult>;
 };
 
 /** What a request says about each tool: the same list, in the same order, every time. */
@@ -155,6 +177,31 @@ export async function runPreparedCall(
     return {
       outcome: failed("tool_threw", `${JSON.stringify(tool.name)} failed: ${describe(error)}`),
     };
+  }
+}
+
+/**
+ * Works out what a prepared call would do, before the user is asked. A tool
+ * without a preview gives none. A preview that fails, or throws, is the
+ * call's failed outcome, and nobody is asked.
+ */
+export async function previewPreparedCall(
+  { tool, value }: PreparedCall,
+  signal: AbortSignal,
+  context: RunContext = NOTHING_SEEN,
+): Promise<
+  { readonly ok: true; readonly preview?: Preview } | { readonly ok: false; readonly ran: Ran }
+> {
+  if (tool.preview === undefined) return { ok: true };
+  try {
+    const result = await tool.preview(value, signal, context);
+    return result.ok
+      ? { ok: true, preview: result.preview }
+      : { ok: false, ran: { outcome: failed("tool_failed", result.text) } };
+  } catch (error) {
+    if (signal.aborted) return { ok: false, ran: { outcome: { kind: "cancelled" } } };
+    const text = `${JSON.stringify(tool.name)} could not work out what it would do: ${describe(error)}`;
+    return { ok: false, ran: { outcome: failed("tool_threw", text) } };
   }
 }
 

@@ -14,7 +14,7 @@ import type { ReasoningPolicy } from "./reasoning.ts";
 import type { AssistantReply, StopKind } from "./reply.ts";
 import type { Omission } from "./selection.ts";
 import type { StreamEvent } from "./stream-event.ts";
-import type { FileChange, Seen, ToolOutcome } from "./tool.ts";
+import type { FileChange, Preview, Seen, ToolOutcome } from "./tool.ts";
 import type { WireHeaders, WireRequest } from "./wire-observer.ts";
 
 /** An event's position in its log, counted from 1. A later event has a larger id. */
@@ -227,7 +227,18 @@ export type EventBody =
    * only read (ADR-0004, ADR-0025). Its parent is the model call whose reply
    * asked; `item` is the call. Its id is what an `allow` or `deny` names.
    */
-  | { readonly kind: "permission_asked"; readonly item: EventId; readonly name: string }
+  | {
+      readonly kind: "permission_asked";
+      readonly item: EventId;
+      readonly name: string;
+      /**
+       * What the call would do, worked out before asking: a line, and for a
+       * file the change with its diff. `masked` counts the program's own
+       * secrets replaced in it.
+       */
+      readonly preview?: Preview;
+      readonly masked?: number;
+    }
   /**
    * The answer to a `permission_asked`, its parent: from a client, or a
    * denial because nobody can answer in this run. `text` is what the user

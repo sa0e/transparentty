@@ -1,5 +1,6 @@
 import type { AgentEvent, ErrorDescription, EventId, UsageReport } from "../core/agent-event.ts";
 import type { ToolOutcome } from "../core/tool.ts";
+import { indent } from "./text.ts";
 
 /**
  * Notes printed around a model's reply: the things that are part of the
@@ -60,9 +61,25 @@ export function formatToolSkipped(
   return `[${name} not run: ${why}]\n`;
 }
 
-/** Says that a call waits for the user, who answers from a client of the local server. */
-export function formatPermissionAsked(name: string): string {
-  return `[${name} waits to be allowed or denied by a client]\n`;
+/** How many lines of a previewed diff the terminal shows; the rest are counted. */
+export const DIFF_SHOWN = 40;
+
+/**
+ * Says that a call waits for the user, who answers from a client of the
+ * local server, with what it would do and its diff under the line.
+ */
+export function formatPermissionAsked(
+  name: string,
+  preview?: { readonly summary: string; readonly change?: { readonly diff: string } },
+): string {
+  const head = `[${name} waits to be allowed or denied by a client${preview === undefined ? "" : `: ${preview.summary}`}]\n`;
+  const diff = preview?.change?.diff ?? "";
+  if (diff === "") return head;
+  const lines = diff.split("\n");
+  const shown = lines.slice(0, DIFF_SHOWN);
+  const more = lines.length - shown.length;
+  const rest = more > 0 ? [`… ${more} more ${more === 1 ? "line" : "lines"} of the diff`] : [];
+  return `${head}${indent([...shown, ...rest].join("\n"))}\n`;
 }
 
 /** Says how a wait for permission was answered; the user's words, if any, quoted as they came. */
