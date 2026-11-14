@@ -206,9 +206,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 5 is built.</strong> The model asks for the clock or the timer, the harness checks the input, runs the tool and answers, round after round, on both providers, tried live. The page shows every round, a card per call, the tool use and the tools offered on the desk, and a Tools panel with every tool the run offers. It is yours to close; C3, editing and trimming, comes after it.</p>
+      <p><strong>Milestone 5 is closed.</strong> The model asks for the clock or the timer, the harness checks the input, runs the tool and answers, round after round, on both providers, and the page shows all of it, with a Tools panel. Next by the plan is C3, editing and trimming, which starts with a design discussion when you ask for it.</p>
     </div>
-    <p class="next">next: close Milestone 5<br>then C3, edit and trim</p>
+    <p class="next">next: C3, edit and trim<br>its design discussion</p>
   </div>
 
   <section aria-labelledby="map">
@@ -227,8 +227,8 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">C1</span><span class="name">Remove and restore</span><span class="what">Throw items off the desk</span></li>
       <li class="station done"><span class="id">C2</span><span class="name">Fork</span><span class="what">Split a conversation in two</span></li>
       <li class="station done"><span class="id">4</span><span class="name">Second provider</span><span class="what">Your local endpoint</span></li>
-      <li class="station now"><span class="id">5 · here</span><span class="name">Tools and the loop</span><span class="what">The model asks for tools</span></li>
-      <li class="station"><span class="id">C3</span><span class="name">Edit and trim</span><span class="what">Change what was said</span></li>
+      <li class="station done"><span class="id">5</span><span class="name">Tools and the loop</span><span class="what">The model asks for tools</span></li>
+      <li class="station"><span class="id">C3 · next</span><span class="name">Edit and trim</span><span class="what">Change what was said</span></li>
       <li class="station"><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read, edit, run</span></li>
       <li class="station"><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules between model and tools</span></li>
       <li class="station"><span class="id">8</span><span class="name">Sessions</span><span class="what">Save and resume</span></li>
@@ -242,73 +242,19 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Now: Milestone 5 · Tools and the agent loop</h2>
-      <span class="pill now">in progress</span>
+      <h2 id="now">Next: C3 · Edit and trim</h2>
+      <span class="pill plan">planned</span>
     </div>
-    <p class="lede">The model asks for a tool, the harness checks the input, runs it and answers, and the loop goes on by itself until the model is done or a limit of rounds is reached. Stop ends a model call or a running tool alike. Editing and trimming moved to C3, right after.</p>
+    <p class="lede">Change an item's text, cut a tool result down, and a switch that makes the loop wait before each next request, so a result can be trimmed before it is first sent. Nothing of it is designed yet.</p>
     <ol class="steps">
-      <li class="step">
+      <li class="step next-up">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">A clock and a timer first; the loop by itself with a limit; a schema builder of our own, so no dependency; a tool run under the call that asked for it; editing and trimming as C3.</p>
-          <p class="how">ADR-0023 and six steps in <code>architecture.md</code>, no code.</p>
+          <p class="gets">What editing and trimming mean for the history, which is never changed, and for the provider's rule for reasoning; where the switch sits in the loop.</p>
+          <p class="how">When you ask for it. Throwing a tool off the desk, which you left for later, could come with it.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">ADR-0023</span></div>
-      </li>
-      <li class="step">
-        <span class="num">1</span>
-        <div class="body">
-          <h3>A probe</h3>
-          <p class="gets">What both providers really send: Anthropic with tools and reasoning, a result sent back, two calls in one reply, an error result; your local model with two calls in one reply.</p>
-          <p class="how">A script, no product code. Twelve requests, seven of them billed: 2,714 tokens in, 440 out. Three recordings kept as fixtures; the answers in <code>docs/research/</code>.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">04b9588</span></div>
-      </li>
-      <li class="step">
-        <span class="num">2</span>
-        <div class="body">
-          <h3>A call arrives</h3>
-          <p class="gets">A tool call understood instead of kept whole, from both providers, shown in the terminal and the History panel.</p>
-          <p class="how">Built: a call block with its input read when it ends; the terminal prints <code>[asks for clock {…}]</code>; calls are not sent yet, left out as "a tool call with no result". Proven with the recordings and identical offline captures.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">9daf78d</span></div>
-      </li>
-      <li class="step">
-        <span class="num">3</span>
-        <div class="body">
-          <h3>The schema builder</h3>
-          <p class="gets">One definition per tool gives its input's type, the check, and the JSON Schema the model reads.</p>
-          <p class="how">Built in one step, 223 lines of our own: text, whole numbers with limits, booleans, choices, arrays, objects and optional fields. The check converts nothing, refuses unknown fields, and names each problem's field.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">df6c53d</span></div>
-      </li>
-      <li class="step">
-        <span class="num">4</span>
-        <div class="body">
-          <h3>The tool port, a clock and a timer</h3>
-          <p class="gets">Tools behind a port in core, run without a model.</p>
-          <p class="how">Built: a call ends done, failed with its reason and a text the model reads, or stopped; nothing is thrown, and a tool that is not read-only never runs. The clock answers <code>2026-11-13T14:05:09+01:00 (Friday, Europe/Oslo)</code>. Tried by tests only, by your choice.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">ed467e9</span></div>
-      </li>
-      <li class="step">
-        <span class="num">5</span>
-        <div class="body">
-          <h3>The loop</h3>
-          <p class="gets">Tools offered, results sent back in each provider's form, a call kept with its result, Stop reaching a running tool, the limit of rounds.</p>
-          <p class="how">Built as one step, by your choice: every run an event under its call, a result for every call even when it did not run, <code>TRANSPARENTTY_MAX_ROUNDS</code>, a line per run in the terminal. Tried live on both providers: 8 billed requests, about 5 cents.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">0bb38a5</span></div>
-      </li>
-      <li class="step">
-        <span class="num">6</span>
-        <div class="body">
-          <h3>The page</h3>
-          <p class="gets">Calls and results in the Conversation and History panels, and piles on the desk for the tools offered and the results.</p>
-          <p class="how">Built: every round of a turn kept, a card per call with its state and result; a Tool use pile and a Tools offered pile; tools, calls and results as items of their own in the Context panel; and, at your request, a Tools panel with every tool the run offers.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
     </ol>
   </section>
@@ -417,6 +363,18 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">6</span><span>A provider per conversation; New conversation. <span class="c">3498837</span></span></li>
         </ul>
       </details>
+      <details class="card">
+        <summary><span class="id">5</span><span class="title">Tools and the loop</span><span class="count">7 steps</span><span class="sum">The model asks for tools; the harness checks, runs and answers, round after round, on both providers.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>Tools in a loop with a limit, checked by our own schema builder (ADR-0023). <span class="c">047af59</span></span></li>
+          <li><span class="n">1</span><span>A probe of both providers' tool calls; twelve requests. <span class="c">04b9588</span></span></li>
+          <li><span class="n">2</span><span>A call understood when it arrives, from both. <span class="c">9daf78d</span></span></li>
+          <li><span class="n">3</span><span>The schema builder: one definition, a type, a check and a schema. <span class="c">df6c53d</span></span></li>
+          <li><span class="n">4</span><span>The tool port, a clock and a timer. <span class="c">ed467e9</span></span></li>
+          <li><span class="n">5</span><span>The loop; tried live on both providers. <span class="c">0bb38a5</span></span></li>
+          <li><span class="n">6</span><span>The page: every round, a card per call, the piles, the Tools panel. <span class="c">07108e1</span></span></li>
+        </ul>
+      </details>
     </div>
   </section>
 
@@ -424,7 +382,6 @@ footer { color: var(--muted); font-size: 0.8rem; }
     <h2 id="ahead">Ahead</h2>
     <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; nothing here is designed yet.</p>
     <ul class="ahead">
-      <li><span class="id">C3</span><span class="name">Edit and trim</span><span class="what">Change an item's text, cut a tool result down, and a switch that makes the loop wait before each next request, so a result can be trimmed before it is first sent.</span></li>
       <li><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read and edit files, run shell commands.</span></li>
       <li><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules with ids between the model and its tools, each decision on the record.</span></li>
       <li><span class="id">8</span><span class="name">Sessions</span><span class="what">The log kept on disk; a session resumed.</span></li>
@@ -452,11 +409,11 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <section aria-labelledby="ideas">
     <h2 id="ideas">Recorded, not placed on the map</h2>
     <ul class="ahead">
-      <li><span class="id">your idea</span><span class="name">A boss and its workers</span><span class="what">A main agent on Anthropic that starts and directs agents on your local model.</span><span class="waits">C2 decided what a worker's conversation is named, and Milestone 4 lets each conversation name its provider. Needs Milestone 5 first.</span></li>
+      <li><span class="id">your idea</span><span class="name">A boss and its workers</span><span class="what">A main agent on Anthropic that starts and directs agents on your local model.</span><span class="waits">C2 decided what a worker's conversation is named, and Milestone 4 lets each conversation name its provider. With Milestone 5 built, starting a worker would be a tool.</span></li>
       <li><span class="id">your request</span><span class="name">A pass over the look</span><span class="what">Making the page pretty, after the functionality.</span><span class="waits">Not started until you ask.</span></li>
       <li><span class="id">direction</span><span class="name">Flow map</span><span class="what">A status strip, tokens per model, and a graph of where data goes.</span><span class="waits">The status word (Idle, Working, Retrying, Stopping) is built.</span></li>
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-13, with Milestone 5's increment 6, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with the close of Milestone 5, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>
