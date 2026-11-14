@@ -23,7 +23,8 @@ import type { ModelBlock, ModelMessage } from "../src/core/provider.ts";
 import { offersOf } from "../src/core/tool.ts";
 import { ANTHROPIC_VERSION, AnthropicClient } from "../src/providers/anthropic/client.ts";
 import { toMessagesRequest } from "../src/providers/anthropic/wire.ts";
-import { createTools } from "../src/tools/tools.ts";
+import { createClock } from "../src/tools/clock.ts";
+import { createTimer } from "../src/tools/timer.ts";
 import {
   conversationOf,
   modelBlocksOf,
@@ -58,9 +59,10 @@ const output: string = outputPath;
 const loaded = loadConfig(process.env);
 const { apiKey, baseUrl = DEFAULT_BASE_URL, model } = anthropicOf(loaded);
 const client = new AnthropicClient({ apiKey, baseUrl });
-// Offered as the program offers them. Nothing here runs a tool, so the wait is never called.
+// Nothing here runs a tool, so the wait is never called.
 const tools = offersOf(
-  createTools({ now: () => new Date(), wait: () => Promise.reject(new Error("No tool runs.")) }),
+  // The tools the program offered when this probe ran (2026-11-14): the clock and the timer.
+  [createClock(() => new Date()), createTimer(() => Promise.reject(new Error("No tool runs.")))],
 );
 const sentTo = baseUrl === DEFAULT_BASE_URL ? "Anthropic" : "a stand-in";
 log(

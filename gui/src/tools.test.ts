@@ -2,6 +2,10 @@ import { describe, expect, test } from "bun:test";
 import type { AgentEvent, ToolListing } from "../../src/core/agent-event.ts";
 import { historyOf } from "../../src/core/history.ts";
 import { DONE_UTC, numbered, toolRound, toolRoundBodies } from "../../test/fixtures/tool-round.ts";
+
+/** Where the file tools work, as `tools_available` records it. */
+const WHERE = { folder: "/work", resultChars: 30_000, secretsMasked: [] };
+
 import { applyToolsEvent, fieldsOf, NO_TOOLS, sizeOfTool, useOf } from "./tools.ts";
 
 const CLOCK: ToolListing = {
@@ -17,7 +21,13 @@ const CLOCK: ToolListing = {
 
 describe("applyToolsEvent", () => {
   test("takes the tools the newest tools_available lists, and leaves them for any other event", () => {
-    const listed: AgentEvent = { id: 1, time: 0, kind: "tools_available", tools: [CLOCK] };
+    const listed: AgentEvent = {
+      id: 1,
+      time: 0,
+      kind: "tools_available",
+      tools: [CLOCK],
+      ...WHERE,
+    };
     const other: AgentEvent = { id: 2, time: 0, kind: "conversation_started" };
 
     const tools = applyToolsEvent(NO_TOOLS, listed);

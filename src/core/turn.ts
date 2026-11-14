@@ -56,6 +56,7 @@ import {
   lineOf,
   type Message,
 } from "./history.ts";
+import { mask, maskable, type Secret } from "./mask.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
 import { decideRetry, type RetryPolicy } from "./retry.ts";
 import {
@@ -68,7 +69,7 @@ import {
   textInForce,
 } from "./selection.ts";
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
-import { offersOf, runToolCall, type Tool } from "./tool.ts";
+import { offersOf, runToolCall, type Tool, type ToolOutcome } from "./tool.ts";
 import type { WireObserver } from "./wire-observer.ts";
 
 /** How many model calls one prompt may make when nothing else is said. */
@@ -235,12 +236,15 @@ export type TurnsOptions = {
   };
   /** The tools every request offers. Without them, a turn is one request and one reply. */
   readonly tools?: readonly Tool[];
+  /** Values no result may carry, masked before a result is recorded; see `maskable`. */
+  readonly secrets?: readonly Secret[];
   /** How many model calls one prompt may make, 1 or more. `DEFAULT_MAX_ROUNDS` when not given. */
   readonly maxRounds?: number;
 };
 
 export function createTurns(options: TurnsOptions): Turns {
   const { log, providers, settings, tools = [], maxRounds = DEFAULT_MAX_ROUNDS } = options;
+  const secrets = maskable(options.secrets ?? []);
   // What every request says about the tools: the same list each time, so a request's bytes stay stable.
   const offers = offersOf(tools);
   // One prompt at a time in each conversation: a second one has nowhere to wait.
@@ -306,7 +310,7 @@ export function createTurns(options: TurnsOptions): Turns {
         const started = log.append({ kind: "tool_run_started", item: id, name }, call);
         const run = { name, parsed: parsed ?? parseInput(input) };
         const outcome = await runToolCall(tools, run, turn.controller.signal);
-        log.append({ kind: "tool_run_finished", outcome }, started.id);
+        log.append({ kind: "tool_run_finished", ...maskedOutcome(outcome, secrets) }, started.id);
       }
       if (turn.stop !== undefined) return { completed: false, cancelled: turn.stop };
     }
@@ -557,6 +561,16 @@ export function createTurns(options: TurnsOptions): Turns {
 }
 
 /** Who answers when this choice is made. */
+/** An outcome with the program's own secrets masked in its text, and how many were. */
+function maskedOutcome(
+  outcome: ToolOutcome,
+  secrets: readonly Secret[],
+): { readonly outcome: ToolOutcome; readonly masked?: number } {
+  if (outcome.kind === "cancelled") return { outcome };
+  const { text, count } = mask(outcome.text, secrets);
+  return count === 0 ? { outcome } : { outcome: { ...outcome, text }, masked: count };
+}
+
 function answererOf({ provider, model }: ProviderChoice): Answerer {
   return { provider: provider.name, model };
 }

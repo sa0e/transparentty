@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { ModelBlock, ModelMessage } from "../src/core/provider.ts";
 import { offersOf } from "../src/core/tool.ts";
-import { createTools } from "../src/tools/tools.ts";
+import { createClock } from "../src/tools/clock.ts";
+import { createTimer } from "../src/tools/timer.ts";
 import {
   conversationOf,
   EDITS,
@@ -43,7 +44,8 @@ const AFTER: ModelBlock[] = [
   signed("A Saturday afternoon.", "c2lnbmVkMw=="),
   { type: "text", text: "It is 14:05 on a Saturday, so the shops are likely open." },
 ];
-const TOOLS = offersOf(createTools({ now: () => new Date(0), wait: async () => {} }));
+// The tools the program offered when the probe ran: the clock and the timer.
+const TOOLS = offersOf([createClock(() => new Date(0)), createTimer(async () => {})]);
 
 const probesWith = (called: readonly ModelBlock[] = CALLED): EditProbe[] =>
   probesOf(conversationOf(FIRST, called, AFTER));

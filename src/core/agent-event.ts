@@ -77,7 +77,16 @@ export type EventBody =
    * first conversation, so a reader can show what the next request will
    * offer before one is sent.
    */
-  | { readonly kind: "tools_available"; readonly tools: readonly ToolListing[] }
+  | {
+      readonly kind: "tools_available";
+      readonly tools: readonly ToolListing[];
+      /** The folder the file tools work in, as an absolute path. */
+      readonly folder: string;
+      /** The most characters one result of a file tool holds (`TRANSPARENTTY_RESULT_CHARS`). */
+      readonly resultChars: number;
+      /** The settings whose values are masked in every result, by name. Never a value. */
+      readonly secretsMasked: readonly string[];
+    }
   /**
    * A conversation began: a line of prompts and replies of its own
    * (ADR-0021). Every prompt names its conversation as its parent. With
@@ -184,8 +193,14 @@ export type EventBody =
   /**
    * How the run ended: done, failed with its reason and the text the model
    * reads, or cancelled by a stop. Its parent is the run's `tool_run_started`.
+   * `masked` counts the values of the program's own secrets replaced in the
+   * text before it was recorded; it is absent when there were none.
    */
-  | { readonly kind: "tool_run_finished"; readonly outcome: ToolOutcome }
+  | {
+      readonly kind: "tool_run_finished";
+      readonly outcome: ToolOutcome;
+      readonly masked?: number;
+    }
   /**
    * A call the reply asked for that was not run, because the turn was
    * stopped first or the prompt reached its limit of rounds. Its parent is the

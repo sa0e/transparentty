@@ -73,7 +73,16 @@ export type Config = {
    * (ADR-0023). When it is not set, the turns use their own default.
    */
   maxRounds?: number;
+  /**
+   * The most characters one result of a file tool holds before it is cut,
+   * saying where (ADR-0025, decision 2). Kept as a setting by the owner's
+   * choice, to be tuned in use.
+   */
+  resultChars: number;
 };
+
+/** About 7,500 tokens: one result costs that much on every later request until it is trimmed. */
+export const DEFAULT_RESULT_CHARS = 30_000;
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -111,6 +120,7 @@ export function loadConfig(env: Environment): Config {
   return {
     providers: [first, ...others],
     maxTokens: DEFAULT_MAX_TOKENS,
+    resultChars: readResultChars(env),
     ...(serverToken === undefined ? {} : { serverToken }),
     ...(serverPort === undefined ? {} : { serverPort }),
     ...(maxRounds === undefined ? {} : { maxRounds }),
@@ -200,6 +210,19 @@ function readMaxRounds(env: Environment): number | undefined {
     throw new ConfigError("TRANSPARENTTY_MAX_ROUNDS must be a whole number, 1 or more.");
   }
   return rounds;
+}
+
+/** A cap below 1,000 characters could not hold a heading and one line; above 1,000,000 it caps nothing. */
+function readResultChars(env: Environment): number {
+  const value = read(env, "TRANSPARENTTY_RESULT_CHARS");
+  if (value === undefined) return DEFAULT_RESULT_CHARS;
+  const chars = /^\d{4,7}$/.test(value) ? Number(value) : 0;
+  if (!(chars >= 1_000 && chars <= 1_000_000)) {
+    throw new ConfigError(
+      "TRANSPARENTTY_RESULT_CHARS must be a whole number of characters from 1000 to 1000000.",
+    );
+  }
+  return chars;
 }
 
 /**

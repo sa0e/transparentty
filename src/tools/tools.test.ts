@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { tmpdir } from "node:os";
 import { runToolCall, type Tool } from "../core/tool.ts";
 import { createClock } from "./clock.ts";
 import { defineTool } from "./define.ts";
+import { openFolder } from "./folder.ts";
 import { s } from "./schema.ts";
 import { createTimer } from "./timer.ts";
 import { createTools } from "./tools.ts";
@@ -153,14 +155,21 @@ describe("defineTool", () => {
 });
 
 describe("createTools", () => {
-  test("gives the clock and the timer, both read-only", async () => {
-    const tools = createTools({ now: () => NOV_13, wait: fakeWait().wait });
+  test("gives the clock, the timer and read_file, all read-only", async () => {
+    const folder = await openFolder(tmpdir());
+    const tools = createTools({
+      now: () => NOV_13,
+      wait: fakeWait().wait,
+      folder,
+      resultChars: 30_000,
+    });
     expect(tools.map((tool) => [tool.name, tool.readOnly])).toEqual([
       ["clock", true],
       ["timer", true],
+      ["read_file", true],
     ]);
     expect(await call(tools, "stopwatch", {})).toMatchObject({
-      text: 'There is no tool named "stopwatch". The tools are: clock, timer.',
+      text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file.',
     });
   });
 });

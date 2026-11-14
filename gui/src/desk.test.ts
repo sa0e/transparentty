@@ -584,7 +584,15 @@ describe("deskOf, with the providers the run offers", () => {
     const made = deskOf(
       view([
         offered({ name: "test", model: "m", reasoning: "never" }),
-        { id: 2, time: 0, kind: "tools_available", tools: [{ ...clock, readOnly: true }] },
+        {
+          id: 2,
+          time: 0,
+          kind: "tools_available",
+          tools: [{ ...clock, readOnly: true }],
+          folder: "/work",
+          resultChars: 30_000,
+          secretsMasked: [],
+        },
       ]),
     );
 

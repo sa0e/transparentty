@@ -3,6 +3,7 @@ import { fakeClock, settled } from "../../test/fixtures/fake-clock.ts";
 import type { AgentEvent } from "./agent-event.ts";
 import { ApiError, NetworkError, SilenceError } from "./errors.ts";
 import { createEventLog } from "./event-log.ts";
+import type { Secret } from "./mask.ts";
 import type { CallOptions, ModelRequest, Provider } from "./provider.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { Tool } from "./tool.ts";
@@ -1387,6 +1388,7 @@ describe("createTurns, with tools", () => {
     scripts: ReadonlyArray<readonly StreamEvent[]>,
     tools: readonly Tool[],
     maxRounds?: number,
+    secrets?: readonly Secret[],
   ) {
     const log = createEventLog(() => 0);
     const { provider, asked } = standIn(scripts);
@@ -1396,6 +1398,7 @@ describe("createTurns, with tools", () => {
       settings: SETTINGS,
       tools,
       ...(maxRounds === undefined ? {} : { maxRounds }),
+      ...(secrets === undefined ? {} : { secrets }),
     });
     return { log, asked, turns };
   }
@@ -1469,6 +1472,41 @@ describe("createTurns, with tools", () => {
     await accepted(turns.submit("Go", "client")).finished;
 
     expect(order).toEqual(["start 1", "end 1", "start 2", "end 2"]);
+  });
+
+  test("masks the program's own secrets in a result before it is recorded, and says how many", async () => {
+    const key = { name: "ANTHROPIC_API_KEY", value: "sk-ant-not-a-real-key" };
+    const short = { name: "OPENAI_API_KEY", value: "none" };
+    const leaky = fakeTool("cat", async () => ({
+      text: `ANTHROPIC_API_KEY=${key.value}\nOPENAI_API_KEY=none\nagain ${key.value}`,
+      failed: false,
+    }));
+    const { log, asked, turns } = loop([asking(["cat", "{}"]), REPLY], [leaky], undefined, [
+      key,
+      short,
+    ]);
+
+    await accepted(turns.submit("Show me", "client")).finished;
+
+    const masked =
+      "ANTHROPIC_API_KEY=[the value of ANTHROPIC_API_KEY]\nOPENAI_API_KEY=none\nagain [the value of ANTHROPIC_API_KEY]";
+    expect(log.since().find(({ kind }) => kind === "tool_run_finished")).toMatchObject({
+      outcome: { kind: "done", text: masked },
+      masked: 2,
+    });
+    expect(JSON.stringify(log.since())).not.toContain(key.value);
+    expect(asked[1]?.request.messages[2]?.blocks).toMatchObject([{ text: masked }]);
+  });
+
+  test("records no count when a result holds no secret", async () => {
+    const key = { name: "ANTHROPIC_API_KEY", value: "sk-ant-not-a-real-key" };
+    const { log, turns } = loop([asking(["clock", "{}"]), REPLY], [clock], undefined, [key]);
+
+    await accepted(turns.submit("Time?", "client")).finished;
+
+    expect(log.since().find(({ kind }) => kind === "tool_run_finished")).not.toHaveProperty(
+      "masked",
+    );
   });
 
   test("answers a call for a tool it does not have with a failure, which goes back to the model", async () => {

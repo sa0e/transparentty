@@ -16,6 +16,7 @@ describe("loadConfig", () => {
         },
       ],
       maxTokens: 16_000,
+      resultChars: 30_000,
     });
   });
 
@@ -182,6 +183,25 @@ describe("loadConfig", () => {
     ).toBe(3);
     expect(Object.keys(loadConfig({ ANTHROPIC_API_KEY: "test-key" }))).not.toContain("maxRounds");
   });
+
+  test("caps a file tool's result at 30,000 characters unless told otherwise", () => {
+    expect(loadConfig({ ANTHROPIC_API_KEY: "test-key" }).resultChars).toBe(30_000);
+    expect(
+      loadConfig({ ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_RESULT_CHARS: "100000" })
+        .resultChars,
+    ).toBe(100_000);
+  });
+
+  test.each(["999", "1000001", "30k", "2.5", "-30000"])(
+    "rejects %p as the cap of a result",
+    (value) => {
+      const env = { ANTHROPIC_API_KEY: "test-key", TRANSPARENTTY_RESULT_CHARS: value };
+
+      expect(() => loadConfig(env)).toThrow(
+        "TRANSPARENTTY_RESULT_CHARS must be a whole number of characters from 1000 to 1000000.",
+      );
+    },
+  );
 
   test.each([
     ["zero, which would end every turn before it began", "0"],

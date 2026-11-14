@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 6 has begun: the local server is reviewed.</strong> A page that stops reading no longer makes the agent hold a copy of the log for it. The terminal writes out control characters, so a file's escape codes cannot steer it. The read tools come next. Changing a file or running a command will wait for Allow once or Deny in the page.</p>
+      <p><strong>The model can read your files.</strong> <code>read_file</code> reads a text file in the folder the agent was started in, without asking. <code>.env</code> and anything outside the folder are refused, and the agent's own keys and token are masked in every result. Listing and searching come next. Changing a file or running a command will wait for Allow once or Deny in the page.</p>
     </div>
-    <p class="next">next: Milestone 6<br>step 2, the read tools</p>
+    <p class="next">next: Milestone 6<br>step 2b, list and search</p>
   </div>
 
   <section aria-labelledby="map">
@@ -251,14 +251,23 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Nine findings. A slow client reads the log as a cursor, and costs 7 MiB where it cost 336. The listener is tested over loopback. The terminal writes out control characters.</p>
           <p class="how">Rules for later steps: the agent's own secrets masked in results; a decision names the wait it answers.</p>
         </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">da59990</span></div>
+      </li>
+      <li class="step">
+        <span class="num">2a</span>
+        <div class="body">
+          <h3>The folder and read_file</h3>
+          <p class="gets">Paths checked inside the folder, links followed; <code>.env</code> denied; numbered lines, capped at 30,000 characters; the agent's own secrets masked in every result.</p>
+          <p class="how">The cap is a setting, <code>TRANSPARENTTY_RESULT_CHARS</code>, to be tuned in use.</p>
+        </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
       <li class="step next-up">
-        <span class="num">2</span>
+        <span class="num">2b</span>
         <div class="body">
-          <h3>The read tools</h3>
-          <p class="gets"><code>read_file</code>, <code>list_files</code> and <code>search</code> in the program's folder, with a deny list; reads in one reply run side by side.</p>
-          <p class="how">They only read, so they run without asking. Results are capped and say what was cut.</p>
+          <h3>Listing and searching</h3>
+          <p class="gets"><code>list_files</code> with a glob, <code>search</code> with a regular expression run in a worker that is ended after 10 seconds; reads in one reply run side by side.</p>
+          <p class="how">They only read, so they run without asking. Results come back in the reply's order.</p>
         </div>
         <div class="meta"><span class="pill plan">next</span></div>
       </li>
@@ -475,5 +484,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with Milestone 6's first step, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with Milestone 6's step 2a, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

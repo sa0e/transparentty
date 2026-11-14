@@ -5,12 +5,19 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { ConfigError, type Environment, loadConfig, type ProviderConfig } from "./config/config.ts";
+import {
+  type Config,
+  ConfigError,
+  type Environment,
+  loadConfig,
+  type ProviderConfig,
+} from "./config/config.ts";
 import type { EventId, PromptSource } from "./core/agent-event.ts";
 import type { CommandOutcome } from "./core/command.ts";
 import type { RequestReader } from "./core/context.ts";
 import { ApiError, NetworkError, SilenceError, StreamProtocolError } from "./core/errors.ts";
 import { createEventLog } from "./core/event-log.ts";
+import { maskable, type Secret } from "./core/mask.ts";
 import type { Provider } from "./core/provider.ts";
 import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
 import { listingOf } from "./core/tool.ts";
@@ -27,6 +34,7 @@ import { MalformedChunkError } from "./providers/openai-compatible/stream.ts";
 import { LOOPBACK } from "./server/handler.ts";
 import { startProtocolServer } from "./server/listener.ts";
 import { loadPages } from "./server/pages.ts";
+import { openFolder } from "./tools/folder.ts";
 import { createTools } from "./tools/tools.ts";
 import { formatOpenAddress } from "./ui/server-notes.ts";
 import { createTerminalView } from "./ui/terminal-view.ts";
@@ -102,9 +110,21 @@ async function main(argv: string[], env: Environment): Promise<number> {
     (choices.find(({ provider }) => provider.name === name) ?? choices[0]).reader;
   // What this run can ask, and the tools every request offers, on the record before its first conversation.
   log.append(providersAvailable(choices));
-  // The tools touch nothing (ADR-0023); the loop runs what the model asks for.
-  const tools = createTools({ now: () => new Date(), wait });
-  log.append({ kind: "tools_available", tools: listingOf(tools) });
+  // The file tools reach only the folder the program was started in (ADR-0025, decision 7).
+  const folder = await openFolder(process.cwd());
+  const { resultChars } = config;
+  const tools = createTools({ now: () => new Date(), wait, folder, resultChars });
+  // A token made here exists only in this process and on the user's terminal. No token is ever appended to the log.
+  const token = config.serverToken ?? randomBytes(32).toString("base64url");
+  // No result may carry the program's own keys or token: an allowed command can read them.
+  const secrets = maskable(secretsOf(config, token));
+  log.append({
+    kind: "tools_available",
+    tools: listingOf(tools),
+    folder: folder.root,
+    resultChars,
+    secretsMasked: secrets.map(({ name }) => name),
+  });
   const turns = createTurns({
     log,
     providers: choices,
@@ -113,6 +133,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     observe: (call, provider) => createWireRecorder(log, readerOf(provider), call),
     retry: { policy: DEFAULT_RETRY_POLICY, wait, random: Math.random },
     tools,
+    secrets,
     ...(config.maxRounds === undefined ? {} : { maxRounds: config.maxRounds }),
   });
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.
@@ -135,8 +156,6 @@ async function main(argv: string[], env: Environment): Promise<number> {
     return { accepted: submission.accepted };
   }
 
-  // A token made here exists only in this process and on the user's terminal. No token is ever appended to the log.
-  const token = config.serverToken ?? randomBytes(32).toString("base64url");
   const pages = await loadPages(GUI_DIRECTORY);
   const server = await startProtocolServer(
     {
@@ -242,4 +261,13 @@ try {
   process.exitCode = await main(process.argv.slice(2), process.env);
 } catch (error) {
   process.exitCode = report(error);
+}
+
+/** Each key the configuration holds, and the server's token, by the name of the setting it comes from. */
+function secretsOf(config: Config, token: string): Secret[] {
+  const keys = config.providers.flatMap((entry): Secret[] => {
+    if (entry.kind === "anthropic") return [{ name: "ANTHROPIC_API_KEY", value: entry.apiKey }];
+    return entry.apiKey === undefined ? [] : [{ name: "OPENAI_API_KEY", value: entry.apiKey }];
+  });
+  return [...keys, { name: "TRANSPARENTTY_SERVER_TOKEN", value: token }];
 }
