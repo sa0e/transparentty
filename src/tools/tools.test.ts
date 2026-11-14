@@ -1,0 +1,166 @@
+import { describe, expect, test } from "bun:test";
+import { runToolCall, type Tool } from "../core/tool.ts";
+import { createClock } from "./clock.ts";
+import { defineTool } from "./define.ts";
+import { s } from "./schema.ts";
+import { createTimer } from "./timer.ts";
+import { createTools } from "./tools.ts";
+
+const going = new AbortController().signal;
+const NOV_13 = new Date("2026-11-13T13:05:09Z");
+
+/** A wait that returns at once, and remembers what it was asked. */
+function fakeWait() {
+  const asked: number[] = [];
+  const wait = async (ms: number, signal: AbortSignal) => {
+    asked.push(ms);
+    signal.throwIfAborted();
+  };
+  return { asked, wait };
+}
+
+async function call(tools: readonly Tool[], name: string, value: unknown, signal = going) {
+  return runToolCall(tools, { name, parsed: { ok: true, value } }, signal);
+}
+
+describe("the clock", () => {
+  const clock = createClock(() => NOV_13);
+
+  test("gives the time in the zone asked for, with its offset and weekday", async () => {
+    expect(await call([clock], "clock", { zone: "Europe/Oslo" })).toEqual({
+      kind: "done",
+      text: "2026-11-13T14:05:09+01:00 (Friday, Europe/Oslo)",
+    });
+    expect(await call([clock], "clock", { zone: "Asia/Kolkata" })).toMatchObject({
+      text: "2026-11-13T18:35:09+05:30 (Friday, Asia/Kolkata)",
+    });
+    expect(await call([clock], "clock", { zone: "UTC" })).toMatchObject({
+      text: "2026-11-13T13:05:09+00:00 (Friday, UTC)",
+    });
+  });
+
+  test("gives the weekday and date of the zone, which may not be the machine's", async () => {
+    const late = createClock(() => new Date("2026-11-13T23:30:00Z"));
+    expect(await call([late], "clock", { zone: "Asia/Tokyo" })).toMatchObject({
+      text: "2026-11-14T08:30:00+09:00 (Saturday, Asia/Tokyo)",
+    });
+  });
+
+  test("follows summer time", async () => {
+    const july = createClock(() => new Date("2026-07-01T12:00:00Z"));
+    expect(await call([july], "clock", { zone: "Europe/Oslo" })).toMatchObject({
+      text: "2026-07-01T14:00:00+02:00 (Wednesday, Europe/Oslo)",
+    });
+  });
+
+  test("corrects a zone named in the wrong case, and says which zone it used", async () => {
+    expect(await call([clock], "clock", { zone: "europe/oslo" })).toMatchObject({
+      text: "2026-11-13T14:05:09+01:00 (Friday, Europe/Oslo)",
+    });
+  });
+
+  test("uses this machine's own zone when none is given", async () => {
+    const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const outcome = await call([clock], "clock", {});
+    expect(outcome.kind).toBe("done");
+    expect(outcome.kind === "done" && outcome.text.endsWith(`, ${own})`)).toBe(true);
+  });
+
+  test("answers an unknown zone with a failure the model can correct", async () => {
+    expect(await call([clock], "clock", { zone: "Mars/Base" })).toEqual({
+      kind: "failed",
+      reason: "tool_failed",
+      text: '"Mars/Base" is not a time zone this machine knows. Use an IANA name, such as Europe/Oslo.',
+    });
+  });
+
+  test("offers the schema the probe sent, which both providers accepted", () => {
+    expect(clock.inputSchema).toEqual({
+      type: "object",
+      properties: {
+        zone: { type: "string", description: "An IANA time zone, such as Europe/Oslo" },
+      },
+      additionalProperties: false,
+    });
+    expect(clock.readOnly).toBe(true);
+  });
+});
+
+describe("the timer", () => {
+  test("waits the seconds asked for, and says so", async () => {
+    const { asked, wait } = fakeWait();
+    const timer = createTimer(wait);
+    expect(await call([timer], "timer", { seconds: 5 })).toEqual({
+      kind: "done",
+      text: "Waited 5 seconds.",
+    });
+    expect(await call([timer], "timer", { seconds: 1 })).toEqual({
+      kind: "done",
+      text: "Waited 1 second.",
+    });
+    expect(asked).toEqual([5000, 1000]);
+  });
+
+  test("is cancelled when the turn is stopped during its wait", async () => {
+    const controller = new AbortController();
+    const timer = createTimer(async (_ms, signal) => {
+      controller.abort();
+      signal.throwIfAborted();
+    });
+    expect(await call([timer], "timer", { seconds: 30 }, controller.signal)).toEqual({
+      kind: "cancelled",
+    });
+  });
+
+  test("refuses a wait outside 1 to 60 seconds before it waits", async () => {
+    const { asked, wait } = fakeWait();
+    expect(await call([createTimer(wait)], "timer", { seconds: 90 })).toEqual({
+      kind: "failed",
+      reason: "input_refused",
+      text: 'The input of "timer" does not fit its schema:\n- "seconds" must be at most 60, and it is 90',
+    });
+    expect(asked).toEqual([]);
+  });
+});
+
+describe("defineTool", () => {
+  test("gives the core the builder's schema and check", () => {
+    const timer = createTimer(fakeWait().wait);
+    expect(timer.inputSchema).toMatchObject({ type: "object", required: ["seconds"] });
+    expect(timer.check({ seconds: 0 })).toEqual({
+      ok: false,
+      problems: ['"seconds" must be at least 1, and it is 0'],
+    });
+  });
+
+  test("never lets its typed run see an input the check refuses", async () => {
+    const timer = createTimer(fakeWait().wait);
+    await expect(timer.run({ seconds: "5" }, going)).rejects.toThrow(
+      '"seconds" must be an integer, and it is a string',
+    );
+  });
+
+  test("refuses a tool whose input is not an object", () => {
+    const definition = {
+      name: "bare",
+      description: "",
+      input: s.string(),
+      readOnly: true,
+      run: async () => ({ text: "", failed: false }),
+    };
+    expect(() => defineTool(definition)).toThrow('The input of tool "bare" must be an object');
+  });
+});
+
+describe("createTools", () => {
+  test("gives the clock and the timer, both read-only", async () => {
+    const tools = createTools({ now: () => NOV_13, wait: fakeWait().wait });
+    expect(tools.map((tool) => [tool.name, tool.readOnly])).toEqual([
+      ["clock", true],
+      ["timer", true],
+    ]);
+    expect(await call(tools, "stopwatch", {})).toMatchObject({
+      text: 'There is no tool named "stopwatch". The tools are: clock, timer.',
+    });
+  });
+});

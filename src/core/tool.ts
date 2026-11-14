@@ -1,0 +1,112 @@
+/**
+ * The port through which the core runs a tool, and the one function that runs
+ * a call the model made (ADR-0023, decisions 7 and 9).
+ *
+ * A tool reaches the core as plain things: what is sent about it, a check of
+ * its input, whether it only reads, and a function that runs it. The core
+ * never imports the schema builder that makes them. Every way a call can go
+ * wrong becomes an outcome the model can read; nothing is thrown.
+ */
+
+import type { ParsedInput } from "./reply.ts";
+
+/** What a tool's run gives back: the text the model reads, and whether it says the tool failed. */
+export type ToolResult = { readonly text: string; readonly failed: boolean };
+
+export type Tool = {
+  /** The name the model calls it by. */
+  readonly name: string;
+  /** What the model reads to decide when to call it. */
+  readonly description: string;
+  /** The JSON Schema of its input, sent as it is. */
+  readonly inputSchema: { readonly [keyword: string]: unknown };
+  /** Checks an input from the model; each problem names the field it is about. */
+  readonly check: (
+    input: unknown,
+  ) =>
+    | { readonly ok: true; readonly value: unknown }
+    | { readonly ok: false; readonly problems: readonly string[] };
+  /** Whether it only reads (ADR-0004). Until there is a permission step, nothing else runs. */
+  readonly readOnly: boolean;
+  /**
+   * Runs it on the value its check gave. The signal is the turn's stop. A
+   * failure the tool expects is a result marked `failed`; anything it throws
+   * is caught by the runner.
+   */
+  readonly run: (input: unknown, signal: AbortSignal) => Promise<ToolResult>;
+};
+
+/** Why a call failed: the first four before its tool ran, the last two from the run. */
+export type ToolFailure =
+  | "no_such_tool"
+  | "not_json"
+  | "not_read_only"
+  | "input_refused"
+  | "tool_failed"
+  | "tool_threw";
+
+/**
+ * How a call ended. Like a reply (ADR-0015) it is done, failed or cancelled:
+ * stopped before its run finished, which is not a failure of the tool.
+ */
+export type ToolOutcome =
+  | { readonly kind: "done"; readonly text: string }
+  | { readonly kind: "failed"; readonly reason: ToolFailure; readonly text: string }
+  | { readonly kind: "cancelled" };
+
+/** A call as the runner needs it: the tool's name, and its input as read when its block ended. */
+export type ToolCallInput = { readonly name: string; readonly parsed: ParsedInput };
+
+/**
+ * Runs one call: finds its tool, checks the input and runs the tool on it.
+ * A run that settles is its result, even if the stop came meanwhile; a run
+ * that throws after the stop was stopped by it, and is cancelled.
+ */
+export async function runToolCall(
+  tools: readonly Tool[],
+  call: ToolCallInput,
+  signal: AbortSignal,
+): Promise<ToolOutcome> {
+  const tool = tools.find((each) => each.name === call.name);
+  if (tool === undefined) return failed("no_such_tool", noSuchTool(call.name, tools));
+  const name = JSON.stringify(tool.name);
+  if (!call.parsed.ok) return failed("not_json", `The input of ${name} is not JSON.`);
+  if (!tool.readOnly) {
+    return failed(
+      "not_read_only",
+      `${name} may not run: it is not read-only, and this harness cannot ask the user yet.`,
+    );
+  }
+  const checked = tool.check(call.parsed.value);
+  if (!checked.ok) {
+    const lines = checked.problems.map((problem) => `- ${problem}`);
+    return failed(
+      "input_refused",
+      [`The input of ${name} does not fit its schema:`, ...lines].join("\n"),
+    );
+  }
+  if (signal.aborted) return { kind: "cancelled" };
+  try {
+    const result = await tool.run(checked.value, signal);
+    return result.failed ? failed("tool_failed", result.text) : { kind: "done", text: result.text };
+  } catch (error) {
+    if (signal.aborted) return { kind: "cancelled" };
+    return failed("tool_threw", `${name} failed: ${describe(error)}`);
+  }
+}
+
+function noSuchTool(name: string, tools: readonly Tool[]): string {
+  const offered =
+    tools.length === 0
+      ? "No tools are offered."
+      : `The tools are: ${tools.map((each) => each.name).join(", ")}.`;
+  return `There is no tool named ${JSON.stringify(name)}. ${offered}`;
+}
+
+function failed(reason: ToolFailure, text: string): ToolOutcome {
+  return { kind: "failed", reason, text };
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+}

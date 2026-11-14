@@ -1,0 +1,38 @@
+/**
+ * Turns a tool written with the schema builder into the plain `Tool` the
+ * core takes. The tool's own `run` gets its input typed, as the builder works
+ * it out from the definition.
+ */
+
+import type { Tool, ToolResult } from "../core/tool.ts";
+import type { Schema } from "./schema.ts";
+
+export type ToolDefinition<T> = {
+  readonly name: string;
+  readonly description: string;
+  /** The input, an object at the top level, as both providers require. */
+  readonly input: Schema<T>;
+  readonly readOnly: boolean;
+  readonly run: (input: T, signal: AbortSignal) => Promise<ToolResult>;
+};
+
+/** @throws {TypeError} if the input is not an object: such a tool could never be offered. */
+export function defineTool<T>(definition: ToolDefinition<T>): Tool {
+  const { name, description, input, readOnly, run } = definition;
+  const { type } = input.json;
+  if (type !== "object") throw new TypeError(`The input of tool "${name}" must be an object`);
+  return {
+    name,
+    description,
+    inputSchema: input.json,
+    check: (value) => input.check(value),
+    // Checked again here, so the typed `run` never sees an input its check refused,
+    // even if a caller skips the core's runner.
+    run(value, signal) {
+      const checked = input.check(value);
+      if (!checked.ok) return Promise.reject(new TypeError(checked.problems.join("; ")));
+      return run(checked.value, signal);
+    },
+    readOnly,
+  };
+}
