@@ -41,6 +41,9 @@ import {
   ruleMatchText,
   rulesSummaryText,
   sizeText,
+  startedText,
+  tabNote,
+  tabTitle,
   tallyText,
   tileText,
   toolStateText,
@@ -179,6 +182,33 @@ describe("clock", () => {
     const time = new Date(2026, 10, 11, 9, 2, 3, 45).getTime();
 
     expect(clock(time)).toBe("09:02:03.045");
+  });
+});
+
+describe("a session's tab", () => {
+  const now = new Date(2026, 10, 15, 23, 0).getTime();
+  const tab = {
+    kind: "saved",
+    session: "2026-11-15T22-57-07Z-l6c5",
+    title: "",
+    conversations: 2,
+    started: new Date(2026, 10, 15, 9, 2).getTime(),
+    open: false,
+    unreadable: false,
+  } as const;
+
+  test("gives the time alone for today, the day before it otherwise, and the year if it is another", () => {
+    expect(startedText(tab.started, now)).toBe("today 09:02");
+    expect(startedText(new Date(2026, 10, 14, 22, 57).getTime(), now)).toBe("14 Nov 22:57");
+    expect(startedText(new Date(2025, 0, 3, 8, 0).getTime(), now)).toBe("3 Jan 2025 08:00");
+  });
+
+  test("names a session by its first prompt, or says it has none, or gives a file that cannot be read its name", () => {
+    expect(tabTitle({ ...tab, title: "Fix the parser" })).toBe("Fix the parser");
+    expect(tabTitle(tab)).toBe("No prompt yet");
+    expect(tabTitle({ ...tab, unreadable: true })).toBe("2026-11-15T22-57-07Z-l6c5");
+    expect(tabNote(tab, now)).toBe("today 09:02 · 2 conversations");
+    expect(tabNote({ ...tab, unreadable: true }, now)).toBe("its file can't be read");
   });
 });
 

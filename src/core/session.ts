@@ -40,7 +40,7 @@ export function summaryOf(
     if (event.kind === "conversation_started") conversations += 1;
     if (event.kind !== "prompt_submitted") continue;
     prompts += 1;
-    if (title === "") title = cut(event.text.replace(/\s+/g, " ").trim());
+    if (title === "") title = titleOf(event.text);
   }
   return {
     title,
@@ -125,6 +125,8 @@ export function closeUnfinished(log: EventLog): number {
   return log.since().length - before;
 }
 
-function cut(text: string): string {
+/** A session's title made from its first prompt: on one line, cut at `TITLE_CHARS`. */
+export function titleOf(prompt: string): string {
+  const text = prompt.replace(/\s+/g, " ").trim();
   return text.length <= TITLE_CHARS ? text : `${text.slice(0, TITLE_CHARS - 1)}…`;
 }

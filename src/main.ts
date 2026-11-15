@@ -218,10 +218,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     if (typeof loaded === "string") return { refused: loaded };
     const release = lockSession(root, folder.root, session, process.pid, isRunning);
     if (release === undefined) return { refused: "in_use" };
-    // The last event of the session left, which also ends the streams that follow its log.
-    open.log.append({ kind: "session_closed", session: open.session, next: session });
-    open.file?.close();
-    open.release?.();
+    leave(session);
     const log = createEventLog(Date.now, loaded.events);
     log.subscribe(terminal(loaded.events));
     const file = startSession(log, root, folder.root, session, loaded.keep, loaded.events.length);
@@ -236,6 +233,31 @@ async function main(argv: string[], env: Environment): Promise<number> {
     closeUnfinished(log);
     open = { session, log, turns: turnsOf(log), file, release };
     return { accepted: started.id };
+  }
+
+  /**
+   * Closes the open session and starts a new one, as the app's start does: a
+   * log of its own and no file until its first conversation (ADR-0028).
+   * Accepted with the last event of the session left, which names the new one.
+   */
+  function newSession(): CommandOutcome {
+    if (open.turns.busy()) return { refused: "answering" };
+    if (open.file === undefined) return { refused: "already_new" };
+    const session = newSessionId();
+    const closed = leave(session);
+    const log = createEventLog(Date.now);
+    log.subscribe(terminal());
+    recordStart(log);
+    open = { session, log, turns: turnsOf(log) };
+    return { accepted: closed };
+  }
+
+  /** Records the last event of the open session, which also ends the streams that follow its log, and lets its file go. */
+  function leave(next: string): EventId {
+    const closed = open.log.append({ kind: "session_closed", session: open.session, next });
+    open.file?.close();
+    open.release?.();
+    return closed.id;
   }
 
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.
@@ -296,6 +318,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return turns.alwaysAllow(command.ask, command.command);
           case "open_session":
             return openSession(command.session);
+          case "new_session":
+            return newSession();
         }
       },
       ...(pages === undefined ? {} : { pages }),

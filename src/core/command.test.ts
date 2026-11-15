@@ -212,6 +212,13 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts a new_session, which names nothing", () => {
+    expect(parseCommand({ kind: "new_session", session: "ignored" })).toStrictEqual({
+      ok: true,
+      command: { kind: "new_session" },
+    });
+  });
+
   test("names the kind it does not know", () => {
     expect(parseCommand({ kind: "shell", text: "rm -rf /" })).toStrictEqual({
       ok: false,

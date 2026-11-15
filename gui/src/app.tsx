@@ -6,6 +6,7 @@ import { count, EMPTY_TALLY } from "./conversation.ts";
 import { createEventStore } from "./event-store.ts";
 import type { Preferences } from "./layout.ts";
 import { SessionContext } from "./session.ts";
+import { SessionTabs } from "./session-tabs-view.tsx";
 import { activityText, UNSAVED_TEXT } from "./text.ts";
 import { forgetToken, keepToken, type Page, takeToken, watchForToken } from "./token.ts";
 import { useFold } from "./use-fold.ts";
@@ -111,6 +112,7 @@ function Session({ token, preferences, onRefused, onNewSession }: SessionProps) 
       <SessionContext value={session}>
         <Workspace
           preferences={preferences}
+          tabs={<SessionTabs />}
           status={
             <p className="status">
               <span className={`pill ${status}`}>{STATUS[status]}</span>

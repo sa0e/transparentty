@@ -6,6 +6,7 @@
 
 import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
 import type { Command } from "../../src/core/command.ts";
+import type { SessionSummary } from "../../src/core/session.ts";
 import { createSseParser } from "../../src/core/sse.ts";
 
 export type ConnectionStatus =
@@ -149,4 +150,26 @@ export async function sendCommand(
     ok: false,
     problem: typeof answer.problem === "string" ? answer.problem : `HTTP ${response.status}`,
   };
+}
+
+export type SessionsResult =
+  | { readonly ok: true; readonly sessions: readonly SessionSummary[] }
+  | { readonly ok: false; readonly problem: string };
+
+/** Reads this folder's saved sessions with `GET /sessions`, most recently used first (ADR-0028). */
+export async function fetchSessions(
+  token: string,
+  fetcher: typeof fetch = fetch,
+): Promise<SessionsResult> {
+  let response: Response;
+  try {
+    response = await fetcher("/sessions", { headers: { authorization: `Bearer ${token}` } });
+  } catch {
+    return { ok: false, problem: "The agent could not be reached" };
+  }
+  if (response.status === 401) return { ok: false, problem: "The agent refused the token" };
+  const answer: unknown = await response.json().catch(() => undefined);
+  if (!response.ok || !Array.isArray(answer))
+    return { ok: false, problem: `HTTP ${response.status}` };
+  return { ok: true, sessions: answer as SessionSummary[] };
 }

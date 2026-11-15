@@ -19,7 +19,12 @@ import {
   toolStatesOf,
   turnsIn,
 } from "./conversation.ts";
-import { inConversation, shownConversation } from "./conversations.ts";
+import {
+  applyProvidersEvent,
+  inConversation,
+  NO_PROVIDERS,
+  shownConversation,
+} from "./conversations.ts";
 import { useFollow } from "./follow.ts";
 import { PromptBox } from "./prompt-box.tsx";
 import { useSession } from "./session.ts";
@@ -48,6 +53,7 @@ export function ConversationPanel() {
   const conversation = useFold(store, applyAgentEvent, EMPTY_CONVERSATION);
   const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
+  const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
   const shown = shownConversation(history, chosenConversation);
   const turns = turnsIn(conversation, lineOf(history, shown), shown);
   // What became of each call, read from core's own history, where the runs and their results are.
@@ -81,7 +87,7 @@ export function ConversationPanel() {
           <p className="note split">{takenOverText(from)}</p>
         )}
       </div>
-      <PromptBox token={token} activity={here} conversation={shown} />
+      <PromptBox token={token} activity={here} conversation={shown} providers={providers} />
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "../../src/core/agent-event.ts";
-import { type ConnectionStatus, followEvents, sendCommand } from "./connection.ts";
+import { type ConnectionStatus, fetchSessions, followEvents, sendCommand } from "./connection.ts";
 
 const chunk = (id: number): AgentEvent => ({ id, time: 0, kind: "wire_response_chunk", text: "x" });
 const record = (event: AgentEvent, session?: string): string =>
@@ -201,5 +201,51 @@ describe("sendCommand", () => {
     const result = await sendCommand("the-token", { kind: "prompt", text: "hi" }, fetcher);
 
     expect(result).toEqual({ ok: false, problem });
+  });
+});
+
+describe("fetchSessions", () => {
+  test("asks for the list with the token, and returns it", async () => {
+    const asked: Array<[string, RequestInit]> = [];
+    const listed = [
+      {
+        session: "s1",
+        title: "Hi",
+        conversations: 1,
+        prompts: 1,
+        started: 1,
+        lastUsed: 2,
+        bytes: 3,
+        open: true,
+      },
+    ];
+    const fetcher = (async (url: string, init: RequestInit) => {
+      asked.push([url, init]);
+      return Response.json(listed);
+    }) as unknown as typeof fetch;
+
+    expect(await fetchSessions("the-token", fetcher)).toEqual({ ok: true, sessions: listed });
+    expect(asked).toEqual([["/sessions", { headers: { authorization: "Bearer the-token" } }]]);
+  });
+
+  test("says why there is no list: a refused token, an answer that is not one, no agent", async () => {
+    const answer = (response: Response | Error) =>
+      (async () => {
+        if (response instanceof Error) throw response;
+        return response;
+      }) as unknown as typeof fetch;
+
+    expect(await fetchSessions("t", answer(new Response(null, { status: 401 })))).toEqual({
+      ok: false,
+      problem: "The agent refused the token",
+    });
+    expect(await fetchSessions("t", answer(Response.json({ problem: "x" })))).toEqual({
+      ok: false,
+      problem: "HTTP 200",
+    });
+    expect(await fetchSessions("t", answer(new Error("down")))).toEqual({
+      ok: false,
+      problem: "The agent could not be reached",
+    });
   });
 });

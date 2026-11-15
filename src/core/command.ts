@@ -62,7 +62,13 @@ export type Command =
    * goes on where it stopped (ADR-0028). Refused while a reply is being
    * written or an ask waits.
    */
-  | { readonly kind: "open_session"; readonly session: string };
+  | { readonly kind: "open_session"; readonly session: string }
+  /**
+   * Close the session open in this run and start a new one, which has no file
+   * until its first conversation is started (ADR-0028). Refused while a reply
+   * is being written or an ask waits, and when the open session is new itself.
+   */
+  | { readonly kind: "new_session" };
 
 export type ParsedCommand =
   | { readonly ok: true; readonly command: Command }
@@ -96,6 +102,7 @@ export type CommandOutcome =
  * - `answering`: a reply is being written or an ask waits, so the open session cannot be closed now.
  * - `in_use`: another run of the program has that session open.
  * - `unreadable_session`: that session's file cannot be read back: a line in its middle is not an event.
+ * - `already_new`: the open session has not begun: it holds no conversation, so a new one would be the same.
  */
 export type Refusal =
   | "busy"
@@ -113,6 +120,7 @@ export type Refusal =
   | "answering"
   | "in_use"
   | "unreadable_session"
+  | "already_new"
   | NoRule;
 
 export type CommandHandler = (command: Command) => CommandOutcome;
@@ -141,6 +149,7 @@ export function parseCommand(value: unknown): ParsedCommand {
   }
   const where = conversation === undefined ? {} : { conversation };
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
+  if (kind === "new_session") return { ok: true, command: { kind } };
   if (kind === "open_session") {
     // A session's name is a file's name in the sessions folder, so nothing that could lead elsewhere is taken.
     if (typeof session !== "string" || !/^[0-9A-Za-z][0-9A-Za-z._-]{0,99}$/.test(session)) {

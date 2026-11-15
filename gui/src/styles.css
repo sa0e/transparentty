@@ -1096,3 +1096,64 @@ button:disabled {
   padding: 4px 0;
   border-top: 1px dashed var(--border);
 }
+
+/* Who answers the first conversation, chosen above the box before the first prompt. */
+.prompt .answered {
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* The session tabs: the page's outer layer, between the bar and the panels (ADR-0028). */
+.sessions {
+  background: var(--surface);
+}
+
+/* The line under the tabs is a shadow inside the strip, so the open tab's own background covers it. */
+.sessions .tabs {
+  display: flex;
+  gap: 2px;
+  padding: 6px 12px 0;
+  overflow-x: auto;
+  box-shadow: inset 0 -1px var(--border);
+}
+
+.sessions button {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-width: 220px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: left;
+}
+
+.sessions button:hover {
+  color: var(--text);
+}
+
+.sessions button[aria-pressed="true"] {
+  border-color: var(--border);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.sessions .title,
+.sessions .note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sessions .note {
+  font-size: 11px;
+}
+
+.sessions .problem {
+  padding: 4px 16px;
+}

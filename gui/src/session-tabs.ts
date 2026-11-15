@@ -1,0 +1,94 @@
+/**
+ * The strip of session tabs above the panels (ADR-0028): first a tab for a
+ * new session, then every saved session of this folder, newest first.
+ *
+ * Which sessions are saved comes from `GET /sessions`, read each time the page
+ * starts over. The open session's tab is drawn from the page's own log
+ * instead, so it follows the session as it goes: it appears once the session
+ * begins, and its title once its first prompt is sent.
+ *
+ * Like the other view models these are pure functions and hold no display text.
+ */
+
+import type { AgentEvent } from "../../src/core/agent-event.ts";
+import { type SessionSummary, titleOf } from "../../src/core/session.ts";
+
+/** What the page's log says about the session open in the agent. */
+export type OpenSession = {
+  /** Its name once it has begun; `undefined` while it holds no conversation and has no file. */
+  readonly session: string | undefined;
+  /** Its first prompt, made into a title as the agent makes it; empty until there is one. */
+  readonly title: string;
+  readonly conversations: number;
+  /** When the log's first event was recorded; `undefined` before there is one. */
+  readonly started: number | undefined;
+};
+
+export const NO_SESSION: OpenSession = {
+  session: undefined,
+  title: "",
+  conversations: 0,
+  started: undefined,
+};
+
+export function applyOpenSessionEvent(open: OpenSession, event: AgentEvent): OpenSession {
+  const started = open.started ?? event.time;
+  switch (event.kind) {
+    // Recorded when the session begins, and again each time it is opened.
+    case "session_started":
+      return { ...open, started, session: event.session };
+    case "conversation_started":
+      return { ...open, started, conversations: open.conversations + 1 };
+    case "prompt_submitted":
+      return { ...open, started, title: open.title === "" ? titleOf(event.text) : open.title };
+    default:
+      return started === open.started ? open : { ...open, started };
+  }
+}
+
+/** One tab of the strip. `open` marks the session the agent has open. */
+export type SessionTab =
+  | { readonly kind: "new"; readonly open: boolean }
+  | {
+      readonly kind: "saved";
+      readonly session: string;
+      readonly title: string;
+      readonly conversations: number;
+      readonly started: number;
+      readonly open: boolean;
+      /** Its file cannot be read back, so opening it is refused. */
+      readonly unreadable: boolean;
+    };
+
+/**
+ * The tabs in the order they are drawn: the new session's first, then every
+ * session by when it started, newest first. Not by when it was last used,
+ * which is the list's own order: opening a session uses it, and its tab would
+ * jump to the front under the pointer.
+ */
+export function tabsOf(saved: readonly SessionSummary[], open: OpenSession): readonly SessionTab[] {
+  const tabs: Extract<SessionTab, { kind: "saved" }>[] = saved
+    .filter(({ session }) => session !== open.session)
+    .map(({ session, title, conversations, started, unreadable }) => ({
+      kind: "saved",
+      session,
+      title,
+      conversations,
+      started,
+      open: false,
+      unreadable: unreadable === true,
+    }));
+  if (open.session !== undefined) {
+    tabs.push({
+      kind: "saved",
+      session: open.session,
+      title: open.title,
+      conversations: open.conversations,
+      started: open.started ?? 0,
+      open: true,
+      unreadable: false,
+    });
+  }
+  tabs.sort((one, other) => other.started - one.started);
+  return [{ kind: "new", open: open.session === undefined }, ...tabs];
+}

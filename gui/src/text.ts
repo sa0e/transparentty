@@ -30,6 +30,7 @@ import type {
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
 import type { RulesView } from "./rules.ts";
+import type { SessionTab } from "./session-tabs.ts";
 import type { InputField, ToolUse } from "./tools.ts";
 
 /** A request as it went out: request line, headers, a blank line, the body. */
@@ -206,6 +207,40 @@ export function firstLine(text: string): string {
 /** A count with its noun: `1 item`, `2 items`. */
 export function countOf(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/** The words before the choice of who answers a session's first conversation. */
+export const ANSWERED_BY_TEXT = "Answered by";
+
+/** The tab that starts a new session, and the line under it (ADR-0028). */
+export const NEW_SESSION_TEXT = "New session";
+export const NEW_SESSION_NOTE = "not saved until it starts";
+
+type SavedTab = Extract<SessionTab, { kind: "saved" }>;
+
+/** A saved session's name on its tab: its first prompt, or what else names it. */
+export function tabTitle(tab: SavedTab): string {
+  if (tab.title !== "") return tab.title;
+  return tab.unreadable ? tab.session : "No prompt yet";
+}
+
+/** The line under a saved session's tab: when it started and what it holds. */
+export function tabNote(tab: SavedTab, now: number): string {
+  if (tab.unreadable) return "its file can't be read";
+  return `${startedText(tab.started, now)} · ${countOf(tab.conversations, "conversation")}`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** When something started, in the reader's own time zone: the time alone if today, else the day before it. */
+export function startedText(time: number, now: number): string {
+  const at = new Date(time);
+  const today = new Date(now);
+  const two = (value: number): string => String(value).padStart(2, "0");
+  const hours = `${two(at.getHours())}:${two(at.getMinutes())}`;
+  if (at.toDateString() === today.toDateString()) return `today ${hours}`;
+  const year = at.getFullYear() === today.getFullYear() ? "" : ` ${at.getFullYear()}`;
+  return `${at.getDate()} ${MONTHS[at.getMonth()]}${year} ${hours}`;
 }
 
 /**

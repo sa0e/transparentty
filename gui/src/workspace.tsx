@@ -42,7 +42,12 @@ const COMPONENTS: Record<PanelId, FunctionComponent> = {
  * component tells it which panels exist, restores and saves the arrangement,
  * and opens and closes panels from the bar.
  */
-export function Workspace(props: { preferences: Preferences; status: ReactNode }) {
+export function Workspace(props: {
+  preferences: Preferences;
+  status: ReactNode;
+  /** What stands between the bar and the panels: the session tabs. */
+  tabs: ReactNode;
+}) {
   const { preferences } = props;
   const [dock, setDock] = useState<DockviewApi>();
   const [open, setOpen] = useState<readonly string[]>([]);
@@ -95,6 +100,7 @@ export function Workspace(props: { preferences: Preferences; status: ReactNode }
           </button>
         </div>
       </header>
+      {props.tabs}
       <div className="dock">
         <DockviewReact
           theme={themeLight}

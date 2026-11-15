@@ -1,0 +1,89 @@
+import { describe, expect, test } from "bun:test";
+import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
+import type { SessionSummary } from "../../src/core/session.ts";
+import { applyOpenSessionEvent, NO_SESSION, type OpenSession, tabsOf } from "./session-tabs.ts";
+
+/** Folds bodies as the page would receive them, the first at time 100 and each a second later. */
+function openOf(...bodies: EventBody[]): OpenSession {
+  const events: AgentEvent[] = bodies.map((body, index) => ({
+    ...body,
+    id: index + 1,
+    time: 100 + index * 1000,
+  }));
+  return events.reduce(applyOpenSessionEvent, NO_SESSION);
+}
+
+const START: EventBody = { kind: "providers_available", providers: [] };
+const BEGUN: EventBody = { kind: "session_started", session: "s-now", file: "/f" };
+const CONVERSATION: EventBody = { kind: "conversation_started", provider: "p", model: "m" };
+const prompt = (text: string): EventBody => ({ kind: "prompt_submitted", text, source: "client" });
+
+const saved = (session: string, started: number, more: Partial<SessionSummary> = {}) => ({
+  session,
+  title: `About ${session}`,
+  conversations: 1,
+  prompts: 1,
+  started,
+  lastUsed: started + 10,
+  bytes: 1,
+  open: false,
+  ...more,
+});
+
+describe("applyOpenSessionEvent", () => {
+  test("knows no session until one begins, and keeps when the log began", () => {
+    expect(openOf(START)).toEqual({ ...NO_SESSION, started: 100 });
+  });
+
+  test("names the session once it begins, titled by its first prompt, counting its conversations", () => {
+    const open = openOf(START, CONVERSATION, BEGUN, prompt("  Fix the\nparser "), prompt("Again"));
+    expect(open).toEqual({
+      session: "s-now",
+      title: "Fix the parser",
+      conversations: 1,
+      started: 100,
+    });
+  });
+});
+
+describe("tabsOf", () => {
+  test("puts the new session's tab first and open while no session has begun, then the saved ones newest first", () => {
+    const tabs = tabsOf([saved("older", 1), saved("newer", 3)], openOf(START));
+    expect(
+      tabs.map((tab) => (tab.kind === "new" ? ["+", tab.open] : [tab.session, tab.open])),
+    ).toEqual([
+      ["+", true],
+      ["newer", false],
+      ["older", false],
+    ]);
+  });
+
+  test("draws the open session from the log, in the place its start gives it, not as the list had it", () => {
+    const open = openOf(START, CONVERSATION, BEGUN, prompt("Now"));
+    const tabs = tabsOf(
+      [
+        saved("later", 5000),
+        { ...saved("s-now", 100), title: "Old title", open: true },
+        saved("before", 50),
+      ],
+      open,
+    );
+    expect(tabs[0]).toEqual({ kind: "new", open: false });
+    expect(tabs.slice(1)).toMatchObject([
+      { session: "later", open: false },
+      { session: "s-now", title: "Now", conversations: 1, open: true },
+      { session: "before", open: false },
+    ]);
+  });
+
+  test("adds a session that began after the list was read, and marks one that cannot be read", () => {
+    const tabs = tabsOf(
+      [saved("broken", 0, { title: "", unreadable: true })],
+      openOf(START, CONVERSATION, BEGUN),
+    );
+    expect(tabs.slice(1)).toMatchObject([
+      { session: "s-now", title: "", open: true, unreadable: false },
+      { session: "broken", unreadable: true },
+    ]);
+  });
+});
