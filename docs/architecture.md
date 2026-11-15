@@ -386,7 +386,7 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | 12    | SDK swap                                                  | Testing the abstraction                       |
 | 13–16 | Slash commands and skills, hooks, MCP client, subagents   | Extension points                              |
 
-Milestones 0 to 6, G1, C1, C2 and C3 are complete. Each milestone begins with a short design discussion and may add ADRs.
+Milestones 0 to 7, G1, C1, C2 and C3 are complete. Each milestone begins with a short design discussion and may add ADRs.
 
 The graphical interface has its own milestones, lettered so the numbered ones keep their numbers. G1 comes before Milestone 3 so that prompts and cancellation are built once, as commands from the GUI. Its increments, proposed and to be confirmed in its design discussion:
 
@@ -491,7 +491,7 @@ Its increments, each with a brief of its own:
 6. The page: the ask with Allow once and Deny, a file change shown as a diff, and a command's output live.
 7. A live run on both providers, approved first. Done on 2026-11-14, once the dry run passed: five prompts on each provider, the asks answered by a fixed plan ([the record](research/2026-11-14-tools-live-run.md)). Every tool and the ask worked on both; both models followed a denial's words, and both had an edit refused before the ask after a hand edit, then read again and edited. Anthropic: 14 requests, about 21 cents. Nothing needed fixing.
 
-**Milestone 7, permissions, has all four increments built; the owner has not closed it yet.** Its design discussion was held on 2026-11-14 ([ADR-0026](adr/0026-rules-decide-a-call-by-its-tool-and-main-argument-and-name-themselves.md)).
+**Milestone 7, permissions, is complete: all four of its increments are built, and the owner closed it on 2026-11-15.** Its design discussion was held on 2026-11-14 ([ADR-0026](adr/0026-rules-decide-a-call-by-its-tool-and-main-argument-and-name-themselves.md)).
 
 - **What a rule matches:** a tool and its main argument, a file tool by a path glob and `run_command` by its first words. An allow rule for a command matches only one simple command, with no chaining, substitution or redirection.
 - **How a call is decided:** the built-in list first, which no rule lifts; then deny rules; then allow rules. Only if none decides is the user asked. Every decision names what made it, a rule by its id.

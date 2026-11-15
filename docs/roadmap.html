@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Every step of Milestone 7 is built.</strong> The page names the rule that decided each call, offers Always allow beside Allow once and Deny, and lists every rule in a Rules panel with the file's text to copy. Next, closing the milestone when you say so; then Milestone 8, sessions.</p>
+      <p><strong>Milestone 7 is closed.</strong> Rules in <code>.transparentty/rules.json</code> decide a call before it waits, deny before allow, and every decision names its rule, on the page and in the terminal. Always allow makes a rule for the run, and the Rules panel offers the file with it added, to keep. Next, Milestone 8's design discussion: sessions, and trying a rule against past decisions.</p>
     </div>
-    <p class="next">next: close Milestone 7<br>then Milestone 8, sessions</p>
+    <p class="next">next: Milestone 8<br>the design discussion</p>
   </div>
 
   <section aria-labelledby="map">
@@ -218,8 +218,8 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">5</span><span class="name">Tools and the loop</span><span class="what">The model asks for tools</span></li>
       <li class="station done"><span class="id">C3</span><span class="name">Edit and trim</span><span class="what">Change what was said</span></li>
       <li class="station done"><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read, edit, run</span></li>
-      <li class="station now"><span class="id">7 · here</span><span class="name">Permissions</span><span class="what">Rules between model and tools</span></li>
-      <li class="station"><span class="id">8</span><span class="name">Sessions</span><span class="what">Save and resume</span></li>
+      <li class="station done"><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules between model and tools</span></li>
+      <li class="station now"><span class="id">8 · here</span><span class="name">Sessions</span><span class="what">Save and resume</span></li>
       <li class="station"><span class="id">9</span><span class="name">System prompt</span><span class="what">Instructions, your agents</span></li>
       <li class="station"><span class="id">10</span><span class="name">Caching and cost</span><span class="what">What a change costs</span></li>
       <li class="station"><span class="id">11</span><span class="name">Compaction</span><span class="what">Summaries you can edit</span></li>
@@ -230,55 +230,19 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Now: Milestone 7 · Permissions</h2>
-      <span class="pill now">in progress</span>
+      <h2 id="now">Next: Milestone 8 · Sessions</h2>
+      <span class="pill plan">planned</span>
     </div>
-    <p class="lede">Rules with ids that answer an ask for you, so you are asked less, and each decision says which rule made it. The built-in list stays beneath every rule.</p>
+    <p class="lede">The event log kept on disk, and a session resumed. With it, trying a proposed rule against past decisions, which Milestone 7 left here by your choice.</p>
     <ol class="steps">
-      <li class="step">
+      <li class="step next-up">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">A rule matches a tool and its main argument; deny before allow; every decision names its rule; "Always allow" lasts for the run.</p>
-          <p class="how">ADR-0026 and four steps in <code>architecture.md</code>, no code. Trying a rule waits for sessions.</p>
+          <p class="gets">What a session is, where it is kept and in what form, what a resumed conversation sends, and how a rule is tried against saved runs.</p>
+          <p class="how">The log already records everything; a session writes it down. An ADR and the steps, no code.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">ADR-0026</span></div>
-      </li>
-      <li class="step">
-        <span class="num">1</span>
-        <div class="body">
-          <h3>Rules in core</h3>
-          <p class="gets">The matcher, deny before allow, a decision recorded with the rule's id, a deny rule's reason read by the model; list_files and search leave out what a deny rule covers.</p>
-          <p class="how">One increment, by your choice. A rule's tool is optional; a command rule allows one simple command only, and a deny rule sees the command as written.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">758e9c7</span></div>
-      </li>
-      <li class="step">
-        <span class="num">2</span>
-        <div class="body">
-          <h3>The rules file</h3>
-          <p class="gets"><code>.transparentty/rules.json</code>, read at start and listed by id; a bad file refuses the start; no tool may write it.</p>
-          <p class="how">Editing it takes a restart. The check is strict: a rule that could never match, or would match more than it says, is refused, and the terminal names the rules in force.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">05027bf</span></div>
-      </li>
-      <li class="step">
-        <span class="num">3</span>
-        <div class="body">
-          <h3>Always allow, for the run</h3>
-          <p class="gets">A command that answers an ask and adds a rule made from it, lasting until the program stops.</p>
-          <p class="how">Nothing lasting changes through the server. A file's rule covers its folder, by your choice; a command's, the words you name.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">ac1de41</span></div>
-      </li>
-      <li class="step">
-        <span class="num">4</span>
-        <div class="body">
-          <h3>The page</h3>
-          <p class="gets">The rules listed, each decision naming its rule, Always allow beside Allow once and Deny, a rule's text to copy.</p>
-          <p class="how">A brief with mockups first. Rules got a panel of their own; the words field for a command starts as the whole command.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
     </ol>
   </section>
@@ -424,6 +388,16 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">7</span><span>A live run on both providers: every tool and the ask worked; about 21 cents. <span class="c">with the close</span></span></li>
         </ul>
       </details>
+      <details class="card">
+        <summary><span class="id">7</span><span class="title">Permissions</span><span class="count">5 steps</span><span class="sum">Rules decide a call by its tool and main argument, deny before allow, each decision naming its rule; Always allow for the run; a Rules panel.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>Rules decide a call by its tool and main argument, and name themselves (ADR-0026). <span class="c">6848d96</span></span></li>
+          <li><span class="n">1</span><span>Rules in core: deny before the preview, allow after it; walks leave out what a deny rule covers. <span class="c">758e9c7</span></span></li>
+          <li><span class="n">2</span><span>The rules file, read at start and checked strictly; nothing writes under .transparentty. <span class="c">05027bf</span></span></li>
+          <li><span class="n">3</span><span>Always allow for the run: a rule for the file's folder, or the words you name. <span class="c">ac1de41</span></span></li>
+          <li><span class="n">4</span><span>The page: the rule on each card, Always allow, the Rules panel with the file to copy. <span class="c">ca4d25b</span></span></li>
+        </ul>
+      </details>
     </div>
   </section>
 
@@ -431,7 +405,6 @@ footer { color: var(--muted); font-size: 0.8rem; }
     <h2 id="ahead">Ahead</h2>
     <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; nothing here is designed yet.</p>
     <ul class="ahead">
-      <li><span class="id">8</span><span class="name">Sessions</span><span class="what">The log kept on disk; a session resumed.</span></li>
       <li><span class="id">9</span><span class="name">System prompt</span><span class="what">Project instructions assembled into the request. With them, by your choice on 2026-11-13, the agents you keep: each a name, a purpose, a provider and model, and a memory file, managed in a panel of their own. The memory comes earlier only if something needs it.</span></li>
       <li><span class="id">10</span><span class="name">Caching and cost</span><span class="what">See what a change to the context costs before it is sent.</span></li>
       <li><span class="id">11</span><span class="name">Compaction</span><span class="what">A summary of old turns that you can read and edit first.</span></li>
@@ -462,5 +435,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 7's fourth and last step, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with the close of Milestone 7, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

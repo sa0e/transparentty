@@ -92,6 +92,7 @@ The owner chose the recommended option in three of four questions, and in the fo
 - Every decision in the log names its maker: the built-in list, a rule by its id, or the user.
 - The project gains a file of its own, `.transparentty/rules.json`, which no tool may write.
 - ADR-0004's rule syntax is settled. ADR-0025's "the deny list becomes rules" is answered differently: the built-in list stays, beneath every rule, and rules extend it.
+- **Built and closed on 2026-11-15,** in four increments, and tried in the real program each time, the last by clicks in the page; there was no live run, since no provider sees anything new. A rule decides a call before it waits and names itself in the log, in the terminal and on the call's card; Always allow makes a rule for the run, and the Rules panel offers the file with it added. Copy in that panel was not verified in a normal browser.
 - **Not covered:** saving a rule from the page; rules of the user's own across projects (Milestone 9); trying a rule against past decisions (Milestone 8); a sandbox; a model that asks to widen its own permissions; rules over a second input field.
 
 ## Revisit when
