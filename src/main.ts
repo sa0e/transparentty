@@ -205,6 +205,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return turns.allow(command.ask);
           case "deny":
             return turns.deny(command.ask, command.text);
+          case "always_allow":
+            return turns.alwaysAllow(command.ask, command.command);
         }
       },
       ...(pages === undefined ? {} : { pages }),

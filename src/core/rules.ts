@@ -148,6 +148,39 @@ export function problemsOf(
 }
 
 /**
+ * Why no rule can be made from an ask (increment 3). A command's rule needs
+ * the words it allows, which must begin the command and cannot be widened
+ * past one simple command; a path must be plain, or the rule would read it
+ * as a glob.
+ */
+export type NoRule = "needs_words" | "not_its_words" | "not_simple" | "no_rule";
+
+/**
+ * What a rule made from an ask matches (the owner's choices, increment 3):
+ * for a file, its folder, `src/core/**`, or the file alone when it lies at
+ * the top of the folder, whose folder is the whole project; for a command,
+ * the words the user names, which must begin it.
+ */
+export function argumentFromAsk(
+  target: Target | undefined,
+  words: string | undefined,
+): { readonly path: string } | { readonly command: string } | { readonly refused: NoRule } {
+  if (target === undefined) return { refused: "no_rule" };
+  if ("path" in target) {
+    if (words !== undefined) return { refused: "not_its_words" };
+    const slash = target.path.lastIndexOf("/");
+    const path = slash === -1 ? target.path : `${target.path.slice(0, slash)}/**`;
+    return /[*?{]/.test(target.path) ? { refused: "no_rule" } : { path };
+  }
+  if (words === undefined) return { refused: "needs_words" };
+  if (!isSimple(target.command)) return { refused: "not_simple" };
+  const named = wordsOf(words);
+  if (named.join("") === "" || !startsWith(target.command, named))
+    return { refused: "not_its_words" };
+  return { command: named.join(" ") };
+}
+
+/**
  * For a walk: the id of the first rule that leaves a path out, if any.
  *
  * @throws {SyntaxError} as `ruleBook` does.

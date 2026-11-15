@@ -1794,6 +1794,7 @@ describe("createTurns, with tools", () => {
         return { text: "edited", failed: false };
       }),
       readOnly: false,
+      argument: "path",
       target: async (input) => ({ path: (input as { path: string }).path }),
       preview: async () => {
         previews += 1;
@@ -1943,6 +1944,85 @@ describe("createTurns, with tools", () => {
       expect(starts.map((start) => (start.kind === "tool_run_started" ? start.item : 0))).toEqual([
         6, 9,
       ]);
+    });
+
+    /** The id of the open `permission_asked` that follows `after`, once the turn has reached it. */
+    async function askAfter(log: ReturnType<typeof createEventLog>, after = 0): Promise<number> {
+      for (;;) {
+        const ask = log.since().find(({ id, kind }) => kind === "permission_asked" && id > after);
+        if (ask !== undefined) return ask.id;
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+    }
+
+    test("Always allow runs the call, and its rule for the folder decides the next without asking", async () => {
+      wrote.length = 0;
+      const { log, turns } = loop(
+        [
+          asking(["editor", '{"path": "src/core/a.ts"}']),
+          asking(["editor", '{"path": "src/core/deep/b.ts"}']),
+          REPLY,
+        ],
+        [editor],
+        undefined,
+        undefined,
+        true,
+        [{ id: "run-1", effect: "deny", tool: "clock" }],
+      );
+      const finished = accepted(turns.submit("Edit twice", "client")).finished;
+      const ask = await askAfter(log);
+
+      expect(turns.alwaysAllow(ask)).toEqual({ accepted: ask + 1 });
+      await finished;
+
+      expect(wrote).toEqual([{ path: "src/core/a.ts" }, { path: "src/core/deep/b.ts" }]);
+      expect(log.since().filter(({ kind }) => kind === "permission_answered")).toMatchObject([
+        { parent: ask, answer: "allow", by: "client", always: true },
+        { answer: "allow", by: "rule", rule: "run-2" },
+      ]);
+      // The file's rules took run-1, so the first made is run-2.
+      expect(log.since().find(({ kind }) => kind === "rule_added")).toMatchObject({
+        parent: ask + 1,
+        rule: { id: "run-2", effect: "allow", tool: "editor", path: "src/core/**" },
+      });
+      expect(turns.alwaysAllow(ask)).toEqual({ refused: "not_waiting" });
+    });
+
+    test("a rule for a command takes the words named, and a refusal leaves the wait open", async () => {
+      const ran: unknown[] = [];
+      const runner: Tool = {
+        ...fakeTool("runner", async (input) => {
+          ran.push(input);
+          return { text: "ran", failed: false };
+        }),
+        readOnly: false,
+        argument: "command",
+        target: async (input) => ({ command: (input as { command: string }).command }),
+      };
+      const { log, turns } = loop(
+        [
+          asking(["runner", '{"command": "bun test src/core"}']),
+          asking(["runner", '{"command": "bun test src/tools"}']),
+          REPLY,
+        ],
+        [runner],
+        undefined,
+        undefined,
+        true,
+      );
+      const finished = accepted(turns.submit("Test", "client")).finished;
+      const ask = await askAfter(log);
+
+      expect(turns.alwaysAllow(ask)).toEqual({ refused: "needs_words" });
+      expect(turns.alwaysAllow(ask, "bun run")).toEqual({ refused: "not_its_words" });
+      expect(ran).toEqual([]);
+      expect(turns.alwaysAllow(ask, "bun test")).toMatchObject({ accepted: ask + 1 });
+      await finished;
+
+      expect(ran).toEqual([{ command: "bun test src/core" }, { command: "bun test src/tools" }]);
+      expect(log.since().find(({ kind }) => kind === "rule_added")).toMatchObject({
+        rule: { id: "run-1", effect: "allow", tool: "runner", command: "bun test" },
+      });
     });
 
     test("a rule whose path is not a glob refuses the turns at once", () => {

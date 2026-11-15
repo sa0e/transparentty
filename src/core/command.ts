@@ -7,6 +7,7 @@
  */
 
 import type { EventId } from "./agent-event.ts";
+import type { NoRule } from "./rules.ts";
 
 export type Command =
   /** A prompt, said in the conversation it names, or in the first one when it names none. */
@@ -49,7 +50,13 @@ export type Command =
    * run the call once, or do not, with words for the model if given.
    */
   | { readonly kind: "allow"; readonly ask: EventId }
-  | { readonly kind: "deny"; readonly ask: EventId; readonly text?: string };
+  | { readonly kind: "deny"; readonly ask: EventId; readonly text?: string }
+  /**
+   * Allow the call that waits, and every call like it for the rest of the run
+   * (ADR-0026, decision 2). For a command, `command` names the words the rule
+   * allows, which must begin the command that waits; a file's rule takes none.
+   */
+  | { readonly kind: "always_allow"; readonly ask: EventId; readonly command?: string };
 
 export type ParsedCommand =
   | { readonly ok: true; readonly command: Command }
@@ -77,6 +84,7 @@ export type CommandOutcome =
  * - `unknown_conversation`: the log holds no conversation with that id.
  * - `arriving`: the reply that holds the item is still arriving, so a split after it would have no fixed beginning.
  * - `not_waiting`: no ask with that id is waiting for an answer: it was answered, its turn was stopped, or there is none.
+ * - `needs_words`, `not_its_words`, `not_simple`, `no_rule`: no rule can be made from that ask (see `NoRule`); it stays open.
  */
 export type Refusal =
   | "busy"
@@ -88,7 +96,8 @@ export type Refusal =
   | "arriving"
   | "unknown_provider"
   | "not_editable"
-  | "not_waiting";
+  | "not_waiting"
+  | NoRule;
 
 export type CommandHandler = (command: Command) => CommandOutcome;
 
@@ -97,8 +106,9 @@ export function parseCommand(value: unknown): ParsedCommand {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return { ok: false, problem: "A command must be a JSON object" };
   }
-  const { kind, text, item, after, conversation, provider, ask } = value as {
+  const { kind, text, item, after, conversation, provider, ask, command } = value as {
     readonly ask?: unknown;
+    readonly command?: unknown;
     readonly kind?: unknown;
     readonly text?: unknown;
     readonly item?: unknown;
@@ -114,14 +124,25 @@ export function parseCommand(value: unknown): ParsedCommand {
   }
   const where = conversation === undefined ? {} : { conversation };
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
-  if (kind === "allow" || kind === "deny") {
+  if (kind === "allow" || kind === "deny" || kind === "always_allow") {
     if (!isEventId(ask)) {
       return {
         ok: false,
-        problem: `An ${kind} command needs an "ask": the id of a permission_asked event`,
+        problem: `${kind === "always_allow" ? "An always_allow" : `An ${kind}`} command needs an "ask": the id of a permission_asked event`,
       };
     }
     if (kind === "allow") return { ok: true, command: { kind, ask } };
+    if (kind === "always_allow") {
+      if (command !== undefined && (typeof command !== "string" || command.trim() === "")) {
+        return {
+          ok: false,
+          problem:
+            'An always_allow command\'s "command", when given, must be the words a rule allows',
+        };
+      }
+      const words = typeof command === "string" ? { command: command.trim() } : {};
+      return { ok: true, command: { kind, ask, ...words } };
+    }
     if (text !== undefined && typeof text !== "string") {
       return { ok: false, problem: 'A deny command\'s "text", when given, must be a string' };
     }

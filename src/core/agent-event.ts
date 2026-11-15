@@ -277,8 +277,9 @@ export type EventBody =
    * The answer to a `permission_asked`, its parent: from a client, from a
    * rule, which `rule` names by its id (ADR-0026), or a denial because nobody
    * can answer in this run. `text` is what the user wrote with a denial, or a
-   * deny rule's reason. A wait that a stop ended has no answer; the call's
-   * `tool_run_skipped` says it was stopped.
+   * deny rule's reason. `always` marks a client's Always allow, whose
+   * `rule_added` follows under it. A wait that a stop ended has no answer;
+   * the call's `tool_run_skipped` says it was stopped.
    */
   | {
       readonly kind: "permission_answered";
@@ -286,7 +287,14 @@ export type EventBody =
       readonly by: "client" | "nobody" | "rule";
       readonly rule?: string;
       readonly text?: string;
+      readonly always?: true;
     }
+  /**
+   * A rule made by Always allow, which holds for every conversation until the
+   * program stops and is never written to the rules file (ADR-0026, decisions
+   * 2 and 13). Its parent is the answer that made it.
+   */
+  | { readonly kind: "rule_added"; readonly rule: Rule }
   /**
    * The prompt made as many model calls as one prompt may, and the last reply
    * asked for tools again, so the turn ended there. Its parent is the prompt.

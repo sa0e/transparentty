@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  argumentFromAsk,
   hiderOf,
   isSimple,
   partsOf,
@@ -245,5 +246,41 @@ describe("problemsOf", () => {
       'rules[2] ("no-lockfile"): its id is the id of rules[0] too.',
       'rules[2] ("no-lockfile"): "nope" is not a tool of this run; the tools are clock, read_file, edit_file, run_command.',
     ]);
+  });
+});
+
+describe("argumentFromAsk", () => {
+  test("gives a file's folder, or the file alone at the top of the folder", () => {
+    expect(argumentFromAsk({ path: "src/core/turn.ts" }, undefined)).toEqual({
+      path: "src/core/**",
+    });
+    expect(argumentFromAsk({ path: "README.md" }, undefined)).toEqual({ path: "README.md" });
+  });
+
+  test("refuses words for a file, and a path the rule would read as a glob", () => {
+    expect(argumentFromAsk({ path: "src/a.ts" }, "bun")).toEqual({ refused: "not_its_words" });
+    expect(argumentFromAsk({ path: "src/*/a.ts" }, undefined)).toEqual({ refused: "no_rule" });
+    expect(argumentFromAsk({ path: "a{b}.ts" }, undefined)).toEqual({ refused: "no_rule" });
+    expect(argumentFromAsk(undefined, undefined)).toEqual({ refused: "no_rule" });
+  });
+
+  test("gives the words named for a command, when they begin it", () => {
+    expect(argumentFromAsk({ command: "bun test src/core" }, " bun   test ")).toEqual({
+      command: "bun test",
+    });
+    expect(argumentFromAsk({ command: "bun test" }, "bun test")).toEqual({ command: "bun test" });
+  });
+
+  test("refuses a command without words, with words that do not begin it, or that chains", () => {
+    expect(argumentFromAsk({ command: "bun test" }, undefined)).toEqual({ refused: "needs_words" });
+    expect(argumentFromAsk({ command: "bun test" }, "bun run")).toEqual({
+      refused: "not_its_words",
+    });
+    expect(argumentFromAsk({ command: "bun test" }, "bun test src")).toEqual({
+      refused: "not_its_words",
+    });
+    expect(argumentFromAsk({ command: "bun test && rm x" }, "bun test")).toEqual({
+      refused: "not_simple",
+    });
   });
 });

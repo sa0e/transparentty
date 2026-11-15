@@ -219,6 +219,14 @@ const REFUSALS: Record<Refusal, string> = {
   unknown_provider: "No provider of that name is set up",
   not_editable: "That item cannot be edited: reasoning is signed, and a call already ran",
   not_waiting: "No ask with that id is waiting for an answer",
+  needs_words:
+    'A rule for a command needs "command": the words it allows, which begin the command that waits',
+  not_its_words:
+    '"command" must be the first words of the command that waits, and a rule for a file takes none',
+  not_simple:
+    "That command chains, substitutes or redirects, and an allow rule matches one simple command only",
+  no_rule:
+    "No rule can be made from that call: it has no plain path or command; a path with *, ? or { would be read as a glob",
 };
 
 /** The request's body as text, or `undefined` once it is longer than `limit` characters. */

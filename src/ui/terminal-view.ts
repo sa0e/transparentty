@@ -11,6 +11,7 @@ import {
   formatPermissionAsked,
   formatRetry,
   formatRoundLimit,
+  formatRuleAdded,
   formatRulesInForce,
   formatStopReason,
   formatToolRun,
@@ -315,6 +316,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           );
           return;
         }
+        case "rule_added":
+          notes(formatRuleAdded(event.rule));
+          return;
         case "rules_available":
           // Rules decide calls without asking, so the terminal says they are there (the owner's choice).
           if (event.rules.length > 0) notes(formatRulesInForce(event.file, event.rules));

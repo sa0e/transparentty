@@ -1,4 +1,5 @@
 import type { AgentEvent, ErrorDescription, EventId, UsageReport } from "../core/agent-event.ts";
+import type { Rule } from "../core/rules.ts";
 import type { ToolOutcome } from "../core/tool.ts";
 import { indent } from "./text.ts";
 
@@ -90,6 +91,13 @@ export function formatRulesInForce(
 ): string {
   const count = `${rules.length} ${rules.length === 1 ? "rule" : "rules"}`;
   return `[${count} from ${file}: ${rules.map(({ id }) => id).join(", ")}]\n`;
+}
+
+/** Names a rule Always allow made, and what it allows until the program stops. */
+export function formatRuleAdded({ id, tool, path, command }: Rule): string {
+  const on = path ?? (command === undefined ? undefined : JSON.stringify(command));
+  const what = [tool ?? "any tool", ...(on === undefined ? [] : [on])].join(" ");
+  return `[rule ${id} made for this run: allow ${what}]\n`;
 }
 
 /** Says how a wait for permission was answered; the user's words, if any, quoted as they came. */

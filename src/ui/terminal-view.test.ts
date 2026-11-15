@@ -293,6 +293,24 @@ describe("createTerminalView and the protocol server", () => {
     );
   });
 
+  test("names a rule Always allow made, and what it allows", () => {
+    const { log, read } = setup(false);
+
+    log.append({
+      kind: "rule_added",
+      rule: { id: "run-1", effect: "allow", tool: "edit_file", path: "src/core/**" },
+    });
+    log.append({
+      kind: "rule_added",
+      rule: { id: "run-2", effect: "allow", tool: "run_command", command: "bun test" },
+    });
+
+    expect(read("notes")).toBe(
+      "[rule run-1 made for this run: allow edit_file src/core/**]\n" +
+        '[rule run-2 made for this run: allow run_command "bun test"]\n',
+    );
+  });
+
   test("shows a refused request with its reason", () => {
     const { log, read } = setup(false);
 

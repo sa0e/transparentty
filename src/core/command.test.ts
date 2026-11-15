@@ -172,6 +172,34 @@ describe("parseCommand", () => {
     });
   });
 
+  test("accepts an always_allow that names its ask, with the words for a command trimmed", () => {
+    expect(parseCommand({ kind: "always_allow", ask: 31 })).toStrictEqual({
+      ok: true,
+      command: { kind: "always_allow", ask: 31 },
+    });
+    expect(parseCommand({ kind: "always_allow", ask: 31, command: " bun test " })).toStrictEqual({
+      ok: true,
+      command: { kind: "always_allow", ask: 31, command: "bun test" },
+    });
+  });
+
+  test("refuses an always_allow without an ask, or with words that are not words", () => {
+    expect(parseCommand({ kind: "always_allow" })).toStrictEqual({
+      ok: false,
+      problem: 'An always_allow command needs an "ask": the id of a permission_asked event',
+    });
+    const words =
+      'An always_allow command\'s "command", when given, must be the words a rule allows';
+    expect(parseCommand({ kind: "always_allow", ask: 31, command: "  " })).toStrictEqual({
+      ok: false,
+      problem: words,
+    });
+    expect(parseCommand({ kind: "always_allow", ask: 31, command: 5 })).toStrictEqual({
+      ok: false,
+      problem: words,
+    });
+  });
+
   test("names the kind it does not know", () => {
     expect(parseCommand({ kind: "shell", text: "rm -rf /" })).toStrictEqual({
       ok: false,

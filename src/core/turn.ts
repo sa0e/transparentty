@@ -59,7 +59,14 @@ import {
 import { mask, maskable, type Secret } from "./mask.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
 import { decideRetry, type RetryPolicy } from "./retry.ts";
-import { type Rule, ruleBook, type Target } from "./rules.ts";
+import {
+  argumentFromAsk,
+  type NoRule,
+  problemsOf,
+  type Rule,
+  ruleBook,
+  type Target,
+} from "./rules.ts";
 import {
   applyEditEvent,
   type EditRecord,
@@ -190,10 +197,19 @@ export type Turns = {
    */
   allow(ask: EventId): Answering;
   deny(ask: EventId, text?: string): Answering;
+  /**
+   * Allows the call that waits, and makes a rule from it for the rest of the
+   * run (ADR-0026, decision 2): for a file, its folder; for a command, the
+   * `words` given, which must begin it. Refused, with the wait left open,
+   * when no such rule can be made.
+   */
+  alwaysAllow(ask: EventId, words?: string): Answering;
 };
 
 /** What became of an answer to a wait for permission. */
-export type Answering = { readonly accepted: EventId } | { readonly refused: "not_waiting" };
+export type Answering =
+  | { readonly accepted: EventId }
+  | { readonly refused: "not_waiting" | NoRule };
 
 /** How a wait for permission ended. */
 type Answer =
@@ -286,9 +302,20 @@ export function createTurns(options: TurnsOptions): Turns {
   const { log, providers, settings, tools = [], maxRounds = DEFAULT_MAX_ROUNDS } = options;
   const secrets = maskable(options.secrets ?? []);
   const canAsk = options.canAsk ?? false;
-  const rules = ruleBook(options.rules ?? []);
-  // The waits for permission that are open, by the id of their `permission_asked` event.
-  const waits = new Map<EventId, (answer: Answer) => void>();
+  // The file's rules, then those Always allow makes, which last until the program stops.
+  const fromFile = options.rules ?? [];
+  const forTheRun: Rule[] = [];
+  let rules = ruleBook(fromFile);
+  // The waits for permission that are open, by the id of their `permission_asked` event,
+  // each with what a rule made from it would be about.
+  const waits = new Map<
+    EventId,
+    {
+      readonly settle: (answer: Answer) => void;
+      readonly name: string;
+      readonly target: Target | undefined;
+    }
+  >();
   // What every request says about the tools: the same list each time, so a request's bytes stay stable.
   const offers = offersOf(tools);
   // One prompt at a time in each conversation: a second one has nowhere to wait.
@@ -372,14 +399,13 @@ export function createTurns(options: TurnsOptions): Turns {
           batch.map(async (each) => {
             const { name, input, parsed } = each;
             const prepared = prepareToolCall(tools, { name, parsed: parsed ?? parseInput(input) });
-            const rule = prepared.ok
-              ? rules.decide(name, await targetOf(prepared.call))
-              : undefined;
-            return { ...each, prepared, rule };
+            const target = prepared.ok ? await targetOf(prepared.call) : undefined;
+            const rule = prepared.ok ? rules.decide(name, target) : undefined;
+            return { ...each, prepared, target, rule };
           }),
         );
         await Promise.all(
-          decided.map(async ({ id, name, prepared, rule }) => {
+          decided.map(async ({ id, name, prepared, target, rule }) => {
             // A run is told what its conversation last read or wrote of each file, and what a walk leaves out.
             const context: RunContext = {
               seen: (path) => seenBy.get(turn.conversation)?.get(path),
@@ -409,7 +435,7 @@ export function createTurns(options: TurnsOptions): Turns {
               }
               const answer =
                 rule === undefined
-                  ? await permission(turn, call, id, name, preview)
+                  ? await permission(turn, call, id, name, preview, target)
                   : ruled(call, id, name, preview, rule);
               if (answer.answer !== "allow") {
                 log.append(
@@ -448,6 +474,7 @@ export function createTurns(options: TurnsOptions): Turns {
     item: EventId,
     name: string,
     preview: Preview | undefined,
+    target: Target | undefined,
   ): Promise<Answer> {
     const shown = preview === undefined ? {} : maskedPreview(preview, secrets);
     const asked = log.append({ kind: "permission_asked", item, name, ...shown }, call);
@@ -465,7 +492,7 @@ export function createTurns(options: TurnsOptions): Turns {
       const stopped = (): void => settle({ answer: "stopped" });
       if (signal.aborted) return stopped();
       signal.addEventListener("abort", stopped, { once: true });
-      waits.set(asked.id, settle);
+      waits.set(asked.id, { settle, name, target });
     });
   }
 
@@ -490,15 +517,47 @@ export function createTurns(options: TurnsOptions): Turns {
 
   /** Records a client's answer to an open wait, then lets the wait go on. */
   function answerWait(ask: EventId, answer: Exclude<Answer, { answer: "stopped" }>): Answering {
-    const settle = waits.get(ask);
-    if (settle === undefined) return { refused: "not_waiting" };
+    const wait = waits.get(ask);
+    if (wait === undefined) return { refused: "not_waiting" };
     const text = answer.answer === "deny" && answer.text !== undefined ? { text: answer.text } : {};
     const answered = log.append(
       { kind: "permission_answered", answer: answer.answer, by: "client", ...text },
       ask,
     );
-    settle(answer);
+    wait.settle(answer);
     return { accepted: answered.id };
+  }
+
+  /**
+   * Allows an open wait and records the rule made from it under the answer.
+   * The rule decides the calls asked after it, in every conversation; a wait
+   * already open stays open (the owner's choice).
+   */
+  function alwaysAllow(ask: EventId, words: string | undefined): Answering {
+    const wait = waits.get(ask);
+    if (wait === undefined) return { refused: "not_waiting" };
+    const argument = argumentFromAsk(wait.target, words);
+    if ("refused" in argument) return argument;
+    const rule: Rule = { id: freeId(), effect: "allow", tool: wait.name, ...argument };
+    // Made by the program, so a problem here is a fault; it would be refused like a bad file's rule.
+    if (problemsOf([rule], tools).length > 0) return { refused: "no_rule" };
+    const answered = log.append(
+      { kind: "permission_answered", answer: "allow", by: "client", always: true },
+      ask,
+    );
+    log.append({ kind: "rule_added", rule }, answered.id);
+    forTheRun.push(rule);
+    rules = ruleBook([...fromFile, ...forTheRun]);
+    wait.settle({ answer: "allow" });
+    return { accepted: answered.id };
+  }
+
+  /** The first `run-N` that no rule of the file or the run has. */
+  function freeId(): string {
+    const taken = new Set([...fromFile, ...forTheRun].map(({ id }) => id));
+    let n = forTheRun.length + 1;
+    while (taken.has(`run-${n}`)) n += 1;
+    return `run-${n}`;
   }
 
   /** The calls of a reply that completed asking for tools; none for any other reply. */
@@ -717,6 +776,7 @@ export function createTurns(options: TurnsOptions): Turns {
     allow: (ask) => answerWait(ask, { answer: "allow" }),
     deny: (ask, text) =>
       answerWait(ask, { answer: "deny", by: "client", ...(text === undefined ? {} : { text }) }),
+    alwaysAllow,
   };
 
   /**
