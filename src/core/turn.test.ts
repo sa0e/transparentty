@@ -201,20 +201,25 @@ describe("createTurns", () => {
     });
   });
 
-  test("starts a conversation when the log holds none, and leaves out a prompt that was said in none", async () => {
+  test("starts no conversation until a prompt names none, then one with the first provider, leaving out a prompt said in none", async () => {
     const log = createEventLog(() => 0);
     log.append({ kind: "prompt_submitted", text: "Said in no conversation", source: "client" });
     const { provider, asked } = standIn([REPLY]);
     const turns = createTurns({ log, providers: only(provider), settings: SETTINGS });
 
-    expect(log.since().at(-1)).toEqual({
+    expect(log.since()).toHaveLength(1);
+    expect(turns.remove(1)).toEqual({ refused: "unknown_conversation" });
+    const submitted = accepted(turns.submit("Now", "client"));
+    expect(log.since()[1]).toEqual({
       id: 2,
       time: 0,
       kind: "conversation_started",
       provider: "test",
       model: "m",
     });
-    await accepted(turns.submit("Now", "client")).finished;
+    expect(turns.busy()).toBe(true);
+    await submitted.finished;
+    expect(turns.busy()).toBe(false);
 
     expect(asked[0]?.request.messages.map((message) => message.blocks)).toStrictEqual([
       [{ type: "text", text: "Now" }],
@@ -2194,7 +2199,7 @@ describe("createTurns, with tools", () => {
     expect(said(asked[1]?.request)).toEqual([
       ["Wait."],
       ['{"seconds": 30}'],
-      ["The run was stopped by the user before it finished."],
+      ["The run was stopped before it finished."],
       ["Never mind."],
     ]);
   });

@@ -23,6 +23,7 @@ import {
   formatContextEdit,
   formatRefusal,
   formatServerStarted,
+  formatSessionClosed,
   formatSessionStarted,
   formatSessionWriteFailed,
   formatSplit,
@@ -42,6 +43,11 @@ export type TerminalViewOptions = {
   notes: (text: string) => void;
   /** Whether raw HTTP traffic is printed as it happens. */
   showWire: boolean;
+  /**
+   * A session's events loaded from its file (ADR-0028): taken in so that
+   * later events are placed and worded right, and not printed again.
+   */
+  past?: readonly AgentEvent[];
 };
 
 /**
@@ -60,10 +66,16 @@ export type TerminalViewOptions = {
  */
 export function createTerminalView(given: TerminalViewOptions): (event: AgentEvent) => void {
   // Everything printed passes here, so no text from the model, a tool or the wire can steer the terminal.
+  /** True while the past is taken in, which prints nothing. */
+  let muted = false;
   const options: TerminalViewOptions = {
     ...given,
-    answer: (text) => given.answer(printable(text)),
-    notes: (text) => given.notes(printable(text)),
+    answer: (text) => {
+      if (!muted) given.answer(printable(text));
+    },
+    notes: (text) => {
+      if (!muted) given.notes(printable(text));
+    },
   };
   const { notes } = options;
   /**
@@ -74,7 +86,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
   let history = EMPTY_HISTORY;
   let edits = EMPTY_EDIT_RECORD;
   const replaced = new Map<EventId, number>();
-  const print = createPrinter(options);
+  let print = createPrinter(options);
   /** The first conversation, whose replies need no heading. */
   let first: EventId | undefined;
   /** Where each prompt was said, which call answers each prompt, and which prompt each call answers. */
@@ -162,7 +174,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
       notes(formatConversation(conversation));
   }
 
-  return (event) => {
+  const listener = (event: AgentEvent): void => {
     // What places later events is learned when an event arrives, not when it is printed.
     if (event.kind === "conversation_started" && first === undefined) first = event.id;
     if (event.kind === "prompt_submitted" && event.parent !== undefined) {
@@ -188,6 +200,16 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
     }
     route(event);
   };
+  if (given.past !== undefined) {
+    muted = true;
+    for (const event of given.past) listener(event);
+    muted = false;
+    // A reply the past left half printed was closed when its session was opened: start clean.
+    live = undefined;
+    waiting = [];
+    print = createPrinter(options);
+  }
+  return listener;
 
   /** Prints one event of a reply or one note, as if it were the only reply there is. */
   function createPrinter({
@@ -329,7 +351,12 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           notes(formatServerStarted(event.host, event.port));
           return;
         case "session_started":
-          notes(formatSessionStarted(event.session, event.file));
+          notes(
+            formatSessionStarted(event.session, event.file, event.resumedAfter, event.lostLine),
+          );
+          return;
+        case "session_closed":
+          notes(formatSessionClosed(event.session, event.next));
           return;
         case "session_write_failed":
           notes(formatSessionWriteFailed(event.code, event.after));

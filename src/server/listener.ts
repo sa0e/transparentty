@@ -41,7 +41,8 @@ export function startProtocolServer(
       server.on("request", (incoming, outgoing) => {
         void relay(handle, incoming, outgoing);
       });
-      options.log.append({ kind: "server_started", host: LOOPBACK, port });
+      const log = typeof options.log === "function" ? options.log() : options.log;
+      log.append({ kind: "server_started", host: LOOPBACK, port });
       resolve({
         port,
         close: () =>

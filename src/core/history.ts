@@ -285,13 +285,21 @@ function skippedResult(event: Extract<AgentEvent, { kind: "tool_run_skipped" }>)
       const text = "Not run: this tool asks the user first, and nobody can answer in this run.";
       return { text, failed: true, ended: "denied" };
     }
+    case "program_stopped":
+      // The program ended while the call waited; no one stopped it (ADR-0028).
+      return {
+        text: "Not run: the program stopped before this ran.",
+        failed: true,
+        ended: "not_run",
+      };
   }
 }
 
 /** What a run that ended tells the model. A run the stop ended says so. */
 function resultOf({ outcome }: Extract<AgentEvent, { kind: "tool_run_finished" }>): Ending {
   if (outcome.kind === "cancelled") {
-    const text = "The run was stopped by the user before it finished.";
+    // A stop from the user, or the program ending while it ran (ADR-0028): either way, stopped.
+    const text = "The run was stopped before it finished.";
     return { text, failed: true, ended: "cancelled" };
   }
   return { text: outcome.text, failed: outcome.kind === "failed", ended: outcome.kind };

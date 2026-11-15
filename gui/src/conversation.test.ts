@@ -363,7 +363,7 @@ describe("a turn that used tools", () => {
     expect(states.get(5)).toEqual({ state: "done", text: "12:00 in UTC" });
     expect(states.get(8)).toEqual({
       state: "cancelled",
-      text: "The run was stopped by the user before it finished.",
+      text: "The run was stopped before it finished.",
     });
   });
 

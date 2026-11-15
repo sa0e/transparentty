@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { EventBody } from "../core/agent-event.ts";
+import type { AgentEvent, EventBody } from "../core/agent-event.ts";
 import { createEventLog } from "../core/event-log.ts";
 import type { StreamEvent } from "../core/stream-event.ts";
 import type { WireRequest } from "../core/wire-observer.ts";
@@ -252,6 +252,43 @@ describe("createTerminalView and the protocol server", () => {
         `[a client put back the original of item ${prompt} in what is sent to the model]`,
         "",
       ].join("\n"),
+    );
+  });
+
+  test("takes a session's past in without printing it, then says it was opened, and closed", () => {
+    const written: string[] = [];
+    const past: AgentEvent[] = [
+      { id: 1, time: 0, kind: "conversation_started", provider: "p", model: "m" },
+      {
+        id: 2,
+        time: 0,
+        kind: "prompt_submitted",
+        text: "Said before",
+        source: "client",
+        parent: 1,
+      },
+    ];
+    const log = createEventLog(() => 0, past);
+    log.subscribe(
+      createTerminalView({
+        answer: (text) => written.push(text),
+        notes: (text) => written.push(text),
+        showWire: false,
+        past,
+      }),
+    );
+    log.append({
+      kind: "session_started",
+      session: "s1",
+      file: "/d/s1.jsonl",
+      resumedAfter: 2,
+      lostLine: true,
+    });
+    log.append({ kind: "session_closed", session: "s1", next: "s2" });
+
+    expect(written.join("")).toBe(
+      "[session s1 opened, going on after event 2; a half-written last line was left out; saved in /d/s1.jsonl]\n" +
+        "[session s1 closed; opening s2]\n",
     );
   });
 

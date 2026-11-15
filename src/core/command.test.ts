@@ -200,6 +200,18 @@ describe("parseCommand", () => {
     });
   });
 
+  test("accepts an open_session that names a saved session, and refuses a name that could lead elsewhere", () => {
+    expect(
+      parseCommand({ kind: "open_session", session: "2026-11-15T15-57-18Z-isip" }),
+    ).toStrictEqual({
+      ok: true,
+      command: { kind: "open_session", session: "2026-11-15T15-57-18Z-isip" },
+    });
+    for (const session of ["../other", ".hidden", "a/b", "", 5, undefined]) {
+      expect(parseCommand({ kind: "open_session", session })).toMatchObject({ ok: false });
+    }
+  });
+
   test("names the kind it does not know", () => {
     expect(parseCommand({ kind: "shell", text: "rm -rf /" })).toStrictEqual({
       ok: false,

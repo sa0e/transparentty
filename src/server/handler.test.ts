@@ -418,7 +418,7 @@ describe("GET /events", () => {
       token: TOKEN,
       port: PORT,
       submit: () => ({ accepted: 1 }),
-      session: "2026-11-15T14-05-09Z-k3f9",
+      session: () => "2026-11-15T14-05-09Z-k3f9",
     });
     const from = async (lastSeen?: string) => {
       const headers = lastSeen === undefined ? {} : { "last-event-id": lastSeen };
@@ -432,6 +432,64 @@ describe("GET /events", () => {
     expect(await from("2026-11-15T14-05-09Z-k3f9/2")).toBe("id: 2026-11-15T14-05-09Z-k3f9/3");
     expect(await from("2026-11-14T09-00-00Z-a1b2/2")).toBe("id: 2026-11-15T14-05-09Z-k3f9/1");
     expect(await from("2")).toBe("id: 2026-11-15T14-05-09Z-k3f9/3");
+  });
+
+  test("ends a client's stream after its session's last event, and gives the next one to a new request", async () => {
+    const first = createEventLog(() => 0);
+    first.append(chunk("a"));
+    let open = { log: first, session: "s1" };
+    const handle = createProtocolHandler({
+      log: () => open.log,
+      token: TOKEN,
+      port: PORT,
+      submit: () => ({ accepted: 1 }),
+      session: () => open.session,
+      sessions: () => [],
+    });
+    const response = await handle(request("/events"));
+    const second = createEventLog(() => 0);
+    second.append(chunk("b"));
+    first.append({ kind: "session_closed", session: "s1", next: "s2" });
+    open = { log: second, session: "s2" };
+
+    const text = await response.text();
+    expect(text.split("\n").filter((line) => line.startsWith("id:"))).toEqual([
+      "id: s1/1",
+      "id: s1/2",
+    ]);
+    const again = reading(
+      await handle(request("/events", { headers: { "last-event-id": "s1/2" } })),
+    );
+    expect((await again.next()).split("\n")[0]).toBe("id: s2/1");
+    await again.cancel();
+  });
+
+  test("serves this folder's sessions at /sessions, when it has them", async () => {
+    const listed = [
+      {
+        session: "s1",
+        title: "Hi",
+        conversations: 1,
+        prompts: 1,
+        started: 1,
+        lastUsed: 2,
+        bytes: 3,
+        open: true,
+      },
+    ];
+    const handle = createProtocolHandler({
+      log: createEventLog(() => 0),
+      token: TOKEN,
+      port: PORT,
+      submit: () => ({ accepted: 1 }),
+      sessions: () => listed,
+    });
+    const response = await handle(request("/sessions"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(listed);
+    const { handle: without } = setup();
+    expect((await without(request("/sessions"))).status).toBe(404);
+    expect((await handle(request("/sessions", { without: ["authorization"] }))).status).toBe(401);
   });
 
   test("keeps an event on one data line even when its text has line breaks", async () => {

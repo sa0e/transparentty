@@ -494,7 +494,7 @@ describe("tool results", () => {
       tool?.blocks.map((block) => block.type === "tool_result" && [block.text, block.failed]),
     ).toEqual([
       ["No such zone.", true],
-      ["The run was stopped by the user before it finished.", true],
+      ["The run was stopped before it finished.", true],
     ]);
     expect(tool?.blocks.map((block) => block.type === "tool_result" && block.ended)).toEqual([
       "failed",

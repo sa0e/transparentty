@@ -11,7 +11,7 @@
  */
 
 import { createHash, randomBytes } from "node:crypto";
-import { closeSync, mkdirSync, openSync, writeSync } from "node:fs";
+import { closeSync, ftruncateSync, mkdirSync, openSync, writeSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { AgentEvent, EventId } from "../core/agent-event.ts";
 import type { EventLog } from "../core/event-log.ts";
@@ -38,18 +38,33 @@ export type SessionFile = {
   readonly session: string;
   /** The file's absolute path. */
   readonly file: string;
-  /** Writes the events already in the log, then every event as it is appended. Returns a function that stops. */
-  follow(log: EventLog): () => void;
+  /**
+   * Writes the events already in the log after `after`, then every event as
+   * it is appended, until `close`. A file opened again follows from its last
+   * event, so nothing is written twice.
+   */
+  follow(log: EventLog, after?: EventId): void;
+  /** Stops following and closes the file. */
+  close(): void;
 };
+
+/** The folder that holds one project's sessions. */
+export function sessionsFolderOf(sessionsRoot: string, projectRoot: string): string {
+  return join(sessionsRoot, projectFolderName(projectRoot));
+}
 
 /** Why writing stopped: the system's code, and the last event that reached the file. */
 export type WriteFailure = { readonly code: string; readonly after: EventId };
 
 /**
  * Makes the project's folder if need be and creates the session's file, which
- * must not exist yet: two runs never share a file by accident.
+ * must not exist yet: two runs never share a file by accident. With `keep`,
+ * opens a saved session's file instead, to be added to after its first
+ * `keep` bytes, its whole lines: a half-written last line is cut off, so the
+ * next event does not join it.
  *
- * @throws the system's error when the folder cannot be made or the file created.
+ * @throws the system's error when the folder cannot be made or the file
+ *   created, or, with `keep`, when the file is not there.
  * @param failed told once, outside the log's own call, when a write fails;
  *   nothing is written after it.
  */
@@ -58,13 +73,20 @@ export function createSessionFile(
   projectRoot: string,
   session: string,
   failed: (failure: WriteFailure) => void,
+  keep?: number,
 ): SessionFile {
-  const folder = join(sessionsRoot, projectFolderName(projectRoot));
+  const folder = sessionsFolderOf(sessionsRoot, projectRoot);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const file = join(folder, `${session}.jsonl`);
-  const fd = openSync(file, "wx", 0o600);
+  // "r+" never makes a file, so a session that is not there fails here.
+  const fd = keep === undefined ? openSync(file, "wx", 0o600) : openSync(file, "r+");
+  if (keep !== undefined) ftruncateSync(fd, keep);
+  let offset = keep ?? 0;
+  let unsubscribe = (): void => {};
   const write = lineWriter(
-    (line) => writeSync(fd, line),
+    (line) => {
+      offset += writeSync(fd, line, offset);
+    },
     (failure) => {
       closeQuietly(fd);
       failed(failure);
@@ -73,9 +95,13 @@ export function createSessionFile(
   return {
     session,
     file,
-    follow(log) {
-      for (const event of log.since()) write(event);
-      return log.subscribe(write);
+    follow(log, after = 0) {
+      for (const event of log.since(after)) write(event);
+      unsubscribe = log.subscribe(write);
+    },
+    close() {
+      unsubscribe();
+      closeQuietly(fd);
     },
   };
 }

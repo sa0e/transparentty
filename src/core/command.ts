@@ -56,7 +56,13 @@ export type Command =
    * (ADR-0026, decision 2). For a command, `command` names the words the rule
    * allows, which must begin the command that waits; a file's rule takes none.
    */
-  | { readonly kind: "always_allow"; readonly ask: EventId; readonly command?: string };
+  | { readonly kind: "always_allow"; readonly ask: EventId; readonly command?: string }
+  /**
+   * Close the session open in this run and open the saved one named, which
+   * goes on where it stopped (ADR-0028). Refused while a reply is being
+   * written or an ask waits.
+   */
+  | { readonly kind: "open_session"; readonly session: string };
 
 export type ParsedCommand =
   | { readonly ok: true; readonly command: Command }
@@ -85,6 +91,11 @@ export type CommandOutcome =
  * - `arriving`: the reply that holds the item is still arriving, so a split after it would have no fixed beginning.
  * - `not_waiting`: no ask with that id is waiting for an answer: it was answered, its turn was stopped, or there is none.
  * - `needs_words`, `not_its_words`, `not_simple`, `no_rule`: no rule can be made from that ask (see `NoRule`); it stays open.
+ * - `unknown_session`: this folder has no saved session of that name.
+ * - `already_open`: that session is the one open.
+ * - `answering`: a reply is being written or an ask waits, so the open session cannot be closed now.
+ * - `in_use`: another run of the program has that session open.
+ * - `unreadable_session`: that session's file cannot be read back: a line in its middle is not an event.
  */
 export type Refusal =
   | "busy"
@@ -97,6 +108,11 @@ export type Refusal =
   | "unknown_provider"
   | "not_editable"
   | "not_waiting"
+  | "unknown_session"
+  | "already_open"
+  | "answering"
+  | "in_use"
+  | "unreadable_session"
   | NoRule;
 
 export type CommandHandler = (command: Command) => CommandOutcome;
@@ -106,8 +122,9 @@ export function parseCommand(value: unknown): ParsedCommand {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return { ok: false, problem: "A command must be a JSON object" };
   }
-  const { kind, text, item, after, conversation, provider, ask, command } = value as {
+  const { kind, text, item, after, conversation, provider, ask, command, session } = value as {
     readonly ask?: unknown;
+    readonly session?: unknown;
     readonly command?: unknown;
     readonly kind?: unknown;
     readonly text?: unknown;
@@ -124,6 +141,16 @@ export function parseCommand(value: unknown): ParsedCommand {
   }
   const where = conversation === undefined ? {} : { conversation };
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
+  if (kind === "open_session") {
+    // A session's name is a file's name in the sessions folder, so nothing that could lead elsewhere is taken.
+    if (typeof session !== "string" || !/^[0-9A-Za-z][0-9A-Za-z._-]{0,99}$/.test(session)) {
+      return {
+        ok: false,
+        problem: 'An open_session command needs a "session": the name of a saved session',
+      };
+    }
+    return { ok: true, command: { kind, session } };
+  }
   if (kind === "allow" || kind === "deny" || kind === "always_allow") {
     if (!isEventId(ask)) {
       return {

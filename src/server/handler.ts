@@ -13,10 +13,16 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { RefusalReason } from "../core/agent-event.ts";
 import { type CommandHandler, parseCommand, type Refusal } from "../core/command.ts";
 import type { EventLog } from "../core/event-log.ts";
+import type { SessionSummary } from "../core/session.ts";
 import type { Pages } from "./pages.ts";
 
 export type ProtocolHandlerOptions = {
-  log: EventLog;
+  /**
+   * The event log, or a function that gives the one open now, asked when
+   * each request arrives: a client's stream keeps reading the log it began
+   * on, even after the program opens another session (ADR-0028).
+   */
+  log: EventLog | (() => EventLog);
   /** The secret a client presents on every request, as `Authorization: Bearer <token>`. */
   token: string;
   /** The port the listener is bound to, which a request's `Host` header must name. */
@@ -26,11 +32,14 @@ export type ProtocolHandlerOptions = {
   /** The graphical interface's built files by path, or `undefined` when it has not been built. */
   pages?: Pages;
   /**
-   * This run's session (ADR-0027). With it, every event's id on the stream
-   * names it, and a client whose `Last-Event-ID` names another starts from
-   * the first event.
+   * The session open now (ADR-0027, ADR-0028), asked at each request since it
+   * can change while the program runs. With it, every event's id on the
+   * stream names it, and a client whose `Last-Event-ID` names another starts
+   * from the first event.
    */
-  session?: string;
+  session?: () => string;
+  /** This folder's saved sessions, for `GET /sessions`. Without it, nothing is served there. */
+  sessions?: () => readonly SessionSummary[];
 };
 
 export type ProtocolHandler = (request: Request) => Promise<Response>;
@@ -57,7 +66,9 @@ const PAGE_HEADERS = {
 };
 
 export function createProtocolHandler(options: ProtocolHandlerOptions): ProtocolHandler {
-  const { log, port, submit, pages, session } = options;
+  const { port, submit, pages, session, sessions } = options;
+  const { log: given } = options;
+  const logNow = typeof given === "function" ? given : () => given;
   const hosts = [`${LOOPBACK}:${port}`, `localhost:${port}`];
   const expected = digest(`Bearer ${options.token}`);
   let recorded = 0;
@@ -83,7 +94,7 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
     if (recorded < MAX_RECORDED_REFUSALS) {
       recorded += 1;
       const origin = request.headers.get("origin");
-      log.append({
+      logNow().append({
         kind: "server_request_refused",
         reason,
         method: request.method,
@@ -102,14 +113,19 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
     if (failed !== undefined) return refuse(failed, request);
 
     const { pathname } = new URL(request.url);
-    const isProtocol = pathname === "/events" || pathname === "/commands";
+    // The list of sessions holds prompts, so it is behind the token like the events.
+    const isProtocol =
+      pathname === "/events" || pathname === "/commands" || pathname === "/sessions";
     // A page is this program's own code and holds no secret. It is served
     // without the token, because a browser cannot send one when an address is opened.
     if (!isProtocol && request.method === "GET") return servePage(pages, pathname);
 
     if (!presentsToken(request)) return refuse("token", request);
     if (request.method === "GET" && pathname === "/events") {
-      return streamEvents(log, request, session);
+      return streamEvents(logNow(), request, session?.());
+    }
+    if (request.method === "GET" && pathname === "/sessions" && sessions !== undefined) {
+      return json(200, sessions());
     }
     if (request.method === "POST" && pathname === "/commands") {
       return receiveCommand(request, submit);
@@ -185,6 +201,12 @@ function streamEvents(log: EventLog, request: Request, session?: string): Respon
         controller.enqueue(
           encoder.encode(`id: ${idOf(event.id)}\ndata: ${JSON.stringify(event)}\n\n`),
         );
+        // A session's last event in this run: the client reconnects, and is given the next one (ADR-0028).
+        if (event.kind === "session_closed") {
+          closed = true;
+          unsubscribe();
+          controller.close();
+        }
       },
       cancel() {
         closed = true;
@@ -235,6 +257,12 @@ const REFUSALS: Record<Refusal, string> = {
   unknown_provider: "No provider of that name is set up",
   not_editable: "That item cannot be edited: reasoning is signed, and a call already ran",
   not_waiting: "No ask with that id is waiting for an answer",
+  unknown_session: "This folder has no saved session of that name",
+  already_open: "That session is the one open",
+  answering: "A reply is being written or an ask waits; a session opens once nothing is going",
+  in_use: "Another run of the program has that session open",
+  unreadable_session:
+    "That session's file cannot be read back: a line in its middle is not an event",
   needs_words:
     'A rule for a command needs "command": the words it allows, which begin the command that waits',
   not_its_words:

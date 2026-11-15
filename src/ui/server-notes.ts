@@ -18,9 +18,21 @@ export function formatServerStarted(host: string, port: number): string {
   return `[listening on http://${host}:${port}]\n`;
 }
 
-/** Names this run's session and the file it is saved in (ADR-0027). */
-export function formatSessionStarted(session: string, file: string): string {
-  return `[session ${session}, saved in ${file}]\n`;
+/** Names the session now saved, and its file; one opened again says from where it goes on (ADR-0028). */
+export function formatSessionStarted(
+  session: string,
+  file: string,
+  resumedAfter?: number,
+  lostLine?: true,
+): string {
+  if (resumedAfter === undefined) return `[session ${session}, saved in ${file}]\n`;
+  const lost = lostLine === true ? "; a half-written last line was left out" : "";
+  return `[session ${session} opened, going on after event ${resumedAfter}${lost}; saved in ${file}]\n`;
+}
+
+/** Says the session ends here in this run, and which one is opened instead. */
+export function formatSessionClosed(session: string, next: string): string {
+  return `[session ${session} closed; opening ${next}]\n`;
 }
 
 /** Says that the session is no longer saved, from which event on, and that the run goes on. */

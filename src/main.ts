@@ -14,7 +14,7 @@ import {
   type ProviderConfig,
 } from "./config/config.ts";
 import { RULES_FILE, readRulesFile } from "./config/rules-file.ts";
-import type { EventId, PromptSource } from "./core/agent-event.ts";
+import type { AgentEvent, EventId, PromptSource } from "./core/agent-event.ts";
 import type { CommandOutcome } from "./core/command.ts";
 import type { RequestReader } from "./core/context.ts";
 import { ApiError, NetworkError, SilenceError, StreamProtocolError } from "./core/errors.ts";
@@ -22,8 +22,9 @@ import { createEventLog, type EventLog } from "./core/event-log.ts";
 import { maskable, type Secret } from "./core/mask.ts";
 import type { Provider } from "./core/provider.ts";
 import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
+import { closeUnfinished } from "./core/session.ts";
 import { listingOf } from "./core/tool.ts";
-import { createTurns, providersAvailable, type TurnEnd } from "./core/turn.ts";
+import { createTurns, providersAvailable, type TurnEnd, type Turns } from "./core/turn.ts";
 import { createWireRecorder } from "./core/wire-recorder.ts";
 import { AnthropicClient } from "./providers/anthropic/client.ts";
 import { outlineMessagesRequest } from "./providers/anthropic/outline.ts";
@@ -37,6 +38,7 @@ import { LOOPBACK } from "./server/handler.ts";
 import { startProtocolServer } from "./server/listener.ts";
 import { loadPages } from "./server/pages.ts";
 import { createSessionFile, newSessionId, type SessionFile } from "./session/session-file.ts";
+import { listSessions, loadSession, lockSession } from "./session/sessions.ts";
 import { openFolder } from "./tools/folder.ts";
 import { createTools } from "./tools/tools.ts";
 import { formatOpenAddress } from "./ui/server-notes.ts";
@@ -58,11 +60,13 @@ const USAGE = `Usage: bun run start [--wire] <prompt>
 /**
  * Exit codes: 0 success, 1 the request failed, 2 the invocation or
  * configuration was wrong, 130 interrupted, which is what a shell reports for
- * a program ended by Ctrl-C.
+ * a program ended by Ctrl-C, and 143 ended by SIGTERM.
  */
 const EXIT_FAILED = 1;
 const EXIT_USAGE = 2;
 const EXIT_INTERRUPTED = 130;
+/** What a shell reports for a program ended by SIGTERM. */
+const EXIT_TERMINATED = 143;
 
 /** Where `bun run gui:build` puts the graphical interface's files. */
 const GUI_DIRECTORY = fileURLToPath(new URL("../gui/dist/", import.meta.url));
@@ -90,12 +94,24 @@ async function main(argv: string[], env: Environment): Promise<number> {
   }
 
   const config = loadConfig(env);
-  // Everything that happens during the call is appended to the log, and the
+  // Sessions are saved; without a folder for them, the program does not start (ADR-0027).
+  if (config.sessionsRoot === undefined) {
+    throw new ConfigError(
+      "There is no folder for sessions: set TRANSPARENTTY_SESSIONS_DIR, or HOME, or XDG_DATA_HOME.",
+    );
+  }
+  const root: string = config.sessionsRoot;
+  // Everything that happens is appended to the open session's log, and the
   // terminal prints from the log alone. The answer goes to stdout so it can be
   // piped; everything else goes to stderr. `--wire` changes what is printed,
   // not what is recorded.
-  const log = createEventLog(Date.now);
-  log.subscribe(createTerminalView({ answer: stdout, notes: stderr, showWire: values.wire }));
+  const terminal = (past?: readonly AgentEvent[]) =>
+    createTerminalView({
+      answer: stdout,
+      notes: stderr,
+      showWire: values.wire,
+      ...(past === undefined ? {} : { past }),
+    });
   // A timer that a signal ends early, so a request to stop does not wait out a retry or a watch.
   const wait = (ms: number, signal: AbortSignal): Promise<void> => sleep(ms, undefined, { signal });
   /** A provider the configuration sets up, with its model, its limit on silence and the reader of its requests. */
@@ -111,8 +127,6 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const choices = [choiceOf(head), ...tail.map(choiceOf)] as const;
   const readerOf = (name: string): RequestReader =>
     (choices.find(({ provider }) => provider.name === name) ?? choices[0]).reader;
-  // What this run can ask, and the tools every request offers, on the record before its first conversation.
-  log.append(providersAvailable(choices));
   // The file tools reach only the folder the program was started in (ADR-0025, decision 7).
   const folder = await openFolder(process.cwd());
   const { resultChars, searchSeconds, commandSeconds } = config;
@@ -131,52 +145,115 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const token = config.serverToken ?? randomBytes(32).toString("base64url");
   // No result may carry the program's own keys or token: an allowed command can read them.
   const secrets = maskable(secretsOf(config, token));
-  log.append({
-    kind: "tools_available",
-    tools: listingOf(tools),
-    folder: folder.root,
-    resultChars,
-    searchSeconds,
-    commandSeconds,
-    withheldFromCommands: withheld,
-    secretsMasked: secrets.map(({ name }) => name),
-  });
   // Read once and checked against these tools; a file that does not fit stops the start (ADR-0026, decision 6).
   const { found, rules } = await readRulesFile(folder.root, tools);
-  log.append({ kind: "rules_available", file: RULES_FILE, found, rules });
-  // Every run is a session on disk (ADR-0027). Opened only now, so a start refused above leaves no
-  // file; it writes the events before this one first, then each as it is appended.
-  const { session, file } = startSession(log, config.sessionsRoot, folder.root);
-  log.append({ kind: "session_started", session, file });
-  const turns = createTurns({
-    log,
-    providers: choices,
-    settings: { maxTokens: config.maxTokens },
-    // One recorder per model call, so each request is recorded under the call it was sent for.
-    observe: (call, provider) => createWireRecorder(log, readerOf(provider), call),
-    retry: { policy: DEFAULT_RETRY_POLICY, wait, random: Math.random },
-    tools,
-    secrets,
-    // Only a client of the local server can answer a wait; a run without one denies at once (ADR-0004).
-    canAsk: values.serve,
-    // Offered every call before it waits; a deny rule first, then an allow rule, then the user.
-    rules,
-    ...(config.maxRounds === undefined ? {} : { maxRounds: config.maxRounds }),
-  });
+
+  /** What a session's log records before anything else this run: what it can ask, offers and allows. */
+  function recordStart(log: EventLog): void {
+    log.append(providersAvailable(choices));
+    log.append({
+      kind: "tools_available",
+      tools: listingOf(tools),
+      folder: folder.root,
+      resultChars,
+      searchSeconds,
+      commandSeconds,
+      withheldFromCommands: withheld,
+      secretsMasked: secrets.map(({ name }) => name),
+    });
+    log.append({ kind: "rules_available", file: RULES_FILE, found, rules });
+  }
+
+  /** The turns of one session's log. */
+  const turnsOf = (log: EventLog): Turns =>
+    createTurns({
+      log,
+      providers: choices,
+      settings: { maxTokens: config.maxTokens },
+      // One recorder per model call, so each request is recorded under the call it was sent for.
+      observe: (call, provider) => createWireRecorder(log, readerOf(provider), call),
+      retry: { policy: DEFAULT_RETRY_POLICY, wait, random: Math.random },
+      tools,
+      secrets,
+      // Only a client of the local server can answer a wait; a run without one denies at once (ADR-0004).
+      canAsk: values.serve,
+      // Offered every call before it waits; a deny rule first, then an allow rule, then the user.
+      rules,
+      ...(config.maxRounds === undefined ? {} : { maxRounds: config.maxRounds }),
+    });
+
+  // The app opens with no session saved and no conversation (ADR-0028): a log of its own, and an id
+  // the stream names, whose file is made only when the first conversation is started.
+  const firstLog = createEventLog(Date.now);
+  firstLog.subscribe(terminal());
+  recordStart(firstLog);
+  let open: OpenSession = {
+    session: newSessionId(),
+    log: firstLog,
+    turns: turnsOf(firstLog),
+  };
+  process.on("exit", () => open.release?.());
+  // Asked to end, the program gives its session's lock back on the way out.
+  process.on("SIGTERM", () => process.exit(EXIT_TERMINATED));
+
+  /** Makes the open session's file, if it has none yet: a session begins with its first conversation. */
+  function beginSession(): void {
+    if (open.file !== undefined) return;
+    const { session, log } = open;
+    const release = lockSession(root, folder.root, session, process.pid, isRunning);
+    const file = startSession(log, root, folder.root, session);
+    log.append({ kind: "session_started", session, file: file.file });
+    open = { ...open, file, ...(release === undefined ? {} : { release }) };
+  }
+
+  /**
+   * Closes the open session and opens a saved one, which goes on where it
+   * stopped (ADR-0028): loaded into a log of its own, its start recorded
+   * again, what its last run left open closed, and its file added to.
+   */
+  function openSession(session: string): CommandOutcome {
+    if (open.turns.busy()) return { refused: "answering" };
+    if (session === open.session) return { refused: "already_open" };
+    const loaded = loadSession(root, folder.root, session);
+    if (typeof loaded === "string") return { refused: loaded };
+    const release = lockSession(root, folder.root, session, process.pid, isRunning);
+    if (release === undefined) return { refused: "in_use" };
+    // The last event of the session left, which also ends the streams that follow its log.
+    open.log.append({ kind: "session_closed", session: open.session, next: session });
+    open.file?.close();
+    open.release?.();
+    const log = createEventLog(Date.now, loaded.events);
+    log.subscribe(terminal(loaded.events));
+    const file = startSession(log, root, folder.root, session, loaded.keep, loaded.events.length);
+    recordStart(log);
+    const started = log.append({
+      kind: "session_started",
+      session,
+      file: file.file,
+      resumedAfter: loaded.events.length,
+      ...(loaded.lostLine ? { lostLine: true as const } : {}),
+    });
+    closeUnfinished(log);
+    open = { session, log, turns: turnsOf(log), file, release };
+    return { accepted: started.id };
+  }
+
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.
   // With nothing to stop, or a stop already asked for, it ends the program.
   process.on("SIGINT", () => {
-    if ("refused" in turns.cancel("interrupt")) process.exit(EXIT_INTERRUPTED);
+    if ("refused" in open.turns.cancel("interrupt")) process.exit(EXIT_INTERRUPTED);
   });
 
   if (!values.serve) {
-    const submission = turns.submit(prompt, "command_line");
+    beginSession();
+    const submission = open.turns.submit(prompt, "command_line");
     if ("refused" in submission) throw new Error("The first prompt of a run was refused");
     return exitCodeOf(await submission.finished);
   }
 
   function take(text: string, source: PromptSource, conversation?: EventId): CommandOutcome {
-    const submission = turns.submit(text, source, conversation);
+    beginSession();
+    const submission = open.turns.submit(text, source, conversation);
     if ("refused" in submission) return submission;
     // Not awaited: the reply arrives as events. An unexpected failure still ends the program.
     void submission.finished.then(exitCodeOf);
@@ -186,10 +263,13 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const pages = await loadPages(GUI_DIRECTORY);
   const server = await startProtocolServer(
     {
-      log,
+      log: () => open.log,
       token,
-      session,
+      session: () => open.session,
+      sessions: () =>
+        listSessions(root, folder.root, open.file === undefined ? undefined : open.session),
       submit(command) {
+        const { turns } = open;
         switch (command.kind) {
           case "prompt":
             return take(command.text, "client", command.conversation);
@@ -198,7 +278,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
           case "fork":
             return turns.fork(command.after, command.conversation, command.provider);
           case "start":
-            return turns.start(command.provider);
+            beginSession();
+            return open.turns.start(command.provider);
           case "remove":
             return turns.remove(command.item, command.conversation);
           case "restore":
@@ -213,6 +294,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return turns.deny(command.ask, command.text);
           case "always_allow":
             return turns.alwaysAllow(command.ask, command.command);
+          case "open_session":
+            return openSession(command.session);
         }
       },
       ...(pages === undefined ? {} : { pages }),
@@ -231,36 +314,61 @@ async function main(argv: string[], env: Environment): Promise<number> {
   return new Promise<never>(() => {}); // the listener keeps the process alive until it is interrupted
 }
 
+/** The session this run has open: its log and turns, and, once it has begun, its file and its lock. */
+type OpenSession = {
+  readonly session: string;
+  readonly log: EventLog;
+  readonly turns: Turns;
+  readonly file?: SessionFile;
+  readonly release?: () => void;
+};
+
 /**
- * Creates this run's session file and has it follow the log. A write that
- * fails later is recorded, and the run goes on in memory (the owner's choice).
+ * Has a session's file follow its log: a new file, or with `keep` a saved
+ * one added to after its whole lines, from the event after `after`. A write
+ * that fails later is recorded, and the run goes on in memory (the owner's
+ * choice, ADR-0027).
  *
- * @throws {ConfigError} when there is no folder for sessions, or the file cannot be created.
+ * @throws {ConfigError} when the file cannot be created or opened.
  */
 function startSession(
   log: EventLog,
-  sessionsRoot: string | undefined,
+  sessionsRoot: string,
   projectRoot: string,
+  session: string,
+  keep?: number,
+  after = 0,
 ): SessionFile {
-  if (sessionsRoot === undefined) {
-    throw new ConfigError(
-      "There is no folder for sessions: set TRANSPARENTTY_SESSIONS_DIR, or HOME, or XDG_DATA_HOME.",
-    );
-  }
-  const session = newSessionId();
   let opened: SessionFile;
   try {
-    opened = createSessionFile(sessionsRoot, projectRoot, session, ({ code, after }) => {
-      log.append({ kind: "session_write_failed", session, code, after });
-    });
+    opened = createSessionFile(
+      sessionsRoot,
+      projectRoot,
+      session,
+      ({ code, after: last }) => {
+        log.append({ kind: "session_write_failed", session, code, after: last });
+      },
+      keep,
+    );
   } catch (error) {
     const code = error instanceof Error && "code" in error ? String(error.code) : String(error);
     throw new ConfigError(
-      `The session's file cannot be created under ${sessionsRoot} (${code}). Set TRANSPARENTTY_SESSIONS_DIR to a folder you can write.`,
+      `The session's file cannot be written under ${sessionsRoot} (${code}). Set TRANSPARENTTY_SESSIONS_DIR to a folder you can write.`,
     );
   }
-  opened.follow(log);
+  opened.follow(log, after);
   return opened;
+}
+
+/** Whether a process of that id is running: the system answers a signal of 0 without sending one. */
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: it runs, as someone else.
+    return error instanceof Error && "code" in error && error.code === "EPERM";
+  }
 }
 
 /** The provider a configuration describes, and the reader of its requests for the Context panel. */

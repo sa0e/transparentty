@@ -108,11 +108,26 @@ export type EventBody =
       readonly rules: readonly Rule[];
     }
   /**
-   * This run's session (ADR-0027): its id, and the file every event of the
-   * log is written to as it is appended, the events before this one
-   * included. Appended once the start's checks have passed.
+   * A session's file began to be written (ADR-0027, ADR-0028): its id, and
+   * the file every event of the log is written to as it is appended, the
+   * events before this one included. A new session begins with its first
+   * conversation. A saved session opened again has `resumedAfter`, its last
+   * event as loaded, and `lostLine` when a half-written last line was left
+   * out of what was loaded.
    */
-  | { readonly kind: "session_started"; readonly session: string; readonly file: string }
+  | {
+      readonly kind: "session_started";
+      readonly session: string;
+      readonly file: string;
+      readonly resumedAfter?: EventId;
+      readonly lostLine?: true;
+    }
+  /**
+   * The session ends here, in this run, because another is being opened
+   * (ADR-0028): `next` names it. The last event of a session's log in a run;
+   * a client following the stream is ended after it.
+   */
+  | { readonly kind: "session_closed"; readonly session: string; readonly next: string }
   /**
    * Writing the session's file failed, so nothing after `after`, the last
    * event written, is on disk. The run goes on in memory (the owner's
@@ -254,7 +269,7 @@ export type EventBody =
       readonly kind: "tool_run_skipped";
       readonly item: EventId;
       readonly name: string;
-      readonly reason: "stopped" | "round_limit" | "denied" | "nobody_to_ask";
+      readonly reason: "stopped" | "round_limit" | "denied" | "nobody_to_ask" | "program_stopped";
       readonly rounds: number;
       readonly rule?: string;
       readonly said?: string;
@@ -400,7 +415,11 @@ export type ProviderOffer = {
 export type PromptSource = "command_line" | "client";
 
 /** Who asked for a reply to be stopped: a protocol client, or an interrupt (Ctrl-C) in the terminal. */
-export type CancelSource = "client" | "interrupt";
+/**
+ * Who asked for a stop: a client, Ctrl-C in the terminal, or the opening of a
+ * session whose last run ended while a reply was arriving (ADR-0028).
+ */
+export type CancelSource = "client" | "interrupt" | "session_opened";
 
 /**
  * Which check a refused request failed: its `Host` header named another

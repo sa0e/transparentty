@@ -7,8 +7,9 @@
  * (`history.ts`), and what of it is sent is chosen by `selectContext`.
  *
  * A prompt is said in a conversation, which is an event of its own
- * (ADR-0021): the first the log holds, or one started here when it holds
- * none, or one split from another (`fork`). Each conversation answers one
+ * (ADR-0021): the one it names, or else the first the log holds, or else one
+ * started for it with the first provider. Nothing is started before a prompt
+ * or a `start` asks (ADR-0028), so a run can open with no conversation. Each conversation answers one
  * prompt at a time, and several conversations can be answered at once, each
  * turn with its own switch, retries and watch for silence.
  *
@@ -154,8 +155,9 @@ export type Fork =
 
 export type Turns = {
   /**
-   * Takes a prompt, said in the conversation named or else the first one, and
-   * starts answering it, unless one is being answered there already.
+   * Takes a prompt, said in the conversation named, or else the first one, or
+   * else one started for it with the first provider, and starts answering it,
+   * unless one is being answered there already.
    */
   submit(text: string, source: PromptSource, conversation?: EventId): Submission;
   /**
@@ -197,6 +199,8 @@ export type Turns = {
    */
   allow(ask: EventId): Answering;
   deny(ask: EventId, text?: string): Answering;
+  /** Whether any conversation is answering a prompt, a wait for permission included. */
+  busy(): boolean;
   /**
    * Allows the call that waits, and makes a rule from it for the rest of the
    * run (ADR-0026, decision 2): for a file, its folder; for a command, the
@@ -348,10 +352,8 @@ export function createTurns(options: TurnsOptions): Turns {
       lastRequest.set(event.parent, event.id);
     }
   });
-  // Every prompt is said in a conversation, and one that names none in the first.
-  const first =
-    firstConversation(history) ??
-    log.append({ kind: "conversation_started", ...answererOf(providers[0]) }).id;
+  // A command that names no conversation is about the first; with none, about none (ADR-0028).
+  const first = (): EventId => firstConversation(history) ?? 0;
 
   /** The provider that answers a conversation: the one it names, or else the first. */
   function choiceFor(conversation: EventId): ProviderChoice {
@@ -669,7 +671,12 @@ export function createTurns(options: TurnsOptions): Turns {
   }
 
   return {
-    submit(text, source, conversation = first) {
+    submit(text, source, named) {
+      // A prompt that names none, with no conversation yet, starts one with the first provider (ADR-0028).
+      const conversation =
+        named ??
+        firstConversation(history) ??
+        log.append({ kind: "conversation_started", ...answererOf(providers[0]) }).id;
       if (!history.conversations.has(conversation)) return { refused: "unknown_conversation" };
       if (running.has(conversation)) return { refused: "busy" };
       const { id } = log.append({ kind: "prompt_submitted", text, source }, conversation);
@@ -746,19 +753,19 @@ export function createTurns(options: TurnsOptions): Turns {
       if (choice === undefined) return { refused: "unknown_provider" };
       return { accepted: log.append({ kind: "conversation_started", ...answererOf(choice) }).id };
     },
-    remove(item, conversation = first) {
+    remove(item, conversation = first()) {
       const refused = cannotEdit(item, conversation);
       if (refused !== undefined) return { refused };
       if (editsIn(edits, conversation).removed.has(item)) return { refused: "no_change" };
       return { accepted: log.append({ kind: "context_item_removed", item }, conversation).id };
     },
-    restore(item, conversation = first) {
+    restore(item, conversation = first()) {
       const refused = cannotEdit(item, conversation);
       if (refused !== undefined) return { refused };
       if (!editsIn(edits, conversation).removed.has(item)) return { refused: "no_change" };
       return { accepted: log.append({ kind: "context_item_restored", item }, conversation).id };
     },
-    edit(item, text, conversation = first) {
+    edit(item, text, conversation = first()) {
       const refused = cannotChangeText(item, conversation);
       if (refused !== undefined) return { refused };
       const line = lineOf(history, conversation);
@@ -767,12 +774,13 @@ export function createTurns(options: TurnsOptions): Turns {
       }
       return { accepted: log.append({ kind: "context_item_edited", item, text }, conversation).id };
     },
-    revert(item, conversation = first) {
+    revert(item, conversation = first()) {
       const refused = cannotChangeText(item, conversation);
       if (refused !== undefined) return { refused };
       if (editsIn(edits, conversation).edited?.has(item) !== true) return { refused: "no_change" };
       return { accepted: log.append({ kind: "context_item_reverted", item }, conversation).id };
     },
+    busy: () => running.size > 0,
     allow: (ask) => answerWait(ask, { answer: "allow" }),
     deny: (ask, text) =>
       answerWait(ask, { answer: "deny", by: "client", ...(text === undefined ? {} : { text }) }),

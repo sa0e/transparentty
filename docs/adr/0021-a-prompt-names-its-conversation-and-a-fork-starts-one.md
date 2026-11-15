@@ -44,7 +44,7 @@ Mine, and not discussed beyond a sketch:
 
 Left to the briefs of the increments:
 
-- Whether the first conversation has an event of its own or is implied, and where a prompt goes that names none. The command line takes one prompt and has to keep working.
+- Whether the first conversation has an event of its own or is implied, and where a prompt goes that names none. The command line takes one prompt and has to keep working. _C2 increment 1 made the first conversation at start. Changed by [ADR-0028](0028-sessions-are-opened-from-the-page-and-the-app-opens-with-none.md) on 2026-11-15: the app opens with no conversation, and a prompt that names none, with none open, starts one._
 - What a split copies exactly: the removals as they stood for the items up to the one it starts after.
 - What the terminal prints when a second reply arrives while the first is still printing.
 - Whether the Conversation panel moves to core's history before it learns to follow one conversation, or learns it in its own fold.

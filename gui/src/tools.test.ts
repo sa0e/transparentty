@@ -94,7 +94,7 @@ describe("useOf", () => {
       calls: 2,
       running: 0,
       ended: { done: 1, failed: 0, cancelled: 1, not_run: 0, denied: 0 },
-      last: { ended: "cancelled", text: "The run was stopped by the user before it finished." },
+      last: { ended: "cancelled", text: "The run was stopped before it finished." },
     });
   });
 

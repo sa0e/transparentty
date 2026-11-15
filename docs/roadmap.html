@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Every run is saved as it happens.</strong> Each event goes to a session file in your data folder, one line each, readable by you alone; the terminal says where. A page left open across a restart now starts over by itself. Next, resuming a session where it stopped.</p>
+      <p><strong>The app opens empty, and a saved session can be opened again.</strong> No conversation starts until you start one; the agent lists this folder's sessions and opens one where it stopped, closing what its last run left open. You still do it over the protocol: the page's tabs and its choice of model come next.</p>
     </div>
-    <p class="next">next: Milestone 8<br>step 2, resume</p>
+    <p class="next">next: Milestone 8<br>step 2b, the page's tabs</p>
   </div>
 
   <section aria-labelledby="map">
@@ -233,7 +233,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <h2 id="now">Now: Milestone 8 · Sessions</h2>
       <span class="pill now">in progress</span>
     </div>
-    <p class="lede">The event log kept on disk, and a session resumed. With it, trying a proposed rule against past decisions, which Milestone 7 left here by your choice.</p>
+    <p class="lede">The event log kept on disk, and a session resumed from the page: no session or conversation on open, your earlier sessions as tabs with their conversations inside (ADR-0028). With it, trying a proposed rule against past decisions.</p>
     <ol class="steps">
       <li class="step">
         <span class="num">plan</span>
@@ -251,22 +251,40 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Every run a session with an id; each event written as a line as it is recorded; files readable by you alone; one run per session.</p>
           <p class="how">The server's event ids carry the session, and the page starts over by itself on a new one. A failed write is said, and the run goes on.</p>
         </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">b4d0a10</span></div>
+      </li>
+      <li class="step">
+        <span class="num">2a</span>
+        <div class="body">
+          <h3>The agent opens sessions</h3>
+          <p class="gets">No conversation or session at start; a session begun with its first conversation; this folder's sessions listed; one opened where it stopped, its unfinished turn closed.</p>
+          <p class="how">One at a time, by a lock. Redesigned page first by your rule: no command line.</p>
+        </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
       <li class="step next-up">
-        <span class="num">2</span>
+        <span class="num">2b</span>
         <div class="body">
-          <h3>Resume</h3>
-          <p class="gets"><code>--resume</code>, <code>--continue</code> and <code>--sessions</code>; a session loaded and appended to; the start events recorded again.</p>
-          <p class="how">A conversation resumed with other tools sends none of its earlier reasoning. One run per session, by a lock.</p>
+          <h3>The page's tabs</h3>
+          <p class="gets">Every saved session a tab, its conversations nested; a new conversation started with its model chosen.</p>
+          <p class="how">A brief with mockups first.</p>
         </div>
         <div class="meta"><span class="pill plan">next</span></div>
+      </li>
+      <li class="step">
+        <span class="num">2c</span>
+        <div class="body">
+          <h3>What a resumed conversation sends</h3>
+          <p class="gets">Reasoning written under other tools is left out; a conversation whose provider is gone is refused.</p>
+          <p class="how">The reasons named in the Context panel.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">3</span>
         <div class="body">
           <h3>A live check of resume</h3>
-          <p class="gets">A conversation with reasoning, the program stopped and started again, and one more prompt on Anthropic.</p>
+          <p class="gets">A conversation with reasoning, the program stopped and started again, the session opened from the page, and one more prompt on Anthropic.</p>
           <p class="how">Once you approve it.</p>
         </div>
         <div class="meta"><span class="pill plan">planned</span></div>
@@ -284,7 +302,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         <span class="num">5</span>
         <div class="body">
           <h3>The page</h3>
-          <p class="gets">The sessions of this folder, and Try in the Rules panel, call by call.</p>
+          <p class="gets">Try a proposed rule in the Rules panel, call by call, against this folder's sessions.</p>
           <p class="how">A brief with mockups first.</p>
         </div>
         <div class="meta"><span class="pill plan">planned</span></div>
@@ -480,5 +498,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 8's first step, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 8's step 2a, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

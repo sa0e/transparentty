@@ -36,8 +36,18 @@ export interface EventLog {
   subscribe(listener: EventListener): () => void;
 }
 
-export function createEventLog(clock: Clock): EventLog {
-  const events: AgentEvent[] = [];
+/**
+ * @param past a session's events loaded from its file, ids 1 to n in order,
+ *   which the log holds as if they had been appended; the next id is n + 1.
+ * @throws RangeError if the ids of `past` are not 1 to n in order.
+ */
+export function createEventLog(clock: Clock, past: readonly AgentEvent[] = []): EventLog {
+  past.forEach((event, at) => {
+    if (event.id !== at + 1) {
+      throw new RangeError(`Event ${at + 1} of the past has the id ${event.id}`);
+    }
+  });
+  const events: AgentEvent[] = [...past];
   /** One entry per `subscribe` call, so the same function can subscribe twice. */
   const subscriptions = new Set<{ readonly listener: EventListener }>();
   let telling = false;
