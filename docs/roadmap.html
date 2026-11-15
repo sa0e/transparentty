@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>You answer from the page.</strong> A call that would change something shows its diff with Allow once and Deny, and a field for words to the model; a finished change folds under its result; a command's output arrives live; and the bar says Waiting for you. One step is left in Milestone 6: a live run on both providers, once you approve it.</p>
+      <p><strong>Milestone 6 is closed.</strong> The model reads, lists and searches your files, edits and writes them, and runs commands. Everything that changes something shows you its diff or its command first and waits for Allow once or Deny, in the page. Both providers did all of it in a live run. Next is Milestone 7, permissions: rules that answer an ask for you. It starts with a design discussion.</p>
     </div>
-    <p class="next">next: Milestone 6<br>step 7, the live run</p>
+    <p class="next">next: Milestone 7<br>the design discussion</p>
   </div>
 
   <section aria-labelledby="map">
@@ -217,8 +217,8 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">4</span><span class="name">Second provider</span><span class="what">Your local endpoint</span></li>
       <li class="station done"><span class="id">5</span><span class="name">Tools and the loop</span><span class="what">The model asks for tools</span></li>
       <li class="station done"><span class="id">C3</span><span class="name">Edit and trim</span><span class="what">Change what was said</span></li>
-      <li class="station now"><span class="id">6 · here</span><span class="name">Core toolset</span><span class="what">Read, edit, run</span></li>
-      <li class="station"><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules between model and tools</span></li>
+      <li class="station done"><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read, edit, run</span></li>
+      <li class="station now"><span class="id">7 · here</span><span class="name">Permissions</span><span class="what">Rules between model and tools</span></li>
       <li class="station"><span class="id">8</span><span class="name">Sessions</span><span class="what">Save and resume</span></li>
       <li class="station"><span class="id">9</span><span class="name">System prompt</span><span class="what">Instructions, your agents</span></li>
       <li class="station"><span class="id">10</span><span class="name">Caching and cost</span><span class="what">What a change costs</span></li>
@@ -230,98 +230,17 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Now: Milestone 6 · Core toolset</h2>
-      <span class="pill now">in progress</span>
+      <h2 id="now">Next: Milestone 7 · Permissions</h2>
+      <span class="pill plan">planned</span>
     </div>
-    <p class="lede">Tools that read, change and search files and run shell commands, in the folder the program was started in. A change or a command waits for you in the page. A pause to cut results, and throwing a tool off the desk, which C3 left here, are not in it.</p>
+    <p class="lede">Rules with ids that answer an ask for you, so you are asked less, and each decision says which rule made it. Milestone 6 built the wait the rules attach to.</p>
     <ol class="steps">
-      <li class="step">
+      <li class="step next-up">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">Six tools; writes and commands ask first, in the page; an edit checks the file is as last seen; results capped, no pause; no tool off the desk yet.</p>
-          <p class="how">ADR-0025 and seven steps in <code>architecture.md</code>, no code.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">ADR-0025</span></div>
-      </li>
-      <li class="step">
-        <span class="num">1</span>
-        <div class="body">
-          <h3>The review of the local server</h3>
-          <p class="gets">Nine findings. A slow client reads the log as a cursor, and costs 7 MiB where it cost 336. The listener is tested over loopback. The terminal writes out control characters.</p>
-          <p class="how">Rules for later steps: the agent's own secrets masked in results; a decision names the wait it answers.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">da59990</span></div>
-      </li>
-      <li class="step">
-        <span class="num">2a</span>
-        <div class="body">
-          <h3>The folder and read_file</h3>
-          <p class="gets">Paths checked inside the folder, links followed; <code>.env</code> denied; numbered lines, capped at 30,000 characters; the agent's own secrets masked in every result.</p>
-          <p class="how">The cap is a setting, <code>TRANSPARENTTY_RESULT_CHARS</code>, to be tuned in use.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">a07b81c</span></div>
-      </li>
-      <li class="step">
-        <span class="num">2b</span>
-        <div class="body">
-          <h3>Listing and searching</h3>
-          <p class="gets"><code>list_files</code> with a glob; <code>search</code> with a regular expression in a worker, ended after a set time and counting the lines it gave up on; reads in one reply run side by side.</p>
-          <p class="how">The search's limit is a setting, <code>TRANSPARENTTY_SEARCH_SECONDS</code>. Results go back in the reply's order.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">45d5723</span></div>
-      </li>
-      <li class="step">
-        <span class="num">3</span>
-        <div class="body">
-          <h3>The ask in core</h3>
-          <p class="gets">A call that changes something waits; <code>allow</code> or <code>deny</code> answers it, a denial with your words if you like; Stop ends the wait.</p>
-          <p class="how">With no page to answer, it is denied at once. Tried with a throwaway tool that asks.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">4652631</span></div>
-      </li>
-      <li class="step">
-        <span class="num">4a</span>
-        <div class="body">
-          <h3>Editing files</h3>
-          <p class="gets"><code>edit_file</code>, with <code>replace_all</code>, and <code>write_file</code>, both asking first, refused when the file changed since the model last read it.</p>
-          <p class="how">A hash per file per conversation, in the log; a hand-written diff recorded for every write.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">957e7d9</span></div>
-      </li>
-      <li class="step">
-        <span class="num">4b</span>
-        <div class="body">
-          <h3>The change before you are asked</h3>
-          <p class="gets">A preview of its own beside each run: an edit that would fail fails without asking, and the ask carries the summary and the diff.</p>
-          <p class="how">Checked again after Allow. The terminal shows the diff under the wait line.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">5307b39</span></div>
-      </li>
-      <li class="step">
-        <span class="num">5</span>
-        <div class="body">
-          <h3>Running commands</h3>
-          <p class="gets"><code>run_command</code>: a fresh shell without the program's keys, ended with everything it started at a time limit, on Stop or when it is done; a non-zero exit marked failed; output recorded as it arrives, masked.</p>
-          <p class="how">The limit is a setting, <code>TRANSPARENTTY_COMMAND_SECONDS</code>, 2 minutes by default, 10 at most.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">7d6f45d</span></div>
-      </li>
-      <li class="step">
-        <span class="num">6</span>
-        <div class="body">
-          <h3>The page</h3>
-          <p class="gets">Allow once and Deny on the call's card with a field for words, the diff before you answer, a finished change folded, a command's output live, Waiting for you in the bar.</p>
-          <p class="how">Screenshots and a mockup first; tried by clicks in the browser.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
-      </li>
-      <li class="step next-up">
-        <span class="num">7</span>
-        <div class="body">
-          <h3>A live run</h3>
-          <p class="gets">Both providers reading, editing and running in this repository.</p>
-          <p class="how">Once you approve it.</p>
+          <p class="gets">What a rule matches, where rules are kept, whether deny wins, what becomes of the fixed deny list, and whether a rule may be added from the page at all.</p>
+          <p class="how">Rules over shell commands are approximate (ADR-0004); a rule added through the local server is as strong as its token. An ADR and the steps, no code.</p>
         </div>
         <div class="meta"><span class="pill plan">next</span></div>
       </li>
@@ -454,6 +373,21 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">4</span><span>The page: Edit and Put back the original on the desk, marked in History. <span class="c">7349ea8</span></span></li>
         </ul>
       </details>
+      <details class="card">
+        <summary><span class="id">6</span><span class="title">Core toolset</span><span class="count">10 steps</span><span class="sum">Read, list, search, edit and write files and run commands; anything that changes something shows its change first and waits for you.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>Writes and commands ask first, and an edit checks what was read (ADR-0025). <span class="c">5240fa5</span></span></li>
+          <li><span class="n">1</span><span>The review of the local server: a slow client bounded, the socket tested, the terminal escaped. <span class="c">da59990</span></span></li>
+          <li><span class="n">2a</span><span>The folder and read_file; the agent's own secrets masked in results. <span class="c">a07b81c</span></span></li>
+          <li><span class="n">2b</span><span>list_files, search in a worker, reads side by side. <span class="c">45d5723</span></span></li>
+          <li><span class="n">3</span><span>The ask in core: wait for Allow or Deny. <span class="c">4652631</span></span></li>
+          <li><span class="n">4a</span><span>edit_file and write_file, refused when the file changed since it was read. <span class="c">957e7d9</span></span></li>
+          <li><span class="n">4b</span><span>The change worked out before the ask, with its diff. <span class="c">5307b39</span></span></li>
+          <li><span class="n">5</span><span>run_command, in a process group of its own, without the agent's keys. <span class="c">7d6f45d</span></span></li>
+          <li><span class="n">6</span><span>The page: Allow once and Deny on the card, diffs, live output, Waiting in the bar. <span class="c">dd1d0c7</span></span></li>
+          <li><span class="n">7</span><span>A live run on both providers: every tool and the ask worked; about 21 cents. <span class="c">with the close</span></span></li>
+        </ul>
+      </details>
     </div>
   </section>
 
@@ -461,7 +395,6 @@ footer { color: var(--muted); font-size: 0.8rem; }
     <h2 id="ahead">Ahead</h2>
     <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; nothing here is designed yet.</p>
     <ul class="ahead">
-      <li><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules with ids between the model and its tools, each decision on the record.</span></li>
       <li><span class="id">8</span><span class="name">Sessions</span><span class="what">The log kept on disk; a session resumed.</span></li>
       <li><span class="id">9</span><span class="name">System prompt</span><span class="what">Project instructions assembled into the request. With them, by your choice on 2026-11-13, the agents you keep: each a name, a purpose, a provider and model, and a memory file, managed in a panel of their own. The memory comes earlier only if something needs it.</span></li>
       <li><span class="id">10</span><span class="name">Caching and cost</span><span class="what">See what a change to the context costs before it is sent.</span></li>
@@ -493,5 +426,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with Milestone 6's step 6, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with the close of Milestone 6, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

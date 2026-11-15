@@ -116,6 +116,7 @@ The edit check costs a record of reads per conversation. It buys a check that ho
 - A command never sees the program's keys or token in its environment.
 - The log grows: command output arrives as events, and every write records a diff. The review of the server bounds what a slow client is sent.
 - ADR-0004's consequence, the hard-coded ask before Milestone 7, is built here. ADR-0023's decisions 13 and 17 are answered. ADR-0024's two questions for this milestone are answered.
+- **Tried live on 2026-11-14 on both providers** ([the record](../research/2026-11-14-tools-live-run.md)): every tool and the ask worked; both models followed a denial's words and used the booleans in the schemas; both had an edit refused before the ask after a hand edit, then read again. Nothing needed changing.
 - **Not covered:** saved rules and "always allow" (Milestone 7); undo; a sandbox; a tool that starts a worker (the orchestration direction); `.gitignore`; binary files; a shell that remembers `cd` or variables between calls; throwing a tool off the desk; a pause before results are sent.
 
 ## Revisit when

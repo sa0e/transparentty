@@ -386,7 +386,7 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | 12    | SDK swap                                                  | Testing the abstraction                       |
 | 13–16 | Slash commands and skills, hooks, MCP client, subagents   | Extension points                              |
 
-Milestones 0 to 5, G1, C1, C2 and C3 are complete. Each milestone begins with a short design discussion and may add ADRs.
+Milestones 0 to 6, G1, C1, C2 and C3 are complete. Each milestone begins with a short design discussion and may add ADRs.
 
 The graphical interface has its own milestones, lettered so the numbered ones keep their numbers. G1 comes before Milestone 3 so that prompts and cancellation are built once, as commands from the GUI. Its increments, proposed and to be confirmed in its design discussion:
 
@@ -468,7 +468,7 @@ Editing and trimming, which the table below had placed in Milestone 5, is a cont
    - **While the conversation answers:** both buttons are hidden, and a note says edits wait for the reply to end.
    - **The History panel:** a block sent as an edit is marked "sent, edited", with the text that went out under it.
 
-**Milestone 6, the core toolset, is in progress: increments 1 to 6 are built.** Its design discussion was held on 2026-11-14 ([ADR-0025](adr/0025-writes-and-commands-ask-first-and-an-edit-checks-what-was-read.md)).
+**Milestone 6, the core toolset, is complete: all seven increments are built and tried, the last a live run on both providers, and the owner closed it on 2026-11-14.** Its design discussion was held on 2026-11-14 ([ADR-0025](adr/0025-writes-and-commands-ask-first-and-an-edit-checks-what-was-read.md)).
 
 - **The tools:** six of them, which read, change and search files and run commands. `read_file`, `list_files` and `search` only read and run without asking. `edit_file`, `write_file` and `run_command` ask first, in the page, with Allow once and Deny; a run with no page denies them.
 - **Where they reach:** only the folder the program was started in. Nothing reads or writes `.env`, and nothing writes under `.git/`.
@@ -489,7 +489,7 @@ Its increments, each with a brief of its own:
    - **4b, built:** a tool that does not only read may have a `preview` of its own beside `run` (the owner's choice over a dry-run flag), which only reads and gives a summary and, for a file, the change. `edit_file` and `write_file` share one `plan` each: the preview is the plan, the run is the plan and the write. The turn previews before it asks: a preview that fails is the call's failed run, with no ask; one that passes is recorded on `permission_asked` as `preview`, masked. The run checks again after Allow, so a file changed during the wait is refused. The terminal prints the summary on the wait line and the diff under it, up to 40 lines.
 5. `run_command`: the process, its environment, its time limit, its stop, its output as events as it arrives, and its capped result. Built: `run_command {command, timeout_seconds?}` (`src/tools/run-command.ts`) runs a fresh `bash -c` in its own process group in the folder, with nothing on stdin and an environment from `main.ts` without `ANTHROPIC_*`, `OPENAI_*` and `TRANSPARENTTY_*` (the names left out are on `tools_available`). Its limit is a setting, `TRANSPARENTTY_COMMAND_SECONDS`, 120 by default, by the owner's choice; the model may ask for up to 600. A stop, the limit, or the shell's own end ends the whole group (`SIGTERM`, then `SIGKILL` after 2 seconds). A non-zero exit is marked failed, by the owner's choice. The result keeps the start and end of the output under the cap; the output as it arrives is `tool_run_output` events, held to whole lines and masked, up to 1,000,000 characters a run. Its preview is the command, the folder and the limit. The terminal prints only the result line, by the owner's choice.
 6. The page: the ask with Allow once and Deny, a file change shown as a diff, and a command's output live.
-7. A live run on both providers, approved first.
+7. A live run on both providers, approved first. Done on 2026-11-14, once the dry run passed: five prompts on each provider, the asks answered by a fixed plan ([the record](research/2026-11-14-tools-live-run.md)). Every tool and the ask worked on both; both models followed a denial's words, and both had an edit refused before the ask after a hand edit, then read again and edited. Anthropic: 14 requests, about 21 cents. Nothing needed fixing.
 
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 

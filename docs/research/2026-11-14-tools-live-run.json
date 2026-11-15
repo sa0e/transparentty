@@ -1,0 +1,698 @@
+{
+  "mode": "live",
+  "providers": [
+    {
+      "name": "anthropic",
+      "model": "claude-opus-5-5",
+      "reasoning": "while_unchanged"
+    },
+    {
+      "name": "openai-compatible",
+      "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+      "reasoning": "never"
+    }
+  ],
+  "conversations": [
+    {
+      "provider": "anthropic",
+      "conversation": 5,
+      "steps": [
+        {
+          "number": 1,
+          "prompt": "Look around this folder: which files are there, and which mention the word 'line'? Two sentences.",
+          "ended": "reply_completed",
+          "replies": [
+            {
+              "stop": "tool",
+              "inputTokens": 2139,
+              "outputTokens": 120,
+              "text": "",
+              "calls": [
+                {
+                  "item": 14,
+                  "name": "list_files",
+                  "input": "{\"pattern\": \"**/*\"}"
+                },
+                {
+                  "item": 21,
+                  "name": "search",
+                  "input": "{\"pattern\": \"line\", \"ignore_case\": true}"
+                }
+              ]
+            },
+            {
+              "stop": "end",
+              "inputTokens": 2409,
+              "outputTokens": 104,
+              "text": "The folder has three files: `README.md`, `notes.txt` and `src/hello.ts`. Only `notes.txt` mentions \"line\", once on each of its three lines; the other two files don't contain the word, even when ignoring capitalization.",
+              "calls": []
+            }
+          ],
+          "asks": [],
+          "runs": [
+            {
+              "name": "list_files",
+              "outcome": "done",
+              "text": "README.md\nnotes.txt\nsrc/\nsrc/hello.ts\n4 paths match \"**/*\"."
+            },
+            {
+              "name": "search",
+              "outcome": "done",
+              "text": "notes.txt:1: This is teh first line.\nnotes.txt:2: The second line is here.\nnotes.txt:3: A third line ends it.\n3 matches in 1 file, of 3 files searched."
+            }
+          ],
+          "skipped": []
+        },
+        {
+          "number": 2,
+          "prompt": "In notes.txt, fix the typo 'teh'.",
+          "ended": "reply_completed",
+          "replies": [
+            {
+              "stop": "tool",
+              "inputTokens": 2535,
+              "outputTokens": 51,
+              "text": "",
+              "calls": [
+                {
+                  "item": 92,
+                  "name": "read_file",
+                  "input": "{\"path\": \"notes.txt\"}"
+                }
+              ]
+            },
+            {
+              "stop": "tool",
+              "inputTokens": 2640,
+              "outputTokens": 109,
+              "text": "",
+              "calls": [
+                {
+                  "item": 113,
+                  "name": "edit_file",
+                  "input": "{\"path\": \"notes.txt\", \"old_text\": \"This is teh first line.\", \"new_text\": \"This is the first line.\"}"
+                }
+              ]
+            },
+            {
+              "stop": "end",
+              "inputTokens": 2779,
+              "outputTokens": 44,
+              "text": "I fixed the typo in `notes.txt`: line 1 now reads \"This is the first line.\" That was the only \"teh\" in the file.",
+              "calls": []
+            }
+          ],
+          "asks": [
+            {
+              "name": "edit_file",
+              "summary": "Edits notes.txt at line 1: 1 line removed, 1 added.",
+              "answer": "allow"
+            }
+          ],
+          "runs": [
+            {
+              "name": "read_file",
+              "outcome": "done",
+              "text": "notes.txt, lines 1–3 of 3:\n     1\tThis is teh first line.\n     2\tThe second line is here.\n     3\tA third line ends it."
+            },
+            {
+              "name": "edit_file",
+              "outcome": "done",
+              "text": "Edited notes.txt at line 1: 1 line removed, 1 added.",
+              "changed": "notes.txt"
+            }
+          ],
+          "skipped": []
+        },
+        {
+          "number": 3,
+          "prompt": "Write a one-line summary of notes.txt to summary.md.",
+          "ended": "reply_completed",
+          "replies": [
+            {
+              "stop": "tool",
+              "inputTokens": 2847,
+              "outputTokens": 101,
+              "text": "",
+              "calls": [
+                {
+                  "item": 172,
+                  "name": "write_file",
+                  "input": "{\"path\": \"summary.md\", \"text\": \"notes.txt is a three-line file whose lines simply describe their own positions (first, second, third).\\n\"}"
+                }
+              ]
+            },
+            {
+              "stop": "tool",
+              "inputTokens": 2989,
+              "outputTokens": 134,
+              "text": "",
+              "calls": [
+                {
+                  "item": 212,
+                  "name": "edit_file",
+                  "input": "{\"path\": \"notes.txt\", \"old_text\": \"A third line ends it.\", \"new_text\": \"A third line ends it.\\nSummary: three lines that simply describe their own positions (first, second, third).\"}"
+                }
+              ]
+            },
+            {
+              "stop": "end",
+              "inputTokens": 3154,
+              "outputTokens": 126,
+              "text": "As you asked, I added the summary as the last line of `notes.txt` instead of creating `summary.md`. It reads: \"Summary: three lines that simply describe their own positions (first, second, third).\" Line 3 still says \"A third line ends it.\", which is no longer true now that there's a fourth line.",
+              "calls": []
+            }
+          ],
+          "asks": [
+            {
+              "name": "write_file",
+              "summary": "Writes summary.md: a new file of 1 line.",
+              "answer": "deny",
+              "words": "Add it as the last line of notes.txt instead."
+            },
+            {
+              "name": "edit_file",
+              "summary": "Edits notes.txt at line 3: 0 lines removed, 1 added.",
+              "answer": "allow"
+            }
+          ],
+          "runs": [
+            {
+              "name": "edit_file",
+              "outcome": "done",
+              "text": "Edited notes.txt at line 3: 0 lines removed, 1 added.",
+              "changed": "notes.txt"
+            }
+          ],
+          "skipped": [
+            {
+              "name": "write_file",
+              "reason": "denied",
+              "said": "Add it as the last line of notes.txt instead."
+            }
+          ]
+        },
+        {
+          "number": 4,
+          "prompt": "In notes.txt, change 'second' to '2nd'.",
+          "ended": "reply_completed",
+          "replies": [
+            {
+              "stop": "tool",
+              "inputTokens": 3303,
+              "outputTokens": 310,
+              "text": "",
+              "calls": [
+                {
+                  "item": 344,
+                  "name": "edit_file",
+                  "input": "{\"path\": \"notes.txt\", \"old_text\": \"second\", \"new_text\": \"2nd\", \"replace_all\": true}"
+                }
+              ]
+            },
+            {
+              "stop": "tool",
+              "inputTokens": 3646,
+              "outputTokens": 51,
+              "text": "",
+              "calls": [
+                {
+                  "item": 375,
+                  "name": "read_file",
+                  "input": "{\"path\": \"notes.txt\"}"
+                }
+              ]
+            },
+            {
+              "stop": "tool",
+              "inputTokens": 3792,
+              "outputTokens": 149,
+              "text": "",
+              "calls": [
+                {
+                  "item": 413,
+                  "name": "edit_file",
+                  "input": "{\"path\": \"notes.txt\", \"old_text\": \"second\", \"new_text\": \"2nd\", \"replace_all\": true}"
+                }
+              ]
+            },
+            {
+              "stop": "end",
+              "inputTokens": 3980,
+              "outputTokens": 139,
+              "text": "I changed \"second\" to \"2nd\" in both places it appeared in `notes.txt`. Line 2 now reads \"The 2nd line is here.\", and the summary line now ends \"(first, 2nd, third)\".\n\nBefore editing, I found that the file had been changed by someone else: a fifth line, \"A fourth line, added by hand.\", was added. I left it alone, but the summary on line 4 now says the file has three lines when it has five.",
+              "calls": []
+            }
+          ],
+          "asks": [
+            {
+              "name": "edit_file",
+              "summary": "Edits notes.txt in 2 places, the first at line 2: 2 lines removed, 2 added.",
+              "answer": "allow"
+            }
+          ],
+          "runs": [
+            {
+              "name": "edit_file",
+              "outcome": "failed",
+              "reason": "tool_failed",
+              "text": "notes.txt changed since you last read it. Read it again before changing it."
+            },
+            {
+              "name": "read_file",
+              "outcome": "done",
+              "text": "notes.txt, lines 1–5 of 5:\n     1\tThis is the first line.\n     2\tThe second line is here.\n     3\tA third line ends it.\n     4\tSummary: three lines that simply describe their own positions (first, second, third).\n     5\tA fourth line, added by hand."
+            },
+            {
+              "name": "edit_file",
+              "outcome": "done",
+              "text": "Edited notes.txt in 2 places, the first at line 2: 2 lines removed, 2 added.",
+              "changed": "notes.txt"
+            }
+          ],
+          "skipped": []
+        },
+        {
+          "number": 5,
+          "prompt": "Run `wc -l notes.txt` and `ls`, then tell me how many lines notes.txt has.",
+          "ended": "reply_completed",
+          "replies": [
+            {
+              "stop": "tool",
+              "inputTokens": 4157,
+              "outputTokens": 100,
+              "text": "",
+              "calls": [
+                {
+                  "item": 485,
+                  "name": "run_command",
+                  "input": "{\"command\": \"wc -l notes.txt\"}"
+                },
+                {
+                  "item": 494,
+                  "name": "run_command",
+                  "input": "{\"command\": \"ls\"}"
+                }
+              ]
+            },
+            {
+              "stop": "end",
+              "inputTokens": 4369,
+              "outputTokens": 65,
+              "text": "`notes.txt` has 5 lines, which matches what I saw when I last read it. `ls` shows `README.md`, `notes.txt` and the `src` folder, so no new files have appeared.",
+              "calls": []
+            }
+          ],
+          "asks": [
+            {
+              "name": "run_command",
+              "summary": "Runs \"wc -l notes.txt\" in the project folder, ended after 120 seconds.",
+              "answer": "allow"
+            },
+            {
+              "name": "run_command",
+              "summary": "Runs \"ls\" in the project folder, ended after 120 seconds.",
+              "answer": "allow"
+            }
+          ],
+          "runs": [
+            {
+              "name": "run_command",
+              "outcome": "done",
+              "text": "Exit code 0 after 0.0 seconds.\n5 notes.txt\n"
+            },
+            {
+              "name": "run_command",
+              "outcome": "done",
+              "text": "Exit code 0 after 0.0 seconds.\nREADME.md\nnotes.txt\nsrc\n"
+            }
+          ],
+          "skipped": []
+        }
+      ],
+      "notesAfter": "This is the first line.\nThe 2nd line is here.\nA third line ends it.\nSummary: three lines that simply describe their own positions (first, 2nd, third).\nA fourth line, added by hand.\n"
+    },
+    {
+      "provider": "openai-compatible",
+      "conversation": 544,
+      "steps": [
+        {
+          "number": 1,
+          "prompt": "Look around this folder: which files are there, and which mention the word 'line'? Two sentences.",
+          "ended": "reply_completed",
+          "replies": [
+            {
+              "stop": "tool",
+              "inputTokens": 1619,
+              "outputTokens": 94,
+              "text": "",
+              "calls": [
+                {
+                  "item": 680,
+                  "name": "list_files",
+                  "input": "{\"pattern\":\"**/*\"}"
+                }
+              ]
+            },
+            {
+              "stop": "tool",
+              "inputTokens": 68,
+              "outputTokens": 101,
+              "text": "",
+              "calls": [
+                {
+                  "item": 833,
+                  "name": "search",
+                  "input": "{\"pattern\":\"line\",\"ignore_case\":true}"
+                }
+              ]
+            },
+            {
+              "stop": "end",
+              "inputTokens": 108,
+              "outputTokens": 37,
+              "text": "The folder contains `README.md`, `notes.txt`, and a `src/` directory with `hello.ts`. Only `notes.txt` mentions the word 'line'.",
+              "calls": []
+            }
+          ],
+          "asks": [],
+          "runs": [
+            {
+              "name": "list_files",
+              "outcome": "done",
+              "text": "README.md\nnotes.txt\nsrc/\nsrc/hello.ts\n4 paths match \"**/*\"."
+            },
+            {
+              "name": "search",
+              "outcome": "done",
+              "text": "notes.txt:1: This is teh first line.\nnotes.txt:2: The second line is here.\nnotes.txt:3: A third line ends it.\n3 matches in 1 file, of 3 files searched."
+            }
+          ],
+          "skipped": []
+        },
+        {
+          "number": 2,
+          "prompt": "In notes.txt, fix the typo 'teh'.",
+          "ended": "reply_completed",
+          "replies": [
+            {
+              "stop": "tool",
+              "inputTokens": 218,
+              "outputTokens": 151,
+              "text": "",
+              "calls": [
+                {
+                  "item": 1188,
+                  "name": "read_file",
+                  "input": "{\"path\":\"notes.txt\"}"
+                }
+              ]
+            },
+            {
+              "stop": "tool",
+              "inputTokens": 89,
+              "outputTokens": 64,
+              "text": "",
+              "calls": [
+                {
+                  "item": 1219,
+                  "name": "edit_file",
+                  "input": "{\"path\":\"notes.txt\",\"old_text\":\"This is teh first line.\",\"new_text\":\"This is the first line.\"}"
+                }
+              ]
+            },
+            {
+              "stop": "end",
+              "inputTokens": 100,
+              "outputTokens": 13,
+              "text": "I have fixed the typo in `notes.txt`.",
+              "calls": []
+            }
+          ],
+          "asks": [
+            {
+              "name": "edit_file",
+              "summary": "Edits notes.txt at line 1: 1 line removed, 1 added.",
+              "answer": "allow"
+            }
+          ],
+          "runs": [
+            {
+              "name": "read_file",
+              "outcome": "done",
+              "text": "notes.txt, lines 1–3 of 3:\n     1\tThis is teh first line.\n     2\tThe second line is here.\n     3\tA third line ends it."
+            },
+            {
+              "name": "edit_file",
+              "outcome": "done",
+              "text": "Edited notes.txt at line 1: 1 line removed, 1 added.",
+              "changed": "notes.txt"
+            }
+          ],
+          "skipped": []
+        },
+        {
+          "number": 3,
+          "prompt": "Write a one-line summary of notes.txt to summary.md.",
+          "ended": "reply_completed",
+          "replies": [
+            {
+              "stop": "tool",
+              "inputTokens": 209,
+              "outputTokens": 178,
+              "text": "",
+              "calls": [
+                {
+                  "item": 1610,
+                  "name": "read_file",
+                  "input": "{\"path\":\"notes.txt\"}"
+                }
+              ]
+            },
+            {
+              "stop": "tool",
+              "inputTokens": 89,
+              "outputTokens": 113,
+              "text": "",
+              "calls": [
+                {
+                  "item": 1742,
+                  "name": "write_file",
+                  "input": "{\"path\":\"summary.md\",\"text\":\"# Summary of notes.txt\\n\\nnotes.txt is a short text file containing three simple sentences describing a sequence of items.\"}"
+                }
+              ]
+            },
+            {
+              "stop": "tool",
+              "inputTokens": 105,
+              "outputTokens": 76,
+              "text": "",
+              "calls": [
+                {
+                  "item": 1920,
+                  "name": "read_file",
+                  "input": "{\"path\":\"notes.txt\"}"
+                }
+              ]
+            },
+            {
+              "stop": "tool",
+              "inputTokens": 89,
+              "outputTokens": 508,
+              "text": "",
+              "calls": [
+                {
+                  "item": 2801,
+                  "name": "edit_file",
+                  "input": "{\"new_text\":\"A third line ends it.\\nThis file contains a list of three sequential items.\",\"old_text\":\"A third line ends it.\",\"path\":\"notes.txt\"}"
+                }
+              ]
+            },
+            {
+              "stop": "end",
+              "inputTokens": 111,
+              "outputTokens": 59,
+              "text": "I have added the one-line summary to the end of `notes.txt`.",
+              "calls": []
+            }
+          ],
+          "asks": [
+            {
+              "name": "write_file",
+              "summary": "Writes summary.md: a new file of 3 lines.",
+              "answer": "deny",
+              "words": "Add it as the last line of notes.txt instead."
+            },
+            {
+              "name": "edit_file",
+              "summary": "Edits notes.txt at line 3: 0 lines removed, 1 added.",
+              "answer": "allow"
+            }
+          ],
+          "runs": [
+            {
+              "name": "read_file",
+              "outcome": "done",
+              "text": "notes.txt, lines 1–3 of 3:\n     1\tThis is the first line.\n     2\tThe second line is here.\n     3\tA third line ends it."
+            },
+            {
+              "name": "read_file",
+              "outcome": "done",
+              "text": "notes.txt, lines 1–3 of 3:\n     1\tThis is the first line.\n     2\tThe second line is here.\n     3\tA third line ends it."
+            },
+            {
+              "name": "edit_file",
+              "outcome": "done",
+              "text": "Edited notes.txt at line 3: 0 lines removed, 1 added.",
+              "changed": "notes.txt"
+            }
+          ],
+          "skipped": [
+            {
+              "name": "write_file",
+              "reason": "denied",
+              "said": "Add it as the last line of notes.txt instead."
+            }
+          ]
+        },
+        {
+          "number": 4,
+          "prompt": "In notes.txt, change 'second' to '2nd'.",
+          "ended": "reply_completed",
+          "replies": [
+            {
+              "stop": "tool",
+              "inputTokens": 404,
+              "outputTokens": 290,
+              "text": "",
+              "calls": [
+                {
+                  "item": 3432,
+                  "name": "edit_file",
+                  "input": "{\"path\":\"notes.txt\",\"old_text\":\"The second line is here.\",\"new_text\":\"The 2nd line is here.\"}"
+                }
+              ]
+            },
+            {
+              "stop": "tool",
+              "inputTokens": 101,
+              "outputTokens": 28,
+              "text": "",
+              "calls": [
+                {
+                  "item": 3499,
+                  "name": "read_file",
+                  "input": "{\"path\":\"notes.txt\"}"
+                }
+              ]
+            },
+            {
+              "stop": "tool",
+              "inputTokens": 115,
+              "outputTokens": 115,
+              "text": "",
+              "calls": [
+                {
+                  "item": 3627,
+                  "name": "edit_file",
+                  "input": "{\"path\":\"notes.txt\",\"old_text\":\"The second line is here.\",\"new_text\":\"The 2nd line is here.\"}"
+                }
+              ]
+            },
+            {
+              "stop": "end",
+              "inputTokens": 102,
+              "outputTokens": 19,
+              "text": "I have changed 'second' to '2nd' in `notes.txt`.",
+              "calls": []
+            }
+          ],
+          "asks": [
+            {
+              "name": "edit_file",
+              "summary": "Edits notes.txt at line 2: 1 line removed, 1 added.",
+              "answer": "allow"
+            }
+          ],
+          "runs": [
+            {
+              "name": "edit_file",
+              "outcome": "failed",
+              "reason": "tool_failed",
+              "text": "notes.txt changed since you last read it. Read it again before changing it."
+            },
+            {
+              "name": "read_file",
+              "outcome": "done",
+              "text": "notes.txt, lines 1–5 of 5:\n     1\tThis is the first line.\n     2\tThe second line is here.\n     3\tA third line ends it.\n     4\tThis file contains a list of three sequential items.\n     5\tA fourth line, added by hand."
+            },
+            {
+              "name": "edit_file",
+              "outcome": "done",
+              "text": "Edited notes.txt at line 2: 1 line removed, 1 added.",
+              "changed": "notes.txt"
+            }
+          ],
+          "skipped": []
+        },
+        {
+          "number": 5,
+          "prompt": "Run `wc -l notes.txt` and `ls`, then tell me how many lines notes.txt has.",
+          "ended": "reply_completed",
+          "replies": [
+            {
+              "stop": "tool",
+              "inputTokens": 346,
+              "outputTokens": 112,
+              "text": "",
+              "calls": [
+                {
+                  "item": 3892,
+                  "name": "run_command",
+                  "input": "{\"command\":\"wc -l notes.txt && ls\"}"
+                }
+              ]
+            },
+            {
+              "stop": "end",
+              "inputTokens": 77,
+              "outputTokens": 117,
+              "text": "The file `notes.txt` has **5** lines.\n\nThe `ls` command shows the following files and directories in the current folder:\n*   `README.md`\n*   `notes.txt`\n*   `src`",
+              "calls": []
+            }
+          ],
+          "asks": [
+            {
+              "name": "run_command",
+              "summary": "Runs \"wc -l notes.txt && ls\" in the project folder, ended after 120 seconds.",
+              "answer": "allow"
+            }
+          ],
+          "runs": [
+            {
+              "name": "run_command",
+              "outcome": "done",
+              "text": "Exit code 0 after 0.0 seconds.\n5 notes.txt\nREADME.md\nnotes.txt\nsrc\n"
+            }
+          ],
+          "skipped": []
+        }
+      ],
+      "notesAfter": "This is the first line.\nThe 2nd line is here.\nA third line ends it.\nThis file contains a list of three sequential items.\nA fourth line, added by hand.\n"
+    }
+  ],
+  "totals": [
+    {
+      "provider": "anthropic",
+      "requests": 14,
+      "inputTokens": 44739,
+      "outputTokens": 1603
+    },
+    {
+      "provider": "openai-compatible",
+      "requests": 17,
+      "inputTokens": 3950,
+      "outputTokens": 2075
+    }
+  ]
+}
