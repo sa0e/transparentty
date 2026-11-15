@@ -6,7 +6,7 @@ import { count, EMPTY_TALLY } from "./conversation.ts";
 import { createEventStore } from "./event-store.ts";
 import type { Preferences } from "./layout.ts";
 import { SessionContext } from "./session.ts";
-import { activityText } from "./text.ts";
+import { activityText, UNSAVED_TEXT } from "./text.ts";
 import { forgetToken, keepToken, type Page, takeToken, watchForToken } from "./token.ts";
 import { useFold } from "./use-fold.ts";
 import { Workspace } from "./workspace.tsx";
@@ -15,6 +15,8 @@ import { Workspace } from "./workspace.tsx";
 export function App({ page, preferences }: { page: Page; preferences: Preferences }) {
   const [token, setToken] = useState(() => takeToken(page));
   const [problem, setProblem] = useState<string>();
+  const [run, setRun] = useState(0);
+  const startOver = useCallback(() => setRun((count) => count + 1), []);
 
   const onRefused = useCallback(() => {
     forgetToken(page);
@@ -45,7 +47,16 @@ export function App({ page, preferences }: { page: Page; preferences: Preference
   }
   // A new token means another run of the agent, with a log of its own, so
   // everything below starts again: `key` makes React discard and rebuild it.
-  return <Session key={token} token={token} preferences={preferences} onRefused={onRefused} />;
+  // A restarted agent runs another session: the page starts over with a store of its own (ADR-0027).
+  return (
+    <Session
+      key={`${token} ${run}`}
+      token={token}
+      preferences={preferences}
+      onRefused={onRefused}
+      onNewSession={startOver}
+    />
+  );
 }
 
 const STATUS: Record<ConnectionStatus, string> = {
@@ -55,10 +66,15 @@ const STATUS: Record<ConnectionStatus, string> = {
   refused: "Refused",
 };
 
-type SessionProps = { token: string; preferences: Preferences; onRefused: () => void };
+type SessionProps = {
+  token: string;
+  preferences: Preferences;
+  onRefused: () => void;
+  onNewSession: () => void;
+};
 
 /** One connection to one run of the agent, and the workspace whose panels show its log. */
-function Session({ token, preferences, onRefused }: SessionProps) {
+function Session({ token, preferences, onRefused, onNewSession }: SessionProps) {
   const [store] = useState(createEventStore);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const tally = useFold(store, count, EMPTY_TALLY);
@@ -84,10 +100,11 @@ function Session({ token, preferences, onRefused }: SessionProps) {
       after: store.lastId(),
       onEvent: store.add,
       onStatus: (next) => (next === "refused" ? onRefused() : setStatus(next)),
+      onNewSession,
       signal: leaving.signal,
     });
     return () => leaving.abort();
-  }, [token, store, onRefused]);
+  }, [token, store, onRefused, onNewSession]);
 
   return (
     <main className="shell">
@@ -105,6 +122,7 @@ function Session({ token, preferences, onRefused }: SessionProps) {
                 {location.host} · {tally.events} events
                 {tally.refused > 0 && ` · ${tally.refused} refused`}
               </span>
+              {tally.unsaved && <span className="pill unsaved">{UNSAVED_TEXT}</span>}
             </p>
           }
         />

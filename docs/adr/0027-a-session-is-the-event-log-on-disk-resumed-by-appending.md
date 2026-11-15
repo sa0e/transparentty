@@ -26,19 +26,19 @@ What the code and the documents held when the discussion began:
 
 Decided by the owner, each the recommended option:
 
-1. **Sessions are kept in the user's data folder, outside the project:** `$XDG_DATA_HOME/transparentty/sessions/<project>/`, by default `~/.local/share/transparentty/sessions/<project>/`, settable with `TRANSPARENTTY_SESSIONS_DIR`. A session never lands in a repository by accident, and no tool can reach it.
+1. **Sessions are kept in the user's data folder, outside the project:** `$XDG_DATA_HOME/transparentty/sessions/<project>/`, by default `~/.local/share/transparentty/sessions/<project>/`, settable with `TRANSPARENTTY_SESSIONS_DIR`. A session never lands in a repository by accident, and no tool can reach it. _Built in increment 1 (`src/session/session-file.ts`, 2026-11-15). A project's folder is its name and six characters of a hash of its path, `transparentty-3f2a9c`, by the owner's choice. With none of the three settings, the start is refused with the reason._
 2. **Resuming continues the same file.** The run loads the session and appends to it, and event ids go on from where they stopped. One session is one file, however many runs it spans.
 3. **Everything goes to disk, request bodies whole.** The Inspector of a resumed session shows every old request exactly as sent. Sizes are shown, and storing bodies once is revisited if files grow too large.
 4. **A proposed rule is tried in the Rules panel,** against this folder's saved sessions. It shows which saved calls the rule would have decided, and how that differs from what happened, call by call.
 
 Shown and not objected to:
 
-5. **A session file is JSON Lines:** one event a line, appended as the event is recorded. A crash loses at most the line being written. A half-written last line is left out when the file is loaded, and the load says so.
+5. **A session file is JSON Lines:** one event a line, appended as the event is recorded. A crash loses at most the line being written. A half-written last line is left out when the file is loaded, and the load says so. _Built in increment 1: each line written synchronously as the event is appended. The file opens only once the start's checks have passed and then writes the events before, so a refused start leaves no file. If a write fails, writing stops and `session_write_failed` records why, and the run goes on in memory (the owner's choice)._
 6. **Files are readable by the user alone:** mode 600, folders 700. The log never holds a key or the token, but it holds what the tools read and what commands printed.
-7. **Every run is a session with an id,** made of the time and a few random characters, such as `2026-11-15T14-05-09-k3f9`, and recorded on a start event. The server's event ids carry the session, so that a client with an id from another session is caught.
+7. **Every run is a session with an id,** made of the time and a few random characters, such as `2026-11-15T14-05-09-k3f9`, and recorded on a start event. The server's event ids carry the session, so that a client with an id from another session is caught. _Built in increment 1: `2026-11-15T15-57-18Z-isip`, the time in UTC and four random characters, on `session_started`. The stream's ids are `<session>/<id>`, by the owner's choice; a `Last-Event-ID` from another session starts the client at the first event, and the page then starts over with a fresh store (the owner's choice)._
 8. **The command line:** `--resume <id>`, `--continue` for this folder's newest session, and `--sessions` to list them.
 9. **A resumed run records its start events again:** the providers, the tools and the rules, since any of them may have changed between runs.
-10. **One run per session at a time,** enforced by a lock file. A second run on the same session is refused, with the reason.
+10. **One run per session at a time,** enforced by a lock file. A second run on the same session is refused, with the reason. _Moved to increment 2, where a resume first puts two runs on one file; in increment 1 a fresh id cannot collide, and the file is created only if it is not there._
 11. **Nothing is deleted automatically.**
 12. **A change in the tools offered counts as a change before every reasoning block.** A conversation resumed with other tools sends none of its earlier reasoning to Anthropic, rather than reasoning the provider would refuse.
 13. **Every call records its main argument** when it is worked out, so that a rule can be tried against it later.

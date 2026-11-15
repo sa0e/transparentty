@@ -18,7 +18,7 @@ import type { EventId, PromptSource } from "./core/agent-event.ts";
 import type { CommandOutcome } from "./core/command.ts";
 import type { RequestReader } from "./core/context.ts";
 import { ApiError, NetworkError, SilenceError, StreamProtocolError } from "./core/errors.ts";
-import { createEventLog } from "./core/event-log.ts";
+import { createEventLog, type EventLog } from "./core/event-log.ts";
 import { maskable, type Secret } from "./core/mask.ts";
 import type { Provider } from "./core/provider.ts";
 import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
@@ -36,6 +36,7 @@ import { MalformedChunkError } from "./providers/openai-compatible/stream.ts";
 import { LOOPBACK } from "./server/handler.ts";
 import { startProtocolServer } from "./server/listener.ts";
 import { loadPages } from "./server/pages.ts";
+import { createSessionFile, newSessionId, type SessionFile } from "./session/session-file.ts";
 import { openFolder } from "./tools/folder.ts";
 import { createTools } from "./tools/tools.ts";
 import { formatOpenAddress } from "./ui/server-notes.ts";
@@ -143,6 +144,10 @@ async function main(argv: string[], env: Environment): Promise<number> {
   // Read once and checked against these tools; a file that does not fit stops the start (ADR-0026, decision 6).
   const { found, rules } = await readRulesFile(folder.root, tools);
   log.append({ kind: "rules_available", file: RULES_FILE, found, rules });
+  // Every run is a session on disk (ADR-0027). Opened only now, so a start refused above leaves no
+  // file; it writes the events before this one first, then each as it is appended.
+  const { session, file } = startSession(log, config.sessionsRoot, folder.root);
+  log.append({ kind: "session_started", session, file });
   const turns = createTurns({
     log,
     providers: choices,
@@ -183,6 +188,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     {
       log,
       token,
+      session,
       submit(command) {
         switch (command.kind) {
           case "prompt":
@@ -223,6 +229,38 @@ async function main(argv: string[], env: Environment): Promise<number> {
   );
   if (prompt !== "") take(prompt, "command_line");
   return new Promise<never>(() => {}); // the listener keeps the process alive until it is interrupted
+}
+
+/**
+ * Creates this run's session file and has it follow the log. A write that
+ * fails later is recorded, and the run goes on in memory (the owner's choice).
+ *
+ * @throws {ConfigError} when there is no folder for sessions, or the file cannot be created.
+ */
+function startSession(
+  log: EventLog,
+  sessionsRoot: string | undefined,
+  projectRoot: string,
+): SessionFile {
+  if (sessionsRoot === undefined) {
+    throw new ConfigError(
+      "There is no folder for sessions: set TRANSPARENTTY_SESSIONS_DIR, or HOME, or XDG_DATA_HOME.",
+    );
+  }
+  const session = newSessionId();
+  let opened: SessionFile;
+  try {
+    opened = createSessionFile(sessionsRoot, projectRoot, session, ({ code, after }) => {
+      log.append({ kind: "session_write_failed", session, code, after });
+    });
+  } catch (error) {
+    const code = error instanceof Error && "code" in error ? String(error.code) : String(error);
+    throw new ConfigError(
+      `The session's file cannot be created under ${sessionsRoot} (${code}). Set TRANSPARENTTY_SESSIONS_DIR to a folder you can write.`,
+    );
+  }
+  opened.follow(log);
+  return opened;
 }
 
 /** The provider a configuration describes, and the reader of its requests for the Context panel. */

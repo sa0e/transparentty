@@ -14,6 +14,8 @@ export type SseRecord = {
   readonly event: string;
   /** The `data:` lines joined with `\n`. Never trimmed or reinterpreted. */
   readonly data: string;
+  /** The `id:` field, when the record had one. */
+  readonly id?: string;
 };
 
 export type SseParser = {
@@ -42,14 +44,21 @@ export function createSseParser(): SseParser {
   /** The last chunk ended with CR, so a leading LF in the next one is the same line ending. */
   let endedWithCr = false;
   let event = "";
+  let id: string | undefined;
   let dataLines: string[] = [];
 
   /** A blank line ends a record. One without any `data:` line is not dispatched. */
   function endRecord(completed: SseRecord[]): void {
     if (dataLines.length > 0) {
-      completed.push({ event: event === "" ? DEFAULT_EVENT : event, data: dataLines.join("\n") });
+      const named = event === "" ? DEFAULT_EVENT : event;
+      completed.push({
+        event: named,
+        data: dataLines.join("\n"),
+        ...(id === undefined ? {} : { id }),
+      });
     }
     event = "";
+    id = undefined;
     dataLines = [];
   }
 
@@ -67,8 +76,10 @@ export function createSseParser(): SseParser {
 
     if (field === "event") event = value;
     else if (field === "data") dataLines.push(value);
-    // Ignored on purpose: `id` and `retry` serve automatic reconnection, which
-    // neither provider's API offers, and the standard says to skip unknown fields.
+    // The local server's stream names each event by session and id (ADR-0027); a provider sends none.
+    else if (field === "id") id = value;
+    // Ignored on purpose: `retry` serves automatic reconnection, which no
+    // stream here offers, and the standard says to skip unknown fields.
   }
 
   return {

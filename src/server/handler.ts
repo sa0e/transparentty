@@ -25,6 +25,12 @@ export type ProtocolHandlerOptions = {
   submit: CommandHandler;
   /** The graphical interface's built files by path, or `undefined` when it has not been built. */
   pages?: Pages;
+  /**
+   * This run's session (ADR-0027). With it, every event's id on the stream
+   * names it, and a client whose `Last-Event-ID` names another starts from
+   * the first event.
+   */
+  session?: string;
 };
 
 export type ProtocolHandler = (request: Request) => Promise<Response>;
@@ -51,7 +57,7 @@ const PAGE_HEADERS = {
 };
 
 export function createProtocolHandler(options: ProtocolHandlerOptions): ProtocolHandler {
-  const { log, port, submit, pages } = options;
+  const { log, port, submit, pages, session } = options;
   const hosts = [`${LOOPBACK}:${port}`, `localhost:${port}`];
   const expected = digest(`Bearer ${options.token}`);
   let recorded = 0;
@@ -102,7 +108,9 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
     if (!isProtocol && request.method === "GET") return servePage(pages, pathname);
 
     if (!presentsToken(request)) return refuse("token", request);
-    if (request.method === "GET" && pathname === "/events") return streamEvents(log, request);
+    if (request.method === "GET" && pathname === "/events") {
+      return streamEvents(log, request, session);
+    }
     if (request.method === "POST" && pathname === "/commands") {
       return receiveCommand(request, submit);
     }
@@ -140,13 +148,19 @@ export const STREAM_HIGH_WATER_BYTES = 1 << 20;
  * the client has room for it, so a client that stops reading costs a place in
  * the log and no more (the review of 2026-11-14, a note on ADR-0009).
  */
-function streamEvents(log: EventLog, request: Request): Response {
+function streamEvents(log: EventLog, request: Request, session?: string): Response {
   const lastSeen = request.headers.get("last-event-id") ?? "0";
-  if (!/^\d{1,15}$/.test(lastSeen)) return problem(400, "Last-Event-ID must be an event id");
+  const named = /^(?:(.{1,100})\/)?(\d{1,15})$/.exec(lastSeen);
+  if (named === null) return problem(400, "Last-Event-ID must be an event id");
+  const [, itsSession, itsId = "0"] = named;
+  // An id from another session means nothing in this log: that client starts again from the first event.
+  // One that names no session is taken at its word, as before sessions.
+  const ours = itsSession === undefined || itsSession === session;
 
   const encoder = new TextEncoder();
   /** The id of the last event this client was given. */
-  let cursor = Number(lastSeen);
+  let cursor = ours ? Number(itsId) : 0;
+  const idOf = (id: number): string => (session === undefined ? `${id}` : `${session}/${id}`);
   let closed = false;
   /** Wakes a read that found nothing new, once an event is appended or the client goes away. */
   let wake = (): void => {};
@@ -168,7 +182,9 @@ function streamEvents(log: EventLog, request: Request): Response {
         }
         cursor = event.id;
         // JSON never contains a raw line break, so one `data:` line always holds an event.
-        controller.enqueue(encoder.encode(`id: ${event.id}\ndata: ${JSON.stringify(event)}\n\n`));
+        controller.enqueue(
+          encoder.encode(`id: ${idOf(event.id)}\ndata: ${JSON.stringify(event)}\n\n`),
+        );
       },
       cancel() {
         closed = true;

@@ -89,6 +89,13 @@ export type Config = {
    * more, up to `MAX_COMMAND_SECONDS`. A setting by the owner's choice.
    */
   commandSeconds: number;
+  /**
+   * The folder that holds every project's sessions (ADR-0027, decision 1):
+   * `TRANSPARENTTY_SESSIONS_DIR`, else `$XDG_DATA_HOME/transparentty/sessions`,
+   * else `~/.local/share/transparentty/sessions`. Absent when none of the
+   * three can be named, and the program then refuses to start.
+   */
+  sessionsRoot?: string;
 };
 
 /** About 7,500 tokens: one result costs that much on every later request until it is trimmed. */
@@ -135,6 +142,7 @@ export function loadConfig(env: Environment): Config {
   const serverToken = readServerToken(env);
   const serverPort = readServerPort(env);
   const maxRounds = readMaxRounds(env);
+  const sessionsRoot = readSessionsRoot(env);
   return {
     providers: [first, ...others],
     maxTokens: DEFAULT_MAX_TOKENS,
@@ -144,7 +152,18 @@ export function loadConfig(env: Environment): Config {
     ...(serverToken === undefined ? {} : { serverToken }),
     ...(serverPort === undefined ? {} : { serverPort }),
     ...(maxRounds === undefined ? {} : { maxRounds }),
+    ...(sessionsRoot === undefined ? {} : { sessionsRoot }),
   };
+}
+
+/** Where sessions are kept: the setting, else the XDG data folder, else the home folder's. */
+function readSessionsRoot(env: Environment): string | undefined {
+  const set = read(env, "TRANSPARENTTY_SESSIONS_DIR");
+  if (set !== undefined) return set;
+  const data = read(env, "XDG_DATA_HOME");
+  if (data !== undefined) return `${data}/transparentty/sessions`;
+  const home = read(env, "HOME");
+  return home === undefined ? undefined : `${home}/.local/share/transparentty/sessions`;
 }
 
 /**

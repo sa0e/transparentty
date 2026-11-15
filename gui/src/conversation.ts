@@ -289,13 +289,19 @@ function fold(draft: ReplyDraft, event: Extract<AgentEvent, { kind: "reply" }>):
 }
 
 /** What the shell's status line counts. */
-export type Tally = { readonly events: number; readonly refused: number };
+/** How many events and refused requests the log holds, and whether the session stopped being saved. */
+export type Tally = {
+  readonly events: number;
+  readonly refused: number;
+  readonly unsaved: boolean;
+};
 
-export const EMPTY_TALLY: Tally = { events: 0, refused: 0 };
+export const EMPTY_TALLY: Tally = { events: 0, refused: 0, unsaved: false };
 
 export function count(tally: Tally, event: AgentEvent): Tally {
   return {
     events: tally.events + 1,
     refused: tally.refused + (event.kind === "server_request_refused" ? 1 : 0),
+    unsaved: tally.unsaved || event.kind === "session_write_failed",
   };
 }

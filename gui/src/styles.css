@@ -165,6 +165,12 @@ p {
   color: var(--ok-text);
 }
 
+/* The session's file could not be written: the run goes on, unsaved. */
+.pill.unsaved {
+  background: var(--problem-surface);
+  color: var(--problem-text);
+}
+
 /* Nothing is being awaited: stated, and kept quiet. */
 .pill.idle {
   background: none;

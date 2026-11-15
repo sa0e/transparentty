@@ -255,6 +255,18 @@ describe("createTerminalView and the protocol server", () => {
     );
   });
 
+  test("names the session and its file, and says when it is no longer saved", () => {
+    const { log, read } = setup(false);
+
+    log.append({ kind: "session_started", session: "s1", file: "/d/s1.jsonl" });
+    log.append({ kind: "session_write_failed", session: "s1", code: "ENOSPC", after: 1 });
+
+    expect(read("notes")).toBe(
+      "[session s1, saved in /d/s1.jsonl]\n" +
+        "[the session is no longer saved (ENOSPC): nothing after event 1 is on disk; this run goes on in memory]\n",
+    );
+  });
+
   test("says where the server listens", () => {
     const { log, read } = setup(false);
 

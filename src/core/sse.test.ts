@@ -56,9 +56,16 @@ describe("createSseParser: what is ignored", () => {
     ]);
   });
 
-  test("the id and retry fields, and fields the standard does not define", () => {
-    expect(parseAll(["id: 7\nretry: 3000\nfuture: thing\ndata: x\n\n"])).toEqual([
+  test("the retry field, and fields the standard does not define", () => {
+    expect(parseAll(["retry: 3000\nfuture: thing\ndata: x\n\n"])).toEqual([
       { event: "message", data: "x" },
+    ]);
+  });
+
+  test("keeps a record's id, which does not leak into the next", () => {
+    expect(parseAll(["id: s1/7\ndata: x\n\n", "data: y\n\n"])).toEqual([
+      { event: "message", data: "x", id: "s1/7" },
+      { event: "message", data: "y" },
     ]);
   });
 

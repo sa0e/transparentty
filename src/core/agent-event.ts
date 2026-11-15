@@ -108,6 +108,23 @@ export type EventBody =
       readonly rules: readonly Rule[];
     }
   /**
+   * This run's session (ADR-0027): its id, and the file every event of the
+   * log is written to as it is appended, the events before this one
+   * included. Appended once the start's checks have passed.
+   */
+  | { readonly kind: "session_started"; readonly session: string; readonly file: string }
+  /**
+   * Writing the session's file failed, so nothing after `after`, the last
+   * event written, is on disk. The run goes on in memory (the owner's
+   * choice). `code` is the system's, such as `ENOSPC`.
+   */
+  | {
+      readonly kind: "session_write_failed";
+      readonly session: string;
+      readonly code: string;
+      readonly after: EventId;
+    }
+  /**
    * A conversation began: a line of prompts and replies of its own
    * (ADR-0021). Every prompt names its conversation as its parent. With
    * `from`, it was split from another conversation and takes over the

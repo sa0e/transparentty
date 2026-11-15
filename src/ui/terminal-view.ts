@@ -23,6 +23,8 @@ import {
   formatContextEdit,
   formatRefusal,
   formatServerStarted,
+  formatSessionStarted,
+  formatSessionWriteFailed,
   formatSplit,
   formatStarted,
 } from "./server-notes.ts";
@@ -325,6 +327,12 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "server_started":
           notes(formatServerStarted(event.host, event.port));
+          return;
+        case "session_started":
+          notes(formatSessionStarted(event.session, event.file));
+          return;
+        case "session_write_failed":
+          notes(formatSessionWriteFailed(event.code, event.after));
           return;
         case "server_request_refused":
           notes(formatRefusal(event));

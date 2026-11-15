@@ -223,7 +223,17 @@ describe("count", () => {
     expect([started, refused, refused].reduce(count, EMPTY_TALLY)).toEqual({
       events: 3,
       refused: 2,
+      unsaved: false,
     });
+    const failed: AgentEvent = {
+      id: 4,
+      time: 0,
+      kind: "session_write_failed",
+      session: "s",
+      code: "ENOSPC",
+      after: 3,
+    };
+    expect([started, failed].reduce(count, EMPTY_TALLY)).toMatchObject({ unsaved: true });
   });
 });
 

@@ -350,6 +350,9 @@ const ACTIVITY: Record<ActivityStatus, string> = {
 /** A call that waits for the user, on its card. */
 export const WAITING_TEXT = "waiting for you";
 
+/** In the bar once the session's file could not be written: the run goes on in memory. */
+export const UNSAVED_TEXT = "Session not saved";
+
 /** The field beside Allow once and Deny. */
 export const DENY_WORDS_PLACEHOLDER = "Words for the model, if you deny (optional)";
 

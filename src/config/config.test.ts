@@ -2,6 +2,21 @@ import { describe, expect, test } from "bun:test";
 import { anthropicOf, ConfigError, DEFAULT_MODEL, loadConfig } from "./config.ts";
 
 describe("loadConfig", () => {
+  test("keeps sessions where the setting says, else in the XDG data folder, else under the home folder", () => {
+    const key = { ANTHROPIC_API_KEY: "test-key" };
+    expect(
+      loadConfig({ ...key, HOME: "/h", XDG_DATA_HOME: "/x", TRANSPARENTTY_SESSIONS_DIR: "/s" })
+        .sessionsRoot,
+    ).toBe("/s");
+    expect(loadConfig({ ...key, HOME: "/h", XDG_DATA_HOME: "/x" }).sessionsRoot).toBe(
+      "/x/transparentty/sessions",
+    );
+    expect(loadConfig({ ...key, HOME: "/h" }).sessionsRoot).toBe(
+      "/h/.local/share/transparentty/sessions",
+    );
+    expect(loadConfig(key).sessionsRoot).toBeUndefined();
+  });
+
   test("needs only Anthropic's key, and fills in Anthropic's defaults", () => {
     const config = loadConfig({ ANTHROPIC_API_KEY: "test-key" });
 

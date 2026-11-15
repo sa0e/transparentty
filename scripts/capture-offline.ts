@@ -16,7 +16,8 @@
  * last is tried three times by the program and takes about three seconds.
  */
 
-import { mkdir } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startStandIn } from "./stand-in.ts";
 
@@ -45,6 +46,8 @@ await mkdir(out, { recursive: true });
 
 const { PATH = "" } = process.env;
 const standIn = await startStandIn(STAND_IN_PORT);
+// Each run is a session (ADR-0027); its files go to a folder of their own, removed at the end.
+const sessions = await mkdtemp(join(tmpdir(), "transparentty-capture-sessions-"));
 try {
   for (const [name, baseUrl] of SITUATIONS) {
     for (const wire of [false, true]) {
@@ -54,6 +57,7 @@ try {
           PATH,
           ANTHROPIC_API_KEY: "anything",
           ANTHROPIC_BASE_URL: baseUrl,
+          TRANSPARENTTY_SESSIONS_DIR: sessions,
         },
         stdout: "pipe",
         stderr: "pipe",
@@ -72,9 +76,12 @@ try {
   }
 } finally {
   await standIn.stop();
+  await rm(sessions, { recursive: true, force: true });
 }
 
 /** A wait between two attempts is shortened at random, so its length is taken out. */
 function masked(text: string): string {
-  return text.replace(/trying again in [0-9.]+ s/g, "trying again in N s");
+  return text
+    .replace(/trying again in [0-9.]+ s/g, "trying again in N s")
+    .replace(/\[session [^,]+, saved in [^\]]+\]/g, "[session S, saved in F]");
 }

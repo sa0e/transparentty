@@ -22,6 +22,11 @@ export type FollowOptions = {
   after: EventId;
   onEvent(event: AgentEvent): void;
   onStatus(status: ConnectionStatus): void;
+  /**
+   * The agent now runs another session than the one this page followed: it
+   * was restarted (ADR-0027). Following stops; the page starts over.
+   */
+  onNewSession(): void;
   /** Aborting it ends the connection for good. */
   signal: AbortSignal;
   fetch?: typeof fetch;
@@ -33,15 +38,18 @@ export type FollowOptions = {
 const RETRY_DELAYS_MS = [500, 1000, 2000, 5000];
 
 /**
- * Reads `GET /events` until `signal` is aborted or the token is refused. When
- * the stream breaks it connects again and sends `Last-Event-ID`, so the agent
- * resumes after the last event this page received.
+ * Reads `GET /events` until `signal` is aborted, the token is refused, or the
+ * agent turns out to run another session. When the stream breaks it connects
+ * again and sends `Last-Event-ID`, which names the session, so the agent
+ * resumes after the last event this page received, or starts it over.
  */
 export async function followEvents(options: FollowOptions): Promise<void> {
-  const { token, onEvent, onStatus, signal } = options;
+  const { token, onEvent, onStatus, onNewSession, signal } = options;
   const fetcher = options.fetch ?? fetch;
   const wait = options.wait ?? sleep;
   let lastId = options.after;
+  /** The session the events so far belong to, from their ids on the stream. */
+  let session: string | undefined;
   let failures = 0;
 
   while (!signal.aborted) {
@@ -50,7 +58,9 @@ export async function followEvents(options: FollowOptions): Promise<void> {
       const response = await fetcher("/events", {
         headers: {
           authorization: `Bearer ${token}`,
-          ...(lastId === 0 ? {} : { "last-event-id": String(lastId) }),
+          ...(lastId === 0
+            ? {}
+            : { "last-event-id": session === undefined ? `${lastId}` : `${session}/${lastId}` }),
         },
         signal,
       });
@@ -69,6 +79,12 @@ export async function followEvents(options: FollowOptions): Promise<void> {
         const { done, value } = await reader.read();
         if (done) break;
         for (const record of parser.push(decoder.decode(value, { stream: true }))) {
+          const its = sessionOf(record.id);
+          if (session !== undefined && its !== undefined && its !== session) {
+            onNewSession();
+            return;
+          }
+          session ??= its;
           const event = JSON.parse(record.data) as AgentEvent;
           if (event.id <= lastId) continue; // already held
           lastId = event.id;
@@ -82,6 +98,12 @@ export async function followEvents(options: FollowOptions): Promise<void> {
     failures += 1;
     await wait(RETRY_DELAYS_MS[Math.min(failures, RETRY_DELAYS_MS.length) - 1] ?? 0);
   }
+}
+
+/** The session an event id on the stream names, as `<session>/<id>`; none for a bare id. */
+function sessionOf(id: string | undefined): string | undefined {
+  const slash = id?.lastIndexOf("/") ?? -1;
+  return slash <= 0 ? undefined : id?.slice(0, slash);
 }
 
 function sleep(milliseconds: number): Promise<void> {

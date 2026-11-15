@@ -2,8 +2,8 @@ import type { AgentEvent, ConversationOrigin, EventId } from "../core/agent-even
 import { spelledOut } from "./text.ts";
 
 /**
- * Notes about the local protocol server: that it is listening, what it
- * refused, and what a client asked for.
+ * Notes about the run and its local protocol server: that it is listening,
+ * where its session is saved, what it refused, and what a client asked for.
  */
 
 type Refusal = Extract<AgentEvent, { readonly kind: "server_request_refused" }>;
@@ -16,6 +16,16 @@ const REASONS: Record<Refusal["reason"], string> = {
 
 export function formatServerStarted(host: string, port: number): string {
   return `[listening on http://${host}:${port}]\n`;
+}
+
+/** Names this run's session and the file it is saved in (ADR-0027). */
+export function formatSessionStarted(session: string, file: string): string {
+  return `[session ${session}, saved in ${file}]\n`;
+}
+
+/** Says that the session is no longer saved, from which event on, and that the run goes on. */
+export function formatSessionWriteFailed(code: string, after: number): string {
+  return `[the session is no longer saved (${code}): nothing after event ${after} is on disk; this run goes on in memory]\n`;
 }
 
 /**

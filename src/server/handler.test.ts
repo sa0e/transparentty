@@ -410,6 +410,30 @@ describe("GET /events", () => {
     await stream.cancel();
   });
 
+  test("names its session in every id, resumes a client of it, and starts one of another session over", async () => {
+    const log = createEventLog(() => 0);
+    for (const text of ["a", "b", "c"]) log.append(chunk(text));
+    const handle = createProtocolHandler({
+      log,
+      token: TOKEN,
+      port: PORT,
+      submit: () => ({ accepted: 1 }),
+      session: "2026-11-15T14-05-09Z-k3f9",
+    });
+    const from = async (lastSeen?: string) => {
+      const headers = lastSeen === undefined ? {} : { "last-event-id": lastSeen };
+      const stream = reading(await handle(request("/events", { headers })));
+      const first = (await stream.next()).split("\n")[0];
+      await stream.cancel();
+      return first;
+    };
+
+    expect(await from()).toBe("id: 2026-11-15T14-05-09Z-k3f9/1");
+    expect(await from("2026-11-15T14-05-09Z-k3f9/2")).toBe("id: 2026-11-15T14-05-09Z-k3f9/3");
+    expect(await from("2026-11-14T09-00-00Z-a1b2/2")).toBe("id: 2026-11-15T14-05-09Z-k3f9/1");
+    expect(await from("2")).toBe("id: 2026-11-15T14-05-09Z-k3f9/3");
+  });
+
   test("keeps an event on one data line even when its text has line breaks", async () => {
     const { handle, log } = setup();
     log.append(chunk("event: ping\r\ndata: {}\n\n"));

@@ -3,7 +3,8 @@ import type { AgentEvent } from "../../src/core/agent-event.ts";
 import { type ConnectionStatus, followEvents, sendCommand } from "./connection.ts";
 
 const chunk = (id: number): AgentEvent => ({ id, time: 0, kind: "wire_response_chunk", text: "x" });
-const record = (event: AgentEvent): string => `id: ${event.id}\ndata: ${JSON.stringify(event)}\n\n`;
+const record = (event: AgentEvent, session?: string): string =>
+  `id: ${session === undefined ? "" : `${session}/`}${event.id}\ndata: ${JSON.stringify(event)}\n\n`;
 
 /** A response whose body delivers `pieces` and then ends, as a dropped connection would. */
 function stream(...pieces: string[]): Response {
@@ -29,12 +30,16 @@ async function follow(answers: Array<Response | Error>, after = 0) {
   const events: number[] = [];
   const statuses: ConnectionStatus[] = [];
   const waits: number[] = [];
+  let newSessions = 0;
 
   await followEvents({
     token: "the-token",
     after,
     onEvent: (event) => events.push(event.id),
     onStatus: (status) => statuses.push(status),
+    onNewSession: () => {
+      newSessions += 1;
+    },
     signal: leaving.signal,
     fetch: (async (_url: string, init: RequestInit) => {
       requests.push(init.headers as Record<string, string>);
@@ -47,10 +52,26 @@ async function follow(answers: Array<Response | Error>, after = 0) {
       if (requests.length >= answers.length) leaving.abort();
     },
   });
-  return { requests, events, statuses, waits };
+  return { requests, events, statuses, waits, newSessions };
 }
 
 describe("followEvents", () => {
+  test("names the session it follows when it asks again, and stops when the agent runs another", async () => {
+    const { requests, events, newSessions } = await follow([
+      stream(record(chunk(1), "s1"), record(chunk(2), "s1")),
+      stream(record(chunk(3), "s1")),
+      stream(record(chunk(1), "s2"), record(chunk(2), "s2")),
+    ]);
+
+    expect(requests.map((headers) => headers["last-event-id"])).toEqual([
+      undefined,
+      "s1/2",
+      "s1/3",
+    ]);
+    expect(events).toEqual([1, 2, 3]);
+    expect(newSessions).toBe(1);
+  });
+
   test("presents the token and hands on each event of the stream", async () => {
     const { requests, events, statuses } = await follow([
       stream(record(chunk(1)), record(chunk(2))),
