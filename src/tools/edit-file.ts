@@ -13,7 +13,7 @@ import type { FileChange, RunContext, Tool } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
 import { linesChanged, unifiedDiff } from "./diff.ts";
 import { notAsSeen, sha256Of, textOf } from "./file-check.ts";
-import type { Folder } from "./folder.ts";
+import { type Folder, targetOf } from "./folder.ts";
 import { MAX_FILE_BYTES } from "./read-file.ts";
 import { s } from "./schema.ts";
 
@@ -105,6 +105,7 @@ export function createEditFile(folder: Folder): Tool {
       replace_all: s.optional(s.boolean({ description: "Replace every place old_text appears" })),
     }),
     readOnly: false,
+    target: async ({ path }) => targetOf(await folder.resolveForWrite(path)),
     async preview(input, signal, context) {
       const planned = await plan(input, signal, context);
       if ("failed" in planned) return { ok: false, text: planned.failed };

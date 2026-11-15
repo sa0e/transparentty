@@ -11,7 +11,7 @@ import { readFile, stat } from "node:fs/promises";
 import type { Tool, ToolResult } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
 import { sha256Of } from "./file-check.ts";
-import { codeOf, type Folder } from "./folder.ts";
+import { codeOf, type Folder, targetOf } from "./folder.ts";
 import { s } from "./schema.ts";
 
 /** The most lines one read gives, and the default. */
@@ -42,6 +42,7 @@ export function createReadFile(folder: Folder, resultChars: number): Tool {
       ),
     }),
     readOnly: true,
+    target: async ({ path }) => targetOf(await folder.resolve(path)),
     async run({ path, offset = 1, limit = MAX_LINES }, signal) {
       const where = await folder.resolve(path);
       if (!where.ok) return failure(where.problem);

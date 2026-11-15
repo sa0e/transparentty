@@ -11,6 +11,7 @@
 
 import { realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import type { Target } from "../core/rules.ts";
 
 export type Folder = {
   /** The folder's absolute path, with any link on it followed. */
@@ -113,6 +114,11 @@ export async function openFolder(root: string): Promise<Folder> {
       return { ok: true, real: followed, shown, canonical: leadsTo, exists: toMake.length === 0 };
     },
   };
+}
+
+/** A path the folder resolved, as the rules match it: where every link leads; nothing when it cannot be opened. */
+export function targetOf(resolved: Resolved | WriteTarget): Target | undefined {
+  return resolved.ok ? { path: resolved.canonical } : undefined;
 }
 
 /** Whether no tool may write the path: what no tool reads, and anything under `.git`. */

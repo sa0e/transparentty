@@ -273,6 +273,10 @@ function skippedResult(event: Extract<AgentEvent, { kind: "tool_run_skipped" }>)
       return { text, failed: true, ended: "not_run" };
     }
     case "denied": {
+      if (event.rule !== undefined) {
+        const why = event.said === undefined ? "." : `: ${event.said}`;
+        return { text: `Denied by rule ${event.rule}${why}`, failed: true, ended: "denied" };
+      }
       // Quoted, so the user's words stand apart from the harness's.
       const said = event.said === undefined ? "" : ` They said: ${JSON.stringify(event.said)}`;
       return { text: `The user did not allow this to run.${said}`, failed: true, ended: "denied" };

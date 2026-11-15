@@ -5,6 +5,7 @@ import { ApiError, NetworkError, SilenceError } from "./errors.ts";
 import { createEventLog } from "./event-log.ts";
 import { maskable, type Secret } from "./mask.ts";
 import type { CallOptions, ModelRequest, Provider } from "./provider.ts";
+import type { Rule } from "./rules.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { Tool } from "./tool.ts";
 import {
@@ -1398,6 +1399,7 @@ describe("createTurns, with tools", () => {
     maxRounds?: number,
     secrets?: readonly Secret[],
     canAsk?: boolean,
+    rules?: readonly Rule[],
   ) {
     const log = createEventLog(() => 0);
     const { provider, asked } = standIn(scripts);
@@ -1409,6 +1411,7 @@ describe("createTurns, with tools", () => {
       ...(maxRounds === undefined ? {} : { maxRounds }),
       ...(secrets === undefined ? {} : { secrets }),
       ...(canAsk === undefined ? {} : { canAsk }),
+      ...(rules === undefined ? {} : { rules }),
     });
     return { log, asked, turns };
   }
@@ -1778,6 +1781,174 @@ describe("createTurns, with tools", () => {
         outcome: { kind: "failed", reason: "input_refused" },
       });
       expect(turns.allow(999)).toEqual({ refused: "not_waiting" });
+    });
+  });
+
+  describe("decided by rules", () => {
+    const wrote: unknown[] = [];
+    let previews = 0;
+    /** A tool that changes a file: its path is its target, and its preview is counted. */
+    const editor: Tool = {
+      ...fakeTool("editor", async (input) => {
+        wrote.push(input);
+        return { text: "edited", failed: false };
+      }),
+      readOnly: false,
+      target: async (input) => ({ path: (input as { path: string }).path }),
+      preview: async () => {
+        previews += 1;
+        return { ok: true, preview: { summary: "Edits a file." } };
+      },
+    };
+    const allowSrc: Rule = { id: "edit-src", effect: "allow", path: "src/**" };
+    const noLock: Rule = {
+      id: "no-lockfile",
+      effect: "deny",
+      path: "bun.lock",
+      reason: "The lockfile changes only through bun install.",
+    };
+    /** Every permission event and run, with what names its maker. */
+    const decisions = (log: ReturnType<typeof createEventLog>) =>
+      log
+        .since()
+        .filter(({ kind }) => kind.startsWith("permission_") || kind.startsWith("tool_run_"))
+        .map((event) => {
+          const { id: _, time: __, parent: ___, ...rest } = event;
+          return rest;
+        });
+
+    test("an allow rule runs the call without waiting, its answer after the ask and its preview", async () => {
+      wrote.length = 0;
+      const { log, turns } = loop(
+        [asking(["editor", '{"path": "src/a.ts"}']), REPLY],
+        [editor],
+        undefined,
+        undefined,
+        true,
+        [noLock, allowSrc],
+      );
+
+      const end = await accepted(turns.submit("Edit", "client")).finished;
+
+      expect(end).toEqual({ completed: true });
+      expect(wrote).toEqual([{ path: "src/a.ts" }]);
+      expect(decisions(log)).toEqual([
+        {
+          kind: "permission_asked",
+          item: 6,
+          name: "editor",
+          preview: { summary: "Edits a file." },
+        },
+        { kind: "permission_answered", answer: "allow", by: "rule", rule: "edit-src" },
+        { kind: "tool_run_started", item: 6, name: "editor" },
+        { kind: "tool_run_finished", outcome: { kind: "done", text: "edited" } },
+      ]);
+    });
+
+    test("a deny rule ends the call before its preview, and the model reads the rule and its reason", async () => {
+      wrote.length = 0;
+      previews = 0;
+      const { log, asked, turns } = loop(
+        [asking(["editor", '{"path": "bun.lock"}']), REPLY],
+        [editor],
+        undefined,
+        undefined,
+        true,
+        [allowSrc, { ...noLock, path: "*.lock" }, noLock],
+      );
+
+      await accepted(turns.submit("Edit", "client")).finished;
+
+      expect(wrote).toEqual([]);
+      expect(previews).toBe(0);
+      const reason = "The lockfile changes only through bun install.";
+      expect(decisions(log)).toEqual([
+        { kind: "permission_asked", item: 6, name: "editor" },
+        {
+          kind: "permission_answered",
+          answer: "deny",
+          by: "rule",
+          rule: "no-lockfile",
+          text: reason,
+        },
+        {
+          kind: "tool_run_skipped",
+          item: 6,
+          name: "editor",
+          reason: "denied",
+          rule: "no-lockfile",
+          said: reason,
+          rounds: 1,
+        },
+      ]);
+      expect(asked[1]?.request.messages[2]?.blocks).toMatchObject([
+        { text: `Denied by rule no-lockfile: ${reason}`, failed: true },
+      ]);
+    });
+
+    test("a deny rule stops a call that only reads, and each run is told what its walk leaves out", async () => {
+      const hidings: unknown[] = [];
+      const reader: Tool = {
+        ...fakeTool("reader", async (_, __, context) => {
+          hidings.push(context.hiding);
+          return { text: "read", failed: false };
+        }),
+        target: async (input) => ({ path: (input as { path: string }).path }),
+      };
+      const noSecrets: Rule = { id: "no-secrets", effect: "deny", path: "secrets" };
+      const { log, asked, turns } = loop(
+        [asking(["reader", '{"path": "secrets/key"}'], ["reader", '{"path": "a.txt"}']), REPLY],
+        [reader],
+        undefined,
+        undefined,
+        false,
+        [noSecrets, { id: "reads", effect: "allow", tool: "reader" }],
+      );
+
+      await accepted(turns.submit("Read", "client")).finished;
+
+      expect(hidings).toEqual([[{ rule: "no-secrets", path: "secrets" }]]);
+      expect(log.since().find(({ kind }) => kind === "permission_answered")).toMatchObject({
+        answer: "deny",
+        by: "rule",
+        rule: "no-secrets",
+      });
+      expect(asked[1]?.request.messages[2]?.blocks).toMatchObject([
+        { text: "Denied by rule no-secrets.", failed: true },
+        { text: "read", failed: false },
+      ]);
+    });
+
+    test("calls that read side by side start in the reply's order, however long their targets take", async () => {
+      const reader: Tool = {
+        ...fakeTool("reader", async () => ({ text: "read", failed: false })),
+        target: async (input) => {
+          const { path } = input as { path: string };
+          if (path === "slow") await new Promise((resolve) => setTimeout(resolve, 5));
+          return { path };
+        },
+      };
+      const { log, turns } = loop(
+        [asking(["reader", '{"path": "slow"}'], ["reader", '{"path": "quick"}']), REPLY],
+        [reader],
+        undefined,
+        undefined,
+        false,
+        [],
+      );
+
+      await accepted(turns.submit("Read", "client")).finished;
+
+      const starts = log.since().filter(({ kind }) => kind === "tool_run_started");
+      expect(starts.map((start) => (start.kind === "tool_run_started" ? start.item : 0))).toEqual([
+        6, 9,
+      ]);
+    });
+
+    test("a rule whose path is not a glob refuses the turns at once", () => {
+      expect(() =>
+        loop([], [editor], undefined, undefined, true, [{ id: "bad", effect: "deny", path: "{a" }]),
+      ).toThrow(SyntaxError);
     });
   });
 

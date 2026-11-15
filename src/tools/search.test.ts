@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { NOTHING_SEEN, type ToolResult } from "../core/tool.ts";
+import { NOTHING_SEEN, type RunContext, type ToolResult } from "../core/tool.ts";
 import { openFolder } from "./folder.ts";
 import { createSearch, report } from "./search.ts";
 
@@ -37,11 +37,29 @@ async function search(
   input: unknown,
   limitMs = 10_000,
   signal = new AbortController().signal,
+  context: RunContext = NOTHING_SEEN,
 ): Promise<ToolResult> {
-  return createSearch(await openFolder(base), 30_000, limitMs).run(input, signal, NOTHING_SEEN);
+  return createSearch(await openFolder(base), 30_000, limitMs).run(input, signal, context);
 }
 
 describe("search", () => {
+  test("reads no file a deny rule covers, and counts each by its rule", async () => {
+    const going = new AbortController().signal;
+    const hiding = { ...NOTHING_SEEN, hiding: [{ rule: "no-src", path: "src/**" }] };
+    expect((await search({ pattern: "readOnly" }, 10_000, going, hiding)).text).toBe(
+      [
+        "notes.md:1: readOnly in prose",
+        "1 match in 1 file, of 1 file searched, 1 file passed over as not text or over 10 MiB.",
+        "2 files were left out by rule no-src.",
+      ].join("\n"),
+    );
+    expect((await search({ pattern: ".", path: "src/main.ts" }, 10_000, going, hiding)).text).toBe(
+      ["No line matches /./ in the 0 files searched.", "1 file was left out by rule no-src."].join(
+        "\n",
+      ),
+    );
+  });
+
   test("gives each matching line as path:line: text, in the walk's order, and counts them", async () => {
     expect((await search({ pattern: "readOnly" })).text).toBe(
       [
@@ -121,7 +139,7 @@ describe("report", () => {
     }));
 
     const { text } = report(
-      { files: 1, skipped: 0, matches, slow: [], end: "done" },
+      { files: 1, skipped: 0, matches, slow: [], left: new Map(), end: "done" },
       "/x/",
       10_000,
       2_000,

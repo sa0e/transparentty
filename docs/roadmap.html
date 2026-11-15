@@ -186,7 +186,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
 <div class="wrap">
 
   <header style="display:flex;flex-direction:column;gap:10px">
-    <p class="eyebrow">transparentty · state on 2026-11-14</p>
+    <p class="eyebrow">transparentty · state on 2026-11-15</p>
     <h1>Where the project stands, and what each step delivers</h1>
     <p class="lede">Every milestone in the order it is built. Lettered ones (G for the graphical interface, C for the context) sit between the numbered ones. The current milestone is opened up step by step below.</p>
   </header>
@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 7 is planned.</strong> Rules in a file of the project decide a call by its tool and main argument, a path or a command's first words, without asking you, and every decision names its rule. "Always allow" on an ask makes a rule for the run only. It starts with the rules in core.</p>
+      <p><strong>Rules can decide a call for you.</strong> A deny rule stops a call before anything is worked out, an allow rule lets a write or a command through without asking, and every decision names its rule; a search walks past nothing a deny rule covers. There is no rules file yet, so nothing in the program uses them. Next, the file.</p>
     </div>
-    <p class="next">next: Milestone 7<br>step 1, rules in core</p>
+    <p class="next">next: Milestone 7<br>step 2, the rules file</p>
   </div>
 
   <section aria-labelledby="map">
@@ -244,23 +244,23 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">ADR-0026</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">1</span>
         <div class="body">
           <h3>Rules in core</h3>
-          <p class="gets">The matcher, deny before allow, a decision recorded with the rule's id, a deny rule's reason read by the model.</p>
-          <p class="how">A command rule allows one simple command only: no chaining, substitution or redirection.</p>
+          <p class="gets">The matcher, deny before allow, a decision recorded with the rule's id, a deny rule's reason read by the model; list_files and search leave out what a deny rule covers.</p>
+          <p class="how">One increment, by your choice. A rule's tool is optional; a command rule allows one simple command only, and a deny rule sees the command as written.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">2</span>
         <div class="body">
           <h3>The rules file</h3>
           <p class="gets"><code>.transparentty/rules.json</code>, read at start and listed by id; a bad file refuses the start; no tool may write it.</p>
           <p class="how">Editing it takes a restart.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">3</span>
@@ -462,5 +462,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with the plan of Milestone 7, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 7's first step, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

@@ -12,14 +12,18 @@
 import { readFile, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
+import { globToRegExp } from "../core/glob.ts";
+import { type Hiding, hiderOf } from "../core/rules.ts";
 import { isDenied } from "./folder.ts";
-import { globToRegExp, walk } from "./walk.ts";
+import { leadsTo, walk } from "./walk.ts";
 
 /** What the tool asks of the worker. */
 export type SearchJob = {
   readonly root: string;
   /** A folder or a file, relative to `root`, already checked by the folder. */
   readonly start: string;
+  /** Where `start` leads, every link followed, which the deny rules are matched against. */
+  readonly startLeadsTo: string;
   readonly isFile: boolean;
   readonly pattern: string;
   readonly flags: string;
@@ -28,6 +32,8 @@ export type SearchJob = {
   readonly lineChars: number;
   readonly slowLineMs: number;
   readonly maxFileBytes: number;
+  /** What the deny rules that cover `search` leave out (ADR-0026). */
+  readonly hiding: readonly Hiding[];
 };
 
 export type Match = { readonly line: number; readonly text: string };
@@ -36,6 +42,7 @@ export type Match = { readonly line: number; readonly text: string };
 export type SearchNews =
   | { readonly kind: "file"; readonly path: string; readonly matches: readonly Match[] }
   | { readonly kind: "skipped"; readonly path: string }
+  | { readonly kind: "hidden"; readonly rule: string }
   | { readonly kind: "slow"; readonly path: string; readonly line: number }
   | { readonly kind: "done"; readonly capped: boolean };
 
@@ -73,16 +80,25 @@ async function search(job: SearchJob): Promise<void> {
   tell({ kind: "done", capped: false });
 }
 
-/** The files to search, in the walk's order: never a link, never one on the deny list. */
+/**
+ * The files to search, in the walk's order: never a link, never one on the
+ * deny list, and never one a deny rule covers, which is told instead.
+ */
 async function* filesOf(job: SearchJob, glob: RegExp | undefined): AsyncGenerator<string> {
+  const hidden = hiderOf(job.hiding);
+  const allowed = (below: string): boolean => {
+    const rule = hidden(leadsTo(job.startLeadsTo, below));
+    if (rule !== undefined) tell({ kind: "hidden", rule });
+    return rule === undefined;
+  };
   if (job.isFile) {
-    yield job.start;
+    if (allowed("")) yield job.start;
     return;
   }
   for await (const { path, kind } of walk(job.root, job.start)) {
     if (kind !== "file" || isDenied(path)) continue;
     const below = job.start === "." ? path : relative(job.start, path);
-    if (glob === undefined || glob.test(below)) yield path;
+    if ((glob === undefined || glob.test(below)) && allowed(below)) yield path;
   }
 }
 

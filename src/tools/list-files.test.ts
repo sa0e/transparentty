@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { NOTHING_SEEN, type Tool } from "../core/tool.ts";
+import { NOTHING_SEEN, type RunContext, type Tool } from "../core/tool.ts";
 import { openFolder } from "./folder.ts";
 import { createListFiles, listing, MAX_PATHS } from "./list-files.ts";
 
@@ -23,12 +23,37 @@ afterEach(async () => {
   await rm(base, { recursive: true, force: true });
 });
 
-async function list(input: unknown): Promise<{ text: string; failed: boolean }> {
+async function list(
+  input: unknown,
+  context: RunContext = NOTHING_SEEN,
+): Promise<{ text: string; failed: boolean }> {
   const tool: Tool = createListFiles(await openFolder(base), 30_000);
-  return tool.run(input, new AbortController().signal, NOTHING_SEEN);
+  return tool.run(input, new AbortController().signal, context);
 }
 
 describe("list_files", () => {
+  test("leaves out what a deny rule covers, counted by its rule, also through a link", async () => {
+    const hiding = { ...NOTHING_SEEN, hiding: [{ rule: "no-core", path: "src/core" }] };
+    expect((await list({ pattern: "**/*.ts" }, hiding)).text).toBe(
+      [
+        "src/main.ts",
+        '1 path matches "**/*.ts".',
+        "2 paths that match are left out by rule no-core.",
+      ].join("\n"),
+    );
+    // `code` leads to `src`, so its `core` is the rule's.
+    expect((await list({ pattern: "*", path: "code" }, hiding)).text).toBe(
+      [
+        "code/main.ts",
+        '1 path matches "*".',
+        "1 path that matches is left out by rule no-core.",
+      ].join("\n"),
+    );
+    expect((await list({ pattern: "*", path: "src/core" }, hiding)).text).toBe(
+      "2 paths that match are left out by rule no-core.",
+    );
+  });
+
   test("lists what a glob picks, sorted, a folder ending in / and a link marked", async () => {
     expect((await list({ pattern: "*" })).text).toBe(
       [".env", "README.md", "code (a link)", "src/", '4 paths match "*".'].join("\n"),

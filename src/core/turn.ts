@@ -59,6 +59,7 @@ import {
 import { mask, maskable, type Secret } from "./mask.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
 import { decideRetry, type RetryPolicy } from "./retry.ts";
+import { type Rule, ruleBook, type Target } from "./rules.ts";
 import {
   applyEditEvent,
   type EditRecord,
@@ -71,6 +72,7 @@ import {
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
 import {
   offersOf,
+  type PreparedCall,
   type Preview,
   prepareToolCall,
   previewPreparedCall,
@@ -197,6 +199,7 @@ export type Answering = { readonly accepted: EventId } | { readonly refused: "no
 type Answer =
   | { readonly answer: "allow" }
   | { readonly answer: "deny"; readonly by: "client" | "nobody"; readonly text?: string }
+  | { readonly answer: "deny"; readonly by: "rule"; readonly rule: string; readonly text?: string }
   | { readonly answer: "stopped" };
 
 /** What became of a request to start a conversation from nothing. */
@@ -270,12 +273,20 @@ export type TurnsOptions = {
    * whose tool does not only read is denied at once (ADR-0004).
    */
   readonly canAsk?: boolean;
+  /**
+   * The rules every call of the run is offered before it waits (ADR-0026).
+   * None when not given, so every call that does not only read is asked about.
+   *
+   * @throws {SyntaxError} from `createTurns` when a rule's path is not a glob.
+   */
+  readonly rules?: readonly Rule[];
 };
 
 export function createTurns(options: TurnsOptions): Turns {
   const { log, providers, settings, tools = [], maxRounds = DEFAULT_MAX_ROUNDS } = options;
   const secrets = maskable(options.secrets ?? []);
   const canAsk = options.canAsk ?? false;
+  const rules = ruleBook(options.rules ?? []);
   // The waits for permission that are open, by the id of their `permission_asked` event.
   const waits = new Map<EventId, (answer: Answer) => void>();
   // What every request says about the tools: the same list each time, so a request's bytes stay stable.
@@ -356,30 +367,50 @@ export function createTurns(options: TurnsOptions): Turns {
           }
           continue;
         }
-        await Promise.all(
-          batch.map(async ({ id, name, input, parsed }) => {
+        // Every call's main argument is worked out before any call goes on, so the starts below keep the reply's order.
+        const decided = await Promise.all(
+          batch.map(async (each) => {
+            const { name, input, parsed } = each;
             const prepared = prepareToolCall(tools, { name, parsed: parsed ?? parseInput(input) });
-            // A run is told what its conversation last read or wrote of each file.
+            const rule = prepared.ok
+              ? rules.decide(name, await targetOf(prepared.call))
+              : undefined;
+            return { ...each, prepared, rule };
+          }),
+        );
+        await Promise.all(
+          decided.map(async ({ id, name, prepared, rule }) => {
+            // A run is told what its conversation last read or wrote of each file, and what a walk leaves out.
             const context: RunContext = {
               seen: (path) => seenBy.get(turn.conversation)?.get(path),
+              hiding: rules.hiding(name),
             };
-            // A call whose tool does not only read works out what it would do, then waits for the user;
-            // one that cannot run, or whose preview fails, is not asked about.
-            if (prepared.ok && !prepared.call.tool.readOnly) {
-              const previewed = await previewPreparedCall(
-                prepared.call,
-                turn.controller.signal,
-                context,
-              );
-              if (!previewed.ok) {
-                const started = log.append({ kind: "tool_run_started", item: id, name }, call);
-                log.append(
-                  { kind: "tool_run_finished", ...maskedRun(previewed.ran, secrets) },
-                  started.id,
+            // A deny rule ends any call at once, before anything is worked out (ADR-0026, decision 8).
+            // A call whose tool does not only read works out what it would do, then an allow rule or
+            // the user decides; one that cannot run, or whose preview fails, is not decided on.
+            const denied = rule?.effect === "deny";
+            if (prepared.ok && (denied || !prepared.call.tool.readOnly)) {
+              let preview: Preview | undefined;
+              if (!denied) {
+                const previewed = await previewPreparedCall(
+                  prepared.call,
+                  turn.controller.signal,
+                  context,
                 );
-                return;
+                if (!previewed.ok) {
+                  const started = log.append({ kind: "tool_run_started", item: id, name }, call);
+                  log.append(
+                    { kind: "tool_run_finished", ...maskedRun(previewed.ran, secrets) },
+                    started.id,
+                  );
+                  return;
+                }
+                preview = previewed.preview;
               }
-              const answer = await permission(turn, call, id, name, previewed.preview);
+              const answer =
+                rule === undefined
+                  ? await permission(turn, call, id, name, preview)
+                  : ruled(call, id, name, preview, rule);
               if (answer.answer !== "allow") {
                 log.append(
                   { kind: "tool_run_skipped", item: id, name, ...skipOf(answer), rounds: round },
@@ -436,6 +467,25 @@ export function createTurns(options: TurnsOptions): Turns {
       signal.addEventListener("abort", stopped, { once: true });
       waits.set(asked.id, settle);
     });
+  }
+
+  /**
+   * Records a rule's decision on a call as the answer to its ask, right after
+   * it, so a rule's decision reads like the user's and names the rule.
+   */
+  function ruled(
+    call: EventId,
+    item: EventId,
+    name: string,
+    preview: Preview | undefined,
+    rule: Rule,
+  ): Answer {
+    const shown = preview === undefined ? {} : maskedPreview(preview, secrets);
+    const asked = log.append({ kind: "permission_asked", item, name, ...shown }, call);
+    const text = rule.effect === "deny" && rule.reason !== undefined ? { text: rule.reason } : {};
+    const by = { by: "rule", rule: rule.id } as const;
+    log.append({ kind: "permission_answered", answer: rule.effect, ...by, ...text }, asked.id);
+    return rule.effect === "allow" ? { answer: "allow" } : { answer: "deny", ...by, ...text };
   }
 
   /** Records a client's answer to an open wait, then lets the wait go on. */
@@ -718,14 +768,29 @@ function batchesOf<C extends { readonly name: string }>(
   return batches.map(({ calls: grouped }) => grouped);
 }
 
-/** Why a call the user was asked about did not run, as its `tool_run_skipped` says. */
+/** Why a call that waited for a decision did not run, as its `tool_run_skipped` says. */
 function skipOf(answer: Exclude<Answer, { answer: "allow" }>): {
   readonly reason: "stopped" | "denied" | "nobody_to_ask";
+  readonly rule?: string;
   readonly said?: string;
 } {
   if (answer.answer === "stopped") return { reason: "stopped" };
   if (answer.by === "nobody") return { reason: "nobody_to_ask" };
-  return { reason: "denied", ...(answer.text === undefined ? {} : { said: answer.text }) };
+  const rule = answer.by === "rule" ? { rule: answer.rule } : {};
+  return { reason: "denied", ...rule, ...(answer.text === undefined ? {} : { said: answer.text }) };
+}
+
+/**
+ * A call's main argument, as its tool works it out. A tool that cannot say
+ * gives none, and a path rule then does not match; the run meets the same
+ * problem and fails by itself.
+ */
+async function targetOf({ tool, value }: PreparedCall): Promise<Target | undefined> {
+  try {
+    return await tool.target?.(value);
+  } catch {
+    return undefined;
+  }
 }
 
 /** The most characters of one run's output recorded live; the result holds its start and end. */

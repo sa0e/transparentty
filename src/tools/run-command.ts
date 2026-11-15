@@ -55,6 +55,7 @@ export function createRunCommand(needs: CommandNeeds): Tool {
       ),
     }),
     readOnly: false,
+    target: async ({ command }) => ({ command }),
     async preview({ command, timeout_seconds }) {
       if (command.trim() === "") return { ok: false, text: "The command is empty." };
       const summary = `Runs ${JSON.stringify(command)} in the project folder, ended after ${seconds(limitOf(timeout_seconds))}.`;

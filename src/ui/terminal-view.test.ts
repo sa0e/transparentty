@@ -534,7 +534,7 @@ describe("createTerminalView with tools", () => {
     );
   });
 
-  test("says that a call waits to be allowed or denied, and how it was answered", () => {
+  test("says that a call needs a decision, and how it was answered", () => {
     const { log, read } = setup(false);
     const { call, item } = asked(log);
     const before = read("notes");
@@ -560,12 +560,49 @@ describe("createTerminalView with tools", () => {
     log.append({ kind: "permission_answered", answer: "deny", by: "nobody" }, third.id);
 
     expect(read("notes").slice(before.length)).toBe(
-      "[write_file waits to be allowed or denied by a client]\n" +
+      "[write_file needs a decision]\n" +
         "[write_file allowed]\n" +
-        "[write_file waits to be allowed or denied by a client]\n" +
+        "[write_file needs a decision]\n" +
         '[write_file denied: "Use git mv"]\n' +
-        "[write_file waits to be allowed or denied by a client]\n" +
+        "[write_file needs a decision]\n" +
         "[write_file denied: nobody can answer in this run]\n",
+    );
+  });
+
+  test("names the rule that answered, and a deny rule's reason", () => {
+    const { log, read } = setup(false);
+    const { call, item } = asked(log);
+    const before = read("notes");
+    const first = log.append({ kind: "permission_asked", item, name: "edit_file" }, call);
+    log.append(
+      { kind: "permission_answered", answer: "allow", by: "rule", rule: "edit-src" },
+      first.id,
+    );
+    const second = log.append({ kind: "permission_asked", item, name: "edit_file" }, call);
+    const reason = "The lockfile changes only through bun install.";
+    log.append(
+      {
+        kind: "permission_answered",
+        answer: "deny",
+        by: "rule",
+        rule: "no-lockfile",
+        text: reason,
+      },
+      second.id,
+    );
+    const third = log.append({ kind: "permission_asked", item, name: "read_file" }, call);
+    log.append(
+      { kind: "permission_answered", answer: "deny", by: "rule", rule: "no-secrets" },
+      third.id,
+    );
+
+    expect(read("notes").slice(before.length)).toBe(
+      "[edit_file needs a decision]\n" +
+        "[edit_file allowed by rule edit-src]\n" +
+        "[edit_file needs a decision]\n" +
+        `[edit_file denied by rule no-lockfile: ${JSON.stringify(reason)}]\n` +
+        "[read_file needs a decision]\n" +
+        "[read_file denied by rule no-secrets]\n",
     );
   });
 
@@ -602,9 +639,9 @@ describe("createTerminalView with tools", () => {
 
     const printed = read("notes").slice(before.length);
     expect(printed).toStartWith(
-      "[edit_file waits to be allowed or denied by a client: Edits n.txt at line 1: 1 line removed, 1 added.]\n" +
+      "[edit_file needs a decision: Edits n.txt at line 1: 1 line removed, 1 added.]\n" +
         "    --- a/n.txt\n    +++ b/n.txt\n    @@ -1,1 +1,1 @@\n    -first\n    +1st\n" +
-        "[write_file waits to be allowed or denied by a client: Writes big.txt: a new file of 45 lines.]\n",
+        "[write_file needs a decision: Writes big.txt: a new file of 45 lines.]\n",
     );
     expect(printed).toEndWith("    +line 40\n    … 5 more lines of the diff\n");
   });

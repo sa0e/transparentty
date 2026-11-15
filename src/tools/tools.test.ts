@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { NOTHING_SEEN, runToolCall, type Tool } from "../core/tool.ts";
 import { createClock } from "./clock.ts";
 import { defineTool } from "./define.ts";
@@ -178,5 +180,37 @@ describe("createTools", () => {
     expect(await call(tools, "stopwatch", {})).toMatchObject({
       text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file, list_files, search, edit_file, write_file, run_command.',
     });
+  });
+
+  test("gives each call's main argument for the rules, as every link leads", async () => {
+    const base = await realpath(await mkdtemp(join(tmpdir(), "transparentty-targets-")));
+    try {
+      await mkdir(join(base, "src"));
+      await writeFile(join(base, "src", "a.ts"), "x\n");
+      await symlink(join(base, "src"), join(base, "code"));
+      const tools = createTools({
+        now: () => NOV_13,
+        wait: fakeWait().wait,
+        folder: await openFolder(base),
+        resultChars: 30_000,
+        searchSeconds: 10,
+        commands: { env: {}, seconds: 120, maxSeconds: 600 },
+      });
+      const targetOf = (name: string, input: unknown) =>
+        tools.find((tool) => tool.name === name)?.target?.(input);
+      expect(tools.find((tool) => tool.name === "clock")?.target).toBeUndefined();
+      expect(await targetOf("read_file", { path: "code/a.ts" })).toEqual({ path: "src/a.ts" });
+      expect(await targetOf("read_file", { path: "missing.ts" })).toBeUndefined();
+      expect(await targetOf("read_file", { path: 5 })).toBeUndefined();
+      expect(await targetOf("list_files", { pattern: "*" })).toEqual({ path: "." });
+      expect(await targetOf("search", { pattern: "x", path: "code" })).toEqual({ path: "src" });
+      const edit = { path: "code/a.ts", old_text: "x", new_text: "y" };
+      expect(await targetOf("edit_file", edit)).toEqual({ path: "src/a.ts" });
+      const write = { path: "code/new.ts", text: "" };
+      expect(await targetOf("write_file", write)).toEqual({ path: "src/new.ts" });
+      expect(await targetOf("run_command", { command: "ls -l" })).toEqual({ command: "ls -l" });
+    } finally {
+      await rm(base, { recursive: true, force: true });
+    }
   });
 });

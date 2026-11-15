@@ -7,17 +7,19 @@
  * time limit passes or the user stops the turn, so a pattern that runs away
  * cannot freeze the agent. What the worker found by then is kept, and the
  * result says the search was ended, and which lines took too long to match.
+ * A file a deny rule covers is not read, and is counted by its rule (ADR-0026).
  */
 
 import { stat } from "node:fs/promises";
 import { Worker } from "node:worker_threads";
+import { globToRegExp } from "../core/glob.ts";
 import type { Tool, ToolResult } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
-import type { Folder } from "./folder.ts";
+import { type Folder, targetOf } from "./folder.ts";
 import { MAX_FILE_BYTES } from "./read-file.ts";
 import { s } from "./schema.ts";
 import type { Match, SearchJob, SearchNews } from "./search-worker.ts";
-import { globToRegExp } from "./walk.ts";
+import { leftOutLines } from "./walk.ts";
 
 /** The most matches one search gives. */
 export const MAX_MATCHES = 500;
@@ -34,6 +36,8 @@ type Gathered = {
   skipped: number;
   readonly matches: Found[];
   readonly slow: { readonly path: string; readonly line: number }[];
+  /** How many files each deny rule left out. */
+  readonly left: Map<string, number>;
   end: "done" | "capped" | "timeout";
 };
 
@@ -58,7 +62,8 @@ export function createSearch(folder: Folder, resultChars: number, limitMs: numbe
       ignore_case: s.optional(s.boolean({ description: "Whether case is ignored" })),
     }),
     readOnly: true,
-    async run({ pattern, path = ".", glob, ignore_case = false }, signal) {
+    target: async ({ path = "." }) => targetOf(await folder.resolve(path)),
+    async run({ pattern, path = ".", glob, ignore_case = false }, signal, context) {
       const flags = ignore_case ? "i" : "";
       try {
         new RegExp(pattern, flags);
@@ -72,6 +77,7 @@ export function createSearch(folder: Folder, resultChars: number, limitMs: numbe
       const job: SearchJob = {
         root: folder.root,
         start: where.shown,
+        startLeadsTo: where.canonical,
         isFile: (await stat(where.real)).isFile(),
         pattern,
         flags,
@@ -80,6 +86,7 @@ export function createSearch(folder: Folder, resultChars: number, limitMs: numbe
         lineChars: MAX_MATCH_CHARS,
         slowLineMs: SLOW_LINE_MS,
         maxFileBytes: MAX_FILE_BYTES,
+        hiding: context.hiding ?? [],
       };
       return report(
         await searched(job, limitMs, signal),
@@ -99,7 +106,14 @@ export function createSearch(folder: Folder, resultChars: number, limitMs: numbe
  */
 function searched(job: SearchJob, limitMs: number, signal: AbortSignal): Promise<Gathered> {
   signal.throwIfAborted();
-  const gathered: Gathered = { files: 0, skipped: 0, matches: [], slow: [], end: "timeout" };
+  const gathered: Gathered = {
+    files: 0,
+    skipped: 0,
+    matches: [],
+    slow: [],
+    left: new Map(),
+    end: "timeout",
+  };
   const worker = new Worker(new URL("./search-worker.ts", import.meta.url), { workerData: job });
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -121,6 +135,8 @@ function searched(job: SearchJob, limitMs: number, signal: AbortSignal): Promise
         for (const match of news.matches) gathered.matches.push({ path: news.path, ...match });
       } else if (news.kind === "skipped") {
         gathered.skipped += 1;
+      } else if (news.kind === "hidden") {
+        gathered.left.set(news.rule, (gathered.left.get(news.rule) ?? 0) + 1);
       } else if (news.kind === "slow") {
         gathered.slow.push(news);
       } else {
@@ -142,7 +158,7 @@ export function report(
   limitMs: number,
   resultChars: number,
 ): ToolResult {
-  const { matches, files, skipped, slow, end } = gathered;
+  const { matches, files, skipped, slow, left, end } = gathered;
   const room = resultChars - 600;
   const lines: string[] = [];
   let used = 0;
@@ -177,6 +193,7 @@ export function report(
       `${count(slow.length, "line")} took too long to match, and any match on ${slow.length === 1 ? "it" : "them"} was missed; the first is ${first.path}:${first.line}.`,
     );
   }
+  notes.push(...leftOutLines(left, (n) => `${count(n, "file")} ${n === 1 ? "was" : "were"}`));
   return { text: [...lines, ...notes].join("\n"), failed: false };
 }
 

@@ -11,6 +11,7 @@
 import type { ToolListing } from "./agent-event.ts";
 import type { ToolOffer } from "./provider.ts";
 import type { ParsedInput } from "./reply.ts";
+import type { Hiding, Target } from "./rules.ts";
 
 /**
  * What a tool's run gives back: the text the model reads, and whether it says
@@ -44,6 +45,8 @@ export type RunContext = {
   readonly seen: (path: string) => string | undefined;
   /** Where a run reports output as it arrives, which the turn records live; absent where nothing listens. */
   readonly output?: (text: string, stream: "stdout" | "stderr") => void;
+  /** What a walk leaves out, by the deny rules that cover its tool (ADR-0026); nothing when absent. */
+  readonly hiding?: readonly Hiding[];
 };
 
 /**
@@ -87,6 +90,13 @@ export type Tool = ToolOffer & {
     signal: AbortSignal,
     context: RunContext,
   ) => Promise<PreviewResult>;
+  /**
+   * The call's main argument, which the rules match (ADR-0026): a file
+   * tool's path as every link leads, relative to the folder, or a command's
+   * text. Nothing when the tool has none, or the path cannot be opened, in
+   * which case the run fails by itself.
+   */
+  readonly target?: (input: unknown) => Promise<Target | undefined>;
 };
 
 /** What a request says about each tool: the same list, in the same order, every time. */

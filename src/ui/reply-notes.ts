@@ -65,14 +65,15 @@ export function formatToolSkipped(
 export const DIFF_SHOWN = 40;
 
 /**
- * Says that a call waits for the user, who answers from a client of the
- * local server, with what it would do and its diff under the line.
+ * Says that a call needs a decision, with what it would do and its diff
+ * under the line. A rule, a client of the local server, or nobody makes it,
+ * which the next line says (ADR-0026).
  */
 export function formatPermissionAsked(
   name: string,
   preview?: { readonly summary: string; readonly change?: { readonly diff: string } },
 ): string {
-  const head = `[${name} waits to be allowed or denied by a client${preview === undefined ? "" : `: ${preview.summary}`}]\n`;
+  const head = `[${name} needs a decision${preview === undefined ? "" : `: ${preview.summary}`}]\n`;
   const diff = preview?.change?.diff ?? "";
   if (diff === "") return head;
   const lines = diff.split("\n");
@@ -88,16 +89,20 @@ export function formatPermissionAnswered(
   {
     answer,
     by,
+    rule,
     text,
   }: {
     readonly answer: "allow" | "deny";
-    readonly by: "client" | "nobody";
+    readonly by: "client" | "nobody" | "rule";
+    readonly rule?: string;
     readonly text?: string;
   },
 ): string {
-  if (answer === "allow") return `[${name} allowed]\n`;
+  const ruled = by === "rule" && rule !== undefined ? ` by rule ${rule}` : "";
+  if (answer === "allow") return `[${name} allowed${ruled}]\n`;
   if (by === "nobody") return `[${name} denied: nobody can answer in this run]\n`;
-  return text === undefined ? `[${name} denied]\n` : `[${name} denied: ${JSON.stringify(text)}]\n`;
+  const said = text === undefined ? "" : `: ${JSON.stringify(text)}`;
+  return `[${name} denied${ruled}${said}]\n`;
 }
 
 /** Says that a prompt made as many model calls as it may, and the turn ended there. */

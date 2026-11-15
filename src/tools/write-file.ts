@@ -14,7 +14,7 @@ import type { FileChange, RunContext, Tool } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
 import { linesOf, unifiedDiff } from "./diff.ts";
 import { notAsSeen, sha256Of, textOf } from "./file-check.ts";
-import type { Folder } from "./folder.ts";
+import { type Folder, targetOf } from "./folder.ts";
 import { s } from "./schema.ts";
 
 /** What a write would do, once every check has passed: where, whether a file is there, and the change. */
@@ -73,6 +73,7 @@ export function createWriteFile(folder: Folder): Tool {
       text: s.string({ description: "The whole text of the file" }),
     }),
     readOnly: false,
+    target: async ({ path }) => targetOf(await folder.resolveForWrite(path)),
     async preview(input, signal, context) {
       const planned = await plan(input, signal, context);
       if ("failed" in planned) return { ok: false, text: planned.failed };

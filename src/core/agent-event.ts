@@ -216,7 +216,8 @@ export type EventBody =
    * the prompt reached its limit of rounds, the user denied it, or nobody could
    * be asked (ADR-0025, decision 1). Its parent is the model call whose reply
    * asked. `rounds` is how many model calls the prompt had made; `said` is
-   * what the user wrote with a denial.
+   * what the user wrote with a denial, or a deny rule's reason; `rule` names
+   * the rule that denied it (ADR-0026).
    */
   | {
       readonly kind: "tool_run_skipped";
@@ -224,6 +225,7 @@ export type EventBody =
       readonly name: string;
       readonly reason: "stopped" | "round_limit" | "denied" | "nobody_to_ask";
       readonly rounds: number;
+      readonly rule?: string;
       readonly said?: string;
     }
   /**
@@ -258,15 +260,17 @@ export type EventBody =
       readonly masked?: number;
     }
   /**
-   * The answer to a `permission_asked`, its parent: from a client, or a
-   * denial because nobody can answer in this run. `text` is what the user
-   * wrote with a denial. A wait that a stop ended has no answer; the call's
+   * The answer to a `permission_asked`, its parent: from a client, from a
+   * rule, which `rule` names by its id (ADR-0026), or a denial because nobody
+   * can answer in this run. `text` is what the user wrote with a denial, or a
+   * deny rule's reason. A wait that a stop ended has no answer; the call's
    * `tool_run_skipped` says it was stopped.
    */
   | {
       readonly kind: "permission_answered";
       readonly answer: "allow" | "deny";
-      readonly by: "client" | "nobody";
+      readonly by: "client" | "nobody" | "rule";
+      readonly rule?: string;
       readonly text?: string;
     }
   /**
