@@ -121,7 +121,7 @@ The edit check costs a record of reads per conversation. It buys a check that ho
 
 ## Revisit when
 
-- Milestone 7 designs rules: a rule attaches to the wait built here, and the deny list becomes rules.
+- Milestone 7 designs rules: a rule attaches to the wait built here, and the deny list becomes rules. _Answered by [ADR-0026](0026-rules-decide-a-call-by-its-tool-and-main-argument-and-name-themselves.md) on 2026-11-14: rules attach to the wait, and the built-in list stays beneath every rule rather than becoming rules._
 - A capped result turns out to be cut where it matters, or the first full read of a large result costs too much in use: the pause to cut results.
 - Named scopes or MCP arrive: throwing a tool off the desk, or a set of tools per scope.
 - Asking for every command tires the user: a sandbox, as ADR-0004 says.

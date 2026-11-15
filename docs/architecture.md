@@ -491,6 +491,21 @@ Its increments, each with a brief of its own:
 6. The page: the ask with Allow once and Deny, a file change shown as a diff, and a command's output live.
 7. A live run on both providers, approved first. Done on 2026-11-14, once the dry run passed: five prompts on each provider, the asks answered by a fixed plan ([the record](research/2026-11-14-tools-live-run.md)). Every tool and the ask worked on both; both models followed a denial's words, and both had an edit refused before the ask after a hand edit, then read again and edited. Anthropic: 14 requests, about 21 cents. Nothing needed fixing.
 
+**Milestone 7, permissions, is planned and not started.** Its design discussion was held on 2026-11-14 ([ADR-0026](adr/0026-rules-decide-a-call-by-its-tool-and-main-argument-and-name-themselves.md)).
+
+- **What a rule matches:** a tool and its main argument, a file tool by a path glob and `run_command` by its first words. An allow rule for a command matches only one simple command, with no chaining, substitution or redirection.
+- **How a call is decided:** the built-in list first, which no rule lifts; then deny rules; then allow rules. Only if none decides is the user asked. Every decision names what made it, a rule by its id.
+- **The rules file:** `.transparentty/rules.json` in the folder, read at start; no tool may write it.
+- **"Always allow"** on an ask makes a rule for this run only, so nothing lasting changes through the local server.
+- **Not in this milestone:** trying a rule against past decisions waits for sessions (Milestone 8), by the owner's choice.
+
+Its increments, each with a brief of its own:
+
+1. Rules in core: the rule, its matcher (a path glob on the path every link leads to; a command's first words, one simple command for an allow rule), deny before allow, and a decision recorded as `permission_answered` with `by: "rule"` and the rule's id, a deny rule's reason read by the model. Rules are handed to the turns; there is no file yet.
+2. The rules file: `.transparentty/rules.json` read at start, checked, listed by id on a start event, a bad file refusing the start with the reason, and `.transparentty` added to what no tool writes.
+3. "Always allow" for the run: a command that answers an ask and adds a rule made from it, which lasts until the program stops, recorded as an event.
+4. The page: the rules listed, each decision naming its rule on the call's card, "Always allow" beside Allow once and Deny, and a rule's text to copy into the file. Briefed with mockups first.
+
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
 ## Direction after the landscape check

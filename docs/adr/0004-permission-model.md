@@ -1,6 +1,6 @@
 # ADR-0004: Permission model — ask, with saved allow rules
 
-**Status:** Accepted (rule syntax deferred to Milestone 7)
+**Status:** Accepted (rule syntax deferred to Milestone 7; settled in [ADR-0026](0026-rules-decide-a-call-by-its-tool-and-main-argument-and-name-themselves.md))
 **Date:** 2026-11-10
 **Deciders:** Project owner
 

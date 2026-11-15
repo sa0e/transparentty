@@ -1,0 +1,100 @@
+# ADR-0026: Rules decide a call by its tool and main argument, and name themselves
+
+**Status:** Accepted
+**Date:** 2026-11-14
+**Deciders:** Project owner
+
+## Context
+
+Milestone 7, permissions, follows Milestone 6. The owner opened its design discussion on 2026-11-14 with "Let's start the Milestone 7 design discussion", right after closing Milestone 6.
+
+What the code and the documents held when the discussion began:
+
+- **The shape was decided in 2026-11.** [ADR-0004](0004-permission-model.md) set it: a policy between the loop and the tools that answers deny, allow or ask; deny rules win over allow rules; "always allow" is saved in a project settings file; a run with no one to ask denies. It left the rule syntax to this milestone.
+- **The wait the rules attach to exists.** [ADR-0025](0025-writes-and-commands-ask-first-and-an-edit-checks-what-was-read.md), built in Milestone 6: a call is checked, then previewed, then waits for `allow` or `deny`, recorded as `permission_asked` and `permission_answered`. It says the fixed deny list becomes rules in Milestone 7.
+- **The server review of 2026-11-14** noted that a rule added through the local server is as strong as the token, and left that question here ([`research/2026-11-14-local-server-review.md`](../research/2026-11-14-local-server-review.md)).
+- **`architecture.md`'s design rule:** "Permission rules are deterministic and each has an id." The landscape check of 2026-11-11 found products that name the kind of source behind a decision, never the rule, and none that tries a rule against past decisions.
+- **A shell command is an opaque string.** An allow rule for `git status` would match `git status; rm -rf .` (ADR-0004).
+- **A rules file in the project is a file the tools can reach,** so `write_file` could write it unless it is protected.
+
+## Decision
+
+Decided by the owner:
+
+1. **A rule matches a tool and its main argument.** A file tool is matched by a glob over its path (`src/**`), `run_command` by its first words (`bun test`), and any tool can be named alone. The rule says `allow` or `deny`, and has an id the user chooses.
+2. **"Always allow" on an ask makes a rule for this run only.** It is made from the ask (its tool and main argument), answers the ask, and lasts until the program stops. To keep it, the user copies it into the rules file, whose text the page shows. Nothing lasting changes through the server, so a stolen token cannot plant a rule for later runs.
+3. **An allow rule for `run_command` matches one simple command only:** its first words must be the rule's, and the command may hold no `;`, `&&`, `||`, `|`, backtick, `$(` or redirection. Anything else is asked about. Deny rules match on the first words alone, wherever such a command stands, so a chain cannot hide a denied command.
+4. **Trying a rule against past decisions waits for sessions, Milestone 8.** The owner chose this against my recommendation, which was to try a rule against the asks of the run in memory now.
+
+Shown in the discussion and not objected to:
+
+5. **Every decision names what made it.** A rule's decision is a `permission_answered` with `by: "rule"` and the rule's id, recorded right after its `permission_asked`, so the log, the page and the terminal show it as they show a user's answer. A deny rule's `reason`, when it has one, is what the model reads: "Denied by rule no-lockfile: The lockfile changes only through bun install."
+6. **The rules file is `.transparentty/rules.json` in the folder,** as ADR-0004 decided. It is read when the program starts and listed by id on a start event; a file that cannot be read or does not fit refuses the start, with the reason; editing it takes a restart. Rules of the user's own, apart from any project, wait for named scopes (Milestone 9).
+7. **The built-in list stays beneath every rule:** nothing reads or writes `.env`, nothing writes under `.git`, and now nothing writes under `.transparentty`. No rule can lift it.
+8. **Deny rules are checked before allow rules,** and the first that matches decides. Deny rules apply to the read tools too, so a path can be kept from being read; an allow rule there changes nothing, since reads never ask.
+9. **A file rule matches the path every link leads to,** relative to the folder, so a link cannot dodge a deny rule.
+10. **A rule holds for every conversation of the run.**
+11. **The increments, in this order:**
+    1. rules in core;
+    2. the rules file;
+    3. "Always allow" for the run;
+    4. the page, briefed with mockups first.
+
+    No live run: no provider sees anything new. They are listed in `architecture.md`.
+
+Mine, and not discussed beyond a sketch:
+
+12. **Names:** the rule's fields are `id`, `effect`, `tool`, and `path` or `command`, and `reason` for a deny rule. The start event and the commands are named in each increment's brief.
+13. **A rule made by "Always allow" has an id of its own,** such as `run-1`, and is recorded as an event when it is made, so the log says when each run rule began.
+
+## Options considered
+
+What a rule matches:
+
+| Option                         | For                                           | Against                                                      |
+| ------------------------------ | --------------------------------------------- | ------------------------------------------------------------ |
+| **Tool and its main argument** | Small enough to be safe, readable at a glance | A rule cannot look at a second field                         |
+| The tool's name only           | Simplest                                      | "Allow edit_file" allows edits anywhere, `.github/` included |
+| Any input field                | The most general                              | The hardest to read and to get right                         |
+
+"Always allow" from the page:
+
+| Option                  | For                                                                       | Against                                              |
+| ----------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **For this run only**   | Nothing lasting changes through the server; a stolen token plants nothing | A rule worth keeping is copied into the file by hand |
+| Saved to the rules file | The most convenient                                                       | Whoever holds a run's token can plant a lasting rule |
+| Only in the file        | The page changes no rule at all                                           | Every rule means editing a file and restarting       |
+
+Rules for `run_command`:
+
+| Option                      | For                                               | Against                                                  |
+| --------------------------- | ------------------------------------------------- | -------------------------------------------------------- |
+| **One simple command only** | Chaining, substitution and redirection always ask | `bun test && bun run lint` asks, though both are allowed |
+| Each part must match        | More is allowed without asking                    | More to parse, and more ways to get it wrong             |
+| No allow rules for commands | Commands always ask                               | Every test run asks                                      |
+
+Trying a rule:
+
+| Option                            | For                                                                | Against                                  |
+| --------------------------------- | ------------------------------------------------------------------ | ---------------------------------------- |
+| Against this run, now             | The landscape check found it nowhere; the run's asks are in memory | One run's asks are few                   |
+| **With sessions, in Milestone 8** | Tried once, against every saved run                                | Nothing to try a rule against until then |
+
+## Trade-off analysis
+
+The owner chose the recommended option in three of four questions, and in the fourth the smaller piece, as they have before when the extra is a second thing rather than the rest of the same thing. A rule the size of a tool and its main argument keeps the rules file readable and keeps the dangerous rule ("allow edit_file") from being the easy one. Keeping page-made rules to the run gives up the convenience of saving from the page, and buys a server through which nothing lasting changes, which is the line the review drew. Matching a shell command only when it is one simple command will ask more often than strictly needed, and errs on the side the review and ADR-0004 asked for.
+
+## Consequences
+
+- A call that would wait is first offered to the rules; most known commands and edits stop asking once their rules are written.
+- Every decision in the log names its maker: the built-in list, a rule by its id, or the user.
+- The project gains a file of its own, `.transparentty/rules.json`, which no tool may write.
+- ADR-0004's rule syntax is settled. ADR-0025's "the deny list becomes rules" is answered differently: the built-in list stays, beneath every rule, and rules extend it.
+- **Not covered:** saving a rule from the page; rules of the user's own across projects (Milestone 9); trying a rule against past decisions (Milestone 8); a sandbox; a model that asks to widen its own permissions; rules over a second input field.
+
+## Revisit when
+
+- Sessions arrive (Milestone 8): trying a proposed rule against past runs.
+- Named scopes arrive (Milestone 9): rules of the user's own, and rules per scope.
+- Asking for chained commands tires the user: "each part must match".
+- Asking at all tires the user: a sandbox (ADR-0004).

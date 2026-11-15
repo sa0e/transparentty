@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 6 is closed.</strong> The model reads, lists and searches your files, edits and writes them, and runs commands. Everything that changes something shows you its diff or its command first and waits for Allow once or Deny, in the page. Both providers did all of it in a live run. Next is Milestone 7, permissions: rules that answer an ask for you. It starts with a design discussion.</p>
+      <p><strong>Milestone 7 is planned.</strong> Rules in a file of the project decide a call by its tool and main argument, a path or a command's first words, without asking you, and every decision names its rule. "Always allow" on an ask makes a rule for the run only. It starts with the rules in core.</p>
     </div>
-    <p class="next">next: Milestone 7<br>the design discussion</p>
+    <p class="next">next: Milestone 7<br>step 1, rules in core</p>
   </div>
 
   <section aria-labelledby="map">
@@ -230,19 +230,55 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Next: Milestone 7 · Permissions</h2>
-      <span class="pill plan">planned</span>
+      <h2 id="now">Now: Milestone 7 · Permissions</h2>
+      <span class="pill now">in progress</span>
     </div>
-    <p class="lede">Rules with ids that answer an ask for you, so you are asked less, and each decision says which rule made it. Milestone 6 built the wait the rules attach to.</p>
+    <p class="lede">Rules with ids that answer an ask for you, so you are asked less, and each decision says which rule made it. The built-in list stays beneath every rule.</p>
     <ol class="steps">
-      <li class="step next-up">
+      <li class="step">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">What a rule matches, where rules are kept, whether deny wins, what becomes of the fixed deny list, and whether a rule may be added from the page at all.</p>
-          <p class="how">Rules over shell commands are approximate (ADR-0004); a rule added through the local server is as strong as its token. An ADR and the steps, no code.</p>
+          <p class="gets">A rule matches a tool and its main argument; deny before allow; every decision names its rule; "Always allow" lasts for the run.</p>
+          <p class="how">ADR-0026 and four steps in <code>architecture.md</code>, no code. Trying a rule waits for sessions.</p>
+        </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">ADR-0026</span></div>
+      </li>
+      <li class="step next-up">
+        <span class="num">1</span>
+        <div class="body">
+          <h3>Rules in core</h3>
+          <p class="gets">The matcher, deny before allow, a decision recorded with the rule's id, a deny rule's reason read by the model.</p>
+          <p class="how">A command rule allows one simple command only: no chaining, substitution or redirection.</p>
         </div>
         <div class="meta"><span class="pill plan">next</span></div>
+      </li>
+      <li class="step">
+        <span class="num">2</span>
+        <div class="body">
+          <h3>The rules file</h3>
+          <p class="gets"><code>.transparentty/rules.json</code>, read at start and listed by id; a bad file refuses the start; no tool may write it.</p>
+          <p class="how">Editing it takes a restart.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">3</span>
+        <div class="body">
+          <h3>Always allow, for the run</h3>
+          <p class="gets">A command that answers an ask and adds a rule made from it, lasting until the program stops.</p>
+          <p class="how">Nothing lasting changes through the server.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">4</span>
+        <div class="body">
+          <h3>The page</h3>
+          <p class="gets">The rules listed, each decision naming its rule, Always allow beside Allow once and Deny, a rule's text to copy.</p>
+          <p class="how">A brief with mockups first.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
     </ol>
   </section>
@@ -426,5 +462,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with the close of Milestone 6, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-14, with the plan of Milestone 7, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>
