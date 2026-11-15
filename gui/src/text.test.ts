@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { Exchange } from "./exchanges.ts";
+import type { RulesView } from "./rules.ts";
 import {
   activityText,
   addressOf,
+  alwaysFileText,
   answererText,
   blockLabel,
   blockText,
@@ -10,6 +12,8 @@ import {
   clock,
   costText,
   countOf,
+  decidedText,
+  decisionText,
   deskLine,
   editSizeText,
   elapsedOf,
@@ -34,6 +38,8 @@ import {
   requestText,
   responseText,
   retryText,
+  ruleMatchText,
+  rulesSummaryText,
   sizeText,
   tallyText,
   tileText,
@@ -723,5 +729,60 @@ describe("the words for an edit", () => {
     expect(editSizeText(23, 25)).toBe("23 characters, was 25");
     expect(editSizeText(25, 25)).toBe("25 characters");
     expect(markText({ status: "sent", version: 41 })).toBe("sent, edited");
+  });
+});
+
+describe("the words for rules", () => {
+  test("name who decided a call, unless it was you once, or nobody", () => {
+    expect(decisionText({ by: "rule", rule: "write-src", from: "file" }, undefined)).toBe(
+      "rule write-src · from the rules file",
+    );
+    expect(decisionText({ by: "rule", rule: "run-1", from: "run" }, undefined)).toBe(
+      "rule run-1 · made this run",
+    );
+    expect(decisionText({ by: "client" }, "run-2")).toBe(
+      "you allowed it always · rule run-2 made for this run",
+    );
+    expect(decisionText({ by: "client" }, undefined)).toBeUndefined();
+    expect(decisionText({ by: "nobody" }, undefined)).toBeUndefined();
+    expect(decisionText(undefined, undefined)).toBeUndefined();
+  });
+
+  test("say how many rules there are and where they came from, or that there are none", () => {
+    const file = ".transparentty/rules.json";
+    const rule = { id: "a", effect: "deny" as const, tool: "clock" };
+    const view = (found: boolean, ...from: ("file" | "run")[]): RulesView => ({
+      file,
+      found,
+      rows: from.map((each) => ({ rule, from: each, decided: 0 })),
+    });
+    expect(rulesSummaryText(view(true, "file", "file", "run"))).toBe(
+      "3 rules · 2 from .transparentty/rules.json · 1 made this run",
+    );
+    expect(rulesSummaryText(view(false))).toBe(
+      "There is no .transparentty/rules.json, and no rule was made this run: every call that changes something asks.",
+    );
+    expect(rulesSummaryText(view(true))).toBe(
+      ".transparentty/rules.json holds no rules, and none was made this run: every call that changes something asks.",
+    );
+  });
+
+  test("say what a rule matches, and how many calls it decided", () => {
+    expect(ruleMatchText({ id: "a", effect: "deny", path: "secrets" })).toBe(
+      "any file tool · secrets",
+    );
+    expect(ruleMatchText({ id: "b", effect: "allow", tool: "write_file", path: "src/**" })).toBe(
+      "write_file · src/**",
+    );
+    expect(ruleMatchText({ id: "c", effect: "allow", command: "bun test" })).toBe(
+      'run_command · "bun test"',
+    );
+    expect(ruleMatchText({ id: "d", effect: "deny", tool: "clock" })).toBe("clock");
+    expect(decidedText(0)).toBe("none yet");
+    expect(decidedText(1)).toBe("1 call");
+    expect(decidedText(3)).toBe("3 calls");
+    expect(alwaysFileText("write_file", "docs/**")).toBe(
+      "Always allow: write_file on docs/** without asking, until the program stops.",
+    );
   });
 });

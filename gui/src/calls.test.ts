@@ -68,6 +68,84 @@ describe("applyCallsEvent", () => {
   });
 });
 
+describe("applyCallsEvent, with rules", () => {
+  const tool = (name: string, argument?: "path" | "command") => ({
+    name,
+    description: "",
+    inputSchema: { type: "object" },
+    readOnly: false,
+    ...(argument === undefined ? {} : { argument }),
+  });
+
+  test("says what an ask's rule would match, and which rule answered it, from the file or the run", () => {
+    next = 100;
+    const started = fold(
+      at({
+        kind: "tools_available",
+        tools: [tool("clock"), tool("write_file", "path")],
+        folder: "/p",
+        resultChars: 1,
+        searchSeconds: 1,
+        commandSeconds: 1,
+        withheldFromCommands: [],
+        secretsMasked: [],
+      }),
+      at({
+        kind: "rules_available",
+        file: ".transparentty/rules.json",
+        found: true,
+        rules: [{ id: "write-src", effect: "allow", path: "src/**" }],
+      }),
+    );
+    const asked = at({ kind: "permission_asked", item: 5, name: "write_file" }, 3);
+    const waiting = applyCallsEvent(started, asked);
+    const answered = applyCallsEvent(
+      waiting,
+      at({ kind: "permission_answered", answer: "allow", by: "rule", rule: "write-src" }, asked.id),
+    );
+
+    expect(waiting.byItem.get(5)?.ask).toEqual({ id: asked.id, open: true, argument: "path" });
+    expect(answered.byItem.get(5)?.decision).toEqual({
+      by: "rule",
+      rule: "write-src",
+      from: "file",
+    });
+    const clocked = applyCallsEvent(
+      started,
+      at({ kind: "permission_asked", item: 9, name: "clock" }, 3),
+    );
+    expect(clocked.byItem.get(9)?.ask).toEqual({ id: next - 1, open: true });
+  });
+
+  test("names the rule an Always allow made on its call, and a later decision by it as made this run", () => {
+    next = 200;
+    const asked = at({ kind: "permission_asked", item: 5, name: "run_command" }, 3);
+    const answer = at(
+      { kind: "permission_answered", answer: "allow", by: "client", always: true },
+      asked.id,
+    );
+    const made = fold(
+      asked,
+      answer,
+      at(
+        {
+          kind: "rule_added",
+          rule: { id: "run-1", effect: "allow", tool: "run_command", command: "ls" },
+        },
+        answer.id,
+      ),
+    );
+    const later = at({ kind: "permission_asked", item: 8, name: "run_command" }, 3);
+    const decided = [
+      later,
+      at({ kind: "permission_answered", answer: "allow", by: "rule", rule: "run-1" }, later.id),
+    ].reduce(applyCallsEvent, made);
+
+    expect(made.byItem.get(5)).toMatchObject({ made: "run-1", decision: { by: "client" } });
+    expect(decided.byItem.get(8)?.decision).toEqual({ by: "rule", rule: "run-1", from: "run" });
+  });
+});
+
 describe("diffLines", () => {
   test("names each line of a diff by its kind", () => {
     expect(diffLines(PREVIEW.change.diff).map(({ kind }) => kind)).toEqual([

@@ -21,6 +21,7 @@ import {
   savedLayout,
   saveLayout,
 } from "./layout.ts";
+import { RulesPanel } from "./rules-panel.tsx";
 import { ToolsPanel } from "./tools-panel.tsx";
 
 /** The component behind each panel id. The docking library looks a panel up here by name. */
@@ -32,6 +33,7 @@ const COMPONENTS: Record<PanelId, FunctionComponent> = {
   history: HistoryPanel,
   conversations: ConversationsPanel,
   tools: ToolsPanel,
+  rules: RulesPanel,
 };
 
 /**

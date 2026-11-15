@@ -108,11 +108,12 @@ export function offersOf(tools: readonly Tool[]): ToolOffer[] {
 
 /** What the run records about each tool at its start: its offer, and whether it only reads. */
 export function listingOf(tools: readonly Tool[]): ToolListing[] {
-  return tools.map(({ name, description, inputSchema, readOnly }) => ({
+  return tools.map(({ name, description, inputSchema, readOnly, argument }) => ({
     name,
     description,
     inputSchema,
     readOnly,
+    ...(argument === undefined ? {} : { argument }),
   }));
 }
 

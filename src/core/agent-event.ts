@@ -12,7 +12,7 @@ import { ApiError } from "./errors.ts";
 import type { ToolOffer } from "./provider.ts";
 import type { ReasoningPolicy } from "./reasoning.ts";
 import type { AssistantReply, StopKind } from "./reply.ts";
-import type { Rule } from "./rules.ts";
+import type { Argument, Rule } from "./rules.ts";
 import type { Omission } from "./selection.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { FileChange, Preview, Seen, ToolOutcome } from "./tool.ts";
@@ -364,7 +364,11 @@ export type ConversationOrigin = { readonly conversation: EventId; readonly afte
 export type EditedItem = { readonly item: EventId; readonly version: EventId };
 
 /** A tool as the run lists it: what a request offers, and whether it only reads. */
-export type ToolListing = ToolOffer & { readonly readOnly: boolean };
+export type ToolListing = ToolOffer & {
+  readonly readOnly: boolean;
+  /** What the rules match it by, a path or a command; absent for a tool matched by name alone (ADR-0026). */
+  readonly argument?: Argument;
+};
 
 /** Who answers: a provider, as its adapter names itself, and the model it is asked for. */
 export type Answerer = { readonly provider: string; readonly model: string };

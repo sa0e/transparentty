@@ -9,9 +9,11 @@ import type { AgentEvent, Answerer, UsageReport } from "../../src/core/agent-eve
 import type { ContextItem } from "../../src/core/context.ts";
 import type { Message, ToolResultBlock } from "../../src/core/history.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
+import type { Rule } from "../../src/core/rules.ts";
 import type { OmissionReason } from "../../src/core/selection.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { ActivityStatus } from "./activity.ts";
+import type { Decision } from "./calls.ts";
 import type { Retry, ToolState } from "./conversation.ts";
 import type { ConversationRow } from "./conversations.ts";
 import type {
@@ -27,6 +29,7 @@ import type {
 } from "./desk.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
+import type { RulesView } from "./rules.ts";
 import type { InputField, ToolUse } from "./tools.ts";
 
 /** A request as it went out: request line, headers, a blank line, the body. */
@@ -349,6 +352,62 @@ export const WAITING_TEXT = "waiting for you";
 
 /** The field beside Allow once and Deny. */
 export const DENY_WORDS_PLACEHOLDER = "Words for the model, if you deny (optional)";
+
+/** Under the answers of a call matched by its path: what Always allow would let it do, and for how long. */
+export function alwaysFileText(tool: string, path: string): string {
+  return `Always allow: ${tool} on ${path} without asking, until the program stops.`;
+}
+
+/** The field for the words Always allow takes for a command, which start as the whole command. */
+export const ALWAYS_WORDS_LABEL = "The words the rule allows";
+
+/** Under that field. */
+export const ALWAYS_WORDS_HINT =
+  "Always allow: every command that begins with these words, until the program stops. Fewer words allow more.";
+
+/**
+ * The tag under a call's head that names who decided it, when it was not
+ * only you: a rule and where it came from, or the rule your Always allow
+ * made. Nothing for an answer you gave once, or for nobody's.
+ */
+export function decisionText(
+  decision: Decision | undefined,
+  made: string | undefined,
+): string | undefined {
+  if (made !== undefined) return `you allowed it always · rule ${made} made for this run`;
+  if (decision?.by !== "rule" || decision.rule === undefined) return undefined;
+  const from = decision.from === "run" ? "made this run" : "from the rules file";
+  return `rule ${decision.rule} · ${from}`;
+}
+
+/** The Rules panel's first line: how many rules, and where they came from. */
+export function rulesSummaryText(view: RulesView): string {
+  const file = view.file ?? ".transparentty/rules.json";
+  const fromFile = view.rows.filter(({ from }) => from === "file").length;
+  const fromRun = view.rows.length - fromFile;
+  if (view.rows.length === 0) {
+    return view.found
+      ? `${file} holds no rules, and none was made this run: every call that changes something asks.`
+      : `There is no ${file}, and no rule was made this run: every call that changes something asks.`;
+  }
+  return `${countOf(view.rows.length, "rule")} · ${fromFile} from ${file} · ${fromRun} made this run`;
+}
+
+/** What a rule matches, in words: its tool, or the tools its argument fits, and the argument. */
+export function ruleMatchText({ tool, path, command }: Rule): string {
+  const who = tool ?? (command === undefined ? "any file tool" : "run_command");
+  if (path !== undefined) return `${who} · ${path}`;
+  return command === undefined ? who : `${who} · ${JSON.stringify(command)}`;
+}
+
+/** How many calls a rule decided so far. */
+export function decidedText(count: number): string {
+  return count === 0 ? "none yet" : countOf(count, "call");
+}
+
+/** Above the file's text with this run's rules added. */
+export const KEEP_RULES_TEXT =
+  "To keep this run's rules, paste this over the rules file and start the program again.";
 
 /** A change folded under a call's result: "The change · +2 −1". */
 export function changeText(diff: string): string {

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { ErrorDescription, EventId, UsageReport } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY, lineOf } from "../../src/core/history.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
+import { type Argument, argumentFromAsk } from "../../src/core/rules.ts";
 import type { Preview } from "../../src/core/tool.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { applyCallsEvent, type CallView, diffLines, NO_CALLS } from "./calls.ts";
@@ -23,9 +24,13 @@ import { useFollow } from "./follow.ts";
 import { PromptBox } from "./prompt-box.tsx";
 import { useSession } from "./session.ts";
 import {
+  ALWAYS_WORDS_HINT,
+  ALWAYS_WORDS_LABEL,
+  alwaysFileText,
   askedText,
   changeText,
   DENY_WORDS_PLACEHOLDER,
+  decisionText,
   reasoningLabel,
   retryText,
   takenOverText,
@@ -223,8 +228,9 @@ function BlockView(props: {
  * A call and what became of it, together: they are sent together or not at
  * all. No state shows while the call is being written, or when it never ran
  * and has no result. A call that waits for the user shows what it would do,
- * with Allow once and Deny; a run shows its output as it arrives; a change to
- * a file is folded under the result. Text is given to React as text, never as
+ * with Allow once, Always allow and Deny; a call a rule decided names the
+ * rule; a run shows its output as it arrives; a change to a file is folded
+ * under the result. Text is given to React as text, never as
  * markup, so nothing a tool says can run.
  */
 function ToolCard(props: {
@@ -238,6 +244,7 @@ function ToolCard(props: {
   const waiting = ask?.open === true;
   const asked =
     ask !== undefined && !waiting && call?.change === undefined ? ask.preview : undefined;
+  const decided = decisionText(call?.decision, call?.made);
   return (
     <div className={`toolcard ${waiting ? "waiting" : (tool?.state ?? "asked")}`}>
       <p className="toolhead">
@@ -249,7 +256,16 @@ function ToolCard(props: {
           <span className="toolstate">{toolStateText(tool.state)}</span>
         )}
       </p>
-      {waiting && <AskView id={ask.id} preview={ask.preview} />}
+      {decided !== undefined && <p className="ruletag">{decided}</p>}
+      {waiting && (
+        <AskView
+          id={ask.id}
+          name={name}
+          input={input}
+          preview={ask.preview}
+          argument={ask.argument}
+        />
+      )}
       {tool?.state === "running" && call?.output !== undefined && <LiveOutput text={call.output} />}
       {tool !== undefined && tool.state !== "running" && (
         <pre className="toolresult">{tool.text}</pre>
@@ -270,20 +286,46 @@ function ToolCard(props: {
   );
 }
 
-/** What a waiting call would do, and the answers: Allow once, or Deny with the words in the field. */
-function AskView({ id, preview }: { id: EventId; preview: Preview | undefined }) {
+/**
+ * What a waiting call would do, and the answers: Allow once; Always allow,
+ * which makes a rule for the rest of the run; or Deny with the words in the
+ * field. For a file, a line says what the rule would cover, worked out as the
+ * agent works it out; for a command, a second field holds the words the rule
+ * allows, the whole command to begin with (the owner's choice), so widening it
+ * is the reader's own edit.
+ */
+function AskView(props: {
+  id: EventId;
+  name: string;
+  input: string;
+  preview: Preview | undefined;
+  argument: Argument | undefined;
+}) {
+  const { id, name, input, preview, argument } = props;
   const { token } = useSession();
   const [words, setWords] = useState("");
+  const [allowed, setAllowed] = useState(() => commandOf(input) ?? "");
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | undefined>();
-  async function answer(kind: "allow" | "deny") {
+  async function answer(kind: "allow" | "deny" | "always_allow") {
     setSending(true);
     setProblem(undefined);
     const text = kind === "deny" && words.trim() !== "" ? { text: words.trim() } : {};
-    const result = await sendCommand(token, { kind, ask: id, ...text });
+    const named =
+      kind === "always_allow" && argument === "command" && allowed.trim() !== ""
+        ? { command: allowed.trim() }
+        : {};
+    const result = await sendCommand(token, { kind, ask: id, ...text, ...named });
     setSending(false);
     if (!result.ok) setProblem(result.problem);
   }
+  const path = preview?.change?.path;
+  const covered = path === undefined ? undefined : argumentFromAsk({ path }, undefined);
+  const always = (
+    <button type="button" disabled={sending} onClick={() => void answer("always_allow")}>
+      Always allow
+    </button>
+  );
   return (
     <div className="ask">
       {preview !== undefined && <p className="asksummary">{preview.summary}</p>}
@@ -300,13 +342,44 @@ function AskView({ id, preview }: { id: EventId; preview: Preview | undefined })
         <button type="button" disabled={sending} onClick={() => void answer("allow")}>
           Allow once
         </button>
+        {argument === "path" && always}
         <button type="button" disabled={sending} onClick={() => void answer("deny")}>
           Deny
         </button>
       </div>
+      {covered !== undefined && "path" in covered && (
+        <p className="note">{alwaysFileText(name, covered.path)}</p>
+      )}
+      {argument === "command" && (
+        <>
+          <div className="askrow">
+            <input
+              className="askwords mono"
+              type="text"
+              value={allowed}
+              onChange={(event) => setAllowed(event.target.value)}
+              aria-label={ALWAYS_WORDS_LABEL}
+            />
+            {always}
+          </div>
+          <p className="note">{ALWAYS_WORDS_HINT}</p>
+        </>
+      )}
       {problem !== undefined && <p className="problem">{problem}</p>}
     </div>
   );
+}
+
+/** The command a call of `run_command` asked for, read from its input; nothing if the input holds none. */
+function commandOf(input: string): string | undefined {
+  try {
+    const value: unknown = JSON.parse(input);
+    if (typeof value !== "object" || value === null || !("command" in value)) return undefined;
+    const { command } = value;
+    return typeof command === "string" ? command : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A diff, a line to a line, each marked as added, removed, a hunk's heading or context. */

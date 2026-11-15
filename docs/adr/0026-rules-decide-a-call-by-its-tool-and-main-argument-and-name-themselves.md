@@ -42,6 +42,8 @@ Shown in the discussion and not objected to:
 
     No live run: no provider sees anything new. They are listed in `architecture.md`.
 
+    _All four built on 2026-11-15. Increment 4, the page, each answer the owner's and the recommended one: a Rules panel of its own beside Tools, listing every rule with its source and how many calls it decided; a tag under a call's head naming the rule that decided it, or the rule an Always allow made; Always allow beside Allow once and Deny, with a field for a command's words that holds the whole command to begin with, so widening it is the user's own edit; and the rules file with this run's rules added, to copy whole. `tools_available` records what each tool is matched by, for the page. Copy was not verified: the built-in browser refuses clipboard writes._
+
 Mine, and not discussed beyond a sketch:
 
 12. **Names:** the rule's fields are `id`, `effect`, `tool`, and `path` or `command`, and `reason` for a deny rule. The start event and the commands are named in each increment's brief.

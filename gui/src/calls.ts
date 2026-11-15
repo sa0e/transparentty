@@ -1,17 +1,38 @@
 /**
  * What the page knows of each tool call beyond its run and its result, which
  * come from core's history: the ask a call waited on, with what it would have
- * done; the change it made to a file; and its output while it runs. Read from
- * the log alone, a fold like the others.
+ * done; who answered it, a rule by its id (ADR-0026); the change it made to a
+ * file; and its output while it runs. Read from the log alone, a fold like
+ * the others.
  */
 
 import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
+import type { Argument } from "../../src/core/rules.ts";
 import type { FileChange, Preview } from "../../src/core/tool.ts";
+
+/** Who answered an ask: a client, nobody, or a rule, from the file or made this run. */
+export type Decision = {
+  readonly by: "client" | "nobody" | "rule";
+  readonly rule?: string;
+  readonly from?: "file" | "run";
+};
 
 /** One call, by the id of its block in the reply. */
 export type CallView = {
-  /** The ask it waited on: its id, which an answer names, what it would do, and whether it still waits. */
-  readonly ask?: { readonly id: EventId; readonly preview?: Preview; readonly open: boolean };
+  /**
+   * The ask it waited on: its id, which an answer names, what it would do,
+   * whether it still waits, and what a rule made from it would match.
+   */
+  readonly ask?: {
+    readonly id: EventId;
+    readonly preview?: Preview;
+    readonly open: boolean;
+    readonly argument?: Argument;
+  };
+  /** Who answered its ask. */
+  readonly decision?: Decision;
+  /** The rule Always allow made from its ask, by id. */
+  readonly made?: string;
   /** What its run did to a file, once the run has ended. */
   readonly change?: FileChange;
   /** Its output as it arrived, its last lines only, while it runs. */
@@ -24,12 +45,21 @@ export type CallsView = {
   readonly itemOfRun: ReadonlyMap<EventId, EventId>;
   /** Each ask's call, by its `permission_asked`. */
   readonly itemOfAsk: ReadonlyMap<EventId, EventId>;
+  /** Each answer's call, by its `permission_answered`, for the rule an Always allow made. */
+  readonly itemOfAnswer: ReadonlyMap<EventId, EventId>;
+  /** What each tool is matched by, from `tools_available`. */
+  readonly argumentOf: ReadonlyMap<string, Argument>;
+  /** Where each rule came from, by id. */
+  readonly ruleFrom: ReadonlyMap<string, "file" | "run">;
 };
 
 export const NO_CALLS: CallsView = {
   byItem: new Map(),
   itemOfRun: new Map(),
   itemOfAsk: new Map(),
+  itemOfAnswer: new Map(),
+  argumentOf: new Map(),
+  ruleFrom: new Map(),
 };
 
 /** How many lines of live output a card keeps; the result holds the start and the end. */
@@ -37,18 +67,50 @@ export const OUTPUT_LINES = 200;
 
 export function applyCallsEvent(view: CallsView, event: AgentEvent): CallsView {
   switch (event.kind) {
+    case "tools_available": {
+      const argumentOf = new Map<string, Argument>();
+      for (const { name, argument } of event.tools)
+        if (argument !== undefined) argumentOf.set(name, argument);
+      return { ...view, argumentOf };
+    }
+    case "rules_available":
+      return {
+        ...view,
+        ruleFrom: new Map([
+          ...view.ruleFrom,
+          ...event.rules.map(({ id }) => [id, "file"] as const),
+        ]),
+      };
+    case "rule_added": {
+      const ruleFrom = new Map(view.ruleFrom).set(event.rule.id, "run");
+      const item = event.parent === undefined ? undefined : view.itemOfAnswer.get(event.parent);
+      if (item === undefined) return { ...view, ruleFrom };
+      return { ...updated(view, item, (call) => ({ ...call, made: event.rule.id })), ruleFrom };
+    }
     case "permission_asked": {
+      const argument = view.argumentOf.get(event.name);
       const ask = {
         id: event.id,
         open: true,
         ...(event.preview === undefined ? {} : { preview: event.preview }),
+        ...(argument === undefined ? {} : { argument }),
       };
       const itemOfAsk = new Map(view.itemOfAsk).set(event.id, event.item);
       return { ...updated(view, event.item, (call) => ({ ...call, ask })), itemOfAsk };
     }
     case "permission_answered": {
       const item = event.parent === undefined ? undefined : view.itemOfAsk.get(event.parent);
-      return item === undefined ? view : closeAsk(view, item);
+      if (item === undefined) return view;
+      const { by, rule } = event;
+      const from = rule === undefined ? undefined : view.ruleFrom.get(rule);
+      const decision: Decision = {
+        by,
+        ...(rule === undefined ? {} : { rule }),
+        ...(from === undefined ? {} : { from }),
+      };
+      const itemOfAnswer = new Map(view.itemOfAnswer).set(event.id, item);
+      const answered = updated(view, item, (call) => ({ ...call, decision }));
+      return { ...closeAsk(answered, item), itemOfAnswer };
     }
     case "tool_run_skipped":
       // A stop ends a wait with no answer.
