@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 7 is closed.</strong> Rules in <code>.transparentty/rules.json</code> decide a call before it waits, deny before allow, and every decision names its rule, on the page and in the terminal. Always allow makes a rule for the run, and the Rules panel offers the file with it added, to keep. Next, Milestone 8's design discussion: sessions, and trying a rule against past decisions.</p>
+      <p><strong>Milestone 8 is planned.</strong> Every run becomes a session, written to disk as it happens, in your data folder outside the project; <code>--continue</code> picks a conversation up where it stopped. With it, a proposed rule is tried against the calls of past sessions in the Rules panel. It starts with the log on disk.</p>
     </div>
-    <p class="next">next: Milestone 8<br>the design discussion</p>
+    <p class="next">next: Milestone 8<br>step 1, the log on disk</p>
   </div>
 
   <section aria-labelledby="map">
@@ -230,19 +230,64 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Next: Milestone 8 · Sessions</h2>
-      <span class="pill plan">planned</span>
+      <h2 id="now">Now: Milestone 8 · Sessions</h2>
+      <span class="pill now">in progress</span>
     </div>
     <p class="lede">The event log kept on disk, and a session resumed. With it, trying a proposed rule against past decisions, which Milestone 7 left here by your choice.</p>
     <ol class="steps">
-      <li class="step next-up">
+      <li class="step">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">What a session is, where it is kept and in what form, what a resumed conversation sends, and how a rule is tried against saved runs.</p>
-          <p class="how">The log already records everything; a session writes it down. An ADR and the steps, no code.</p>
+          <p class="gets">A session is one run's log on disk, in your data folder; resuming appends to the same file; everything is kept; a rule is tried in the Rules panel.</p>
+          <p class="how">ADR-0027 and five steps in <code>architecture.md</code>, no code.</p>
+        </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">ADR-0027</span></div>
+      </li>
+      <li class="step next-up">
+        <span class="num">1</span>
+        <div class="body">
+          <h3>The log on disk</h3>
+          <p class="gets">Every run a session with an id; each event written as a line as it is recorded; files readable by you alone; one run per session.</p>
+          <p class="how">The server's event ids carry the session, so a client following another one is caught.</p>
         </div>
         <div class="meta"><span class="pill plan">next</span></div>
+      </li>
+      <li class="step">
+        <span class="num">2</span>
+        <div class="body">
+          <h3>Resume</h3>
+          <p class="gets"><code>--resume</code>, <code>--continue</code> and <code>--sessions</code>; a session loaded and appended to; the start events recorded again.</p>
+          <p class="how">A conversation resumed with other tools sends none of its earlier reasoning.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">3</span>
+        <div class="body">
+          <h3>A live check of resume</h3>
+          <p class="gets">A conversation with reasoning, the program stopped and started again, and one more prompt on Anthropic.</p>
+          <p class="how">Once you approve it.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">4</span>
+        <div class="body">
+          <h3>Trying a rule in core</h3>
+          <p class="gets">Every call records its main argument; a proposed rule decides each saved call again, and what differs is listed.</p>
+          <p class="how">Against this folder's saved sessions.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">5</span>
+        <div class="body">
+          <h3>The page</h3>
+          <p class="gets">The sessions of this folder, and Try in the Rules panel, call by call.</p>
+          <p class="how">A brief with mockups first.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
     </ol>
   </section>
@@ -435,5 +480,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with the close of Milestone 7, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with the plan of Milestone 8, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

@@ -96,6 +96,6 @@ The fixed port gives up something ADR-0009 had without stating it: a port nobody
 - A list stutters: render only the rows on screen.
 - The context and history panels are built (the next increment): they are two more entries in `PANELS`.
 - Themes are built: give the library a theme of the page's own, in place of overriding its light one.
-- Sessions are persisted (Milestone 8): the log gets an identity, and the arrangement may move to the agent.
+- Sessions are persisted (Milestone 8): the log gets an identity, and the arrangement may move to the agent. _Planned in [ADR-0027](0027-a-session-is-the-event-log-on-disk-resumed-by-appending.md) on 2026-11-15: the log gets an identity; the arrangement stays in the browser._
 - The GUI is packaged: the window chooses the port and the token itself, and the fixed port may no longer be needed.
 - Keyboard use of the workspace matters: check what the library offers for moving panels without a mouse.

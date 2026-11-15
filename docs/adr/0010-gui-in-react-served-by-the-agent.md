@@ -88,6 +88,6 @@ A fixed token trades the main property of the per-run token, that it dies with t
 - The panel workspace is built (the next increment): choose the docking library. Done in [ADR-0011](0011-panel-workspace-with-dockview.md).
 - Markdown, code or diffs are rendered: decide how model output becomes markup without becoming script.
 - A conversation is long enough to stutter: render only what is on screen.
-- Sessions are persisted (Milestone 8): give the log an identity, so a page can tell a restarted agent from a dropped connection.
+- Sessions are persisted (Milestone 8): give the log an identity, so a page can tell a restarted agent from a dropped connection. _Planned in [ADR-0027](0027-a-session-is-the-event-log-on-disk-resumed-by-appending.md) on 2026-11-15, as for ADR-0009._
 - The GUI is packaged: the desktop window reads the token from configuration itself.
 - Working on the interface by hand becomes common: add a development server with live reload, and the allow-list it needs.

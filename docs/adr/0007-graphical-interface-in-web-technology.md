@@ -73,7 +73,7 @@ Building the GUI before Milestone 3 delays history, retry and tools by one miles
 
 - The project is no longer terminal-only. Its name, which means "transparency, in a TTY", is the owner's call and is not decided here.
 - The wire observer's pairing by object identity ([ADR-0005](0005-wire-observer.md)) has to become pairing by id, and failures have to be reported as serializable descriptions.
-- An in-memory event log arrives now, ahead of the persistent session log planned for Milestone 8. The two should end up as one thing with two storage choices.
+- An in-memory event log arrives now, ahead of the persistent session log planned for Milestone 8. The two should end up as one thing with two storage choices. _Planned in [ADR-0027](0027-a-session-is-the-event-log-on-disk-resumed-by-appending.md) on 2026-11-15: the log stays in memory, and a file writer keeps every event on disk as it is appended._
 - Every later feature that adds an event costs a line in the terminal UI and a rendering in the GUI.
 - The `--wire` hold-back in `main.ts` stays for the terminal; in the GUI the wire and the reply are simply two panels.
 - The convention "presentation lives only in `src/ui/`" needs rewording once the GUI has a directory of its own. `CLAUDE.md` is updated then, not now.

@@ -97,7 +97,7 @@ The owner chose the recommended option in three of four questions, and in the fo
 
 ## Revisit when
 
-- Sessions arrive (Milestone 8): trying a proposed rule against past runs.
+- Sessions arrive (Milestone 8): trying a proposed rule against past runs. _Planned in [ADR-0027](0027-a-session-is-the-event-log-on-disk-resumed-by-appending.md) on 2026-11-15: in the Rules panel, against this folder's saved sessions, once every call records its main argument._
 - Named scopes arrive (Milestone 9): rules of the user's own, and rules per scope.
 - Asking for chained commands tires the user: "each part must match".
 - Asking at all tires the user: a sandbox (ADR-0004).

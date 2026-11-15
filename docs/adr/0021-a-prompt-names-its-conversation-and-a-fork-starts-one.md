@@ -108,5 +108,5 @@ None of the three pages came from a description of the owner's. Their words were
 - Increment 2 is briefed: ask for the live run, and settle what the terminal does with two replies at once.
 - Orchestration is designed: a worker's conversation, who started it, and which provider answers in it. Decision 11 is a sketch until then.
 - The second provider arrives (Milestone 4): a conversation split from one provider's reply and continued with another's model. Reasoning is tied to the model as well as to the conversation.
-- Sessions arrive (Milestone 8): conversations have to survive a restart, and the log needs an identity.
+- Sessions arrive (Milestone 8): conversations have to survive a restart, and the log needs an identity. _Planned in [ADR-0027](0027-a-session-is-the-event-log-on-disk-resumed-by-appending.md) on 2026-11-15._
 - Two replies are wanted in view at once: add the second Conversation panel.

@@ -506,6 +506,22 @@ Its increments, each with a brief of its own:
 3. "Always allow" for the run: a command that answers an ask and adds a rule made from it, which lasts until the program stops, recorded as an event. Built: `always_allow`, whose rule covers a file's folder, by the owner's choice, or for a command the words the user names, which must begin it; `rule_added` under the answer, with an id `run-N` of its own; a rule that cannot be made refused with the ask left open; an open ask left open.
 4. The page: the rules listed, each decision naming its rule on the call's card, "Always allow" beside Allow once and Deny, and a rule's text to copy into the file. Briefed with mockups first. Built, as the mockup drew it, each answer the recommended one: a Rules panel beside Tools, with each rule's source and use and the rules file with this run's rules added to copy; a tag under a call's head naming the rule that decided it; Always allow beside Allow once and Deny, with a field for a command's words that starts as the whole command.
 
+**Milestone 8, sessions, is planned and not started.** Its design discussion was held on 2026-11-15 ([ADR-0027](adr/0027-a-session-is-the-event-log-on-disk-resumed-by-appending.md)).
+
+- **What a session is:** one run's event log, written to disk as JSON Lines as each event is recorded, in the user's data folder outside the project, readable by the user alone.
+- **Resume:** loads a session and appends to the same file, its event ids going on. `--resume <id>`, `--continue` and `--sessions` on the command line; one run per session at a time.
+- **What is kept:** everything, request bodies whole; nothing is deleted automatically.
+- **Reasoning across runs:** a conversation resumed with other tools sends none of its earlier reasoning to Anthropic.
+- **Trying a rule:** every call records its main argument, and the Rules panel shows what a proposed rule would have decided in this folder's saved sessions.
+
+Its increments, each with a brief of its own:
+
+1. The log on disk: a session for every run, its id on a start event, a file writer that appends each event as it is recorded, the folder and its setting, the file modes, the lock, and the server's event ids carrying the session.
+2. Resume: `--resume`, `--continue` and `--sessions`; a file loaded, a half-written last line left out with a note; the start events recorded again; a change in the tools counted as a change before every reasoning block.
+3. A live check of resume on Anthropic, approved first: a conversation with reasoning, the program stopped and started again with `--continue`, and a prompt that sends the earlier reasoning.
+4. Every call's main argument recorded, and trying a rule in core: each saved call decided again with the proposed rules, and what differs from what happened.
+5. The page: the sessions of this folder, and trying a rule in the Rules panel. Briefed with mockups first.
+
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
 ## Direction after the landscape check
