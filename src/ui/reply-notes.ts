@@ -83,6 +83,15 @@ export function formatPermissionAsked(
   return `${head}${indent([...shown, ...rest].join("\n"))}\n`;
 }
 
+/** Names the rules that decide calls before they wait, and the file they came from. */
+export function formatRulesInForce(
+  file: string,
+  rules: readonly { readonly id: string }[],
+): string {
+  const count = `${rules.length} ${rules.length === 1 ? "rule" : "rules"}`;
+  return `[${count} from ${file}: ${rules.map(({ id }) => id).join(", ")}]\n`;
+}
+
 /** Says how a wait for permission was answered; the user's words, if any, quoted as they came. */
 export function formatPermissionAnswered(
   name: string,

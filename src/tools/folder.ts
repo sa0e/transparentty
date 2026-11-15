@@ -121,13 +121,28 @@ export function targetOf(resolved: Resolved | WriteTarget): Target | undefined {
   return resolved.ok ? { path: resolved.canonical } : undefined;
 }
 
-/** Whether no tool may write the path: what no tool reads, and anything under `.git`. */
+/**
+ * Folders no tool writes into, wherever they are: the repository's own store,
+ * and the rules (ADR-0026, decision 7), so the model cannot write a rule for
+ * the next run.
+ */
+const UNWRITTEN = [".git", ".transparentty"] as const;
+
+/** Whether no tool may write the path: what no tool reads, and anything under `UNWRITTEN`. */
 export function isDeniedForWrite(path: string): boolean {
-  return isDenied(path) || path.split(/[\\/]/).some((part) => part.toLowerCase() === ".git");
+  return isDenied(path) || unwrittenIn(path) !== undefined;
 }
 
 function denyReason(path: string): string {
-  return isDenied(path) ? "it is on the deny list." : "nothing under .git is written.";
+  if (isDenied(path)) return "it is on the deny list.";
+  return unwrittenIn(path) === ".git"
+    ? "nothing under .git is written."
+    : "nothing under .transparentty is written: it holds the rules.";
+}
+
+function unwrittenIn(path: string): (typeof UNWRITTEN)[number] | undefined {
+  const parts = path.split(/[\\/]/).map((part) => part.toLowerCase());
+  return UNWRITTEN.find((folder) => parts.includes(folder));
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   MAX_COMMAND_SECONDS,
   type ProviderConfig,
 } from "./config/config.ts";
+import { RULES_FILE, readRulesFile } from "./config/rules-file.ts";
 import type { EventId, PromptSource } from "./core/agent-event.ts";
 import type { CommandOutcome } from "./core/command.ts";
 import type { RequestReader } from "./core/context.ts";
@@ -139,6 +140,9 @@ async function main(argv: string[], env: Environment): Promise<number> {
     withheldFromCommands: withheld,
     secretsMasked: secrets.map(({ name }) => name),
   });
+  // Read once and checked against these tools; a file that does not fit stops the start (ADR-0026, decision 6).
+  const { found, rules } = await readRulesFile(folder.root, tools);
+  log.append({ kind: "rules_available", file: RULES_FILE, found, rules });
   const turns = createTurns({
     log,
     providers: choices,
@@ -150,6 +154,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
     secrets,
     // Only a client of the local server can answer a wait; a run without one denies at once (ADR-0004).
     canAsk: values.serve,
+    // Offered every call before it waits; a deny rule first, then an allow rule, then the user.
+    rules,
     ...(config.maxRounds === undefined ? {} : { maxRounds: config.maxRounds }),
   });
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.

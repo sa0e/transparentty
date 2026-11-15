@@ -491,7 +491,7 @@ Its increments, each with a brief of its own:
 6. The page: the ask with Allow once and Deny, a file change shown as a diff, and a command's output live.
 7. A live run on both providers, approved first. Done on 2026-11-14, once the dry run passed: five prompts on each provider, the asks answered by a fixed plan ([the record](research/2026-11-14-tools-live-run.md)). Every tool and the ask worked on both; both models followed a denial's words, and both had an edit refused before the ask after a hand edit, then read again and edited. Anthropic: 14 requests, about 21 cents. Nothing needed fixing.
 
-**Milestone 7, permissions, is under way: increment 1 is built.** Its design discussion was held on 2026-11-14 ([ADR-0026](adr/0026-rules-decide-a-call-by-its-tool-and-main-argument-and-name-themselves.md)).
+**Milestone 7, permissions, is under way: increments 1 and 2 are built.** Its design discussion was held on 2026-11-14 ([ADR-0026](adr/0026-rules-decide-a-call-by-its-tool-and-main-argument-and-name-themselves.md)).
 
 - **What a rule matches:** a tool and its main argument, a file tool by a path glob and `run_command` by its first words. An allow rule for a command matches only one simple command, with no chaining, substitution or redirection.
 - **How a call is decided:** the built-in list first, which no rule lifts; then deny rules; then allow rules. Only if none decides is the user asked. Every decision names what made it, a rule by its id.
@@ -502,7 +502,7 @@ Its increments, each with a brief of its own:
 Its increments, each with a brief of its own:
 
 1. Rules in core: the rule, its matcher (a path glob on the path every link leads to; a command's first words, one simple command for an allow rule), deny before allow, and a decision recorded as `permission_answered` with `by: "rule"` and the rule's id, a deny rule's reason read by the model. Rules are handed to the turns; there is no file yet. Built, as one increment by the owner's choice: `src/core/rules.ts` with `ruleBook`, the glob moved into core, each tool's main argument (`Tool.target`), a deny rule checked before the preview and an allow rule after it, a rule's `tool` optional, and `list_files` and `search` leaving out what a deny rule covers, each result saying so. A deny rule for a command sees the command as written. The terminal names the rule.
-2. The rules file: `.transparentty/rules.json` read at start, checked, listed by id on a start event, a bad file refusing the start with the reason, and `.transparentty` added to what no tool writes.
+2. The rules file: `.transparentty/rules.json` read at start, checked, listed by id on a start event, a bad file refusing the start with the reason, and `.transparentty` added to what no tool writes. Built, each answer the recommended one: `src/config/rules-file.ts` reads `{"rules": [ … ]}`, no file meaning no rules; the shape is checked by the schema builder and the meaning by `problemsOf` in core, strictly, against what each tool is matched by (`Tool.argument`); `rules_available` records every rule whole; the terminal names the rules in force; and a file that does not fit stops the start with every problem, before any request.
 3. "Always allow" for the run: a command that answers an ask and adds a rule made from it, which lasts until the program stops, recorded as an event.
 4. The page: the rules listed, each decision naming its rule on the call's card, "Always allow" beside Allow once and Deny, and a rule's text to copy into the file. Briefed with mockups first.
 

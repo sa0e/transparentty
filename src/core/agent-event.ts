@@ -12,6 +12,7 @@ import { ApiError } from "./errors.ts";
 import type { ToolOffer } from "./provider.ts";
 import type { ReasoningPolicy } from "./reasoning.ts";
 import type { AssistantReply, StopKind } from "./reply.ts";
+import type { Rule } from "./rules.ts";
 import type { Omission } from "./selection.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { FileChange, Preview, Seen, ToolOutcome } from "./tool.ts";
@@ -92,6 +93,19 @@ export type EventBody =
       readonly withheldFromCommands: readonly string[];
       /** The settings whose values are masked in every result, by name. Never a value. */
       readonly secretsMasked: readonly string[];
+    }
+  /**
+   * The rules that decide calls before they wait, as the rules file held
+   * them when the run started (ADR-0026). Appended once, after the tools.
+   * `file` is relative to the folder; `found` says whether it was there, and
+   * without it there are no rules. Every rule is recorded whole, so the log
+   * alone says what decided each call (the owner's choice).
+   */
+  | {
+      readonly kind: "rules_available";
+      readonly file: string;
+      readonly found: boolean;
+      readonly rules: readonly Rule[];
     }
   /**
    * A conversation began: a line of prompts and replies of its own

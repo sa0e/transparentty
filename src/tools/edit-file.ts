@@ -105,6 +105,7 @@ export function createEditFile(folder: Folder): Tool {
       replace_all: s.optional(s.boolean({ description: "Replace every place old_text appears" })),
     }),
     readOnly: false,
+    argument: "path",
     target: async ({ path }) => targetOf(await folder.resolveForWrite(path)),
     async preview(input, signal, context) {
       const planned = await plan(input, signal, context);

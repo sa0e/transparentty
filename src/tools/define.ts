@@ -4,7 +4,7 @@
  * it out from the definition.
  */
 
-import type { Target } from "../core/rules.ts";
+import type { Argument, Target } from "../core/rules.ts";
 import type { PreviewResult, RunContext, Tool, ToolResult } from "../core/tool.ts";
 import type { Schema } from "./schema.ts";
 
@@ -17,13 +17,14 @@ export type ToolDefinition<T> = {
   readonly run: (input: T, signal: AbortSignal, context: RunContext) => Promise<ToolResult>;
   /** What the run would do, worked out without doing it; for a tool that does not only read. */
   readonly preview?: (input: T, signal: AbortSignal, context: RunContext) => Promise<PreviewResult>;
-  /** The call's main argument, which the rules match. */
+  /** The call's main argument, which the rules match, and which kind it is. */
   readonly target?: (input: T) => Promise<Target | undefined>;
+  readonly argument?: Argument;
 };
 
 /** @throws {TypeError} if the input is not an object: such a tool could never be offered. */
 export function defineTool<T>(definition: ToolDefinition<T>): Tool {
-  const { name, description, input, readOnly, run, preview, target } = definition;
+  const { name, description, input, readOnly, run, preview, target, argument } = definition;
   const { type } = input.json;
   if (type !== "object") throw new TypeError(`The input of tool "${name}" must be an object`);
   return {
@@ -48,6 +49,7 @@ export function defineTool<T>(definition: ToolDefinition<T>): Tool {
             return preview(checked.value, signal, context);
           },
         }),
+    ...(argument === undefined ? {} : { argument }),
     ...(target === undefined
       ? {}
       : {

@@ -29,6 +29,12 @@ export type Rule = {
 /** A call's main argument, as its tool works it out. */
 export type Target = { readonly path: string } | { readonly command: string };
 
+/** Which kind of main argument a tool gives, so a rule for it can be checked before any call. */
+export type Argument = "path" | "command";
+
+/** A tool as the check of the rules sees it: its name, and what it is matched by, if anything. */
+export type RuledTool = { readonly name: string; readonly argument?: Argument };
+
 /** A deny rule's path, as one call's walk is told it: what lies under it is left out. */
 export type Hiding = { readonly rule: string; readonly path: string };
 
@@ -86,6 +92,62 @@ export function ruleBook(rules: readonly Rule[]): RuleBook {
 }
 
 /**
+ * Every reason a run's rules cannot be used, each naming its rule by place
+ * and id (the owner's choice: strict, increment 2). A rule that could never
+ * match is refused, since one that matches nothing looks like a protection it
+ * is not, and so is one that would match more than it says. Empty when the
+ * rules are fit to use. A rule that could not be read at all stands as
+ * `undefined`, so the others keep their places.
+ */
+export function problemsOf(
+  rules: readonly (Rule | undefined)[],
+  tools: readonly RuledTool[],
+): string[] {
+  const names = tools.map(({ name }) => name).join(", ");
+  const firstWith = new Map<string, number>();
+  return rules.flatMap((rule, at) => {
+    if (rule === undefined) return [];
+    const { id, effect, tool, path, command, reason } = rule;
+    const problems: string[] = [];
+    if (id.trim() === "") problems.push("its id is empty");
+    const earlier = firstWith.get(id);
+    if (earlier === undefined) firstWith.set(id, at);
+    else problems.push(`its id is the id of rules[${earlier}] too`);
+    if (tool === undefined && path === undefined && command === undefined)
+      problems.push("it names no tool, path or command; a rule names at least one");
+    if (path !== undefined && command !== undefined)
+      problems.push("it has both a path and a command; a call has one or the other");
+    if (path?.trim() === "") problems.push("its path is empty");
+    if (command?.trim() === "") problems.push("its command is empty");
+    if (reason !== undefined && effect === "allow")
+      problems.push(
+        "it has a reason, which only a deny rule gives: the model reads it after a denial",
+      );
+    if (path !== undefined) {
+      try {
+        globToRegExp(path);
+      } catch (error) {
+        // Its own message ends a sentence; the label's full stop ends this one.
+        problems.push((error instanceof Error ? error.message : String(error)).replace(/\.$/, ""));
+      }
+    }
+    const named = tools.find(({ name }) => name === tool);
+    if (tool !== undefined && named === undefined)
+      problems.push(`${JSON.stringify(tool)} is not a tool of this run; the tools are ${names}`);
+    const wanted = argumentOf(rule);
+    if (named !== undefined && wanted !== undefined && named.argument !== wanted) {
+      problems.push(
+        named.argument === undefined
+          ? `${named.name} has no path or command; a rule names it alone`
+          : `${named.name} is matched by its ${named.argument}, not a ${wanted}`,
+      );
+    }
+    const label = `rules[${at}]${id.trim() === "" ? "" : ` (${JSON.stringify(id)})`}`;
+    return problems.map((problem) => `${label}: ${problem}.`);
+  });
+}
+
+/**
  * For a walk: the id of the first rule that leaves a path out, if any.
  *
  * @throws {SyntaxError} as `ruleBook` does.
@@ -93,6 +155,12 @@ export function ruleBook(rules: readonly Rule[]): RuleBook {
 export function hiderOf(hiding: readonly Hiding[]): (path: string) => string | undefined {
   const read = hiding.map(({ rule, path }) => ({ rule, glob: globToRegExp(path) }));
   return (path) => read.find(({ glob }) => within(glob, path))?.rule;
+}
+
+/** What a rule matches a call by, if it names more than a tool. */
+function argumentOf({ path, command }: Rule): Argument | undefined {
+  if (path !== undefined) return "path";
+  return command === undefined ? undefined : "command";
 }
 
 /** Whether the glob matches the path or a folder it lies in, so `secrets` covers what `secrets/` holds. */

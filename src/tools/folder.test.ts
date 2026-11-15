@@ -163,16 +163,40 @@ describe("a path to write", () => {
     expect(await folder.resolveForWrite(".")).toMatchObject({ ok: false });
     expect(await folder.resolveForWrite("src/a.ts/below")).toMatchObject({ ok: false });
   });
+
+  test("is refused under .transparentty, which holds the rules, also through a link", async () => {
+    await mkdir(join(inside, ".transparentty"));
+    await writeFile(join(inside, ".transparentty", "rules.json"), '{"rules": []}\n');
+    await symlink(join(inside, ".transparentty"), join(inside, "settings"));
+    const folder = await openFolder(inside);
+    const why = "nothing under .transparentty is written: it holds the rules.";
+
+    expect(await folder.resolveForWrite(".transparentty/rules.json")).toEqual({
+      ok: false,
+      problem: `".transparentty/rules.json" may not be written: ${why}`,
+    });
+    expect(await folder.resolveForWrite("settings/rules.json")).toEqual({
+      ok: false,
+      problem: `"settings/rules.json" leads to .transparentty/rules.json, which may not be written: ${why}`,
+    });
+    expect(await folder.resolve(".transparentty/rules.json")).toMatchObject({ ok: true });
+  });
 });
 
 describe("isDeniedForWrite", () => {
-  test.each([".git/config", "sub/.GIT/x", ".env"])("denies %p", (path) => {
-    expect(isDeniedForWrite(path)).toBe(true);
-  });
+  test.each([".git/config", "sub/.GIT/x", ".env", ".transparentty/rules.json", "a/.Transparentty"])(
+    "denies %p",
+    (path) => {
+      expect(isDeniedForWrite(path)).toBe(true);
+    },
+  );
 
-  test.each([".gitignore", "src/git/x.ts", ".github/workflows/ci.yml"])("allows %p", (path) => {
-    expect(isDeniedForWrite(path)).toBe(false);
-  });
+  test.each([".gitignore", "src/git/x.ts", ".github/workflows/ci.yml", ".transparentty.json"])(
+    "allows %p",
+    (path) => {
+      expect(isDeniedForWrite(path)).toBe(false);
+    },
+  );
 });
 
 describe("isDenied", () => {

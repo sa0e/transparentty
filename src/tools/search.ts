@@ -62,6 +62,7 @@ export function createSearch(folder: Folder, resultChars: number, limitMs: numbe
       ignore_case: s.optional(s.boolean({ description: "Whether case is ignored" })),
     }),
     readOnly: true,
+    argument: "path",
     target: async ({ path = "." }) => targetOf(await folder.resolve(path)),
     async run({ pattern, path = ".", glob, ignore_case = false }, signal, context) {
       const flags = ignore_case ? "i" : "";

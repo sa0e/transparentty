@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Rules can decide a call for you.</strong> A deny rule stops a call before anything is worked out, an allow rule lets a write or a command through without asking, and every decision names its rule; a search walks past nothing a deny rule covers. There is no rules file yet, so nothing in the program uses them. Next, the file.</p>
+      <p><strong>Your rules file decides calls for you.</strong> Write rules in <code>.transparentty/rules.json</code> and the program reads them at start, names them in the terminal and lets each decide without asking, naming itself. A file with a mistake stops the start and says every problem. Next, "Always allow" on an ask, for the run.</p>
     </div>
-    <p class="next">next: Milestone 7<br>step 2, the rules file</p>
+    <p class="next">next: Milestone 7<br>step 3, Always allow for the run</p>
   </div>
 
   <section aria-labelledby="map">
@@ -251,25 +251,25 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">The matcher, deny before allow, a decision recorded with the rule's id, a deny rule's reason read by the model; list_files and search leave out what a deny rule covers.</p>
           <p class="how">One increment, by your choice. A rule's tool is optional; a command rule allows one simple command only, and a deny rule sees the command as written.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">758e9c7</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">2</span>
         <div class="body">
           <h3>The rules file</h3>
           <p class="gets"><code>.transparentty/rules.json</code>, read at start and listed by id; a bad file refuses the start; no tool may write it.</p>
-          <p class="how">Editing it takes a restart.</p>
+          <p class="how">Editing it takes a restart. The check is strict: a rule that could never match, or would match more than it says, is refused, and the terminal names the rules in force.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">3</span>
         <div class="body">
           <h3>Always allow, for the run</h3>
           <p class="gets">A command that answers an ask and adds a rule made from it, lasting until the program stops.</p>
           <p class="how">Nothing lasting changes through the server.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">4</span>
@@ -462,5 +462,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 7's first step, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 7's second step, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

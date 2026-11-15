@@ -264,6 +264,35 @@ describe("createTerminalView and the protocol server", () => {
     expect(read("answer")).toBe("");
   });
 
+  test("names the rules in force at start, and says nothing when there are none", () => {
+    const { log, read } = setup(false);
+    const file = ".transparentty/rules.json";
+
+    log.append({ kind: "rules_available", file, found: false, rules: [] });
+    log.append({ kind: "rules_available", file, found: true, rules: [] });
+    expect(read("notes")).toBe("");
+    log.append({
+      kind: "rules_available",
+      file,
+      found: true,
+      rules: [
+        { id: "no-secrets", effect: "deny", path: "secrets" },
+        { id: "tests", effect: "allow", command: "bun test" },
+      ],
+    });
+    log.append({
+      kind: "rules_available",
+      file,
+      found: true,
+      rules: [{ id: "only", effect: "deny", tool: "clock" }],
+    });
+
+    expect(read("notes")).toBe(
+      "[2 rules from .transparentty/rules.json: no-secrets, tests]\n" +
+        "[1 rule from .transparentty/rules.json: only]\n",
+    );
+  });
+
   test("shows a refused request with its reason", () => {
     const { log, read } = setup(false);
 

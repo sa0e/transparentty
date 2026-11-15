@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { hiderOf, isSimple, partsOf, type Rule, ruleBook } from "./rules.ts";
+import {
+  hiderOf,
+  isSimple,
+  partsOf,
+  problemsOf,
+  type Rule,
+  type RuledTool,
+  ruleBook,
+} from "./rules.ts";
 
 const allowSrc: Rule = { id: "edit-src", effect: "allow", tool: "edit_file", path: "src/**" };
 const noLock: Rule = {
@@ -164,5 +172,78 @@ describe("isSimple and partsOf", () => {
     expect(isSimple("git status --short")).toBe(true);
     expect(isSimple("git status && rm x")).toBe(false);
     expect(partsOf("a && b; c | d").map((part) => part.trim())).toEqual(["a", "", "b", "c", "d"]);
+  });
+});
+
+describe("problemsOf", () => {
+  const tools: RuledTool[] = [
+    { name: "clock" },
+    { name: "read_file", argument: "path" },
+    { name: "edit_file", argument: "path" },
+    { name: "run_command", argument: "command" },
+  ];
+
+  test("finds nothing wrong with rules that can match", () => {
+    expect(
+      problemsOf(
+        [
+          allowSrc,
+          noLock,
+          { id: "tests", effect: "allow", command: "bun test" },
+          { id: "no-clock", effect: "deny", tool: "clock" },
+          { id: "no-rm", effect: "deny", tool: "run_command", command: "rm" },
+        ],
+        tools,
+      ),
+    ).toEqual([]);
+  });
+
+  test.each<[Rule, string]>([
+    [{ id: "", effect: "deny", tool: "clock" }, "rules[0]: its id is empty."],
+    [
+      { id: "all", effect: "allow" },
+      'rules[0] ("all"): it names no tool, path or command; a rule names at least one.',
+    ],
+    [
+      { id: "both", effect: "deny", path: "a", command: "ls" },
+      'rules[0] ("both"): it has both a path and a command; a call has one or the other.',
+    ],
+    [{ id: "p", effect: "deny", path: " " }, 'rules[0] ("p"): its path is empty.'],
+    [{ id: "c", effect: "deny", command: "" }, 'rules[0] ("c"): its command is empty.'],
+    [
+      { id: "why", effect: "allow", path: "src/**", reason: "Ours" },
+      'rules[0] ("why"): it has a reason, which only a deny rule gives: the model reads it after a denial.',
+    ],
+    [
+      { id: "g", effect: "deny", path: "*.{ts" },
+      'rules[0] ("g"): The glob "*.{ts" opens a { it does not close.',
+    ],
+    [
+      { id: "typo", effect: "allow", tool: "edit_fiel" },
+      'rules[0] ("typo"): "edit_fiel" is not a tool of this run; the tools are clock, read_file, edit_file, run_command.',
+    ],
+    [
+      { id: "cmd-path", effect: "deny", tool: "run_command", path: "secrets/**" },
+      'rules[0] ("cmd-path"): run_command is matched by its command, not a path.',
+    ],
+    [
+      { id: "file-cmd", effect: "deny", tool: "edit_file", command: "rm" },
+      'rules[0] ("file-cmd"): edit_file is matched by its path, not a command.',
+    ],
+    [
+      { id: "clock-path", effect: "deny", tool: "clock", path: "x" },
+      'rules[0] ("clock-path"): clock has no path or command; a rule names it alone.',
+    ],
+  ])("refuses %p", (rule, problem) => {
+    expect(problemsOf([rule], tools)).toEqual([problem]);
+  });
+
+  test("names a repeated id by the rule that had it first, and gives every problem at once", () => {
+    expect(
+      problemsOf([noLock, allowSrc, { id: "no-lockfile", effect: "deny", tool: "nope" }], tools),
+    ).toEqual([
+      'rules[2] ("no-lockfile"): its id is the id of rules[0] too.',
+      'rules[2] ("no-lockfile"): "nope" is not a tool of this run; the tools are clock, read_file, edit_file, run_command.',
+    ]);
   });
 });

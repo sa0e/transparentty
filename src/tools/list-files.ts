@@ -36,6 +36,7 @@ export function createListFiles(folder: Folder, resultChars: number): Tool {
       ),
     }),
     readOnly: true,
+    argument: "path",
     target: async ({ path = "." }) => targetOf(await folder.resolve(path)),
     async run({ pattern, path = "." }, signal, context) {
       let glob: RegExp;

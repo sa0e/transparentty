@@ -67,12 +67,13 @@ export function createWriteFile(folder: Folder): Tool {
     description:
       "Writes a whole file in the project folder, making it and its folders if they are not there. " +
       "A file that is there must have been read with read_file in this conversation, and be unchanged since. " +
-      "Nothing under .git, and no .env file, can be written. Asks the user first.",
+      "Nothing under .git or .transparentty, and no .env file, can be written. Asks the user first.",
     input: s.object({
       path: s.string({ description: "The file, relative to the project folder" }),
       text: s.string({ description: "The whole text of the file" }),
     }),
     readOnly: false,
+    argument: "path",
     target: async ({ path }) => targetOf(await folder.resolveForWrite(path)),
     async preview(input, signal, context) {
       const planned = await plan(input, signal, context);

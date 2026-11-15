@@ -199,6 +199,16 @@ describe("createTools", () => {
       const targetOf = (name: string, input: unknown) =>
         tools.find((tool) => tool.name === name)?.target?.(input);
       expect(tools.find((tool) => tool.name === "clock")?.target).toBeUndefined();
+      expect(tools.map(({ name, argument }) => [name, argument])).toEqual([
+        ["clock", undefined],
+        ["timer", undefined],
+        ["read_file", "path"],
+        ["list_files", "path"],
+        ["search", "path"],
+        ["edit_file", "path"],
+        ["write_file", "path"],
+        ["run_command", "command"],
+      ]);
       expect(await targetOf("read_file", { path: "code/a.ts" })).toEqual({ path: "src/a.ts" });
       expect(await targetOf("read_file", { path: "missing.ts" })).toBeUndefined();
       expect(await targetOf("read_file", { path: 5 })).toBeUndefined();

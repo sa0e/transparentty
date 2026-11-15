@@ -42,6 +42,7 @@ export function createReadFile(folder: Folder, resultChars: number): Tool {
       ),
     }),
     readOnly: true,
+    argument: "path",
     target: async ({ path }) => targetOf(await folder.resolve(path)),
     async run({ path, offset = 1, limit = MAX_LINES }, signal) {
       const where = await folder.resolve(path);

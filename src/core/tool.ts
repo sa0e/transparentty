@@ -11,7 +11,7 @@
 import type { ToolListing } from "./agent-event.ts";
 import type { ToolOffer } from "./provider.ts";
 import type { ParsedInput } from "./reply.ts";
-import type { Hiding, Target } from "./rules.ts";
+import type { Argument, Hiding, Target } from "./rules.ts";
 
 /**
  * What a tool's run gives back: the text the model reads, and whether it says
@@ -97,6 +97,8 @@ export type Tool = ToolOffer & {
    * which case the run fails by itself.
    */
   readonly target?: (input: unknown) => Promise<Target | undefined>;
+  /** What the rules match the tool by, when `target` gives anything: a path or a command. */
+  readonly argument?: Argument;
 };
 
 /** What a request says about each tool: the same list, in the same order, every time. */
