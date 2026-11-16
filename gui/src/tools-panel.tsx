@@ -2,7 +2,15 @@ import type { ToolListing } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
 import { useSession } from "./session.ts";
 import { fieldKindText, firstLine, sizeText, toolsSummaryText, toolUseText } from "./text.ts";
-import { applyToolsEvent, fieldsOf, NO_TOOLS, sizeOfTool, type ToolUse, useOf } from "./tools.ts";
+import {
+  applyRunStartEvent,
+  applyToolsEvent,
+  fieldsOf,
+  NO_TOOLS,
+  sizeOfTool,
+  type ToolUse,
+  useOf,
+} from "./tools.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
@@ -13,8 +21,9 @@ import { useFold } from "./use-fold.ts";
 export function ToolsPanel() {
   const { store } = useSession();
   const tools = useFold(store, applyToolsEvent, NO_TOOLS);
+  const since = useFold(store, applyRunStartEvent, 0);
   const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
-  const use = useOf(history);
+  const use = useOf(history, since);
   const characters = tools.reduce((sum, tool) => sum + sizeOfTool(tool), 0);
   return (
     <section className="panel" aria-label="Tools">

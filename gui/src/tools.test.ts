@@ -13,7 +13,14 @@ const WHERE = {
   secretsMasked: [],
 };
 
-import { applyToolsEvent, fieldsOf, NO_TOOLS, sizeOfTool, useOf } from "./tools.ts";
+import {
+  applyRunStartEvent,
+  applyToolsEvent,
+  fieldsOf,
+  NO_TOOLS,
+  sizeOfTool,
+  useOf,
+} from "./tools.ts";
 
 const CLOCK: ToolListing = {
   name: "clock",
@@ -122,5 +129,22 @@ describe("useOf", () => {
 
   test("has nothing for a tool that was never called", () => {
     expect(useOf(historyOf([])).size).toBe(0);
+  });
+
+  test("counts only this run's calls, in a session opened again", () => {
+    const earlier = toolRound([], [DONE_UTC, DONE_UTC]);
+    const restart: AgentEvent = {
+      kind: "tools_available",
+      tools: [CLOCK],
+      ...WHERE,
+      id: earlier.length + 1,
+      time: 0,
+    };
+    const events = [...earlier, restart];
+    const since = events.reduce(applyRunStartEvent, 0);
+
+    expect(since).toBe(restart.id);
+    expect(useOf(historyOf(events), since).get("clock")).toBeUndefined();
+    expect(useOf(historyOf(events)).get("clock")).toMatchObject({ calls: 2 });
   });
 });

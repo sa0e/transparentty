@@ -6,7 +6,7 @@
  * Like the other view models this holds facts only; the panel words them.
  */
 
-import type { AgentEvent, ToolListing } from "../../src/core/agent-event.ts";
+import type { AgentEvent, EventId, ToolListing } from "../../src/core/agent-event.ts";
 import type { History, ToolResultBlock } from "../../src/core/history.ts";
 import type { ToolOffer } from "../../src/core/provider.ts";
 
@@ -19,6 +19,15 @@ export function applyToolsEvent(
 }
 
 export const NO_TOOLS: readonly ToolListing[] = [];
+
+/**
+ * Where this run begins in the log: the id of its newest `tools_available`,
+ * which every run records once at its start (ADR-0027, decision 9). A session
+ * opened again holds its earlier runs before it.
+ */
+export function applyRunStartEvent(start: EventId, event: AgentEvent): EventId {
+  return event.kind === "tools_available" ? event.id : start;
+}
 
 /** A tool's size: the characters of its name, description and schema, the same on the desk and here. */
 export function sizeOfTool({ name, description, inputSchema }: ToolOffer): number {
@@ -89,16 +98,18 @@ const UNUSED: ToolUse = {
 };
 
 /**
- * The use of every tool that was called, by its name. A call counts once it
- * was run or skipped; a run with no result yet is running. Read from the
- * history of every conversation: it is the run's use, not one conversation's.
+ * The use of every tool that was called in this run, by its name: calls the
+ * model made after `since`, where the run begins. A call counts once it was
+ * run or skipped; a run with no result yet is running. Read from the history
+ * of every conversation: it is the run's use, not one conversation's.
  */
-export function useOf(history: History): ReadonlyMap<string, ToolUse> {
+export function useOf(history: History, since: EventId = 0): ReadonlyMap<string, ToolUse> {
   const use = new Map<string, ToolUse>();
   const answered = new Set<number>();
   for (const message of history.messages) {
     for (const block of message.blocks) {
-      if (block.type !== "tool_result") continue;
+      // A call an earlier run made, closed when its session was opened again, is that run's.
+      if (block.type !== "tool_result" || block.answers <= since) continue;
       answered.add(block.answers);
       const was = use.get(block.name) ?? UNUSED;
       use.set(block.name, {
@@ -110,7 +121,7 @@ export function useOf(history: History): ReadonlyMap<string, ToolUse> {
     }
   }
   for (const { item, name } of history.runs.values()) {
-    if (answered.has(item)) continue;
+    if (answered.has(item) || item <= since) continue;
     const was = use.get(name) ?? UNUSED;
     use.set(name, { ...was, calls: was.calls + 1, running: was.running + 1 });
   }
