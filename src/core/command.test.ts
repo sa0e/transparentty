@@ -212,6 +212,26 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts a model on a start and a split, and a list_models, and refuses a model that is no name", () => {
+    expect(parseCommand({ kind: "start", provider: "p", model: "m" })).toStrictEqual({
+      ok: true,
+      command: { kind: "start", provider: "p", model: "m" },
+    });
+    expect(parseCommand({ kind: "fork", after: 3, model: "m" })).toStrictEqual({
+      ok: true,
+      command: { kind: "fork", after: 3, model: "m" },
+    });
+    expect(parseCommand({ kind: "list_models" })).toStrictEqual({
+      ok: true,
+      command: { kind: "list_models" },
+    });
+    expect(parseCommand({ kind: "start", model: "" })).toMatchObject({ ok: false });
+    expect(parseCommand({ kind: "fork", after: 3, model: 7 })).toMatchObject({
+      ok: false,
+      problem: 'A fork command\'s "model", when given, must be its name',
+    });
+  });
+
   test("accepts a new_session, which names nothing", () => {
     expect(parseCommand({ kind: "new_session", session: "ignored" })).toStrictEqual({
       ok: true,

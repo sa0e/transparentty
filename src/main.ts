@@ -14,7 +14,12 @@ import {
   type ProviderConfig,
 } from "./config/config.ts";
 import { RULES_FILE, readRulesFile } from "./config/rules-file.ts";
-import type { AgentEvent, EventId, PromptSource } from "./core/agent-event.ts";
+import {
+  type AgentEvent,
+  describeError,
+  type EventId,
+  type PromptSource,
+} from "./core/agent-event.ts";
 import type { CommandOutcome } from "./core/command.ts";
 import type { RequestReader } from "./core/context.ts";
 import { ApiError, NetworkError, SilenceError, StreamProtocolError } from "./core/errors.ts";
@@ -67,6 +72,8 @@ const EXIT_USAGE = 2;
 const EXIT_INTERRUPTED = 130;
 /** What a shell reports for a program ended by SIGTERM. */
 const EXIT_TERMINATED = 143;
+/** How long a provider has to give its list of models before it is recorded as giving none (ADR-0029). */
+const LIST_SECONDS = 15;
 
 /** Where `bun run gui:build` puts the graphical interface's files. */
 const GUI_DIRECTORY = fileURLToPath(new URL("../gui/dist/", import.meta.url));
@@ -192,6 +199,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
     log: firstLog,
     turns: turnsOf(firstLog),
   };
+  // Only the page chooses a model, so only a run that serves it asks for the lists (ADR-0029).
+  if (values.serve) askModels(firstLog, "start");
   process.on("exit", () => open.release?.());
   // Asked to end, the program gives its session's lock back on the way out.
   process.on("SIGTERM", () => process.exit(EXIT_TERMINATED));
@@ -231,6 +240,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       ...(loaded.lostLine ? { lostLine: true as const } : {}),
     });
     closeUnfinished(log);
+    askModels(log, "start");
     open = { session, log, turns: turnsOf(log), file, release };
     return { accepted: started.id };
   }
@@ -248,6 +258,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     const log = createEventLog(Date.now);
     log.subscribe(terminal());
     recordStart(log);
+    askModels(log, "start");
     open = { session, log, turns: turnsOf(log) };
     return { accepted: closed };
   }
@@ -258,6 +269,31 @@ async function main(argv: string[], env: Environment): Promise<number> {
     open.file?.close();
     open.release?.();
     return closed.id;
+  }
+
+  /**
+   * Asks every provider which models it offers, in the session's log given
+   * (ADR-0029): each asking recorded, its exchange under it, then what came of
+   * it. Not awaited: the answers arrive as events. Returns the askings' ids.
+   */
+  function askModels(log: EventLog, why: "start" | "refresh"): EventId[] {
+    return choices.map(({ provider }) => {
+      const asked = log.append({ kind: "models_asked", provider: provider.name, why }).id;
+      const answer =
+        provider.listModels?.({
+          signal: AbortSignal.timeout(LIST_SECONDS * 1000),
+          observer: createWireRecorder(log, undefined, asked),
+        }) ?? Promise.reject(new Error("This provider has no list of models"));
+      void answer.then(
+        (models) => log.append({ kind: "models_listed", provider: provider.name, models }, asked),
+        (error: unknown) =>
+          log.append(
+            { kind: "models_unlisted", provider: provider.name, error: describeError(error) },
+            asked,
+          ),
+      );
+      return asked;
+    });
   }
 
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.
@@ -298,10 +334,12 @@ async function main(argv: string[], env: Environment): Promise<number> {
           case "cancel":
             return turns.cancel("client", command.conversation);
           case "fork":
-            return turns.fork(command.after, command.conversation, command.provider);
+            return turns.fork(command.after, command.conversation, command.provider, command.model);
           case "start":
             beginSession();
-            return open.turns.start(command.provider);
+            return open.turns.start(command.provider, command.model);
+          case "list_models":
+            return { accepted: askModels(open.log, "refresh") };
           case "remove":
             return turns.remove(command.item, command.conversation);
           case "restore":

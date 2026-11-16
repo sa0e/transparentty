@@ -1,0 +1,25 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "example-org/Example-Coder-30B-GGUF",
+      "object": "model",
+      "created": 1794000000,
+      "owned_by": "example-studio",
+      "loaded": true,
+      "quant": "Q4_K_M",
+      "display_name": "Example Coder 30B",
+      "status": { "value": "loaded" }
+    },
+    {
+      "id": "example-org/Example-Small-8B-GGUF",
+      "object": "model",
+      "created": 1794000000,
+      "owned_by": "example-studio",
+      "loaded": false,
+      "quant": "Q8_0",
+      "display_name": "example-org/Example-Small-8B-GGUF",
+      "status": { "value": "unloaded" }
+    }
+  ]
+}

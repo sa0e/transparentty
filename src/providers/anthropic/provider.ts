@@ -1,4 +1,4 @@
-import type { CallOptions, ModelRequest, Provider } from "../../core/provider.ts";
+import type { CallOptions, ListedModel, ModelRequest, Provider } from "../../core/provider.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import type { AnthropicClient } from "./client.ts";
 import { type AnthropicSettings, toMessagesRequest } from "./wire.ts";
@@ -28,5 +28,9 @@ export class AnthropicProvider implements Provider {
    */
   async *stream(request: ModelRequest, options?: CallOptions): AsyncGenerator<StreamEvent> {
     yield* this.#client.streamMessage(toMessagesRequest(request, this.settings), options);
+  }
+
+  listModels(options?: CallOptions): Promise<readonly ListedModel[]> {
+    return this.#client.listModels(options);
   }
 }

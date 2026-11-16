@@ -8,7 +8,7 @@
  * the adapter's job is to translate between the two.
  */
 
-import type { ModelBlock, ModelMessage, ModelRequest } from "../../core/provider.ts";
+import type { ListedModel, ModelBlock, ModelMessage, ModelRequest } from "../../core/provider.ts";
 import type { UsageUpdate } from "../../core/usage.ts";
 import { isRecord, type JsonObject } from "../json.ts";
 
@@ -84,7 +84,10 @@ export function toMessagesRequest(
     model: request.model,
     max_tokens: request.maxTokens,
     ...(request.system === undefined ? {} : { system: request.system }),
-    ...(settings.thinking === "summarized" ? { thinking: SUMMARIZED_THINKING } : {}),
+    // A model whose list says it does not take adaptive thinking is asked for none (ADR-0029).
+    ...(settings.thinking === "summarized" && request.noReasoning !== true
+      ? { thinking: SUMMARIZED_THINKING }
+      : {}),
     ...(tools.length === 0
       ? {}
       : {
@@ -280,4 +283,43 @@ function optionalNumber(value: unknown): number | undefined {
 
 function optionalString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
+}
+
+/**
+ * One page of `GET /v1/models` (ADR-0029): its models as the harness lists
+ * them, and the id to ask after for the next page, when there is one. A model
+ * `reasons` when its capabilities say it takes adaptive thinking, the only
+ * kind this adapter asks for.
+ *
+ * @throws {MalformedResponseError} if the page is not a list of models with ids.
+ */
+export function readModelsPage(body: unknown): {
+  readonly models: readonly ListedModel[];
+  readonly next: string | undefined;
+} {
+  const { data, has_more: more, last_id: last } = isRecord(body) ? body : {};
+  if (!Array.isArray(data)) {
+    throw new MalformedResponseError('A list of models has no "data" array', body);
+  }
+  const models = data.map((entry: unknown, index): ListedModel => {
+    const { id, display_name: name, capabilities } = isRecord(entry) ? entry : {};
+    if (typeof id !== "string") {
+      throw new MalformedResponseError(`data[${index}] is a model without an "id"`, body);
+    }
+    const adaptive = supported(capabilities, ["thinking", "types", "adaptive"]);
+    return {
+      id,
+      ...(typeof name === "string" ? { name } : {}),
+      ...(adaptive === undefined ? {} : { reasons: adaptive }),
+    };
+  });
+  return { models, next: more === true && typeof last === "string" ? last : undefined };
+}
+
+/** The `supported` flag at the end of a path through a model's capabilities, when it is there. */
+function supported(capabilities: unknown, path: readonly string[]): boolean | undefined {
+  let at = capabilities;
+  for (const key of path) at = isRecord(at) ? at[key] : undefined;
+  const { supported: flag } = isRecord(at) ? at : {};
+  return typeof flag === "boolean" ? flag : undefined;
 }

@@ -1,5 +1,5 @@
 import { type CSSProperties, useState } from "react";
-import type { ProviderOffer } from "../../src/core/agent-event.ts";
+import type { Answerer, ProviderOffer } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
 import { applyActivityEvent, NO_ACTIVITY } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
@@ -10,6 +10,8 @@ import {
   rowsOf,
   shownConversation,
 } from "./conversations.ts";
+import { firstChoice } from "./model-choice.ts";
+import { ModelPicker } from "./model-picker.tsx";
 import { useSession } from "./session.ts";
 import { answererText, conversationLabel, countOf } from "./text.ts";
 import { useFold } from "./use-fold.ts";
@@ -51,19 +53,16 @@ export function ConversationsPanel() {
 }
 
 /**
- * Starts a conversation from nothing, answered by the provider chosen, and
+ * Starts a conversation from nothing, answered by the model chosen, and
  * shows it once its event has arrived.
  */
 function NewConversation({ providers }: { providers: readonly ProviderOffer[] }) {
   const { token, chooseConversation } = useSession();
-  const [by, setBy] = useState(providers[0]?.name);
+  const [by, setBy] = useState<Answerer>();
   const [problem, setProblem] = useState<string>();
 
   async function start(): Promise<void> {
-    const result = await sendCommand(token, {
-      kind: "start",
-      ...(by === undefined ? {} : { provider: by }),
-    });
+    const result = await sendCommand(token, { kind: "start", ...(by ?? firstChoice(providers)) });
     if (!result.ok) {
       setProblem(result.problem);
       return;
@@ -77,19 +76,7 @@ function NewConversation({ providers }: { providers: readonly ProviderOffer[] })
       <button type="button" onClick={() => void start()}>
         New conversation
       </button>
-      {/* With one provider there is nothing to choose. */}
-      {providers.length > 1 && (
-        <label className="row">
-          answered by
-          <select value={by} onChange={(event) => setBy(event.target.value)}>
-            {providers.map((offer) => (
-              <option key={offer.name} value={offer.name}>
-                {answererText({ provider: offer.name, model: offer.model })}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <ModelPicker label="answered by" value={by} onChange={setBy} />
       {problem !== undefined && <p className="problem">{problem}</p>}
     </div>
   );

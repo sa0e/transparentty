@@ -1,4 +1,4 @@
-import type { CallOptions, ModelRequest, Provider } from "../../core/provider.ts";
+import type { CallOptions, ListedModel, ModelRequest, Provider } from "../../core/provider.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import type { OpenAiCompatibleClient } from "./client.ts";
 import { toChatRequest } from "./wire.ts";
@@ -24,5 +24,9 @@ export class OpenAiCompatibleProvider implements Provider {
 
   async *stream(request: ModelRequest, options?: CallOptions): AsyncGenerator<StreamEvent> {
     yield* this.#client.streamChat(toChatRequest(request), options);
+  }
+
+  listModels(options?: CallOptions): Promise<readonly ListedModel[]> {
+    return this.#client.listModels(options);
   }
 }

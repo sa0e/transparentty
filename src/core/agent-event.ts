@@ -9,7 +9,7 @@
 
 import type { RequestOutline } from "./context.ts";
 import { ApiError } from "./errors.ts";
-import type { ToolOffer } from "./provider.ts";
+import type { ListedModel, ToolOffer } from "./provider.ts";
 import type { ReasoningPolicy } from "./reasoning.ts";
 import type { AssistantReply, StopKind } from "./reply.ts";
 import type { Argument, Rule } from "./rules.ts";
@@ -128,6 +128,31 @@ export type EventBody =
    * a client following the stream is ended after it.
    */
   | { readonly kind: "session_closed"; readonly session: string; readonly next: string }
+  /**
+   * The program asks a provider which models it offers (ADR-0029): `start`
+   * when a session starts with a page to choose from, `refresh` when a
+   * client asks again. The exchange is recorded under it, then what came of it.
+   */
+  | {
+      readonly kind: "models_asked";
+      readonly provider: string;
+      readonly why: "start" | "refresh";
+    }
+  /** The models the provider listed, under its asking. */
+  | {
+      readonly kind: "models_listed";
+      readonly provider: string;
+      readonly models: readonly ListedModel[];
+    }
+  /**
+   * The provider gave no list, under its asking: it has none, it failed, or
+   * it did not answer in time. Its model set up in `.env` can still be chosen.
+   */
+  | {
+      readonly kind: "models_unlisted";
+      readonly provider: string;
+      readonly error: ErrorDescription;
+    }
   /**
    * Writing the session's file failed, so nothing after `after`, the last
    * event written, is on disk. The run goes on in memory (the owner's

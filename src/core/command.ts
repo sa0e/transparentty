@@ -42,9 +42,16 @@ export type Command =
       readonly after: EventId;
       readonly conversation?: EventId;
       readonly provider?: string;
+      /** The model the split is answered by, as for `start` (ADR-0029). */
+      readonly model?: string;
     }
-  /** Start a conversation from nothing, answered by the provider named, or else by the first. */
-  | { readonly kind: "start"; readonly provider?: string }
+  /**
+   * Start a conversation from nothing, answered by the provider named, or else
+   * by the first, with the model named, or else the one set up for it (ADR-0029).
+   */
+  | { readonly kind: "start"; readonly provider?: string; readonly model?: string }
+  /** Ask every provider again which models it offers (ADR-0029): the page's Refresh. */
+  | { readonly kind: "list_models" }
   /**
    * Answer a wait for permission, named by its `permission_asked` event:
    * run the call once, or do not, with words for the model if given.
@@ -103,6 +110,7 @@ export type CommandOutcome =
  * - `in_use`: another run of the program has that session open.
  * - `unreadable_session`: that session's file cannot be read back: a line in its middle is not an event.
  * - `already_new`: the open session has not begun: it holds no conversation, so a new one would be the same.
+ * - `unknown_model`: the model named is neither the one set up for its provider nor one the provider's newest list holds.
  */
 export type Refusal =
   | "busy"
@@ -121,6 +129,7 @@ export type Refusal =
   | "in_use"
   | "unreadable_session"
   | "already_new"
+  | "unknown_model"
   | NoRule;
 
 export type CommandHandler = (command: Command) => CommandOutcome;
@@ -130,17 +139,19 @@ export function parseCommand(value: unknown): ParsedCommand {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return { ok: false, problem: "A command must be a JSON object" };
   }
-  const { kind, text, item, after, conversation, provider, ask, command, session } = value as {
-    readonly ask?: unknown;
-    readonly session?: unknown;
-    readonly command?: unknown;
-    readonly kind?: unknown;
-    readonly text?: unknown;
-    readonly item?: unknown;
-    readonly after?: unknown;
-    readonly conversation?: unknown;
-    readonly provider?: unknown;
-  };
+  const { kind, text, item, after, conversation, provider, model, ask, command, session } =
+    value as {
+      readonly model?: unknown;
+      readonly ask?: unknown;
+      readonly session?: unknown;
+      readonly command?: unknown;
+      readonly kind?: unknown;
+      readonly text?: unknown;
+      readonly item?: unknown;
+      readonly after?: unknown;
+      readonly conversation?: unknown;
+      readonly provider?: unknown;
+    };
   if (conversation !== undefined && !isEventId(conversation)) {
     return {
       ok: false,
@@ -149,7 +160,7 @@ export function parseCommand(value: unknown): ParsedCommand {
   }
   const where = conversation === undefined ? {} : { conversation };
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
-  if (kind === "new_session") return { ok: true, command: { kind } };
+  if (kind === "new_session" || kind === "list_models") return { ok: true, command: { kind } };
   if (kind === "open_session") {
     // A session's name is a file's name in the sessions folder, so nothing that could lead elsewhere is taken.
     if (typeof session !== "string" || !/^[0-9A-Za-z][0-9A-Za-z._-]{0,99}$/.test(session)) {
@@ -208,12 +219,25 @@ export function parseCommand(value: unknown): ParsedCommand {
           problem: `A ${kind} command needs an "item": the id of an item of the history`,
         };
   }
-  if (kind === "start") {
-    if (provider !== undefined && (typeof provider !== "string" || provider === "")) {
-      return { ok: false, problem: 'A start command\'s "provider", when given, must be its name' };
+  // A provider and a model, when given, are names; which exist is the turns' to say.
+  const answerer = {
+    ...(typeof provider === "string" ? { provider } : {}),
+    ...(typeof model === "string" ? { model } : {}),
+  };
+  if (kind === "start" || kind === "fork") {
+    for (const [field, given] of [
+      ["provider", provider],
+      ["model", model],
+    ] as const) {
+      if (given !== undefined && (typeof given !== "string" || given === "")) {
+        return {
+          ok: false,
+          problem: `A ${kind} command's "${field}", when given, must be its name`,
+        };
+      }
     }
-    return { ok: true, command: { kind, ...(provider === undefined ? {} : { provider }) } };
   }
+  if (kind === "start") return { ok: true, command: { kind, ...answerer } };
   if (kind === "fork") {
     if (!isEventId(after)) {
       return {
@@ -221,13 +245,7 @@ export function parseCommand(value: unknown): ParsedCommand {
         problem: 'A fork command needs an "after": the id of an item of the history',
       };
     }
-    if (provider !== undefined && (typeof provider !== "string" || provider === "")) {
-      return { ok: false, problem: 'A fork command\'s "provider", when given, must be its name' };
-    }
-    return {
-      ok: true,
-      command: { kind, after, ...where, ...(provider === undefined ? {} : { provider }) },
-    };
+    return { ok: true, command: { kind, after, ...where, ...answerer } };
   }
   if (kind !== "prompt") {
     return { ok: false, problem: `Unknown command kind: ${JSON.stringify(kind) ?? "none"}` };

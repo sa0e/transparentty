@@ -613,9 +613,12 @@ describe("deskOf, with the providers the run offers", () => {
       { id: 1, time: 0, kind: "conversation_started", provider: "anthropic", model: "opus" },
       { id: 2, time: 0, kind: "conversation_started", provider: "local", model: "qwen" },
       { id: 3, time: 0, kind: "conversation_started" },
+      { id: 4, time: 0, kind: "conversation_started", provider: "anthropic", model: "haiku" },
     ]);
 
     expect([1, 2, 3].map((id) => answererOf(shown, id))).toEqual([first, second, first]);
+    // A model the provider listed is the conversation's own, with its provider's rule.
+    expect(answererOf(shown, 4)).toEqual({ ...first, model: "haiku" });
   });
 });
 

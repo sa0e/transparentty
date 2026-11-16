@@ -23,6 +23,13 @@ The recordings of two tool calls were made on 2026-11-13 with `scripts/probe-too
 | `anthropic/stream-after-tool-results.sse`            | The same reply sent back with a made-up result for each call: reasoning, then the answer, stop `end_turn`   |
 | `openai-compatible/stream-tool-calls-two-cities.sse` | The same prompt: reasoning, then two calls by `index`, finish `tool_calls`                                  |
 
+The lists of models were made on 2026-11-15 for Milestone 8 increment 2d ([ADR-0029](../../docs/adr/0029-a-conversations-model-is-chosen-from-its-providers-own-list.md)). Anthropic's is the answer to `GET /v1/models` for the owner's key, as it came; it holds nothing secret. The OpenAI-compatible one is written by hand in the shape of the owner's local server, which adds `loaded`, `quant`, `display_name` and `status` to OpenAI's fields; its model names are made up, since the server's own are not in the repository.
+
+| File                            | What it shows                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `anthropic/models.json`         | Fourteen models on one page, each with its `capabilities`; two take no adaptive thinking (Opus and Haiku 4.5) |
+| `openai-compatible/models.json` | Two made-up models, one whose `display_name` is a name and one whose is its id                                |
+
 `fake-clock.ts` is not a recording but a helper: a clock and a wait that a test moves by hand, for code that is handed its time from outside (`src/core/silence.ts`, the turn's retries).
 
 `wire.ts` is a helper as well: stand-ins for `fetch`, response bodies cut into pieces, and an observer that keeps every report, shared by the tests of the stream code, of each client and of the contract suite.

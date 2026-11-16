@@ -304,6 +304,26 @@ describe("createTerminalView and the protocol server", () => {
     );
   });
 
+  test("says how many models each provider listed, or why it gave none, and nothing for the asking", () => {
+    const { log, read } = setup(false);
+
+    const asked = log.append({ kind: "models_asked", provider: "anthropic", why: "start" }).id;
+    log.append({ kind: "models_listed", provider: "anthropic", models: [{ id: "a" }] }, asked);
+    log.append(
+      {
+        kind: "models_unlisted",
+        provider: "openai-compatible",
+        error: { name: "ApiError", message: "endpoint error 404: Not Found", status: 404 },
+      },
+      asked,
+    );
+
+    expect(read("notes")).toBe(
+      "[anthropic lists 1 model]\n" +
+        "[openai-compatible gave no list of models: endpoint error 404: Not Found]\n",
+    );
+  });
+
   test("says where the server listens", () => {
     const { log, read } = setup(false);
 

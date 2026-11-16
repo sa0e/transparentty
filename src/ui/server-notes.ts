@@ -35,6 +35,16 @@ export function formatSessionClosed(session: string, next: string): string {
   return `[session ${session} closed; opening ${next}]\n`;
 }
 
+/** Says how many models a provider listed (ADR-0029). */
+export function formatModelsListed(provider: string, count: number): string {
+  return `[${provider} lists ${count} model${count === 1 ? "" : "s"}]\n`;
+}
+
+/** Says that a provider gave no list of models, and why; its model set up can still be chosen. */
+export function formatModelsUnlisted(provider: string, reason: string): string {
+  return `[${provider} gave no list of models: ${reason}]\n`;
+}
+
 /** Says that the session is no longer saved, from which event on, and that the run goes on. */
 export function formatSessionWriteFailed(code: string, after: number): string {
   return `[the session is no longer saved (${code}): nothing after event ${after} is on disk; this run goes on in memory]\n`;

@@ -58,6 +58,7 @@ import {
   type Message,
 } from "./history.ts";
 import { mask, maskable, type Secret } from "./mask.ts";
+import { applyModelsEvent, listedModel, NO_MODEL_LISTS } from "./models.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
 import { decideRetry, type RetryPolicy } from "./retry.ts";
 import {
@@ -148,9 +149,16 @@ export type Fork =
    * `arriving`: the reply that holds it is still arriving.
    * `unknown_conversation`: the log holds no such conversation.
    * `unknown_provider`: no provider of the name given is set up.
+   * `unknown_model`: the model named is neither the one set up for its
+   * provider nor one the provider's newest list in the log holds.
    */
   | {
-      readonly refused: "unknown_item" | "arriving" | "unknown_conversation" | "unknown_provider";
+      readonly refused:
+        | "unknown_item"
+        | "arriving"
+        | "unknown_conversation"
+        | "unknown_provider"
+        | "unknown_model";
     };
 
 export type Turns = {
@@ -173,9 +181,12 @@ export type Turns = {
    * is a block's id. It is answered by the provider named, or else by the
    * one that answers its origin.
    */
-  fork(after: EventId, conversation?: EventId, provider?: string): Fork;
-  /** Starts a conversation from nothing, answered by the provider named, or else by the first. */
-  start(provider?: string): Start;
+  fork(after: EventId, conversation?: EventId, provider?: string, model?: string): Fork;
+  /**
+   * Starts a conversation from nothing, answered by the provider named, or
+   * else by the first, with the model named, or else the one set up for it.
+   */
+  start(provider?: string, model?: string): Start;
   /**
    * Takes an item out of what the conversation named, or else the first,
    * sends, or puts it back, and records that. It shapes that conversation's
@@ -226,8 +237,8 @@ type Answer =
 export type Start =
   /** The id of the `conversation_started` event: the new conversation. */
   | { readonly accepted: EventId }
-  /** `unknown_provider`: no provider of the name given is set up. */
-  | { readonly refused: "unknown_provider" };
+  /** `unknown_provider` and `unknown_model` as for a split. */
+  | { readonly refused: "unknown_provider" | "unknown_model" };
 
 /** What became of a request to remove, restore, edit or revert an item. */
 export type ContextEdit =
@@ -328,6 +339,8 @@ export function createTurns(options: TurnsOptions): Turns {
   let history = historyOf(log.since());
   // What the user removed, and what each call sent: the rest of what decides the next request.
   let edits: EditRecord = log.since().reduce(applyEditEvent, EMPTY_EDIT_RECORD);
+  // What each provider listed of its models, which a conversation may be started with (ADR-0029).
+  let lists = log.since().reduce(applyModelsEvent, NO_MODEL_LISTS);
   // For each call that is being made, the request sent last for it, so a retry can name the attempt it follows.
   const lastRequest = new Map<EventId, EventId>();
   // What each conversation last read or wrote of each file, by the path its links lead to
@@ -336,6 +349,7 @@ export function createTurns(options: TurnsOptions): Turns {
   log.subscribe((event) => {
     history = applyHistoryEvent(history, event);
     edits = applyEditEvent(edits, event);
+    lists = applyModelsEvent(lists, event);
     if (
       event.kind === "tool_run_finished" &&
       event.seen !== undefined &&
@@ -355,13 +369,30 @@ export function createTurns(options: TurnsOptions): Turns {
   // A command that names no conversation is about the first; with none, about none (ADR-0028).
   const first = (): EventId => firstConversation(history) ?? 0;
 
-  /** The provider that answers a conversation: the one it names, or else the first. */
+  /**
+   * The provider that answers a conversation, with the conversation's own
+   * model (ADR-0029): the one it names, or else the first.
+   */
   function choiceFor(conversation: EventId): ProviderChoice {
     const named = history.answeredBy.get(conversation);
-    const choice = providers.find(
-      ({ provider, model }) => provider.name === named?.provider && model === named.model,
-    );
-    return choice ?? providers[0];
+    const choice = providers.find(({ provider }) => provider.name === named?.provider);
+    return choice === undefined || named === undefined
+      ? providers[0]
+      : { ...choice, model: named.model };
+  }
+
+  /**
+   * The choice with the model named, when that is the one set up for its
+   * provider or one the provider's newest list holds; `undefined` otherwise.
+   */
+  function withModel(
+    choice: ProviderChoice | undefined,
+    model: string | undefined,
+  ): ProviderChoice | undefined {
+    if (choice === undefined || model === undefined || model === choice.model) return choice;
+    return listedModel(lists, choice.provider.name, model) === undefined
+      ? undefined
+      : { ...choice, model };
   }
 
   /**
@@ -602,11 +633,14 @@ export function createTurns(options: TurnsOptions): Turns {
     const { messages, sent, edited, omitted } = selectContext(line, { ...own, reasoning, asked });
     const versions = edited.length === 0 ? {} : { edited };
     log.append({ kind: "context_selected", sent, ...versions, omitted }, call);
+    // A model whose list says it does not take the adapter's reasoning setting is asked for none.
+    const reasons = listedModel(lists, name, model)?.reasons;
     const request: ModelRequest = {
       ...settings,
       model,
       ...(offers.length === 0 ? {} : { tools: offers }),
       messages,
+      ...(reasons === false ? { noReasoning: true as const } : {}),
     };
     const stop = turn.controller.signal;
     const observer = options.observe?.(call, name);
@@ -712,7 +746,7 @@ export function createTurns(options: TurnsOptions): Turns {
       for (const turn of toStop) turn.controller.abort();
       return { accepted };
     },
-    fork(after, named, wanted) {
+    fork(after, named, wanted, model) {
       if (named !== undefined && !history.conversations.has(named)) {
         return { refused: "unknown_conversation" };
       }
@@ -723,6 +757,8 @@ export function createTurns(options: TurnsOptions): Turns {
           ? choiceFor(conversation)
           : providers.find(({ provider }) => provider.name === wanted);
       if (choice === undefined) return { refused: "unknown_provider" };
+      const answerer = withModel(choice, model);
+      if (answerer === undefined) return { refused: "unknown_model" };
       const line = lineOf(history, conversation).messages;
       const message = holderOf(line, after);
       if (message === undefined) return { refused: "unknown_item" };
@@ -741,17 +777,19 @@ export function createTurns(options: TurnsOptions): Turns {
         from,
         removed,
         ...(edited.length === 0 ? {} : { edited }),
-        ...answererOf(choice),
+        ...answererOf(answerer),
       } as const;
       return { accepted: log.append(started).id };
     },
-    start(wanted) {
+    start(wanted, model) {
       const choice =
         wanted === undefined
           ? providers[0]
           : providers.find(({ provider }) => provider.name === wanted);
       if (choice === undefined) return { refused: "unknown_provider" };
-      return { accepted: log.append({ kind: "conversation_started", ...answererOf(choice) }).id };
+      const answerer = withModel(choice, model);
+      if (answerer === undefined) return { refused: "unknown_model" };
+      return { accepted: log.append({ kind: "conversation_started", ...answererOf(answerer) }).id };
     },
     remove(item, conversation = first()) {
       const refused = cannotEdit(item, conversation);

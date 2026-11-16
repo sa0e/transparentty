@@ -191,3 +191,66 @@ describe("AnthropicClient.streamMessage: reporting to the wire observer", () => 
     expect(JSON.stringify(reports)).not.toContain("test-key");
   });
 });
+
+describe("listModels", () => {
+  const LISTED = JSON.parse(recording("anthropic/models.json")) as {
+    data: Array<{ id: string }>;
+  };
+
+  test("asks for the models with the key and version, and reads each one's name and whether it takes adaptive thinking", async () => {
+    const { fetch, calls } = fakeFetch(() => jsonResponse(LISTED));
+    const { observer, reports } = recordingObserver();
+
+    const models = await clientWith(fetch).listModels({ observer });
+
+    expect(calls[0]?.url).toBe("https://api.anthropic.com/v1/models");
+    expect(calls[0]?.init).toMatchObject({
+      method: "GET",
+      headers: { "x-api-key": "test-key", "anthropic-version": ANTHROPIC_VERSION },
+    });
+    expect(models).toHaveLength(14);
+    expect(models.find(({ id }) => id === "claude-opus-5-5")).toEqual({
+      id: "claude-opus-5-5",
+      name: "Claude Opus 5.5",
+      reasons: true,
+    });
+    expect(models.find(({ id }) => id === "claude-haiku-4-5-20251001")).toMatchObject({
+      reasons: false,
+    });
+    expect(names(reports)).toEqual(["sent", "started", "chunk", "ended"]);
+    expect(reports[0]?.request).toMatchObject({ method: "GET", body: "" });
+    expect(reports[0]?.request.headers["x-api-key"]).toBe(REDACTED);
+  });
+
+  test("follows the pages while the list says it has more", async () => {
+    const pages = [
+      { data: [{ id: "a" }], has_more: true, last_id: "a" },
+      { data: [{ id: "b" }], has_more: false, last_id: "b" },
+    ];
+    let page = 0;
+    const { fetch, calls } = fakeFetch(() => jsonResponse(pages[page++]));
+
+    expect(await clientWith(fetch).listModels()).toEqual([{ id: "a" }, { id: "b" }]);
+    expect(calls.map(({ url }) => url)).toEqual([
+      "https://api.anthropic.com/v1/models",
+      "https://api.anthropic.com/v1/models?after_id=a",
+    ]);
+  });
+
+  test("throws the API's error for an error status, and refuses an answer that is not a list", async () => {
+    const refused = fakeFetch(() =>
+      jsonResponse(
+        { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } },
+        { status: 401 },
+      ),
+    );
+    const error = await rejection(clientWith(refused.fetch).listModels());
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 401, retryable: false });
+
+    const odd = fakeFetch(() => jsonResponse({ models: [] }));
+    expect(await rejection(clientWith(odd.fetch).listModels())).toMatchObject({
+      name: "MalformedResponseError",
+    });
+  });
+});

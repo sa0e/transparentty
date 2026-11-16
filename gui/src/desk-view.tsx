@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import type { EventId, ProviderOffer, UsageReport } from "../../src/core/agent-event.ts";
+import type { Answerer, EventId, ProviderOffer, UsageReport } from "../../src/core/agent-event.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
 import { inConversation, shownConversation } from "./conversations.ts";
@@ -23,9 +23,9 @@ import {
   tileShape,
   turnOf,
 } from "./desk.ts";
+import { ModelPicker } from "./model-picker.tsx";
 import { useSession } from "./session.ts";
 import {
-  answererText,
   blockText,
   chainHeading,
   costText,
@@ -93,10 +93,10 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
    * the provider chosen, and shows it. The page moves to it once its event
    * has arrived.
    */
-  async function split(after: EventId, provider: string | undefined): Promise<void> {
+  async function split(after: EventId, answerer: Answerer | undefined): Promise<void> {
     setHeld(undefined);
     const where = conversation === undefined ? {} : { conversation };
-    const by = provider === undefined ? {} : { provider };
+    const by = answerer ?? {};
     const result = await sendCommand(token, { kind: "fork", after, ...where, ...by });
     if (!result.ok) {
       setProblem(result.problem);
@@ -217,9 +217,8 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
             ask={ask}
             answering={answering}
             onEdit={() => setEditing(chain.item.id)}
-            providers={view.providers}
             answerer={answererOf(view, conversation)}
-            split={(provider) => void split(chain.item.id, provider)}
+            split={(answerer) => void split(chain.item.id, answerer)}
           />
         </ChainView>
       )}
@@ -376,14 +375,16 @@ function Actions(props: {
   ask: (change: Change) => void;
   answering: boolean;
   onEdit: () => void;
-  providers: readonly ProviderOffer[];
   /** Who answers the conversation shown: what a split is answered by unless another is chosen. */
   answerer: ProviderOffer | undefined;
-  split: (provider: string | undefined) => void;
+  split: (answerer: Answerer | undefined) => void;
 }) {
-  const { chain, turn, ask, answering, onEdit, providers, answerer, split } = props;
+  const { chain, turn, ask, answering, onEdit, answerer, split } = props;
   const { id, off, version } = chain.item;
-  const [by, setBy] = useState(answerer?.name);
+  // What the conversation shown is answered by, until another model is chosen.
+  const [by, setBy] = useState<Answerer | undefined>(
+    answerer === undefined ? undefined : { provider: answerer.name, model: answerer.model },
+  );
   return (
     <>
       {canEdit(chain.item) && !answering && (
@@ -417,19 +418,7 @@ function Actions(props: {
           Split after this
         </button>
       )}
-      {/* With one provider there is nothing to choose. */}
-      {canSplitAfter(chain.item) && providers.length > 1 && (
-        <label className="row">
-          answered by
-          <select value={by} onChange={(event) => setBy(event.target.value)}>
-            {providers.map((offer) => (
-              <option key={offer.name} value={offer.name}>
-                {answererText({ provider: offer.name, model: offer.model })}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      {canSplitAfter(chain.item) && <ModelPicker label="answered by" value={by} onChange={setBy} />}
       {(canEdit(chain.item) || version !== undefined) && answering && (
         <span className="more">edits wait until the reply has ended</span>
       )}

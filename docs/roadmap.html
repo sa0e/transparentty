@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Your earlier sessions are tabs, and you choose who answers before the first prompt.</strong> The page lists this folder's sessions above the panels, opens one when you choose its tab, and starts a new one from New session. The choice offers each provider with the model <code>.env</code> names; any model a provider lists is step 2d, your design.</p>
+      <p><strong>Any model a provider lists can answer a conversation.</strong> Your earlier sessions are tabs above the panels; before the first prompt, and for a new conversation or a split, you choose a model from each provider's own list, asked for when a session starts and by Refresh, the <code>.env</code> one first.</p>
     </div>
-    <p class="next">next: Milestone 8<br>step 2c or 2d, your choice</p>
+    <p class="next">next: Milestone 8<br>step 2c, what resume sends</p>
   </div>
 
   <section aria-labelledby="map">
@@ -269,7 +269,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Every saved session a tab above the panels, its conversations in the panel below; New session; who answers chosen before the first prompt.</p>
           <p class="how">Tabs, as you chose over one Sessions panel. One increment.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">0f82997</span></div>
       </li>
       <li class="step next-up">
         <span class="num">2c</span>
@@ -278,16 +278,16 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Reasoning written under other tools is left out; a conversation whose provider is gone is refused.</p>
           <p class="how">The reasons named in the Context panel.</p>
         </div>
-        <div class="meta"><span class="pill plan">next, or 2d</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">2d</span>
         <div class="body">
           <h3>Any model of a provider</h3>
-          <p class="gets">Each provider's own list of models, asked for at start and by a Refresh button; any of them chosen before the first prompt.</p>
-          <p class="how">Your design. Anthropic's list also says what each model takes.</p>
+          <p class="gets">Each provider's own list of models, asked for when a session starts and by Refresh; any of them chosen wherever a provider is; an older model asked for no reasoning.</p>
+          <p class="how">Your design, ADR-0029. Both lists asked for live first, free.</p>
         </div>
-        <div class="meta"><span class="pill plan">next, or 2c</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
       <li class="step">
         <span class="num">3</span>
@@ -507,5 +507,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 8's step 2b, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 8's step 2d, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

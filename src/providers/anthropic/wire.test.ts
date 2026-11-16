@@ -51,6 +51,12 @@ describe("toMessagesRequest", () => {
     expect(Object.keys(build(PROMPT))).not.toContain("thinking");
   });
 
+  test("asks a model that takes no adaptive thinking for none, even when it is chosen", () => {
+    expect(Object.keys(build({ ...PROMPT, noReasoning: true }, SUMMARIZED))).not.toContain(
+      "thinking",
+    );
+  });
+
   test("sends an earlier reply back as blocks, its thinking block unchanged and signed", () => {
     const body = build({
       ...PROMPT,

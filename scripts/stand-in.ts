@@ -12,6 +12,11 @@
  * - `cut-between`: the stream ends between two records, before the reply does.
  * - `bad-request`: status 400 with an error body.
  *
+ * In every situation it also answers `GET …/v1/models` with the recorded list
+ * of models (ADR-0029). An OpenAI-compatible base address that ends in `/v1`,
+ * `http://127.0.0.1:<port>/ok/v1`, asks the same path and gets the same list;
+ * any other path answers 404, which is how a server without a list answers.
+ *
  * Run it on its own with `bun scripts/stand-in.ts [port]`.
  */
 
@@ -19,6 +24,7 @@ const FIXTURE = new URL(
   "../test/fixtures/anthropic/stream-thinking-summarized.sse",
   import.meta.url,
 );
+const MODELS = new URL("../test/fixtures/anthropic/models.json", import.meta.url);
 const PIECE_BYTES = 64;
 const SLOW_MS = 120;
 /** Where the two broken streams end. The first lands inside a record; the second is moved back to the end of one. */
@@ -35,16 +41,25 @@ export async function startStandIn(port: number): Promise<StandIn> {
   const recorded = new Uint8Array(await Bun.file(FIXTURE).arrayBuffer());
   const text = new TextDecoder().decode(recorded);
   const betweenRecords = text.lastIndexOf("\n\n", CUT_AT) + 2;
+  const models = await Bun.file(MODELS).text();
 
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port,
     fetch(request) {
       const [, situation, ...rest] = new URL(request.url).pathname.split("/");
-      if (request.method !== "POST" || rest.join("/") !== "v1/messages") {
-        return new Response("The stand-in answers only POST <situation>/v1/messages\n", {
-          status: 404,
+      if (request.method === "GET" && rest.join("/") === "v1/models") {
+        return new Response(models, {
+          headers: { "content-type": "application/json", date: DATE },
         });
+      }
+      if (request.method !== "POST" || rest.join("/") !== "v1/messages") {
+        return new Response(
+          "The stand-in answers POST <situation>/v1/messages and GET <situation>/v1/models\n",
+          {
+            status: 404,
+          },
+        );
       }
       switch (situation) {
         case "ok":

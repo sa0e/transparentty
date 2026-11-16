@@ -1097,13 +1097,6 @@ button:disabled {
   border-top: 1px dashed var(--border);
 }
 
-/* Who answers the first conversation, chosen above the box before the first prompt. */
-.prompt .answered {
-  align-items: center;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
 /* The session tabs: the page's outer layer, between the bar and the panels (ADR-0028). */
 .sessions {
   background: var(--surface);
@@ -1156,4 +1149,41 @@ button:disabled {
 
 .sessions .problem {
   padding: 4px 16px;
+}
+
+/* Who answers a conversation: a model of a provider, Refresh beside it, what each list holds under it. */
+.model-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  max-width: 100%;
+  font-size: 13px;
+}
+
+/* The words stay on one line; the select gives way. */
+.model-picker .row {
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.model-picker select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.model-picker button {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.model-picker .note {
+  font-size: 12px;
+}
+
+.model-picker p {
+  flex-basis: 100%;
 }

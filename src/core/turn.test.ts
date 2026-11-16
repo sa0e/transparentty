@@ -1353,6 +1353,45 @@ describe("createTurns, with more than one provider", () => {
     expect(turns.start("third")).toEqual({ refused: "unknown_provider" });
   });
 
+  test("starts a conversation with a model its provider listed, and answers it with that model, no reasoning asked of one that takes none", async () => {
+    const { log, turns, second } = twoProviders();
+    const asked = log.append({ kind: "models_asked", provider: "second", why: "start" }).id;
+    log.append(
+      {
+        kind: "models_listed",
+        provider: "second",
+        models: [{ id: "m2-small", reasons: false }, { id: "m2-large" }],
+      },
+      asked,
+    );
+
+    const small = turns.start("second", "m2-small");
+    if (!("accepted" in small)) throw new Error("expected the start to be taken");
+    await accepted(turns.submit("hi", "client", small.accepted)).finished;
+
+    expect(startOf(log, small.accepted)).toMatchObject({ provider: "second", model: "m2-small" });
+    expect(second[0]?.request).toMatchObject({ model: "m2-small", noReasoning: true });
+    expect(turns.start("second", "m2")).toHaveProperty("accepted");
+    expect(turns.start("second", "m1")).toEqual({ refused: "unknown_model" });
+    expect(turns.start("first", "m2-large")).toEqual({ refused: "unknown_model" });
+  });
+
+  test("splits into a listed model, and refuses one no list holds", async () => {
+    const { log, turns, second } = twoProviders();
+    await accepted(turns.submit("one", "client")).finished;
+    log.append({ kind: "models_listed", provider: "second", models: [{ id: "m2-large" }] });
+
+    const fork = turns.fork(newestReplyBlock(log), undefined, "second", "m2-large");
+    if (!("accepted" in fork)) throw new Error("expected the split to be taken");
+    await accepted(turns.submit("two", "client", fork.accepted)).finished;
+
+    expect(second[0]?.request.model).toBe("m2-large");
+    expect(second[0]?.request).not.toHaveProperty("noReasoning");
+    expect(turns.fork(newestReplyBlock(log), undefined, "second", "m9")).toEqual({
+      refused: "unknown_model",
+    });
+  });
+
   test("refuses a split for a provider that is not set up, and records nothing", async () => {
     const { log, turns } = twoProviders();
     await accepted(turns.submit("one", "client")).finished;

@@ -29,6 +29,7 @@ import type {
 } from "./desk.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
+import type { ModelGroup, ModelOption } from "./model-choice.ts";
 import type { RulesView } from "./rules.ts";
 import type { SessionTab } from "./session-tabs.ts";
 import type { InputField, ToolUse } from "./tools.ts";
@@ -211,6 +212,38 @@ export function countOf(count: number, noun: string): string {
 
 /** The words before the choice of who answers a session's first conversation. */
 export const ANSWERED_BY_TEXT = "Answered by";
+
+/** The button that asks every provider again for its models (ADR-0029). */
+export const REFRESH_MODELS_TEXT = "Refresh";
+
+/** A model in the picker: its name and id, and what sets it apart. */
+export function modelOptionText(option: ModelOption): string {
+  const { model, name, setUp, noReasoning } = option;
+  const notes = [
+    ...(name === undefined ? [] : [model]),
+    ...(setUp ? ["set in .env"] : []),
+    ...(noReasoning ? ["no reasoning asked for"] : []),
+  ];
+  return [name ?? model, ...notes].join(" · ");
+}
+
+/** What is known of each provider's list, on one line: how many models, or that it is being asked. */
+export function listsText(groups: readonly ModelGroup[]): string {
+  return groups
+    .map(({ provider, listed, asking }) =>
+      asking
+        ? `${provider} asking…`
+        : listed === undefined
+          ? `${provider} no list`
+          : `${provider} ${countOf(listed, "model")}`,
+    )
+    .join(" · ");
+}
+
+/** Why a provider offers only its model set up. */
+export function unlistedText(provider: string, problem: string): string {
+  return `${provider} gave no list (${problem}): only the model set in .env is offered.`;
+}
 
 /** The tab that starts a new session, and the line under it (ADR-0028). */
 export const NEW_SESSION_TEXT = "New session";

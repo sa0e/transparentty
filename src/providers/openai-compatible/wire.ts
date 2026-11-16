@@ -5,7 +5,7 @@
  * (`docs/research/2026-11-13-openai-compatible-second-probe.md`).
  */
 
-import type { ModelMessage, ModelRequest } from "../../core/provider.ts";
+import type { ListedModel, ModelMessage, ModelRequest } from "../../core/provider.ts";
 import { isRecord } from "../json.ts";
 
 /**
@@ -127,4 +127,28 @@ export function readErrorEnvelope(body: unknown): {
     message: typeof message === "string" ? message : undefined,
     errorType: typeof type === "string" ? type : undefined,
   };
+}
+
+/** An answer to `GET /models` that is not a list of models. */
+export class MalformedListError extends Error {
+  override readonly name = "MalformedListError";
+}
+
+/**
+ * The answer to `GET /models` (ADR-0029): OpenAI's `{"data": [{"id": …}]}`.
+ * A server that also names its models (`display_name`, which the owner's
+ * does) has the name kept. Nothing says whether a model reasons.
+ *
+ * @throws {MalformedListError} if the answer is not a list of models with ids.
+ */
+export function readModelList(body: unknown): readonly ListedModel[] {
+  const { data } = isRecord(body) ? body : {};
+  if (!Array.isArray(data)) throw new MalformedListError('A list of models has no "data" array');
+  return data.map((entry: unknown, index): ListedModel => {
+    const { id, display_name: name } = isRecord(entry) ? entry : {};
+    if (typeof id !== "string") {
+      throw new MalformedListError(`data[${index}] is a model without an "id"`);
+    }
+    return { id, ...(typeof name !== "string" || name === id ? {} : { name }) };
+  });
 }

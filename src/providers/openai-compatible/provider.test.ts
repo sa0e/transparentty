@@ -231,3 +231,35 @@ describe("outlineChatRequest", () => {
     expect(outlineChatRequest(sent("{nope")).unread).toBe("The request body is not JSON.");
   });
 });
+
+describe("listModels", () => {
+  const LISTED = readFileSync(
+    new URL("../../../test/fixtures/openai-compatible/models.json", import.meta.url),
+    "utf8",
+  );
+
+  test("asks the endpoint's /models with its key, and keeps a name only where it is not the id", async () => {
+    const { provider, calls } = setup(LISTED, 200, "local-key");
+
+    expect(await provider.listModels()).toEqual([
+      { id: "example-org/Example-Coder-30B-GGUF", name: "Example Coder 30B" },
+      { id: "example-org/Example-Small-8B-GGUF" },
+    ]);
+    expect(calls[0]?.url).toBe("http://192.0.2.1:8080/v1/models");
+    expect(calls[0]?.init).toMatchObject({
+      method: "GET",
+      headers: { authorization: "Bearer local-key" },
+    });
+  });
+
+  test("throws the endpoint's error for a server without the list, and refuses an answer that is not one", async () => {
+    const missing = setup('{"error":{"message":"Not Found"}}', 404);
+    expect(await missing.provider.listModels().catch((error: unknown) => error)).toBeInstanceOf(
+      ApiError,
+    );
+    const odd = setup('{"object":"list"}');
+    expect(await odd.provider.listModels().catch((error: unknown) => error)).toMatchObject({
+      name: "MalformedListError",
+    });
+  });
+});

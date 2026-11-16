@@ -21,6 +21,8 @@ import {
 import {
   formatClientPrompt,
   formatContextEdit,
+  formatModelsListed,
+  formatModelsUnlisted,
   formatRefusal,
   formatServerStarted,
   formatSessionClosed,
@@ -360,6 +362,15 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "session_write_failed":
           notes(formatSessionWriteFailed(event.code, event.after));
+          return;
+        case "models_asked":
+          // What came of it is the line; the request itself shows with `--wire`.
+          return;
+        case "models_listed":
+          notes(formatModelsListed(event.provider, event.models.length));
+          return;
+        case "models_unlisted":
+          notes(formatModelsUnlisted(event.provider, event.error.message));
           return;
         case "server_request_refused":
           notes(formatRefusal(event));

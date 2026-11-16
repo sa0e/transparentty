@@ -64,6 +64,25 @@ export type ModelRequest = {
   readonly tools?: readonly ToolOffer[];
   /** The conversation to answer, oldest first. */
   readonly messages: readonly ModelMessage[];
+  /**
+   * Asks for no reasoning: the provider's list said the model does not take
+   * the reasoning setting the adapter asks for (ADR-0029). Absent, the
+   * adapter asks as its settings say.
+   */
+  readonly noReasoning?: true;
+};
+
+/** A model a provider offers, as its list gave it (ADR-0029). */
+export type ListedModel = {
+  /** What a request names it by. */
+  readonly id: string;
+  /** The name the provider shows for it, when its list gives one. */
+  readonly name?: string;
+  /**
+   * Whether it takes the reasoning setting the adapter asks for; `false`
+   * means a request to it asks for none. Absent when the list does not say.
+   */
+  readonly reasons?: boolean;
 };
 
 /** What belongs to one call and not to the request it sends. */
@@ -97,4 +116,10 @@ export interface Provider {
    * iteration: a `NetworkError`, an `ApiError`, or an error of the adapter's own.
    */
   stream(request: ModelRequest, options?: CallOptions): AsyncIterable<StreamEvent>;
+  /**
+   * Asks the provider which models it offers (ADR-0029), reporting each
+   * exchange to the call's observer. Throws as `stream` does. A provider
+   * that has no such list leaves it out.
+   */
+  listModels?(options?: CallOptions): Promise<readonly ListedModel[]>;
 }

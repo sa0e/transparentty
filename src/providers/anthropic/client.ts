@@ -1,20 +1,24 @@
 import { ApiError } from "../../core/errors.ts";
-import type { CallOptions } from "../../core/provider.ts";
+import type { CallOptions, ListedModel } from "../../core/provider.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import { silentWireObserver } from "../../core/wire-observer.ts";
 import {
   type FetchLike,
+  getWhole,
   isPassingStatus,
   jsonOrUndefined,
   readRetryAfter,
   streamServerSentEvents,
 } from "../sse-stream.ts";
 import { toStreamEvents } from "./stream.ts";
-import { type MessagesRequest, readErrorEnvelope } from "./wire.ts";
+import { type MessagesRequest, readErrorEnvelope, readModelsPage } from "./wire.ts";
 
 export type { FetchLike } from "../sse-stream.ts";
 
 const DEFAULT_BASE_URL = "https://api.anthropic.com";
+
+/** The most pages of the model list read; more would mean a list that never ends. */
+const MAX_MODEL_PAGES = 10;
 
 /** The API version this client was written against. Sent on every request. */
 export const ANTHROPIC_VERSION = "2026-10-21";
@@ -74,6 +78,34 @@ export class AnthropicClient {
       toEvents: toStreamEvents,
       toError: toApiError,
     });
+  }
+
+  /**
+   * Asks for every model this key may use, page after page (ADR-0029). Each
+   * page is an exchange of its own, reported to the observer the call brings.
+   *
+   * @throws {NetworkError} or {ApiError} as `streamMessage` does.
+   * @throws {MalformedResponseError} if a page is not a list of models.
+   */
+  async listModels(options: CallOptions = {}): Promise<readonly ListedModel[]> {
+    const models: ListedModel[] = [];
+    let after: string | undefined;
+    for (let page = 0; page < MAX_MODEL_PAGES; page += 1) {
+      const query = after === undefined ? "" : `?after_id=${encodeURIComponent(after)}`;
+      const text = await getWhole({
+        fetch: this.#fetch,
+        url: `${this.#baseUrl}/v1/models${query}`,
+        headers: { "x-api-key": this.#apiKey, "anthropic-version": ANTHROPIC_VERSION },
+        signal: options.signal,
+        observer: options.observer ?? silentWireObserver,
+        toError: toApiError,
+      });
+      const { models: listed, next } = readModelsPage(jsonOrUndefined(text));
+      models.push(...listed);
+      if (next === undefined) break;
+      after = next;
+    }
+    return models;
   }
 }
 

@@ -1,8 +1,10 @@
 import { type FormEvent, useState } from "react";
-import type { EventId, ProviderOffer } from "../../src/core/agent-event.ts";
+import type { Answerer, EventId, ProviderOffer } from "../../src/core/agent-event.ts";
 import type { ActivityStatus } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
-import { ANSWERED_BY_TEXT, answererText } from "./text.ts";
+import { firstChoice } from "./model-choice.ts";
+import { ModelPicker } from "./model-picker.tsx";
+import { ANSWERED_BY_TEXT } from "./text.ts";
 
 /**
  * Sends a prompt as a command, and while a reply is being awaited, the
@@ -16,8 +18,8 @@ import { ANSWERED_BY_TEXT, answererText } from "./text.ts";
  * the agent takes to be the first for a prompt and every reply for a stop.
  *
  * With no conversation yet, the box asks who answers, and the first prompt
- * starts a conversation answered by the provider chosen, then goes to it: the
- * model is chosen before anything is sent (ADR-0028).
+ * starts a conversation answered by the model chosen, then goes to it: the
+ * model is chosen before anything is sent (ADR-0028, ADR-0029).
  */
 export function PromptBox({
   token,
@@ -34,18 +36,15 @@ export function PromptBox({
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string>();
   const choosing = conversation === undefined && providers.length > 0;
-  const [by, setBy] = useState<string>();
-  const chosen = by ?? providers[0]?.name;
+  const [by, setBy] = useState<Answerer>();
+  const chosen = by ?? firstChoice(providers);
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
     if (text.trim() === "") return;
     let to: { conversation?: EventId } = where;
     if (choosing) {
-      const started = await sendCommand(token, {
-        kind: "start",
-        ...(chosen === undefined ? {} : { provider: chosen }),
-      });
+      const started = await sendCommand(token, { kind: "start", ...chosen });
       if (!started.ok) {
         setProblem(started.problem);
         return;
@@ -65,18 +64,7 @@ export function PromptBox({
   return (
     <form className="prompt" onSubmit={submit}>
       {problem !== undefined && <p className="problem">{problem}</p>}
-      {choosing && (
-        <label className="row answered">
-          {ANSWERED_BY_TEXT}
-          <select value={chosen} onChange={(event) => setBy(event.target.value)}>
-            {providers.map((offer) => (
-              <option key={offer.name} value={offer.name}>
-                {answererText({ provider: offer.name, model: offer.model })}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      {choosing && <ModelPicker label={ANSWERED_BY_TEXT} value={by} onChange={setBy} />}
       <div className="row">
         <input
           aria-label="Prompt"

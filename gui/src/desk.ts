@@ -168,10 +168,11 @@ function shownEdits(view: DeskView, conversation?: EventId): ContextEdits {
 export function answererOf(view: DeskView, conversation?: EventId): ProviderOffer | undefined {
   const shown = conversation ?? firstConversation(view.history);
   const named = shown === undefined ? undefined : view.history.answeredBy.get(shown);
-  const offer = view.providers.find(
-    ({ name, model }) => name === named?.provider && model === named.model,
-  );
-  return offer ?? view.providers[0];
+  // A conversation may have any model its provider listed (ADR-0029): it keeps its own.
+  const offer = view.providers.find(({ name }) => name === named?.provider);
+  return offer === undefined || named === undefined
+    ? view.providers[0]
+    : { ...offer, model: named.model };
 }
 
 /**

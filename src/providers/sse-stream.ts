@@ -86,6 +86,46 @@ export async function* streamServerSentEvents<Event>(call: SseCall<Event>): Asyn
   }
 }
 
+/** A plain `GET` whose answer is read whole, as an adapter describes it: a list of models, say. */
+export type WholeCall = {
+  readonly fetch: FetchLike;
+  readonly url: string;
+  /** Sent as they are and reported redacted. */
+  readonly headers: Readonly<Record<string, string>>;
+  readonly signal: AbortSignal | undefined;
+  readonly observer: WireObserver;
+  /** The error to throw for a response with an error status, given its whole body. */
+  readonly toError: (response: Response, bodyText: string) => ApiError;
+};
+
+/**
+ * Sends a `GET` and reads its answer whole, reporting the exchange to the
+ * observer the way a streamed call is reported: one chunk, then the end.
+ *
+ * @throws {NetworkError} if the connection failed or the body broke off.
+ * @throws {ApiError} from `toError`, if the response had an error status.
+ */
+export async function getWhole(call: WholeCall): Promise<string> {
+  const { url, headers, signal, observer } = call;
+  const sent: WireRequest = {
+    method: "GET",
+    url,
+    headers: redactHeaders(Object.entries(headers)),
+    body: "",
+  };
+  observer.requestSent(sent);
+  const response = await attempt(sent, observer, () =>
+    call.fetch(url, { method: "GET", headers: { ...headers }, signal: signal ?? null }),
+  );
+  observer.responseStarted(sent, {
+    status: response.status,
+    headers: redactHeaders(response.headers),
+  });
+  const bodyText = await readWhole(sent, response, observer);
+  if (!response.ok) throw call.toError(response, bodyText);
+  return bodyText;
+}
+
 /**
  * Whether an error status may pass if the same request is sent again. A limit
  * that was hit and a fault on the provider's side may pass. Any other 4xx says

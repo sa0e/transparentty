@@ -1,16 +1,17 @@
 import { ApiError } from "../../core/errors.ts";
-import type { CallOptions } from "../../core/provider.ts";
+import type { CallOptions, ListedModel } from "../../core/provider.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import { silentWireObserver } from "../../core/wire-observer.ts";
 import {
   type FetchLike,
+  getWhole,
   isPassingStatus,
   jsonOrUndefined,
   readRetryAfter,
   streamServerSentEvents,
 } from "../sse-stream.ts";
 import { createChunkFold } from "./stream.ts";
-import { type ChatRequest, readErrorEnvelope } from "./wire.ts";
+import { type ChatRequest, readErrorEnvelope, readModelList } from "./wire.ts";
 
 export type OpenAiCompatibleClientOptions = {
   /** The endpoint's address up to and including its version, e.g. `http://host:8080/v1`. */
@@ -59,6 +60,25 @@ export class OpenAiCompatibleClient {
       toEvents: createChunkFold(),
       toError: toApiError,
     });
+  }
+
+  /**
+   * Asks the endpoint which models it serves, with `GET /models` (ADR-0029).
+   * Not every server has the list; one without it answers with an error status.
+   *
+   * @throws {NetworkError} or {ApiError} as `streamChat` does.
+   * @throws {MalformedListError} if the answer is not a list of models.
+   */
+  async listModels(options: CallOptions = {}): Promise<readonly ListedModel[]> {
+    const text = await getWhole({
+      fetch: this.#fetch,
+      url: `${this.#baseUrl}/models`,
+      headers: this.#apiKey === undefined ? {} : { authorization: `Bearer ${this.#apiKey}` },
+      signal: options.signal,
+      observer: options.observer ?? silentWireObserver,
+      toError: toApiError,
+    });
+    return readModelList(jsonOrUndefined(text));
   }
 }
 
