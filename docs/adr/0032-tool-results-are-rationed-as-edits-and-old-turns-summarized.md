@@ -82,7 +82,13 @@ Making a rationed result an edit reuses everything C3 built: the event, the vers
 - The user's prompts folder holds a second file the program writes when missing, `ration.md`.
 - **Not covered:** rationing an agent's memory; rationing anything but tool results; summaries made by the provider; compaction that runs by itself on a size threshold.
 
+## Seen live
+
+On 2026-11-16 (increment 5, [the note](../research/2026-11-16-compaction-live-check.md)), on Anthropic with Claude Haiku 5.5 as the rationer, about 4.3 cents: an 8,315-character result was rationed to 108 characters that kept the value the next question asked about; the conversation's model noticed that its earlier read now held a summary, not the file, and checked again with a tool before it answered; a summary of the first turn, accepted as written, stood in for it, and the next answer used it.
+
 ## Revisit when
+
+- A rationed result makes the model read again: whether a rationed result should say it was rationed, which would be text the program adds.
 
 - Rationing loses something a later turn needed: a goal that is not met when a turn ends.
 - A summary should run by itself near the model's window.
