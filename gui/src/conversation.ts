@@ -62,7 +62,7 @@ export type Turn = {
   readonly prompt: string | undefined;
   readonly draft: ReplyDraft;
   readonly outcome: Outcome;
-  /** The attempts that failed before the reply, or before the failure that ended the turn. */
+  /** The attempts that failed, oldest first, in every round of the turn: each round numbers its own. */
   readonly retries: readonly Retry[];
   /** Whether the turn is between two attempts: one failed, and the next has not been sent. */
   readonly waiting: boolean;

@@ -125,8 +125,9 @@ function TurnView(props: {
           <p className="text">{turn.prompt}</p>
         )}
       </Part>
-      {turn.retries.map((retry) => (
-        <p className="note" key={retry.attempt}>
+      {turn.retries.map((retry, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a turn's failed attempts only ever grow at the end, so their position identifies them; each round numbers its own from 2.
+        <p className="note" key={at}>
           {retryText(retry)}
         </p>
       ))}
