@@ -136,7 +136,7 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
 
     if (!presentsToken(request)) return refuse("token", request);
     if (request.method === "GET" && pathname === "/events") {
-      return streamEvents(logNow(), request, session?.());
+      return streamEvents(logNow(), logNow, request, session?.());
     }
     if (request.method === "GET" && pathname === "/sessions" && sessions !== undefined) {
       return json(200, sessions());
@@ -181,7 +181,12 @@ export const STREAM_HIGH_WATER_BYTES = 1 << 20;
  * the client has room for it, so a client that stops reading costs a place in
  * the log and no more (the review of 2026-11-14, a note on ADR-0009).
  */
-function streamEvents(log: EventLog, request: Request, session?: string): Response {
+function streamEvents(
+  log: EventLog,
+  logNow: () => EventLog,
+  request: Request,
+  session?: string,
+): Response {
   const lastSeen = request.headers.get("last-event-id") ?? "0";
   const named = /^(?:(.{1,100})\/)?(\d{1,15})$/.exec(lastSeen);
   if (named === null) return problem(400, "Last-Event-ID must be an event id");
@@ -219,7 +224,8 @@ function streamEvents(log: EventLog, request: Request, session?: string): Respon
           encoder.encode(`id: ${idOf(event.id)}\ndata: ${JSON.stringify(event)}\n\n`),
         );
         // A session's last event in this run: the client reconnects, and is given the next one (ADR-0028).
-        if (event.kind === "session_closed") {
+        // A session opened again holds the closes of its earlier runs in its past, and those end nothing.
+        if (event.kind === "session_closed" && logNow() !== log) {
           closed = true;
           unsubscribe();
           controller.close();

@@ -464,6 +464,29 @@ describe("GET /events", () => {
     await again.cancel();
   });
 
+  test("goes on past the close of an earlier run, in a session opened again", async () => {
+    const past = createEventLog(() => 0);
+    past.append(chunk("a"));
+    past.append({ kind: "session_closed", session: "s1", next: "s2" });
+    past.append(chunk("b"));
+    const log = createEventLog(() => 0, past.since(0));
+    log.append(chunk("c"));
+    const handle = createProtocolHandler({
+      log: () => log,
+      token: TOKEN,
+      port: PORT,
+      submit: () => ({ accepted: 1 }),
+      session: () => "s1",
+      sessions: () => [],
+    });
+
+    const stream = reading(await handle(request("/events")));
+    const ids: string[] = [];
+    for (let n = 0; n < 4; n += 1) ids.push((await stream.next()).split("\n")[0] ?? "");
+    await stream.cancel();
+    expect(ids).toEqual(["id: s1/1", "id: s1/2", "id: s1/3", "id: s1/4"]);
+  });
+
   test("serves this folder's sessions at /sessions, when it has them", async () => {
     const listed = [
       {
