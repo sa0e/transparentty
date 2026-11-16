@@ -92,14 +92,25 @@ export function closeUnfinished(log: EventLog): number {
     const prompt = promptOf.get(call);
     return [...promptOf.values()].filter((each) => each === prompt).length;
   };
+  // One stop per turn, recorded under its prompt before what it ends, as a stop while the program runs is.
+  const stops = new Map<EventId, EventId>();
+  const stopFor = (prompt: EventId): EventId => {
+    const known = stops.get(prompt);
+    if (known !== undefined) return known;
+    const { id } = log.append({ kind: "cancel_requested", source: "session_opened" }, prompt);
+    stops.set(prompt, id);
+    return id;
+  };
   for (const event of events) {
     if (event.kind === "model_call_started" && !ended.has(event.id)) {
       const prompt = promptOf.get(event.id);
       if (prompt === undefined) continue;
-      const stop = log.append({ kind: "cancel_requested", source: "session_opened" }, prompt);
-      log.append({ kind: "reply_cancelled", by: stop.id }, event.id);
+      log.append({ kind: "reply_cancelled", by: stopFor(prompt) }, event.id);
     }
     if (event.kind === "tool_run_started" && !finishedRuns.has(event.id)) {
+      // A run's parent is the model call whose reply asked for it.
+      const prompt = event.parent === undefined ? undefined : promptOf.get(event.parent);
+      if (prompt !== undefined) stopFor(prompt);
       log.append({ kind: "tool_run_finished", outcome: { kind: "cancelled" } }, event.id);
     }
   }

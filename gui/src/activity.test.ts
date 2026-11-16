@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
+import { createEventLog } from "../../src/core/event-log.ts";
+import { closeUnfinished } from "../../src/core/session.ts";
+import type { StreamEvent } from "../../src/core/stream-event.ts";
 import {
   type Activity,
   activityOf,
@@ -260,5 +263,31 @@ describe("statusOf, while tools run", () => {
         ),
       ),
     ).toBe("idle");
+  });
+});
+
+describe("statusOf, after a session is opened again", () => {
+  test("is idle once the run its last run left going has been ended", () => {
+    const log = createEventLog(() => 0);
+    const prompt = log.append(PROMPT).id;
+    const { parent: _, ...started } = call(prompt);
+    const model = log.append(started, prompt).id;
+    const reply = (event: StreamEvent): EventBody => ({ kind: "reply", event });
+    log.append(reply({ type: "message_start", id: "m", model: "m", usage: {} }), model);
+    const item = log.append(
+      reply({
+        type: "block_start",
+        index: 0,
+        block: { type: "tool_call", callId: "c0", name: "writer", input: "{}" },
+      }),
+      model,
+    ).id;
+    log.append(reply({ type: "block_stop", index: 0 }), model);
+    log.append({ ...COMPLETED, stop: "tool", stopReason: "tool_use" }, model);
+    log.append({ kind: "tool_run_started", item, name: "writer" }, model);
+
+    closeUnfinished(log);
+
+    expect(statusOf(log.since().reduce(applyActivityEvent, NO_ACTIVITY))).toBe("idle");
   });
 });

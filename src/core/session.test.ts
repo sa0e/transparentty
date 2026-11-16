@@ -160,4 +160,36 @@ describe("closeUnfinished", () => {
       { text: "Not run: the program stopped before this ran." },
     ]);
   });
+
+  test("records the stop under its prompt before it ends a run, as a stop while running does", () => {
+    const { log, add } = logWith();
+    const conversation = add({ kind: "conversation_started", provider: "p", model: "m" });
+    const prompt = add({ kind: "prompt_submitted", text: "hi", source: "client" }, conversation);
+    const call = add(
+      {
+        kind: "model_call_started",
+        provider: "p",
+        model: "m",
+        maxTokens: 1,
+        settings: {},
+        reasoning: "never",
+      },
+      prompt,
+    );
+    const item = askingReply(add, call);
+    const run = add({ kind: "tool_run_started", item, name: "writer" }, call);
+
+    expect(closeUnfinished(log)).toBe(2);
+    const [stop, ended] = log.since().slice(-2);
+    expect(stop).toMatchObject({
+      kind: "cancel_requested",
+      source: "session_opened",
+      parent: prompt,
+    });
+    expect(ended).toMatchObject({
+      kind: "tool_run_finished",
+      outcome: { kind: "cancelled" },
+      parent: run,
+    });
+  });
 });
