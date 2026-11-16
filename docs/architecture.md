@@ -85,7 +85,7 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
    └ openai-compat/      registry
 ```
 
-The graphical interface (`gui/`, built with `bun run gui:build`; [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md)) is a workspace of panels the user arranges ([ADR-0011](adr/0011-panel-workspace-with-dockview.md)): a conversation that streams, with a box to send a prompt and, while a reply is awaited, a button to stop it; an inspector that shows each HTTP exchange as sent and as it arrived; the event log itself; the context, which is the desk, what the next request will hold, drawn as tiles sized by their text ([ADR-0020](adr/0020-the-context-is-drawn-as-a-desk.md)), and behind it each request that was sent, its settings and the items the model was given, with their sizes ([ADR-0012](adr/0012-context-panel-reads-an-outline-the-agent-records.md)); the history, everything that was said, with what one request did with each item: sent it, left it out and why, or was built before it existed; the conversations, a tree that chooses which one the others show; and the tools the run offers, each with its input and its use so far. Each panel is a fold over the same log. The history panel folds with core's own `applyHistoryEvent`, the function the agent builds its requests from. The context panel reads an outline of each request that the agent records as an event; the provider adapter makes it from the bytes that were sent, so the page knows no provider's format. The local protocol server (`src/server/`, started only with `--serve`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) serves that page, sends the event log to it and takes a prompt command. The only web page it accepts requests from is one it served itself. The SSE parser lives in core (`core/sse.ts`), because the provider adapter and the page both use it. The event log is in use: the wire reports reach it through a recorder, the turn (`core/turn.ts`) appends every prompt, every reply event and the reply's outcome, and the terminal interface (`ui/terminal-view.ts`) prints from the log alone. A turn asks for its reply through the `Provider` port (`core/provider.ts`), which the Anthropic adapter implements, and it runs a prompt whether it came from the command line or from a client. `main.ts` only wires these together and decides what a failed turn means for the process. Since Milestone 5 increment 5 a turn is a loop: while a reply asks for tools, the turn runs them through the `Tool` port (`core/tool.ts`), records each run, and asks again with the results, up to a limit of model calls per prompt.
+The graphical interface (`gui/`, built with `bun run gui:build`; [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md)) is a workspace of panels the user arranges ([ADR-0011](adr/0011-panel-workspace-with-dockview.md)): a conversation that streams, with a box to send a prompt and, while a reply is awaited, a button to stop it; an inspector that shows each HTTP exchange as sent and as it arrived; the event log itself; the context, which is the desk, what the next request will hold, drawn as tiles sized by their text ([ADR-0020](adr/0020-the-context-is-drawn-as-a-desk.md)), and behind it each request that was sent, its settings and the items the model was given, with their sizes ([ADR-0012](adr/0012-context-panel-reads-an-outline-the-agent-records.md)); the history, everything that was said, with what one request did with each item: sent it, left it out and why, or was built before it existed; the conversations, a tree that chooses which one the others show; and the tools the run offers, each with its input and its use so far. Each panel is a fold over the same log. The history panel folds with core's own `applyHistoryEvent`, the function the agent builds its requests from. The context panel reads an outline of each request that the agent records as an event; the provider adapter makes it from the bytes that were sent, so the page knows no provider's format. The local protocol server (`src/server/`, started only with `--serve`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) serves that page, sends the event log to it and takes a prompt command. The only web page it accepts requests from is one it served itself. The SSE parser lives in core (`core/sse.ts`), because the provider adapter and the page both use it. The event log is in use: the wire reports reach it through a recorder, the turn (`core/turn.ts`) appends every prompt, every reply event and the reply's outcome, and the terminal interface (`ui/terminal-view.ts`) prints from the log alone. A turn asks for its reply through the `Provider` port (`core/provider.ts`), which each provider adapter implements, and it runs a prompt whether it came from the command line or from a client. `main.ts` only wires these together and decides what a failed turn means for the process. Since Milestone 5 increment 5 a turn is a loop: while a reply asks for tools, the turn runs them through the `Tool` port (`core/tool.ts`), records each run, and asks again with the results, up to a limit of model calls per prompt.
 
 **Dependency rule.** `core/` imports nothing outside itself. Every other directory may import `core/`, and none of them import each other. `main.ts` is the only file that knows all the concrete classes; it builds them and hands them to the core by constructor injection ([ADR-0002](adr/0002-ports-and-adapters-with-canonical-messages.md)). The graphical interface lives in `gui/`, outside `src/`, with its own dependencies. Like every other directory it may import `src/core/`, and it imports nothing else from `src/`: the event and command types, the accumulator and the SSE parser.
 
@@ -95,10 +95,10 @@ The graphical interface (`gui/`, built with `bun run gui:build`; [ADR-0010](adr/
 2. The agent loop asks the `Provider` to stream a response to the full history plus tool definitions.
 3. The provider adapter makes the HTTP request, parses SSE bytes into records, and maps the vendor's events to normalized `StreamEvent`s.
 4. The loop records deltas in the event log as `AgentEvent`s, where every UI sees them, while the accumulator folds them into one assistant message.
-5. At `message_end` the loop inspects the stop reason:
-   - `end_turn`: append the assistant message; the turn is over.
-   - `tool_use`: validate each requested input against its schema, ask the `PermissionPolicy`, execute what is allowed, and append **one** user message carrying every tool result. Go to step 2.
-   - `max_tokens`, `refusal`, `pause_turn`: each handled explicitly, never treated as "done".
+5. At `message_end` the loop inspects the stop, in core's own words with the provider's kept beside them ([ADR-0022](adr/0022-a-second-provider-chosen-per-conversation.md), decision 6):
+   - `end`: append the assistant message; the turn is over.
+   - `tool`: validate each requested input against its schema, decide each call by the rules, asking the user where they say so ([ADR-0025](adr/0025-writes-and-commands-ask-first-and-an-edit-checks-what-was-read.md), [ADR-0026](adr/0026-rules-decide-a-call-by-its-tool-and-main-argument-and-name-themselves.md)), run what is allowed, and append **one** message of results, role `tool`, which each adapter sends in its provider's form ([ADR-0023](adr/0023-tools-run-in-a-loop-with-a-limit-checked-by-our-own-schema-builder.md), decision 14). Go to step 2.
+   - `length`, `refused`, `other`: each handled explicitly, never treated as "done".
 6. Nothing more is needed to keep the turn: the event log is the record, and Milestone 8 writes it to disk.
 
 ## User interface
@@ -130,13 +130,21 @@ These exist in `src/core/`; the code is the source of truth and this is a summar
 type AssistantBlock =
   | { type: "text"; text: string }
   | { type: "thinking"; text: string; providerMetadata?: unknown }
+  | {
+      type: "tool_call";
+      callId: string;
+      name: string;
+      input: string;
+      parsed?: ParsedInput;
+      providerMetadata?: unknown;
+    } // ADR-0023
   | { type: "unrecognized"; providerType: string; raw: unknown };
 
 type AssistantReply = {
   id: string;
   model: string;
   blocks: AssistantBlock[];
-  stop: StopKind; // "end" | "length" | "refused" | "other": no provider's own word (ADR-0022)
+  stop: StopKind; // "end" | "length" | "refused" | "tool" | "other": no provider's own word (ADR-0022)
   stopReason: string; // the provider's own word, kept beside it
   usage: Usage; // a count the provider did not report is undefined, never 0
 };
@@ -146,6 +154,7 @@ type StreamEvent =
   | { type: "block_start"; index: number; block: AssistantBlock }
   | { type: "text_delta"; index: number; text: string }
   | { type: "thinking_delta"; index: number; text: string }
+  | { type: "tool_input_delta"; index: number; text: string }
   | { type: "block_metadata"; index: number; providerMetadata: unknown }
   | { type: "block_stop"; index: number }
   | { type: "message_delta"; stop?: StopKind; stopReason?: string; usage: UsageUpdate }
@@ -153,7 +162,7 @@ type StreamEvent =
   | { type: "unrecognized"; providerType: string; raw: unknown };
 ```
 
-Blocks are addressed by `index`. Usage arrives in pieces as running totals and is merged in core. The adapter maps each wire record on its own and keeps no memory between records; anything that needs combining is combined by the accumulator (`applyStreamEvent`, then `completeReply`).
+Blocks are addressed by `index`. Usage arrives in pieces as running totals and is merged in core. An adapter keeps no hidden memory: where its provider leaves something implicit, such as which block a piece belongs to, it keeps an explicit state as a tested pure fold ([ADR-0022](adr/0022-a-second-provider-chosen-per-conversation.md), decision 1). Anything that needs combining across events is combined by the accumulator (`applyStreamEvent`, then `completeReply`).
 
 The event log (`agent-event.ts`, `event-log.ts`, `wire-recorder.ts`; [ADR-0008](adr/0008-agent-event-envelope-and-event-log.md)):
 
@@ -247,15 +256,19 @@ The `Provider` port (`core/provider.ts`) takes a request in the harness's own te
 ```ts
 type ModelBlock =
   | { type: "text"; text: string }
-  | { type: "thinking"; text: string; providerMetadata?: unknown };
+  | { type: "thinking"; text: string; providerMetadata?: unknown }
+  | { type: "tool_call"; callId: string; name: string; input: string; providerMetadata?: unknown }
+  | { type: "tool_result"; callId: string; text: string; failed: boolean };
 
-type ModelMessage = { role: "user" | "assistant"; blocks: ModelBlock[] };
+type ModelMessage = { role: "user" | "assistant" | "tool"; blocks: ModelBlock[] };
 
 type ModelRequest = {
   model: string;
   maxTokens: number;
-  system?: string;
+  system?: string[]; // the system prompt, part by part (ADR-0030)
+  tools?: ToolOffer[]; // ADR-0023
   messages: ModelMessage[]; // a provider's own settings live in its adapter (ADR-0022)
+  noReasoning?: true; // the model's list said it takes no reasoning setting (ADR-0029)
 };
 
 type CallOptions = { signal?: AbortSignal; observer?: WireObserver };
@@ -269,6 +282,7 @@ interface Provider {
   settings: Record<string, string>;
   reasoning: ReasoningPolicy;
   stream(request: ModelRequest, options?: CallOptions): AsyncIterable<StreamEvent>;
+  listModels?(options?: CallOptions): Promise<ListedModel[]>; // ADR-0029
 }
 
 // What of the history goes into a request (core/selection.ts), and what was left out and why.
@@ -645,9 +659,9 @@ This is a direction, not a plan. Nothing of it is built, it has no milestone, an
 
 **What it needs first.**
 
-1. The second provider (Milestone 4). Today `main.ts` wires one provider and the configuration requires Anthropic's key. Here a provider is chosen per agent, not per process.
-2. Tools and the agent loop (Milestone 5). Starting a worker is a tool.
-3. More than one conversation at a time in core. `createTurns` holds a single running turn, and the history is read as one line (ADR-0013). The fork needs the same change.
+1. The second provider (Milestone 4). Today `main.ts` wires one provider and the configuration requires Anthropic's key. Here a provider is chosen per agent, not per process. _Built since, in Milestone 4 ([ADR-0022](adr/0022-a-second-provider-chosen-per-conversation.md)): a provider and a model per conversation._
+2. Tools and the agent loop (Milestone 5). Starting a worker is a tool. _Built since, in Milestone 5 ([ADR-0023](adr/0023-tools-run-in-a-loop-with-a-limit-checked-by-our-own-schema-builder.md))._
+3. More than one conversation at a time in core. `createTurns` holds a single running turn, and the history is read as one line (ADR-0013). The fork needs the same change. _Built since, with the fork in C2 ([ADR-0021](adr/0021-a-prompt-names-its-conversation-and-a-fork-starts-one.md)): a turn running in each conversation at once._
 4. For workers that do more than write text: tools of their own, and with them an answer to who approves what a worker does (Milestones 6 and 7).
 
 **Proposed, not decided.**
