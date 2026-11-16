@@ -363,6 +363,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
         case "session_write_failed":
           notes(formatSessionWriteFailed(event.code, event.after));
           return;
+        case "call_target":
+          // The decision that follows is the line; the main argument is for trying rules later.
+          return;
         case "models_asked":
           // What came of it is the line; the request itself shows with `--wire`.
           return;

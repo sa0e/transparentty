@@ -40,6 +40,17 @@ export type ProtocolHandlerOptions = {
   session?: () => string;
   /** This folder's saved sessions, for `GET /sessions`. Without it, nothing is served there. */
   sessions?: () => readonly SessionSummary[];
+  /**
+   * Tries proposed rules against this folder's saved sessions, for
+   * `POST /rules/try` (ADR-0027, decision 4): the body's value in, what was
+   * tried or the problems with the rules out. It records nothing, since it
+   * changes nothing. Without it, nothing is served there.
+   */
+  tryRules?: (
+    value: unknown,
+  ) =>
+    | { readonly ok: true; readonly tried: unknown }
+    | { readonly ok: false; readonly problems: readonly string[] };
 };
 
 export type ProtocolHandler = (request: Request) => Promise<Response>;
@@ -66,7 +77,7 @@ const PAGE_HEADERS = {
 };
 
 export function createProtocolHandler(options: ProtocolHandlerOptions): ProtocolHandler {
-  const { port, submit, pages, session, sessions } = options;
+  const { port, submit, pages, session, sessions, tryRules } = options;
   const { log: given } = options;
   const logNow = typeof given === "function" ? given : () => given;
   const hosts = [`${LOOPBACK}:${port}`, `localhost:${port}`];
@@ -113,9 +124,12 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
     if (failed !== undefined) return refuse(failed, request);
 
     const { pathname } = new URL(request.url);
-    // The list of sessions holds prompts, so it is behind the token like the events.
+    // The list of sessions holds prompts, and a try what the calls named, so both are behind the token like the events.
     const isProtocol =
-      pathname === "/events" || pathname === "/commands" || pathname === "/sessions";
+      pathname === "/events" ||
+      pathname === "/commands" ||
+      pathname === "/sessions" ||
+      pathname === "/rules/try";
     // A page is this program's own code and holds no secret. It is served
     // without the token, because a browser cannot send one when an address is opened.
     if (!isProtocol && request.method === "GET") return servePage(pages, pathname);
@@ -129,6 +143,9 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
     }
     if (request.method === "POST" && pathname === "/commands") {
       return receiveCommand(request, submit);
+    }
+    if (request.method === "POST" && pathname === "/rules/try" && tryRules !== undefined) {
+      return receiveTry(request, tryRules);
     }
     return problem(404, "Nothing is served at this path");
   };
@@ -219,6 +236,30 @@ function streamEvents(log: EventLog, request: Request, session?: string): Respon
   return new Response(body, {
     headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
   });
+}
+
+/** Tries the rules a client proposes; a problem with them is a 400 that lists each one. */
+async function receiveTry(
+  request: Request,
+  tryRules: NonNullable<ProtocolHandlerOptions["tryRules"]>,
+): Promise<Response> {
+  const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
+  if (!contentType.startsWith("application/json")) {
+    return problem(415, "Rules to try must be sent as application/json");
+  }
+  const text = await readText(request, MAX_COMMAND_CHARS);
+  if (text === undefined) return problem(413, "The rules are too large");
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return problem(400, "The rules are not valid JSON");
+  }
+  const result = tryRules(value);
+  if (!result.ok) {
+    return json(400, { problem: "The rules do not fit", problems: result.problems });
+  }
+  return json(200, result.tried);
 }
 
 async function receiveCommand(request: Request, submit: CommandHandler): Promise<Response> {

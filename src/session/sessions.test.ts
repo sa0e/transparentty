@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { AgentEvent } from "../core/agent-event.ts";
 import { createEventLog } from "../core/event-log.ts";
 import { createSessionFile, sessionsFolderOf } from "./session-file.ts";
-import { listSessions, loadSession, lockSession } from "./sessions.ts";
+import { listSessions, loadSession, lockSession, trySessions } from "./sessions.ts";
 
 let base: string;
 const PROJECT = "/p/app";
@@ -125,5 +125,81 @@ describe("lockSession", () => {
     await expect(readFile(lock, "utf8")).rejects.toThrow();
     await writeFile(lock, "300\n");
     expect(lockSession(base, PROJECT, "s1", 300, () => true)).toBeDefined();
+  });
+});
+
+describe("trySessions", () => {
+  test("tries every saved session that holds a call, counts what differs, and skips one that cannot be read", async () => {
+    const call = (id: number, parent: number): AgentEvent => ({
+      id,
+      time: 0,
+      kind: "model_call_started",
+      provider: "p",
+      model: "m",
+      maxTokens: 1,
+      settings: {},
+      reasoning: "never",
+      parent,
+    });
+    const reply = (id: number, event: object): AgentEvent =>
+      ({ id, time: 0, kind: "reply", event, parent: 3 }) as AgentEvent;
+    save("with-call", [
+      {
+        id: 1,
+        time: 0,
+        kind: "tools_available",
+        tools: [
+          {
+            name: "read_file",
+            description: "r",
+            inputSchema: {},
+            readOnly: true,
+            argument: "path",
+          },
+        ],
+        folder: "/work",
+        resultChars: 1,
+        searchSeconds: 1,
+        commandSeconds: 1,
+        withheldFromCommands: [],
+        secretsMasked: [],
+      },
+      prompt(2, "Read it"),
+      call(3, 2),
+      reply(4, { type: "message_start", id: "m", model: "m", usage: {} }),
+      reply(5, {
+        type: "block_start",
+        index: 0,
+        block: { type: "tool_call", callId: "c", name: "read_file", input: "" },
+      }),
+      reply(6, { type: "tool_input_delta", index: 0, text: '{"path": ".env.local"}' }),
+      reply(7, { type: "block_stop", index: 0 }),
+      reply(8, { type: "message_end" }),
+      {
+        id: 9,
+        time: 0,
+        kind: "reply_completed",
+        stop: "tool",
+        stopReason: "tool_use",
+        model: "m",
+        usage: {},
+        parent: 3,
+      },
+      { id: 10, time: 0, kind: "tool_run_started", item: 5, name: "read_file", parent: 3 },
+    ]);
+    save("no-calls", [conversation(1), prompt(2, "hi")]);
+    const broken = save("broken", [conversation(1)]);
+    await appendFile(broken, "not an event\n");
+
+    const tried = trySessions(base, PROJECT, [{ id: "no-secrets", effect: "deny", path: ".env*" }]);
+
+    expect(tried).toMatchObject({ calls: 1, differ: 1, unreadable: 1 });
+    expect(tried.sessions).toMatchObject([
+      {
+        session: "with-call",
+        title: "Read it",
+        calls: [{ item: 5, fromInput: true, happened: { kind: "ran" }, differs: true }],
+      },
+    ]);
   });
 });

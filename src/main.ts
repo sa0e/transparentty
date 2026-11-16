@@ -13,7 +13,7 @@ import {
   MAX_COMMAND_SECONDS,
   type ProviderConfig,
 } from "./config/config.ts";
-import { RULES_FILE, readRulesFile } from "./config/rules-file.ts";
+import { checkRules, RULES_FILE, readRulesFile } from "./config/rules-file.ts";
 import {
   type AgentEvent,
   describeError,
@@ -43,7 +43,7 @@ import { LOOPBACK } from "./server/handler.ts";
 import { startProtocolServer } from "./server/listener.ts";
 import { loadPages } from "./server/pages.ts";
 import { createSessionFile, newSessionId, type SessionFile } from "./session/session-file.ts";
-import { listSessions, loadSession, lockSession } from "./session/sessions.ts";
+import { listSessions, loadSession, lockSession, trySessions } from "./session/sessions.ts";
 import { openFolder } from "./tools/folder.ts";
 import { createTools } from "./tools/tools.ts";
 import { formatOpenAddress } from "./ui/server-notes.ts";
@@ -326,6 +326,13 @@ async function main(argv: string[], env: Environment): Promise<number> {
       session: () => open.session,
       sessions: () =>
         listSessions(root, folder.root, open.file === undefined ? undefined : open.session),
+      // Proposed rules are checked as the rules file is, then tried against every saved call (ADR-0027).
+      tryRules(value) {
+        const checked = checkRules(value, tools);
+        return checked.ok
+          ? { ok: true, tried: trySessions(root, folder.root, checked.rules) }
+          : checked;
+      },
       submit(command) {
         const { turns } = open;
         switch (command.kind) {

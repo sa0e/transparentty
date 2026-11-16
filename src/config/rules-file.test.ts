@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Rule, RuledTool } from "../core/rules.ts";
 import { ConfigError } from "./config.ts";
-import { RULES_FILE, readRulesFile } from "./rules-file.ts";
+import { checkRules, RULES_FILE, readRulesFile } from "./rules-file.ts";
 
 let base: string;
 const TOOLS: RuledTool[] = [
@@ -126,5 +126,15 @@ describe("readRulesFile", () => {
     expect(await refusal()).toBe(
       `${RULES_FILE} does not fit:\n- the input must be an object, and it is an array${AFTER}`,
     );
+  });
+});
+
+describe("checkRules", () => {
+  test("gives the rules that fit, and every problem of those that do not, as the file's check does", () => {
+    const fits = { rules: [{ id: "tests", effect: "allow", command: "bun test" }] } as const;
+    expect(checkRules(fits, TOOLS)).toEqual({ ok: true, rules: fits.rules });
+    const checked = checkRules({ rules: [{ id: "x", effect: "maybe" }] }, TOOLS);
+    expect(checked.ok).toBe(false);
+    expect(checked.ok ? [] : checked.problems).not.toHaveLength(0);
   });
 });

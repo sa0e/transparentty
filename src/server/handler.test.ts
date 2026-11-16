@@ -492,6 +492,58 @@ describe("GET /events", () => {
     expect((await handle(request("/sessions", { without: ["authorization"] }))).status).toBe(401);
   });
 
+  test("tries proposed rules at /rules/try behind the token, and lists every problem with them", async () => {
+    const given: unknown[] = [];
+    const handle = createProtocolHandler({
+      log: createEventLog(() => 0),
+      token: TOKEN,
+      port: PORT,
+      submit: () => ({ accepted: 1 }),
+      tryRules: (value) => {
+        given.push(value);
+        return JSON.stringify(value).includes("bad")
+          ? { ok: false, problems: ["rule 1 (bad): no tool, path or command"] }
+          : { ok: true, tried: { calls: 2, differ: 1 } };
+      },
+    });
+    const trying = (body: string, headers: Record<string, string> = {}, without: string[] = []) =>
+      handle(
+        request("/rules/try", {
+          method: "POST",
+          headers: { "content-type": "application/json", ...headers },
+          body,
+          without,
+        }),
+      );
+
+    const tried = await trying('{"rules": []}');
+    expect(tried.status).toBe(200);
+    expect(await tried.json()).toEqual({ calls: 2, differ: 1 });
+    expect(given).toEqual([{ rules: [] }]);
+
+    const refused = await trying('{"rules": [{"id": "bad"}]}');
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({
+      problem: "The rules do not fit",
+      problems: ["rule 1 (bad): no tool, path or command"],
+    });
+    expect((await trying("not json")).status).toBe(400);
+    expect((await trying("{}", { "content-type": "text/plain" })).status).toBe(415);
+    expect((await trying("{}", {}, ["authorization"])).status).toBe(401);
+    const { handle: without } = setup();
+    expect(
+      (
+        await without(
+          request("/rules/try", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: "{}",
+          }),
+        )
+      ).status,
+    ).toBe(404);
+  });
+
   test("keeps an event on one data line even when its text has line breaks", async () => {
     const { handle, log } = setup();
     log.append(chunk("event: ping\r\ndata: {}\n\n"));

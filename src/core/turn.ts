@@ -452,6 +452,15 @@ export function createTurns(options: TurnsOptions): Turns {
             return { ...each, prepared, target, rule };
           }),
         );
+        // Each main argument goes on the record before anything is decided, in the reply's order,
+        // so a rule can be tried against it later (ADR-0027, decision 13).
+        for (const { id, name, target } of decided) {
+          if (target === undefined) continue;
+          log.append(
+            { kind: "call_target", item: id, name, target: maskedTarget(target, secrets) },
+            call,
+          );
+        }
         await Promise.all(
           decided.map(async ({ id, name, prepared, target, rule }) => {
             // A run is told what its conversation last read or wrote of each file, and what a walk leaves out.
@@ -910,6 +919,11 @@ function skipOf(answer: Exclude<Answer, { answer: "allow" }>): {
  * gives none, and a path rule then does not match; the run meets the same
  * problem and fails by itself.
  */
+/** A main argument as the log keeps it: a command with the program's own secrets masked; a path as it is. */
+function maskedTarget(target: Target, secrets: readonly Secret[]): Target {
+  return "command" in target ? { command: mask(target.command, secrets).text } : target;
+}
+
 async function targetOf({ tool, value }: PreparedCall): Promise<Target | undefined> {
   try {
     return await tool.target?.(value);

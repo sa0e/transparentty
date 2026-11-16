@@ -55,18 +55,33 @@ export async function readRulesFile(root: string, tools: readonly RuledTool[]): 
   } catch (error) {
     throw refused(`is not JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
+  const checked = checkRules(value, tools);
+  if (!checked.ok) throw doesNotFit(checked.problems);
+  return { found: true, rules: checked.rules };
+}
+
+/**
+ * Checks a value as the rules file's `{"rules": [ … ]}`, its shape and then
+ * its meaning, strictly (ADR-0026, decision 6), and gives every problem at
+ * once. The same check holds for rules proposed to be tried (ADR-0027).
+ */
+export function checkRules(
+  value: unknown,
+  tools: readonly RuledTool[],
+):
+  | { readonly ok: true; readonly rules: readonly Rule[] }
+  | { readonly ok: false; readonly problems: readonly string[] } {
   const checked = SHAPE.check(value);
   if (checked.ok) {
     const problems = problemsOf(checked.value.rules, tools);
-    if (problems.length > 0) throw doesNotFit(problems);
-    return { found: true, rules: checked.value.rules };
+    return problems.length > 0 ? { ok: false, problems } : { ok: true, rules: checked.value.rules };
   }
   // The rules that have their shape are checked for their meaning too, so every problem is given at once.
   const shaped = listOf(value).map((item) => {
     const rule = RULE.check(item);
     return rule.ok ? rule.value : undefined;
   });
-  throw doesNotFit([...checked.problems, ...problemsOf(shaped, tools)]);
+  return { ok: false, problems: [...checked.problems, ...problemsOf(shaped, tools)] };
 }
 
 /** The list under `rules`, if the value has one. */

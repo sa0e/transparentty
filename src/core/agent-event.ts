@@ -12,7 +12,7 @@ import { ApiError } from "./errors.ts";
 import type { ListedModel, ToolOffer } from "./provider.ts";
 import type { ReasoningPolicy } from "./reasoning.ts";
 import type { AssistantReply, StopKind } from "./reply.ts";
-import type { Argument, Rule } from "./rules.ts";
+import type { Argument, Rule, Target } from "./rules.ts";
 import type { Omission } from "./selection.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { FileChange, Preview, Seen, ToolOutcome } from "./tool.ts";
@@ -318,6 +318,18 @@ export type EventBody =
    * only read (ADR-0004, ADR-0025). Its parent is the model call whose reply
    * asked; `item` is the call. Its id is what an `allow` or `deny` names.
    */
+  /**
+   * A call's main argument as its tool worked it out, before anything was
+   * decided (ADR-0027, decision 13): the path every link leads to, relative
+   * to the folder, or the command, the program's own secrets masked. Under
+   * the model call; `item` is the call. A rule can be tried against it later.
+   */
+  | {
+      readonly kind: "call_target";
+      readonly item: EventId;
+      readonly name: string;
+      readonly target: Target;
+    }
   | {
       readonly kind: "permission_asked";
       readonly item: EventId;

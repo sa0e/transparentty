@@ -1635,6 +1635,30 @@ describe("createTurns, with tools", () => {
     expect(asked[1]?.request.messages[2]?.blocks).toMatchObject([{ text: masked }]);
   });
 
+  test("records a command's main argument with the program's own secrets masked", async () => {
+    const key = { name: "ANTHROPIC_API_KEY", value: "sk-ant-not-a-real-key" };
+    const shell: Tool = {
+      ...fakeTool("shell", async () => ({ text: "ok", failed: false })),
+      target: async (input) => ({ command: (input as { command: string }).command }),
+    };
+    const { log, turns } = loop(
+      [
+        asking(["shell", JSON.stringify({ command: `curl -H "x-api-key: ${key.value}" x` })]),
+        REPLY,
+      ],
+      [shell],
+      undefined,
+      [key],
+    );
+
+    await accepted(turns.submit("Go", "client")).finished;
+
+    expect(log.since().find(({ kind }) => kind === "call_target")).toMatchObject({
+      name: "shell",
+      target: { command: 'curl -H "x-api-key: [the value of ANTHROPIC_API_KEY]" x' },
+    });
+  });
+
   test("records no count when a result holds no secret", async () => {
     const key = { name: "ANTHROPIC_API_KEY", value: "sk-ant-not-a-real-key" };
     const { log, turns } = loop([asking(["clock", "{}"]), REPLY], [clock], undefined, [key]);
@@ -1906,6 +1930,27 @@ describe("createTurns, with tools", () => {
         { kind: "tool_run_started", item: 6, name: "editor" },
         { kind: "tool_run_finished", outcome: { kind: "done", text: "edited" } },
       ]);
+    });
+
+    test("records the call's main argument under its model call, before anything is decided", async () => {
+      const { log, turns } = loop(
+        [asking(["editor", '{"path": "src/a.ts"}']), REPLY],
+        [editor],
+        undefined,
+        undefined,
+        true,
+        [noLock, allowSrc],
+      );
+
+      await accepted(turns.submit("Edit", "client")).finished;
+
+      const kinds = log.since().map(({ kind }) => kind);
+      const targeted = log.since().find(({ kind }) => kind === "call_target");
+      expect(targeted).toMatchObject({ item: 6, name: "editor", target: { path: "src/a.ts" } });
+      expect(kinds.indexOf("call_target")).toBeLessThan(kinds.indexOf("permission_asked"));
+      expect(targeted?.parent).toBe(
+        log.since().find(({ kind }) => kind === "model_call_started")?.id,
+      );
     });
 
     test("a deny rule ends the call before its preview, and the model reads the rule and its reason", async () => {
