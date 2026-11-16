@@ -5,7 +5,17 @@ import { join } from "node:path";
 import type { AgentEvent } from "../core/agent-event.ts";
 import { createEventLog } from "../core/event-log.ts";
 import { createSessionFile, sessionsFolderOf } from "./session-file.ts";
-import { listSessions, loadSession, lockSession, trySessions } from "./sessions.ts";
+import {
+  archiveSession,
+  deleteClosedSession,
+  listClosedSessions,
+  listSessions,
+  loadSession,
+  lockedElsewhere,
+  lockSession,
+  trySessions,
+  unarchiveSession,
+} from "./sessions.ts";
 
 let base: string;
 const PROJECT = "/p/app";
@@ -201,5 +211,40 @@ describe("trySessions", () => {
         calls: [{ item: 5, fromInput: true, happened: { kind: "ran" }, differs: true }],
       },
     ]);
+  });
+});
+
+describe("closing, reopening and deleting a session", () => {
+  test("moves a closed session off the list into the archived folder, back again, and deletes one for good", async () => {
+    save("s1", [conversation(1), prompt(2, "first")]);
+    save("s2", [conversation(1), prompt(2, "second")]);
+
+    const archived = archiveSession(base, PROJECT, "s1");
+    expect(archived).toBe(join(sessionsFolderOf(base, PROJECT), "archived", "s1.jsonl"));
+    expect(listSessions(base, PROJECT, undefined).map(({ session }) => session)).toEqual(["s2"]);
+    expect(listClosedSessions(base, PROJECT).map(({ session, title }) => [session, title])).toEqual(
+      [["s1", "first"]],
+    );
+    expect(archiveSession(base, PROJECT, "s1")).toBeUndefined();
+
+    expect(unarchiveSession(base, PROJECT, "s1")).toBe(
+      join(sessionsFolderOf(base, PROJECT), "s1.jsonl"),
+    );
+    expect(listSessions(base, PROJECT, undefined)).toHaveLength(2);
+
+    archiveSession(base, PROJECT, "s2");
+    // Only a closed session is deleted.
+    expect(deleteClosedSession(base, PROJECT, "s1")).toBeUndefined();
+    expect(deleteClosedSession(base, PROJECT, "s2")).toBe(archived?.replace("s1", "s2"));
+    expect(listClosedSessions(base, PROJECT)).toEqual([]);
+  });
+
+  test("says whether another running process holds a session's lock", () => {
+    save("s1", [conversation(1)]);
+    expect(lockedElsewhere(base, PROJECT, "s1", 100, () => true)).toBe(false);
+    lockSession(base, PROJECT, "s1", 200, () => true);
+    expect(lockedElsewhere(base, PROJECT, "s1", 100, () => true)).toBe(true);
+    expect(lockedElsewhere(base, PROJECT, "s1", 100, () => false)).toBe(false);
+    expect(lockedElsewhere(base, PROJECT, "s1", 200, () => true)).toBe(false);
   });
 });

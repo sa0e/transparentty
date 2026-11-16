@@ -41,6 +41,8 @@ export type ProtocolHandlerOptions = {
   session?: () => string;
   /** This folder's saved sessions, for `GET /sessions`. Without it, nothing is served there. */
   sessions?: () => readonly SessionSummary[];
+  /** The project's closed sessions, for `GET /sessions/closed`. Without it, nothing is served there. */
+  closedSessions?: () => readonly SessionSummary[];
   /** The project's prompts and the user's, for `GET /prompts` (ADR-0030). Without it, nothing is served there. */
   prompts?: () => readonly ListedPrompt[];
   /** The project's agents and the user's, each with its problems, for `GET /agents` (ADR-0030). */
@@ -82,7 +84,8 @@ const PAGE_HEADERS = {
 };
 
 export function createProtocolHandler(options: ProtocolHandlerOptions): ProtocolHandler {
-  const { port, submit, pages, session, sessions, prompts, agents, tryRules } = options;
+  const { port, submit, pages, session, sessions, closedSessions, prompts, agents, tryRules } =
+    options;
   const { log: given } = options;
   const logNow = typeof given === "function" ? given : () => given;
   const hosts = [`${LOOPBACK}:${port}`, `localhost:${port}`];
@@ -134,6 +137,7 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
       pathname === "/events" ||
       pathname === "/commands" ||
       pathname === "/sessions" ||
+      pathname === "/sessions/closed" ||
       pathname === "/prompts" ||
       pathname === "/agents" ||
       pathname === "/rules/try";
@@ -147,6 +151,13 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
     }
     if (request.method === "GET" && pathname === "/sessions" && sessions !== undefined) {
       return json(200, sessions());
+    }
+    if (
+      request.method === "GET" &&
+      pathname === "/sessions/closed" &&
+      closedSessions !== undefined
+    ) {
+      return json(200, closedSessions());
     }
     if (request.method === "GET" && pathname === "/prompts" && prompts !== undefined) {
       return json(200, prompts());

@@ -12,10 +12,12 @@ import {
   cacheText,
   chainHeading,
   clock,
+  closedSessionsText,
   costText,
   countOf,
   decidedText,
   decisionText,
+  deleteSessionConfirmText,
   deskLine,
   editSizeText,
   elapsedOf,
@@ -865,6 +867,15 @@ describe("the summaries' words", () => {
     expect(summaryWritingText(15, 15)).toBe("A summary of the turn of item 15 is being written.");
     expect(summaryWritingText(15, 31)).toBe(
       "A summary of the turns from item 15 through item 31's is being written.",
+    );
+  });
+});
+
+describe("the closed sessions' words", () => {
+  test("count the closed sessions, and ask before one is deleted", () => {
+    expect(closedSessionsText(2)).toBe("Closed · 2");
+    expect(deleteSessionConfirmText("Read big.txt")).toBe(
+      'Delete "Read big.txt" for good? Its file is removed.',
     );
   });
 });

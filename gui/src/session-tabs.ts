@@ -46,6 +46,15 @@ export function applyOpenSessionEvent(open: OpenSession, event: AgentEvent): Ope
   }
 }
 
+/** Counts every session closed, reopened or deleted, so the strip and the Closed menu are read again after each. */
+export function applySessionListEvent(count: number, event: AgentEvent): number {
+  return event.kind === "session_archived" ||
+    event.kind === "session_unarchived" ||
+    event.kind === "session_deleted"
+    ? count + 1
+    : count;
+}
+
 /** One tab of the strip. `open` marks the session the agent has open. */
 export type SessionTab =
   | { readonly kind: "new"; readonly open: boolean }

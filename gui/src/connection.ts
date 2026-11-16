@@ -176,6 +176,15 @@ export async function fetchSessions(
   return { ok: true, sessions: answer as SessionSummary[] };
 }
 
+/** Reads the project's closed sessions with `GET /sessions/closed`. */
+export async function fetchClosedSessions(
+  token: string,
+  fetcher: typeof fetch = fetch,
+): Promise<SessionsResult> {
+  const listed = await fetchList("/sessions/closed", token, fetcher);
+  return listed.ok ? { ok: true, sessions: listed.items as SessionSummary[] } : listed;
+}
+
 export type TryResult =
   | { readonly ok: true; readonly tried: TriedSessions }
   /** Every problem with the rules, in the check's own words, or why there is no answer. */

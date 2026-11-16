@@ -5,7 +5,15 @@
  */
 
 import { Buffer } from "node:buffer";
-import { readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import type { AgentEvent } from "../core/agent-event.ts";
 import type { Rule } from "../core/rules.ts";
@@ -14,6 +22,13 @@ import { type TriedSessions, tryRules } from "../core/try-rules.ts";
 import { sessionsFolderOf } from "./session-file.ts";
 
 const SUFFIX = ".jsonl";
+
+/**
+ * The folder, inside the project's folder of sessions, that closed sessions
+ * are kept in (the owner's choice, 2026-11-16): off the strip, and back on it
+ * when reopened. Listing and trying rules read the folder above it only.
+ */
+export const ARCHIVED = "archived";
 
 /** A saved session read back: its events, and how many bytes of its file are whole lines. */
 export type Loaded = {
@@ -32,7 +47,84 @@ export function listSessions(
   projectRoot: string,
   open: string | undefined,
 ): SessionSummary[] {
+  return listIn(sessionsFolderOf(sessionsRoot, projectRoot), open);
+}
+
+/** Every closed session of the project, most recently used first. */
+export function listClosedSessions(sessionsRoot: string, projectRoot: string): SessionSummary[] {
+  return listIn(join(sessionsFolderOf(sessionsRoot, projectRoot), ARCHIVED), undefined);
+}
+
+/**
+ * Closes a session: its file moves into the archived folder (made, the
+ * user's alone, when missing) and leaves the strip. Returns where it now is;
+ * `undefined` when there is no such session.
+ */
+export function archiveSession(
+  sessionsRoot: string,
+  projectRoot: string,
+  session: string,
+): string | undefined {
   const folder = sessionsFolderOf(sessionsRoot, projectRoot);
+  mkdirSync(join(folder, ARCHIVED), { recursive: true, mode: 0o700 });
+  return moved(join(folder, `${session}${SUFFIX}`), join(folder, ARCHIVED, `${session}${SUFFIX}`));
+}
+
+/** Reopens a closed session: its file moves back. Returns where it now is; `undefined` when none is closed by that name. */
+export function unarchiveSession(
+  sessionsRoot: string,
+  projectRoot: string,
+  session: string,
+): string | undefined {
+  const folder = sessionsFolderOf(sessionsRoot, projectRoot);
+  return moved(join(folder, ARCHIVED, `${session}${SUFFIX}`), join(folder, `${session}${SUFFIX}`));
+}
+
+/** Deletes a closed session's file for good. Returns the file it was; `undefined` when none is closed by that name. */
+export function deleteClosedSession(
+  sessionsRoot: string,
+  projectRoot: string,
+  session: string,
+): string | undefined {
+  const file = join(sessionsFolderOf(sessionsRoot, projectRoot), ARCHIVED, `${session}${SUFFIX}`);
+  try {
+    unlinkSync(file);
+    return file;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether a process other than this one, still running, holds a session's lock. */
+export function lockedElsewhere(
+  sessionsRoot: string,
+  projectRoot: string,
+  session: string,
+  pid: number,
+  alive: (pid: number) => boolean,
+): boolean {
+  const lock = join(sessionsFolderOf(sessionsRoot, projectRoot), `${session}.lock`);
+  const holder = Number(readFileQuietly(lock).trim());
+  return Number.isInteger(holder) && holder > 0 && holder !== pid && alive(holder);
+}
+
+/** Moves a file, without writing over one at the place it goes; `undefined` when there is nothing to move. */
+function moved(from: string, to: string): string | undefined {
+  try {
+    statSync(from);
+  } catch {
+    return undefined;
+  }
+  try {
+    statSync(to);
+    return undefined;
+  } catch {
+    renameSync(from, to);
+    return to;
+  }
+}
+
+function listIn(folder: string, open: string | undefined): SessionSummary[] {
   let names: string[];
   try {
     names = readdirSync(folder).filter((name) => name.endsWith(SUFFIX));
@@ -42,7 +134,7 @@ export function listSessions(
   return names
     .flatMap((name): SessionSummary[] => {
       const session = name.slice(0, -SUFFIX.length);
-      const loaded = loadSession(sessionsRoot, projectRoot, session);
+      const loaded = loadFile(join(folder, name));
       const stat = statSync(join(folder, name));
       const common = { session, bytes: stat.size, open: session === open };
       // A file that cannot be read back is listed as such, not hidden.
@@ -66,12 +158,13 @@ export function loadSession(
   projectRoot: string,
   session: string,
 ): Loaded | LoadFailure {
+  return loadFile(join(sessionsFolderOf(sessionsRoot, projectRoot), `${session}${SUFFIX}`));
+}
+
+function loadFile(file: string): Loaded | LoadFailure {
   let text: string;
   try {
-    text = readFileSync(
-      join(sessionsFolderOf(sessionsRoot, projectRoot), `${session}${SUFFIX}`),
-      "utf8",
-    );
+    text = readFileSync(file, "utf8");
   } catch {
     return "unknown_session";
   }

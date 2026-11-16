@@ -1327,3 +1327,58 @@ button:disabled {
   align-items: center;
   font-size: 13px;
 }
+
+/* A tab is its button and, for a saved session, a close mark beside it. */
+.sessions .tab {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+}
+
+.sessions .tab > .close {
+  padding: 4px 6px 0 0;
+  border: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.sessions .tab > .close:hover {
+  color: var(--text);
+}
+
+.sessions .closed-toggle {
+  margin-left: auto;
+  align-self: center;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  padding: 3px 10px;
+}
+
+.sessions .closed-sessions {
+  margin: 0;
+  padding: 6px 16px;
+  list-style: none;
+}
+
+.sessions .closed-sessions li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+}
+
+.sessions .closed-sessions button {
+  flex-direction: row;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.sessions .closed-sessions .confirm {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text);
+  font-size: 12px;
+}

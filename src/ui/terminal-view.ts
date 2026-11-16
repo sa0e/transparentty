@@ -394,6 +394,15 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
         case "agent_set":
           notes(formatAgentSet(event.agent.name, event.agent.file, event.agent.description));
           return;
+        case "session_archived":
+          notes(`[closed session ${event.session}: its file is kept in ${event.file}]\n`);
+          return;
+        case "session_unarchived":
+          notes(`[reopened session ${event.session}, back in ${event.file}]\n`);
+          return;
+        case "session_deleted":
+          notes(`[deleted session ${event.session} for good, ${event.file}]\n`);
+          return;
         case "summary_started":
           notes(
             `[summarizing the turns from item ${event.from} through item ${event.to}'s, by ${event.provider} · ${event.model}]\n`,

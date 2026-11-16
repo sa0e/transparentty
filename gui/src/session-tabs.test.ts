@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
 import type { SessionSummary } from "../../src/core/session.ts";
-import { applyOpenSessionEvent, NO_SESSION, type OpenSession, tabsOf } from "./session-tabs.ts";
+import {
+  applyOpenSessionEvent,
+  applySessionListEvent,
+  NO_SESSION,
+  type OpenSession,
+  tabsOf,
+} from "./session-tabs.ts";
 
 /** Folds bodies as the page would receive them, the first at time 100 and each a second later. */
 function openOf(...bodies: EventBody[]): OpenSession {
@@ -85,5 +91,14 @@ describe("tabsOf", () => {
       { session: "s-now", title: "", open: true, unreadable: false },
       { session: "broken", unreadable: true },
     ]);
+  });
+});
+
+describe("applySessionListEvent", () => {
+  test("counts each session closed, reopened or deleted, so the lists are read again", () => {
+    const event = (kind: string) =>
+      ({ kind, id: 1, time: 0, session: "s", file: "f" }) as unknown as AgentEvent;
+    const kinds = ["session_archived", "session_unarchived", "session_deleted", "session_closed"];
+    expect(kinds.map(event).reduce(applySessionListEvent, 0)).toBe(3);
   });
 });

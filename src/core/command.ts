@@ -138,6 +138,15 @@ export type Command =
    */
   | { readonly kind: "open_session"; readonly session: string }
   /**
+   * Take a saved session off the strip, reopen a closed one, or delete a
+   * closed one for good (the owner's choice, 2026-11-16). Closing the open
+   * session opens a new one first.
+   */
+  | {
+      readonly kind: "close_session" | "reopen_session" | "delete_session";
+      readonly session: string;
+    }
+  /**
    * Close the session open in this run and start a new one, which has no file
    * until its first conversation is started (ADR-0028). Refused while a reply
    * is being written or an ask waits, and when the open session is new itself.
@@ -345,12 +354,17 @@ export function parseCommand(value: unknown): ParsedCommand {
   if (kind === "save_agent" || kind === "delete_agent" || kind === "save_memory") {
     return agentCommand(kind, value);
   }
-  if (kind === "open_session") {
+  if (
+    kind === "open_session" ||
+    kind === "close_session" ||
+    kind === "reopen_session" ||
+    kind === "delete_session"
+  ) {
     // A session's name is a file's name in the sessions folder, so nothing that could lead elsewhere is taken.
     if (typeof session !== "string" || !/^[0-9A-Za-z][0-9A-Za-z._-]{0,99}$/.test(session)) {
       return {
         ok: false,
-        problem: 'An open_session command needs a "session": the name of a saved session',
+        problem: `A ${kind} command needs a "session": the name of a saved session`,
       };
     }
     return { ok: true, command: { kind, session } };

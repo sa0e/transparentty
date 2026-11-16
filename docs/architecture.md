@@ -529,6 +529,8 @@ Its increments, each with a brief of its own:
 4. Every call's main argument recorded, and trying a rule in core: each saved call decided again with the proposed rules, and what differs from what happened. Built, each answer the recommended one: `call_target` recorded for every call before it is decided; `tryRules` in core, against a whole proposed rule set; older calls read from their input and marked; and a read-only `POST /rules/try` behind the token, proven with curl.
 5. The page: trying a rule in the Rules panel. Briefed with mockups first. Built, each answer the recommended one: a Try area under the rules in force, the rules file's text to change, the calls that would come out otherwise by session, a call that would go through after being stopped marked, Show every call, and every problem with the rules listed.
 
+After the milestone, on 2026-11-16, at the owner's asking: a session tab's close mark puts the session's file into `archived/` beside the others, and a Closed menu at the end of the strip reopens it or deletes it for good after a confirm; closing the open session's tab opens a new one first (a note on ADR-0028).
+
 **Milestone 9, the system prompt, project instructions and agent definitions, has every increment built: 1 to 5, and 6, the live check, run on Anthropic alone, the owner's endpoint being out of reach from here. Its close waits for the owner. Its design discussion was held on 2026-11-15** ([ADR-0030](adr/0030-the-system-prompt-is-a-chosen-prompt-file-and-an-agent-names-one.md)), with the owner's own design for prompts.
 
 - **A prompt is a whole system prompt,** a Markdown file in a `prompts` folder: the user's, in their data folder, and the project's, `.transparentty/prompts/`, the project's winning on a shared name.

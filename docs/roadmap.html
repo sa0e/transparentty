@@ -194,7 +194,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9 and 10 are built</strong>: prompts and agents you keep; the cache asked for and counted in tokens, with what a change will cost shown first. <strong>Milestone 11 is designed</strong>: your rationing of tool results, as edits you can put back, then summaries of old turns. Rationing works, switched on from the desk: a long result goes out once, then as the model's short version, marked on its tile; and old turns can be summarized from the desk, edited, accepted and undone, a pinned item kept out; live, a result was rationed from 8,315 characters to 108 and a summary stood in for a turn. The run to Milestone 11 is done: next, the re-examination with you.</p>
+      <p><strong>Milestones 9 and 10 are built</strong>: prompts and agents you keep; the cache asked for and counted in tokens, with what a change will cost shown first. <strong>Milestone 11 is designed</strong>: your rationing of tool results, as edits you can put back, then summaries of old turns. Rationing works, switched on from the desk: a long result goes out once, then as the model's short version, marked on its tile; and old turns can be summarized from the desk, edited, accepted and undone, a pinned item kept out; live, a result was rationed from 8,315 characters to 108 and a summary stood in for a turn. The run to Milestone 11 is done, and session tabs now close. Next, the rest of the re-examination with you.</p>
     </div>
     <p class="next">next: the re-examination<br>with you</p>
   </div>
@@ -287,7 +287,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Rationing and a summary on Anthropic, and on your endpoint where it can be reached.</p>
           <p class="how">About 4.3 cents: the model noticed the cut and checked again.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">92f8e01</span></div>
       </li>
     </ol>
   </section>
@@ -444,7 +444,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">8</span><span class="title">Sessions</span><span class="count">9 steps</span><span class="sum">Every sitting saved as it happens and opened again from its tab; any model a provider lists; resume checked live; other rules tried against every saved call.</span></summary>
+        <summary><span class="id">8</span><span class="title">Sessions</span><span class="count">10 steps</span><span class="sum">Every sitting saved as it happens and opened again from its tab, and closed or deleted from it; any model a provider lists; resume checked live; other rules tried against every saved call.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>A session is the event log on disk, resumed by appending (ADR-0027). <span class="c">018bb04</span></span></li>
           <li><span class="n">1</span><span>The log on disk: every event a line as it happens; the session in the stream's ids. <span class="c">b4d0a10</span></span></li>
@@ -455,6 +455,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">3</span><span>Live on Anthropic: the tools rule held; Haiku 4.5 answered; about 7 cents. <span class="c">878b635</span></span></li>
           <li><span class="n">4</span><span>Every call's main argument recorded; other rules tried in core and by POST /rules/try. <span class="c">f6fcd0e</span></span></li>
           <li><span class="n">5</span><span>Try in the Rules panel: the calls that would come out otherwise, by session. <span class="c">feef05b</span></span></li>
+          <li><span class="n">after</span><span>Session tabs close into an archived folder; a Closed menu reopens or deletes them (asked for on 2026-11-16). <span class="c">this commit</span></span></li>
         </ul>
       </details>
       <details class="card">
@@ -515,5 +516,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with Milestone 11's step 5, at the end of the run to Milestone 11, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with the closing of session tabs, after the run to Milestone 11, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

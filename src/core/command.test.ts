@@ -266,6 +266,16 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts closing, reopening and deleting a session by its name, and nothing that could lead elsewhere", () => {
+    for (const kind of ["close_session", "reopen_session", "delete_session"] as const) {
+      expect(parseCommand({ kind, session: "2026-11-16T10-00-00Z-ab12" })).toStrictEqual({
+        ok: true,
+        command: { kind, session: "2026-11-16T10-00-00Z-ab12" },
+      });
+      expect(parseCommand({ kind, session: "../x" })).toMatchObject({ ok: false });
+    }
+  });
+
   test("accepts asking for a summary, accepting one as written or edited, undoing one, and pinning (ADR-0032)", () => {
     expect(parseCommand({ kind: "summarize", from: 3, to: 9 })).toStrictEqual({
       ok: true,

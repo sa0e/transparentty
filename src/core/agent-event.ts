@@ -131,6 +131,12 @@ export type EventBody =
    * a client following the stream is ended after it.
    */
   | { readonly kind: "session_closed"; readonly session: string; readonly next: string }
+  /** A saved session was taken off the strip: its file moved into the archived folder. */
+  | { readonly kind: "session_archived"; readonly session: string; readonly file: string }
+  /** A closed session was put back on the strip: its file moved back. */
+  | { readonly kind: "session_unarchived"; readonly session: string; readonly file: string }
+  /** A closed session's file was deleted for good. */
+  | { readonly kind: "session_deleted"; readonly session: string; readonly file: string }
   /**
    * The program asks a provider which models it offers (ADR-0029): `start`
    * when a session starts with a page to choose from, `refresh` when a

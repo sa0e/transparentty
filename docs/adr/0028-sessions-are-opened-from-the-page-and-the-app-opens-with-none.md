@@ -82,7 +82,7 @@ The owner's design removes two things the program did on its own at start, a con
 - The program can change its session while it runs. The turns, the server's stream and the session's file are rebuilt for each session opened.
 - `main.ts` and the turns no longer make a first conversation at start; a prompt that names none starts one only when none is open.
 - ADR-0027 decision 7 ("every run is a session") becomes "every sitting that starts a conversation is a session", and decision 8 (the flags) is replaced by decision 2 here. The page's sessions move from increment 5 to the page's increment of resume.
-- **Not covered:** several sessions open together; closing or deleting a session's tab; renaming a session; a page counterpart for settings in `.env`.
+- **Not covered:** several sessions open together; closing or deleting a session's tab; renaming a session; a page counterpart for settings in `.env`. _Closing and deleting are built since 2026-11-16, asked for by the owner ("how do we close session tabs?") after the run to Milestone 11, every answer the recommended one: a tab's close mark moves the session's file into `archived/` in the project's sessions folder, so every browser and later run sees the same strip and nothing is lost; a "Closed" menu at the end of the strip reopens one, or deletes its file for good after a confirm; closing the open session's tab opens a new session first, refused while a reply is written, and one another run has open is refused as `in_use`; trying rules leaves closed sessions out. The commands `close_session`, `reopen_session` and `delete_session` are recorded as `session_archived`, `session_unarchived` and `session_deleted`; `GET /sessions/closed` lists the closed ones._
 
 ## Revisit when
 

@@ -78,7 +78,17 @@ import {
   projectFolderName,
   type SessionFile,
 } from "./session/session-file.ts";
-import { listSessions, loadSession, lockSession, trySessions } from "./session/sessions.ts";
+import {
+  archiveSession,
+  deleteClosedSession,
+  listClosedSessions,
+  listSessions,
+  loadSession,
+  lockedElsewhere,
+  lockSession,
+  trySessions,
+  unarchiveSession,
+} from "./session/sessions.ts";
 import { openFolder } from "./tools/folder.ts";
 import { createTools } from "./tools/tools.ts";
 import { formatOpenAddress } from "./ui/server-notes.ts";
@@ -384,6 +394,23 @@ async function main(argv: string[], env: Environment): Promise<number> {
     return { accepted: closed };
   }
 
+  /**
+   * Takes a saved session off the strip (the owner's choice, 2026-11-16): its
+   * file moves into the archived folder. The open session is left for a new
+   * one first; one another run has open is refused.
+   */
+  function closeSession(session: string): CommandOutcome {
+    if (session === open.session) {
+      const left = newSession();
+      if ("refused" in left) return left;
+    } else if (lockedElsewhere(root, folder.root, session, process.pid, isRunning)) {
+      return { refused: "in_use" };
+    }
+    const file = archiveSession(root, folder.root, session);
+    if (file === undefined) return { refused: "unknown_session" };
+    return { accepted: open.log.append({ kind: "session_archived", session, file }).id };
+  }
+
   /** Records the last event of the open session, which also ends the streams that follow its log, and lets its file go. */
   function leave(next: string): EventId {
     const closed = open.log.append({ kind: "session_closed", session: open.session, next });
@@ -519,6 +546,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       session: () => open.session,
       sessions: () =>
         listSessions(root, folder.root, open.file === undefined ? undefined : open.session),
+      closedSessions: () => listClosedSessions(root, folder.root),
       prompts: () => listPrompts(promptsRoot, folder.root),
       agents: () =>
         listAgents(
@@ -605,6 +633,19 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return openSession(command.session);
           case "new_session":
             return newSession();
+          case "close_session":
+            return closeSession(command.session);
+          case "reopen_session":
+          case "delete_session": {
+            const file =
+              command.kind === "reopen_session"
+                ? unarchiveSession(root, folder.root, command.session)
+                : deleteClosedSession(root, folder.root, command.session);
+            if (file === undefined) return { refused: "unknown_session" };
+            const kind =
+              command.kind === "reopen_session" ? "session_unarchived" : "session_deleted";
+            return { accepted: open.log.append({ kind, session: command.session, file }).id };
+          }
         }
       },
       ...(pages === undefined ? {} : { pages }),

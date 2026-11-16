@@ -507,6 +507,32 @@ describe("GET /events", () => {
     expect((await without(request("/prompts"))).status).toBe(404);
   });
 
+  test("serves the closed sessions at /sessions/closed behind the token, when it has them", async () => {
+    const closed = [
+      {
+        session: "s1",
+        title: "first",
+        conversations: 1,
+        prompts: 1,
+        started: 0,
+        lastUsed: 0,
+        bytes: 9,
+        open: false,
+      },
+    ];
+    const handle = createProtocolHandler({
+      log: createEventLog(() => 0),
+      token: TOKEN,
+      port: PORT,
+      submit: () => ({ accepted: 1 }),
+      closedSessions: () => closed,
+    });
+    expect(await (await handle(request("/sessions/closed"))).json()).toEqual(closed);
+    expect((await handle(request("/sessions/closed", { without: ["authorization"] }))).status).toBe(
+      401,
+    );
+  });
+
   test("serves the agents at /agents behind the token, when it has them", async () => {
     const listed = [
       {

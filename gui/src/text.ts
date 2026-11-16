@@ -838,6 +838,20 @@ export function editedText(item: Pick<DeskItem, "version" | "rationedBy">): stri
   return item.rationedBy === undefined ? " · edited" : ` · rationed by ${item.rationedBy}`;
 }
 
+/** The words of closing session tabs (the owner's choice, 2026-11-16). */
+export const CLOSE_SESSION_LABEL = "Close";
+export const REOPEN_SESSION_TEXT = "Reopen";
+
+/** The button at the end of the strip that shows the closed sessions. */
+export function closedSessionsText(count: number): string {
+  return `Closed · ${count}`;
+}
+
+/** Asks before a closed session is deleted for good. */
+export function deleteSessionConfirmText(title: string): string {
+  return `Delete "${title}" for good? Its file is removed.`;
+}
+
 /** The words of the desk's summaries (ADR-0032, decision 9). */
 export const SUMMARIES_HEADING = "Summaries";
 export const SUMMARY_FROM_LABEL = "turns from";
