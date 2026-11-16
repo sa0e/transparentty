@@ -548,7 +548,7 @@ Its increments, each with a brief of its own:
 5. The Agents panel: the user's agents listed, made, edited and deleted, the project's shown, and an agent's memory shown and editable. Briefed with mockups first. Built, its questions settled by me in the run, briefed in words without a mockup: your agent edited as a form (description, prompt picker, model picker), not JSON; three commands, each an event; a conversation started as an agent from the panel alone; deleting an agent keeps its memory. Tried in the browser, offline.
 6. A live check on both providers, approved first: a conversation with a prompt and `AGENTS.md`, an agent that adds to its memory, and a new conversation with it that reads what it wrote. Run on 2026-11-16 under the run's pre-approval, on Anthropic alone: all three held, about 4.4 cents (`docs/research/2026-11-16-agents-live-check.md`); the endpoint refused the connection from this machine, so its part waits.
 
-**Milestone 10, caching and cost, is under way: nothing of it is built. Its design discussion was held on 2026-11-16** ([ADR-0031](adr/0031-the-harness-places-two-cache-markers-and-counts-in-tokens.md)), in the owner's run to Milestone 11.
+**Milestone 10, caching and cost, is under way: increment 1, the live probe, ran. Its design discussion was held on 2026-11-16** ([ADR-0031](adr/0031-the-harness-places-two-cache-markers-and-counts-in-tokens.md)), in the owner's run to Milestone 11.
 
 - **Two markers on every Anthropic request, placed by the harness and recorded:** one after the system prompt, shared by every conversation and split with the same start; one on the request's last block.
 - **The lifetime is the user's, per conversation:** 5 minutes until changed, or 1 hour; chosen beside the model, and changeable while the conversation goes on.
@@ -557,7 +557,7 @@ Its increments, each with a brief of its own:
 
 Its increments, each with a brief of its own:
 
-1. A live probe on Anthropic, within the run's budget: two markers as the harness will place them, both lifetimes, the counts in `message_start` and `message_delta`, a split reading the shared start, and an edit's cost, as C1's and C3's probes were built.
+1. A live probe on Anthropic, within the run's budget: two markers as the harness will place them, both lifetimes, the counts in `message_start` and `message_delta`, a split reading the shared start, and an edit's cost, as C1's and C3's probes were built. Ran on 2026-11-16 (`docs/research/2026-11-16-cache-probe.md`): all nine expectations held, about 3.7 cents; the writes by lifetime arrive in `message_start` alone.
 2. The markers in core and the adapter: the pure rule that places them, the conversation's lifetime (`start` and `fork` take one, a command changes it, each an event), each request's record of its markers, `cache_control` on the wire, and the writes read by lifetime. Proven with a protocol client.
 3. Token totals: per conversation and per session, read, written, at full price and generated, as a fold; the terminal says them.
 4. The preview: the desk's estimate of what the next request will read and write, and the change bar's estimate before a removal or an edit.

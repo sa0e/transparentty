@@ -38,8 +38,8 @@ Mine, shown in the brief or following from the owner's answers:
 5. **The markers are placed by a pure function in core from the request the selection built,** so the turn, the desk's preview and the tests share one rule; the Anthropic adapter writes them as `cache_control`, and the OpenAI-compatible adapter ignores them. Both markers take the conversation's lifetime, so the rule that 1-hour entries come first always holds.
 6. **A conversation started from nothing, or a split that names no lifetime, takes 5 minutes; a split that names none keeps its origin's.**
 7. **A request too short to be cached still carries its markers.** The provider caches nothing below its minimum and says so in its counts; the record and the counts show it.
-8. **The adapter reads the writes by lifetime** (`cache_creation.ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens`) where the provider sends them.
-9. **The milestone starts with a live probe on Anthropic,** within the run's pre-approved budget, as C1 and C3 did: the markers as placed, both lifetimes, the counts in `message_start` and `message_delta`, a split reading the shared start, and an edit's cost against the preview's estimate.
+8. **The adapter reads the writes by lifetime** (`cache_creation.ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens`) where the provider sends them. _The probe found them in `message_start` only._
+9. **The milestone starts with a live probe on Anthropic,** within the run's pre-approved budget, as C1 and C3 did: the markers as placed, both lifetimes, the counts in `message_start` and `message_delta`, a split reading the shared start, and an edit's cost against the preview's estimate. _Run on 2026-11-16 ([the note](../research/2026-11-16-cache-probe.md)), seven requests, about 3.7 cents: every expectation held; the shared start was 2,269 of about 2,350 tokens; an edit read only that start; the writes by lifetime come only in `message_start`, which decision 8 must read; nothing in the design changes._
 
 ## Options considered
 
