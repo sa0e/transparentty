@@ -42,6 +42,21 @@ export type TriedCall = {
   readonly differs: boolean;
 };
 
+/** Proposed rules tried against a folder's saved sessions (ADR-0027, decision 4): what `POST /rules/try` answers. */
+export type TriedSessions = {
+  /** Each session that holds a call, most recently used first, with its calls in order. */
+  readonly sessions: ReadonlyArray<{
+    readonly session: string;
+    readonly title: string;
+    readonly calls: readonly TriedCall[];
+  }>;
+  /** How many calls were tried, and how many would come out otherwise. */
+  readonly calls: number;
+  readonly differ: number;
+  /** Sessions whose file cannot be read back, and so were not tried. */
+  readonly unreadable: number;
+};
+
 /** Every call of a session's events, in the order its replies asked for them, decided again under `rules`. */
 export function tryRules(
   events: readonly AgentEvent[],

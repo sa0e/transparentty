@@ -8,6 +8,7 @@ import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
 import type { Command } from "../../src/core/command.ts";
 import type { SessionSummary } from "../../src/core/session.ts";
 import { createSseParser } from "../../src/core/sse.ts";
+import type { TriedSessions } from "../../src/core/try-rules.ts";
 
 export type ConnectionStatus =
   | "connecting"
@@ -172,4 +173,38 @@ export async function fetchSessions(
   if (!response.ok || !Array.isArray(answer))
     return { ok: false, problem: `HTTP ${response.status}` };
   return { ok: true, sessions: answer as SessionSummary[] };
+}
+
+export type TryResult =
+  | { readonly ok: true; readonly tried: TriedSessions }
+  /** Every problem with the rules, in the check's own words, or why there is no answer. */
+  | { readonly ok: false; readonly problems: readonly string[] };
+
+/** Asks the agent what proposed rules would do with this folder's saved calls, with `POST /rules/try`. */
+export async function tryRules(
+  token: string,
+  proposal: unknown,
+  fetcher: typeof fetch = fetch,
+): Promise<TryResult> {
+  let response: Response;
+  try {
+    response = await fetcher("/rules/try", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(proposal),
+    });
+  } catch {
+    return { ok: false, problems: ["The agent could not be reached"] };
+  }
+  if (response.status === 401) return { ok: false, problems: ["The agent refused the token"] };
+  const answer = (await response.json().catch(() => undefined)) as
+    | { readonly problem?: unknown; readonly problems?: unknown; readonly sessions?: unknown }
+    | undefined;
+  if (response.ok && Array.isArray(answer?.sessions)) {
+    return { ok: true, tried: answer as unknown as TriedSessions };
+  }
+  const problems = Array.isArray(answer?.problems)
+    ? answer.problems.filter((each): each is string => typeof each === "string")
+    : [typeof answer?.problem === "string" ? answer.problem : `HTTP ${response.status}`];
+  return { ok: false, problems };
 }

@@ -11,6 +11,12 @@ import type { Message, ToolResultBlock } from "../../src/core/history.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { Rule } from "../../src/core/rules.ts";
 import type { OmissionReason } from "../../src/core/selection.ts";
+import type {
+  Happened,
+  TriedCall,
+  Decision as TriedDecision,
+  TriedSessions,
+} from "../../src/core/try-rules.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { ActivityStatus } from "./activity.ts";
 import type { Decision } from "./calls.ts";
@@ -208,6 +214,52 @@ export function firstLine(text: string): string {
 /** A count with its noun: `1 item`, `2 items`. */
 export function countOf(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/** Try in the Rules panel (ADR-0027, decision 4). */
+export const TRY_HEADING = "Try other rules against this folder's saved calls";
+export const TRY_NOTE = "Nothing is saved; the file changes only when you paste this text into it.";
+
+/** What became of a saved call, in words. */
+export function happenedText(happened: Happened): string {
+  switch (happened.kind) {
+    case "ran":
+      return "ran (it only reads)";
+    case "rule":
+      return `${happened.effect === "allow" ? "allowed" : "denied"} by ${happened.rule}`;
+    case "you":
+      return `you ${happened.answer === "allow" ? "allowed" : "denied"} it${happened.always ? " for the run" : ""}`;
+    case "nobody":
+      return "denied with nobody to ask";
+    case "not_decided":
+      return "never decided";
+  }
+}
+
+/** What the proposed rules would do with a saved call, in words. */
+export function wouldText(now: TriedDecision): string {
+  switch (now.kind) {
+    case "runs":
+      return "would run";
+    case "rule":
+      return `would be ${now.effect === "allow" ? "allowed" : "denied"} by ${now.rule}`;
+    case "asks":
+      return "would ask";
+  }
+}
+
+/** A saved call as Try names it: its tool and its main argument, and where that argument came from. */
+export function triedCallText({ name, target, fromInput }: TriedCall): string {
+  const argument =
+    target === undefined ? "" : ` ${"path" in target ? target.path : target.command}`;
+  return `${name}${argument}${fromInput ? " (read from its input)" : ""}`;
+}
+
+/** The line over Try's answer: how many calls in how many sessions, and how many would come out otherwise. */
+export function triedText({ sessions, calls, differ, unreadable }: TriedSessions): string {
+  const tried = `${countOf(calls, "call")} in ${countOf(sessions.length, "session")}`;
+  const files = unreadable === 0 ? "" : ` · ${countOf(unreadable, "file")} could not be read`;
+  return `${tried} · ${differ} would come out otherwise${files}`;
 }
 
 /** The words before the choice of who answers a session's first conversation. */

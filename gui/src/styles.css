@@ -1192,3 +1192,57 @@ button:disabled {
 .pad-x {
   padding: 0 16px;
 }
+
+/* Try in the Rules panel: other rules as the file's text, and the saved calls they would decide otherwise. */
+.tryrules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.tryrules .heading {
+  font-weight: 600;
+}
+
+.tryrules textarea {
+  font: 12px / 1.5 var(--font-mono);
+}
+
+.tryrules input[type="checkbox"] {
+  flex: none;
+  padding: 0;
+}
+
+.tryrules .problems {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.triedcalls {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.triedcalls td {
+  padding: 4px 8px 4px 0;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.triedcalls .call {
+  font: 12px var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.triedcalls tr:not(.differs):not(.loosens) {
+  color: var(--text-muted);
+}
+
+/* A call that was stopped and would now go through. */
+.triedcalls tr.loosens {
+  color: var(--waiting-text);
+}

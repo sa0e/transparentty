@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { AgentEvent } from "../core/agent-event.ts";
 import type { Rule } from "../core/rules.ts";
 import { type SessionSummary, summaryOf } from "../core/session.ts";
-import { type TriedCall, tryRules } from "../core/try-rules.ts";
+import { type TriedSessions, tryRules } from "../core/try-rules.ts";
 import { sessionsFolderOf } from "./session-file.ts";
 
 const SUFFIX = ".jsonl";
@@ -142,21 +142,6 @@ function readFileQuietly(file: string): string {
     return "";
   }
 }
-
-/** Proposed rules tried against this folder's saved sessions (ADR-0027, decision 4). */
-export type TriedSessions = {
-  /** Each session that holds a call, most recently used first, with its calls in order. */
-  readonly sessions: ReadonlyArray<{
-    readonly session: string;
-    readonly title: string;
-    readonly calls: readonly TriedCall[];
-  }>;
-  /** How many calls were tried, and how many would come out otherwise. */
-  readonly calls: number;
-  readonly differ: number;
-  /** Sessions whose file cannot be read back, and so were not tried. */
-  readonly unreadable: number;
-};
 
 /** Decides every saved call of this folder again under `rules`. Reads the files; writes nothing. */
 export function trySessions(root: string, project: string, rules: readonly Rule[]): TriedSessions {

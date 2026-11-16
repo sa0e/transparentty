@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "../../src/core/agent-event.ts";
-import { type ConnectionStatus, fetchSessions, followEvents, sendCommand } from "./connection.ts";
+import {
+  type ConnectionStatus,
+  fetchSessions,
+  followEvents,
+  sendCommand,
+  tryRules,
+} from "./connection.ts";
 
 const chunk = (id: number): AgentEvent => ({ id, time: 0, kind: "wire_response_chunk", text: "x" });
 const record = (event: AgentEvent, session?: string): string =>
@@ -246,6 +252,49 @@ describe("fetchSessions", () => {
     expect(await fetchSessions("t", answer(new Error("down")))).toEqual({
       ok: false,
       problem: "The agent could not be reached",
+    });
+  });
+});
+
+describe("tryRules", () => {
+  const answering = (response: Response | Error) => {
+    const sent: Array<[string, RequestInit]> = [];
+    const fetcher = (async (url: string, init: RequestInit) => {
+      sent.push([url, init]);
+      if (response instanceof Error) throw response;
+      return response;
+    }) as unknown as typeof fetch;
+    return { sent, fetcher };
+  };
+
+  test("posts the proposed rules with the token, and returns what was tried", async () => {
+    const tried = { sessions: [], calls: 0, differ: 0, unreadable: 0 };
+    const { sent, fetcher } = answering(Response.json(tried));
+
+    expect(await tryRules("the-token", { rules: [] }, fetcher)).toEqual({ ok: true, tried });
+    expect(sent).toEqual([
+      [
+        "/rules/try",
+        {
+          method: "POST",
+          headers: { authorization: "Bearer the-token", "content-type": "application/json" },
+          body: '{"rules":[]}',
+        },
+      ],
+    ]);
+  });
+
+  test("gives every problem with the rules, or why there is no answer", async () => {
+    const refused = answering(
+      Response.json({ problem: "The rules do not fit", problems: ["a", "b"] }, { status: 400 }),
+    );
+    expect(await tryRules("t", {}, refused.fetcher)).toEqual({ ok: false, problems: ["a", "b"] });
+    const wrong = answering(Response.json({ problem: "Not JSON" }, { status: 400 }));
+    expect(await tryRules("t", {}, wrong.fetcher)).toEqual({ ok: false, problems: ["Not JSON"] });
+    const away = answering(new Error("down"));
+    expect(await tryRules("t", {}, away.fetcher)).toEqual({
+      ok: false,
+      problems: ["The agent could not be reached"],
     });
   });
 });
