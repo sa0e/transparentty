@@ -147,6 +147,23 @@ describe("edit_file", () => {
     ).toBe(true);
   });
 
+  test("keeps a byte order mark, as Visual Studio writes on a .cs file", async () => {
+    const bom = new Uint8Array([0xef, 0xbb, 0xbf]);
+    const text = new TextEncoder().encode("namespace A;\nclass B {}\n");
+    await writeFile(join(base, "B.cs"), new Uint8Array([...bom, ...text]));
+
+    const result = await run(
+      await tool(createEditFile),
+      { path: "B.cs", old_text: "class B {}", new_text: "class C {}" },
+      await seeing("B.cs"),
+    );
+
+    const bytes = await readFile(join(base, "B.cs"));
+    expect([...bytes.subarray(0, 3)]).toEqual([...bom]);
+    expect(result.text).toBe("Edited B.cs at line 2: 1 line removed, 1 added.");
+    expect(result.seen?.sha256).toBe(sha256Of(bytes));
+  });
+
   test("asks first: it does not only read", async () => {
     expect((await tool(createEditFile)).readOnly).toBe(false);
   });

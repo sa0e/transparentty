@@ -12,10 +12,14 @@ export function sha256Of(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** A file's text, or nothing when it is not UTF-8 text or holds NUL characters. */
+/**
+ * A file's text, or nothing when it is not UTF-8 text or holds NUL characters.
+ * A byte order mark at its start is kept as the text's first character, so an
+ * edit writes it back and a write that drops it shows in the diff.
+ */
 export function textOf(bytes: Uint8Array): string | undefined {
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
     return text.includes("\u0000") ? undefined : text;
   } catch {
     return undefined;
