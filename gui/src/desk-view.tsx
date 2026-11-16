@@ -80,6 +80,16 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
   const [problem, setProblem] = useState<string>();
   /** The item whose text is open for editing. */
   const [editing, setEditing] = useState<EventId>();
+  // A change held, an edit being typed and a refusal belong to the conversation they were made in,
+  // so choosing another lets them go; sent from there, they would act on the one now shown.
+  // The chosen item stays: a split moves to a conversation that holds it.
+  const [madeIn, setMadeIn] = useState(conversation);
+  if (madeIn !== conversation) {
+    setMadeIn(conversation);
+    setHeld(undefined);
+    setEditing(undefined);
+    setProblem(undefined);
+  }
 
   if (desk === undefined || desk.items + desk.off.length === 0) {
     return <p className="empty pad">Nothing is on the desk yet. Send a prompt to start.</p>;
