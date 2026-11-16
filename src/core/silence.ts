@@ -38,6 +38,9 @@ export type SilenceWatch = {
   stop(): void;
 };
 
+/** The longest a timer can wait, 2^31 - 1 milliseconds: one asked to wait longer fires at once. */
+export const LONGEST_WAIT_MS = 2_147_483_647;
+
 /**
  * Starts counting at once. `turn` is the signal that stops the whole turn;
  * `observer` is where the attempt's traffic is reported, if anywhere.
@@ -67,7 +70,8 @@ export function watchForSilence(
         return;
       }
       try {
-        await wait(left, stopWaiting);
+        // No timer holds more than about 24.8 days; a longer limit is slept through in pieces.
+        await wait(Math.min(left, LONGEST_WAIT_MS), stopWaiting);
       } catch {
         return; // the attempt is over, or the turn was stopped
       }

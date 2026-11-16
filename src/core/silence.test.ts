@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { fakeClock, settled } from "../../test/fixtures/fake-clock.ts";
 import { SilenceError } from "./errors.ts";
-import { watchForSilence } from "./silence.ts";
+import { LONGEST_WAIT_MS, watchForSilence } from "./silence.ts";
 import type { WireObserver, WireRequest } from "./wire-observer.ts";
 
 const REQUEST: WireRequest = { method: "POST", url: "u", headers: {}, body: "{}" };
@@ -15,6 +15,28 @@ function setup(observer?: WireObserver) {
 }
 
 describe("watchForSilence", () => {
+  test("never asks to wait longer than a timer can, for a limit of months", async () => {
+    const asked: number[] = [];
+    const turn = new AbortController();
+    const limitMs = 9_999_999_000;
+    const watch = watchForSilence(
+      {
+        limitMs,
+        now: () => 0,
+        wait: (ms) => {
+          asked.push(ms);
+          return new Promise(() => {});
+        },
+      },
+      turn.signal,
+    );
+    await Promise.resolve();
+
+    expect(asked).toEqual([LONGEST_WAIT_MS]);
+    expect(watch.signal.aborted).toBe(false);
+    turn.abort();
+  });
+
   test("ends the attempt when nothing has arrived for the limit, and says why", async () => {
     const { clock, watch } = setup();
 
