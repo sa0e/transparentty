@@ -6,6 +6,7 @@
  */
 
 import type { AgentEvent, Answerer, UsageReport } from "../../src/core/agent-event.ts";
+import type { CachePreview } from "../../src/core/cache.ts";
 import type { ContextItem } from "../../src/core/context.ts";
 import type { Message, ToolResultBlock } from "../../src/core/history.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
@@ -765,6 +766,26 @@ export function deskLine(
   return counted === undefined
     ? `${held} The provider did not count the tokens of the last request it answered.`
     : `${held} The provider counted ${counted} for the last request it answered.`;
+}
+
+/** What the next request would likely read from the cache and write to it (ADR-0031), in tokens: an estimate. */
+export function cacheText(preview: CachePreview): string {
+  if (preview.expired) {
+    return `The cache has likely let this start go: the next request would write about ${countOf(preview.written, "token")} to it again (an estimate).`;
+  }
+  return `The next request would likely read about ${countOf(preview.read, "token")} from the cache and write about ${preview.written} to it (an estimate from characters).`;
+}
+
+/** How a change would move what the next request writes to the cache, or nothing when it would not. */
+export function cacheChangeText(cache: {
+  readonly before: CachePreview;
+  readonly after: CachePreview;
+}): string {
+  const more = cache.after.written - cache.before.written;
+  if (more === 0) return "";
+  return more > 0
+    ? ` The next request would also write about ${countOf(more, "token")} more to the cache.`
+    : ` The next request would write about ${countOf(-more, "token")} fewer to the cache.`;
 }
 
 /** A node of a chain: its id, what it is, whether it was edited, and why it is off the desk when it is. */

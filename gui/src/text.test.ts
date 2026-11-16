@@ -8,6 +8,8 @@ import {
   answererText,
   blockLabel,
   blockText,
+  cacheChangeText,
+  cacheText,
   chainHeading,
   clock,
   costText,
@@ -814,5 +816,21 @@ describe("the words for rules", () => {
     expect(alwaysFileText("write_file", "docs/**")).toBe(
       "Always allow: write_file on docs/** without asking, until the program stops.",
     );
+  });
+});
+
+describe("cacheText and cacheChangeText", () => {
+  test("say what the next request would likely read and write, and how a change moves it", () => {
+    expect(cacheText({ read: 2348, written: 23, expired: false })).toBe(
+      "The next request would likely read about 2348 tokens from the cache and write about 23 to it (an estimate from characters).",
+    );
+    expect(cacheText({ read: 0, written: 2371, expired: true })).toBe(
+      "The cache has likely let this start go: the next request would write about 2371 tokens to it again (an estimate).",
+    );
+    const before = { read: 2348, written: 23, expired: false };
+    expect(cacheChangeText({ before, after: { read: 2269, written: 102, expired: false } })).toBe(
+      " The next request would also write about 79 tokens more to the cache.",
+    );
+    expect(cacheChangeText({ before, after: before })).toBe("");
   });
 });

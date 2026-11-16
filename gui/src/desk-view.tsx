@@ -35,6 +35,8 @@ import { PromptPicker } from "./prompt-picker.tsx";
 import { useSession } from "./session.ts";
 import {
   blockText,
+  cacheChangeText,
+  cacheText,
   chainHeading,
   costText,
   deskLine,
@@ -153,7 +155,10 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
       {problem !== undefined && <p className="problem pad">{problem}</p>}
       {held !== undefined && cost !== undefined && (
         <div className="warn">
-          <p>{costText(held, cost)}</p>
+          <p>
+            {costText(held, cost)}
+            {cost.cache === undefined ? "" : cacheChangeText(cost.cache)}
+          </p>
           <span className="row">
             <button type="button" onClick={() => void make(held)}>
               {CONFIRM[held.kind]}
@@ -192,6 +197,7 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
         {desk.offered.length > 0 && <OfferedPile tools={desk.offered} />}
       </div>
       <p className="note pad">{deskLine(desk, lastUsage)}</p>
+      {desk.cache !== undefined && <p className="note pad">{cacheText(desk.cache)}</p>}
       {desk.off.length > 0 && (
         <ul className="off">
           <li className="caption">Off the desk</li>

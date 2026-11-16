@@ -17,11 +17,20 @@
 import type {
   AgentEvent,
   Answerer,
+  EditedItem,
   EventId,
   ProviderOffer,
   SystemPart,
   ToolListing,
 } from "../../src/core/agent-event.ts";
+import {
+  applyCacheEvent,
+  type CachePreview,
+  type CacheRequests,
+  itemKey,
+  NO_CACHE_REQUESTS,
+  previewCache,
+} from "../../src/core/cache.ts";
 import {
   applyHistoryEvent,
   EMPTY_HISTORY,
@@ -66,6 +75,8 @@ export type DeskView = {
   readonly promptOf: ReadonlyMap<EventId, EventId>;
   /** The tools of the run, as `tools_available` recorded them; an agent's memory tool is offered only where there is a memory. */
   readonly tools: readonly ToolListing[];
+  /** The requests that asked for the cache and were counted, for the preview (ADR-0031). */
+  readonly cache: CacheRequests;
 };
 
 export const EMPTY_DESK_VIEW: DeskView = {
@@ -76,10 +87,17 @@ export const EMPTY_DESK_VIEW: DeskView = {
   calls: new Map(),
   promptOf: new Map(),
   tools: [],
+  cache: NO_CACHE_REQUESTS,
 };
 
 /** The view after one more event. An event that says nothing new returns the view it was given. */
 export function applyDeskEvent(view: DeskView, event: AgentEvent): DeskView {
+  const cache = applyCacheEvent(view.cache, event);
+  const viewed = cache === view.cache ? view : { ...view, cache };
+  return applyOwnEvent(viewed, event);
+}
+
+function applyOwnEvent(view: DeskView, event: AgentEvent): DeskView {
   if (event.kind === "providers_available") return { ...view, providers: event.providers };
   // The history reads the tools too: reasoning written when others were offered is not sent (ADR-0027).
   if (event.kind === "tools_available") {
@@ -163,6 +181,8 @@ export type Desk = {
   readonly offered: readonly OfferedTool[];
   /** The conversation's system prompt, part by part, as recorded when it started (ADR-0030). */
   readonly told: readonly SystemPart[];
+  /** What the next request will likely read from the cache and write to it (ADR-0031); absent with nothing to go by. */
+  readonly cache?: CachePreview;
 };
 
 /**
@@ -232,7 +252,11 @@ function ruleFor(
 }
 
 /** The desk as it stands. `undefined` while there is no rule for reasoning to apply. */
-export function deskOf(view: DeskView, conversation?: EventId): Desk | undefined {
+export function deskOf(
+  view: DeskView,
+  conversation?: EventId,
+  now: number = Date.now(),
+): Desk | undefined {
   const rule = ruleFor(view, conversation);
   const history = shownLine(view, conversation);
   const edits = shownEdits(view, conversation);
@@ -278,7 +302,56 @@ export function deskOf(view: DeskView, conversation?: EventId): Desk | undefined
     }));
   const told =
     view.history.systems.get(conversation ?? firstConversation(view.history) ?? 0)?.parts ?? [];
-  return { piles, off, items: on.length, characters: total(on), offered, told };
+  const cache = cacheOf(view, selection, conversation, now);
+  return {
+    piles,
+    off,
+    items: on.length,
+    characters: total(on),
+    offered,
+    told,
+    ...(cache === undefined ? {} : { cache }),
+  };
+}
+
+/**
+ * What a request the selection made would likely read from the cache and
+ * write to it, set against the requests answered so far (ADR-0031, decision
+ * 4). Nothing is sent: tokens are worked out from characters.
+ */
+function cacheOf(
+  view: DeskView,
+  selection: { readonly sent: readonly EventId[]; readonly edited: readonly EditedItem[] },
+  conversation: EventId | undefined,
+  now: number,
+): CachePreview | undefined {
+  const model = answererOf(view, conversation)?.model;
+  if (model === undefined) return undefined;
+  const shown = conversation ?? firstConversation(view.history);
+  const parts = shown === undefined ? undefined : view.history.systems.get(shown)?.parts;
+  const startOf = (system: string | undefined, tools: string | undefined) => `${system}\n${tools}`;
+  const sizes = new Map(
+    view.history.messages.flatMap(({ blocks }) => blocks.map((block) => [block.id, sizeOf(block)])),
+  );
+  const versions = new Map(selection.edited.map(({ item, version }) => [item, version]));
+  const edits = shownEdits(view, conversation).edited;
+  const memory = hasMemory(view.history, shown);
+  const tools = view.tools.filter((tool) => tool.memory !== true || memory);
+  return previewCache(
+    view.cache.answered,
+    (call) => startOf(view.history.systemAt.get(call), view.history.toolsAt.get(call)),
+    (key) => sizes.get(Number.parseInt(key, 10)) ?? 0,
+    {
+      model,
+      start: startOf(systemKey(parts), toolsOfferedIn(view.history, shown)),
+      sent: selection.sent.map((id) => itemKey(id, versions.get(id))),
+      startCharacters:
+        tools.reduce((sum, tool) => sum + sizeOfTool(tool), 0) +
+        (parts ?? []).reduce((sum, { text }) => sum + (text.trim() === "" ? 0 : text.length), 0),
+      itemCharacters: selection.sent.map((id) => edits?.get(id)?.text.length ?? sizes.get(id) ?? 0),
+    },
+    now,
+  );
 }
 
 /**
@@ -425,6 +498,8 @@ export type Cost = {
   readonly lost: readonly EventId[];
   /** Items that are off the desk now and would be on it after the change. */
   readonly regained: readonly EventId[];
+  /** What the next request would likely read and write without the change, and with it (ADR-0031). */
+  readonly cache?: { readonly before: CachePreview; readonly after: CachePreview };
 };
 
 /**
@@ -432,7 +507,12 @@ export type Cost = {
  * things stand, and with the change applied. Nothing is recorded or sent.
  * It is the agent's own selection, so the answer is what will happen.
  */
-export function costOf(view: DeskView, change: Change, conversation?: EventId): Cost {
+export function costOf(
+  view: DeskView,
+  change: Change,
+  conversation?: EventId,
+  at: number = Date.now(),
+): Cost {
   const rule = ruleFor(view, conversation);
   const history = shownLine(view, conversation);
   const edits = shownEdits(view, conversation);
@@ -446,12 +526,20 @@ export function costOf(view: DeskView, change: Change, conversation?: EventId): 
     else if (change.kind === "edit") edited.set(item, { id: NOT_YET_RECORDED, text: change.text });
     else edited.delete(item);
   }
-  const now = new Set(selectContext(history, { ...edits, ...rule }).sent);
-  const then = new Set(selectContext(history, { ...edits, removed, edited, ...rule }).sent);
+  const before = selectContext(history, { ...edits, ...rule });
+  const after = selectContext(history, { ...edits, removed, edited, ...rule });
+  const now = new Set(before.sent);
+  const then = new Set(after.sent);
   const named = new Set(change.items);
+  // The change's own new version has no id yet, so its key differs from every request's, as it will.
+  const cacheNow = cacheOf(view, before, conversation, at);
+  const cacheThen = cacheOf(view, after, conversation, at);
   return {
     lost: [...now].filter((id) => !then.has(id) && !named.has(id)),
     regained: [...then].filter((id) => !now.has(id) && !named.has(id)),
+    ...(cacheNow === undefined || cacheThen === undefined
+      ? {}
+      : { cache: { before: cacheNow, after: cacheThen } }),
   };
 }
 
