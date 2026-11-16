@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NOTHING_SEEN, type RunContext, type Tool, type ToolResult } from "../core/tool.ts";
 import { openFolder } from "./folder.ts";
-import { createOutput, createRunCommand } from "./run-command.ts";
+import { createOutput, createRunCommand, GRACE_MS } from "./run-command.ts";
 
 let base: string;
 const { PATH = "" } = process.env;
@@ -118,6 +118,35 @@ describe("run_command", () => {
     await expect(
       run(await tool(), { command: "sleep 30" }, NOTHING_SEEN, stop.signal),
     ).rejects.toThrow("stopped");
+  });
+
+  test("kills what ignores the SIGTERM, after the shell is done or a stop, though it holds no output", async () => {
+    const stubborn = (file: string) =>
+      `(trap '' TERM; exec sleep 30) >/dev/null 2>&1 & echo $! > ${file}; echo begun`;
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(new Error("stopped")), 200);
+    const [done, stopped] = await Promise.allSettled([
+      run(await tool(), { command: stubborn("done.pid") }),
+      run(
+        await tool(),
+        { command: `${stubborn("stopped.pid")}; sleep 30` },
+        NOTHING_SEEN,
+        stop.signal,
+      ),
+    ]);
+    const children = await Promise.all(
+      ["done.pid", "stopped.pid"].map(async (file) =>
+        Number(await readFile(join(base, file), "utf8")),
+      ),
+    );
+    try {
+      expect(done.status).toBe("fulfilled");
+      expect(stopped.status).toBe("rejected");
+      await new Promise((resolve) => setTimeout(resolve, GRACE_MS + 300));
+      expect(children.map(alive)).toEqual([false, false]);
+    } finally {
+      for (const child of children) if (alive(child)) process.kill(child, "SIGKILL");
+    }
   });
 
   test("keeps the start and the end of a long output, and says how much was cut", async () => {

@@ -100,6 +100,8 @@ export function createRunCommand(needs: CommandNeeds): Tool {
       if (!signalGroup("SIGTERM")) return;
       clearTimeout(killer);
       killer = setTimeout(() => signalGroup("SIGKILL"), GRACE_MS);
+      // It outlives the run, for what ignores the SIGTERM, but never keeps the program going.
+      killer.unref();
     };
     const timer = setTimeout(() => endGroup("limit"), limitMs);
     // A fresh shell per call: when bash has ended, so does anything it left running, which would
@@ -116,9 +118,9 @@ export function createRunCommand(needs: CommandNeeds): Tool {
     }
 
     return new Promise((resolve, reject) => {
+      // The killer stays armed: a child that ignores the SIGTERM and holds no output lets the run end first.
       const settle = (): void => {
         clearTimeout(timer);
-        clearTimeout(killer);
         signal.removeEventListener("abort", stop);
       };
       child.once("error", (error) => {
