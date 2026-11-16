@@ -17,7 +17,8 @@
     "check": "bun run typecheck && bun run lint && bun run test",
     "gui:build": "rm -rf gui/dist && bun build gui/index.html --outdir gui/dist --production --sourcemap=linked",
     "gui:watch": "bun build gui/index.html --outdir gui/dist --sourcemap=linked --watch",
-    "desktop": "bun run gui:build && bun run --cwd desktop build && bun run --cwd desktop start"
+    "desktop": "bun run gui:build && bun run --cwd desktop build && bun run --cwd desktop start",
+    "desktop:install": "bun desktop/src/install.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",

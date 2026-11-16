@@ -48,7 +48,7 @@ Not decided, each settled in its increment's brief:
 - **Which folder the window's agent works in.** Today it is the folder the agent starts in, and an app menu has none. The choices: the repository; a folder chosen on the page and remembered; one window per project. This one is the owner's. _Decided by the owner in increment 3 (2026-11-16): chosen once with the system's folder dialog and remembered; "Open folder…" in the window's menu changes it and starts the agent again there._
 - How the shell picks or learns the port, and what the window shows when the agent fails to start. _Increment 3: a port the system says is free, remembered while it stays free; the window shows how the agent ended and its last 200 lines._
 - Whether the shell is TypeScript built to JavaScript, or JavaScript checked by `tsc`, and whether `desktop/` joins the root's workspaces, so one `bun install` fetches Electron. _Increment 3: TypeScript built by `bun build`, and `desktop/` joins the workspaces; Electron 45 fetches its binary on first use. The agent is started with `--env-file=<repository>/.env`, so the folder it works in lends it no `.env` of its own._
-- How the desktop entry is installed the first time without a command line.
+- How the desktop entry is installed the first time without a command line. _Decided by the owner in increment 4 (2026-11-16), against my recommendation of a menu item in the window: a one-time command, `bun run desktop:install`, which writes `io.github.sa0e.transparentty.desktop` and its icon to the user's data folder and names both; the window takes that ID with `app.setDesktopName`._
 
 ## Options considered
 

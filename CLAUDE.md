@@ -37,6 +37,7 @@ When the owner says they are stopping, rewrite `docs/agents/next-session.md`:
 - `bun run start` — run the CLI entry point
 - `bun run gui:build` — build the graphical interface into `gui/dist/`; `bun run start --serve` then serves it
 - `bun run desktop` — build the page and the desktop shell, then open the window (ADR-0033); it asks once which folder the agent works in, and remembers it
+- `bun run desktop:install` — add transparentty to the app menu, starting the window from this checkout; it names the two files it writes
 
 ## Architecture rules
 

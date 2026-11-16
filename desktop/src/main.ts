@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, type IpcMainEvent, ipcMain, Menu, session } from "electron";
 import { agentSpec, failureOf, findBun, type RunningAgent, startAgent } from "./agent.ts";
+import { APP_ID } from "./entry.ts";
 import { startingPage, stoppedPage, stoppedText } from "./pages.ts";
 import { readSettings, writeSettings } from "./settings.ts";
 
@@ -22,6 +23,8 @@ const LOOPBACK = "127.0.0.1";
 const PRELOAD = join(dirname(fileURLToPath(import.meta.url)), "preload.cjs");
 
 app.setPath("userData", join(app.getPath("appData"), "transparentty"));
+// The window's application ID on Wayland, which the desktop matches to the app-menu entry (increment 4).
+app.setDesktopName(APP_ID);
 const SETTINGS = join(app.getPath("userData"), "desktop.json");
 
 let agent: RunningAgent | undefined;
