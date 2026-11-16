@@ -9,7 +9,7 @@
  * no read tool reaches them.
  */
 
-import { realpath } from "node:fs/promises";
+import { lstat, readlink, realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Target } from "../core/rules.ts";
 
@@ -89,9 +89,11 @@ export async function openFolder(root: string): Promise<Folder> {
       if (isDeniedForWrite(shown))
         return refused(`${given} may not be written: ${denyReason(shown)}`);
       // The nearest part of the path that exists, its links followed, and the names below it still to be made.
+      // A link whose target does not exist yet is followed too, since a write through it lands at that target.
       let existing = absolute;
       const toMake: string[] = [];
       let followed: string;
+      let hops = 0;
       for (;;) {
         try {
           followed = join(await realpath(existing), ...toMake);
@@ -99,6 +101,18 @@ export async function openFolder(root: string): Promise<Folder> {
         } catch (error) {
           if (codeOf(error) !== "ENOENT")
             return refused(`${given} cannot be written (${codeOf(error)}).`);
+          let leads: string | undefined;
+          try {
+            leads = await linkTarget(existing);
+          } catch (linkError) {
+            return refused(`${given} cannot be written (${codeOf(linkError)}).`);
+          }
+          if (leads !== undefined) {
+            hops += 1;
+            if (hops > MAX_HOPS) return refused(`${given} cannot be written (ELOOP).`);
+            existing = leads;
+            continue;
+          }
           toMake.unshift(basename(existing));
           existing = dirname(existing);
         }
@@ -114,6 +128,25 @@ export async function openFolder(root: string): Promise<Folder> {
       return { ok: true, real: followed, shown, canonical: leadsTo, exists: toMake.length === 0 };
     },
   };
+}
+
+/** How many links a path to write may pass through before it is refused, as the system refuses a loop. */
+const MAX_HOPS = 40;
+
+/**
+ * Where a link at `path` leads, as an absolute path, when `path` is a link;
+ * nothing when it is not one or is not there.
+ *
+ * @throws the system's error when `path` cannot be looked at.
+ */
+async function linkTarget(path: string): Promise<string | undefined> {
+  try {
+    if (!(await lstat(path)).isSymbolicLink()) return undefined;
+  } catch (error) {
+    if (missing(error)) return undefined;
+    throw error;
+  }
+  return resolve(dirname(path), await readlink(path));
 }
 
 /** A path the folder resolved, as the rules match it: where every link leads; nothing when it cannot be opened. */

@@ -164,6 +164,50 @@ describe("a path to write", () => {
     expect(await folder.resolveForWrite("src/a.ts/below")).toMatchObject({ ok: false });
   });
 
+  test("follows a link whose target does not exist yet, since a write through it lands there", async () => {
+    await mkdir(join(inside, ".git", "hooks"), { recursive: true });
+    await mkdir(join(inside, ".transparentty"));
+    await symlink(join(outside, "planted.txt"), join(inside, "notes.txt"));
+    await symlink(join(inside, ".git", "hooks", "pre-commit"), join(inside, "hook.sh"));
+    await symlink(join(inside, ".transparentty", "rules.json"), join(inside, "rules.json"));
+    await symlink(join(outside, "missing"), join(inside, "out"));
+    await symlink("sub/new.txt", join(inside, "later.txt"));
+    const folder = await openFolder(inside);
+
+    expect(await folder.resolveForWrite("notes.txt")).toEqual({
+      ok: false,
+      problem: '"notes.txt" is a link, or lies in one, that leads outside the folder.',
+    });
+    expect(await folder.resolveForWrite("hook.sh")).toEqual({
+      ok: false,
+      problem:
+        '"hook.sh" leads to .git/hooks/pre-commit, which may not be written: nothing under .git is written.',
+    });
+    expect(await folder.resolveForWrite("rules.json")).toMatchObject({ ok: false });
+    expect(await folder.resolveForWrite("out/x.txt")).toEqual({
+      ok: false,
+      problem: '"out/x.txt" is a link, or lies in one, that leads outside the folder.',
+    });
+    expect(await folder.resolveForWrite("later.txt")).toEqual({
+      ok: true,
+      real: join(inside, "sub", "new.txt"),
+      shown: "later.txt",
+      canonical: "sub/new.txt",
+      exists: false,
+    });
+  });
+
+  test("refuses a chain of links that never ends", async () => {
+    await symlink(join(inside, "b"), join(inside, "a"));
+    await symlink(join(inside, "a"), join(inside, "b"));
+    const folder = await openFolder(inside);
+
+    expect(await folder.resolveForWrite("a")).toEqual({
+      ok: false,
+      problem: '"a" cannot be written (ELOOP).',
+    });
+  });
+
   test("is refused under .transparentty, which holds the rules, also through a link", async () => {
     await mkdir(join(inside, ".transparentty"));
     await writeFile(join(inside, ".transparentty", "rules.json"), '{"rules": []}\n');
