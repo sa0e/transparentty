@@ -5,9 +5,14 @@
  * the user's `system-prompt.md`, from the stock template, when it is missing.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_PROMPT, PROMPT_NAME, STOCK_TEMPLATE } from "../core/system-prompt.ts";
+import {
+  DEFAULT_PROMPT,
+  type ListedPrompt,
+  PROMPT_NAME,
+  STOCK_TEMPLATE,
+} from "../core/system-prompt.ts";
 
 /** The project's prompts folder, relative to the project. */
 export const PROJECT_PROMPTS = ".transparentty/prompts";
@@ -55,6 +60,74 @@ export function readAgentsFile(projectRoot: string): PromptFile | undefined {
   const file = join(projectRoot, AGENTS_FILE);
   const text = readText(file);
   return text === undefined ? undefined : { file, text };
+}
+
+/**
+ * Every prompt the page can offer: the project's, then the user's, each in
+ * the order of their names; one of the user's that a project's prompt of the
+ * same name hides is listed, marked.
+ */
+export function listPrompts(userRoot: string, projectRoot: string): readonly ListedPrompt[] {
+  const project = promptsIn(join(projectRoot, PROJECT_PROMPTS), "project");
+  const shadowing = new Set(project.map(({ name }) => name));
+  const yours = promptsIn(userRoot, "yours").map((prompt) =>
+    shadowing.has(prompt.name) ? { ...prompt, hidden: true as const } : prompt,
+  );
+  return [...project, ...yours];
+}
+
+/**
+ * Writes one of the user's prompts, whole, the only place the page writes
+ * (ADR-0030, decision 14), and returns its file. The name must be a prompt's.
+ *
+ * @throws {RangeError} for a name that could lead outside the folder.
+ */
+export function savePrompt(userRoot: string, name: string, text: string): string {
+  const file = userFile(userRoot, name);
+  mkdirSync(userRoot, { recursive: true, mode: 0o700 });
+  writeFileSync(file, text, { mode: 0o600 });
+  return file;
+}
+
+/**
+ * Deletes one of the user's prompts, and returns its file; `undefined` when
+ * there is none of that name. A deleted `system-prompt.md` is written again
+ * from the stock template when the next conversation starts.
+ *
+ * @throws {RangeError} for a name that could lead outside the folder.
+ */
+export function deletePrompt(userRoot: string, name: string): string | undefined {
+  const file = userFile(userRoot, name);
+  try {
+    unlinkSync(file);
+    return file;
+  } catch (error) {
+    if (codeOf(error) === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+function userFile(userRoot: string, name: string): string {
+  if (!PROMPT_NAME.test(name)) throw new RangeError(`Not a prompt's name: ${name}`);
+  return join(userRoot, `${name}.md`);
+}
+
+/** The prompts of one folder that can be read, in the order of their names. */
+function promptsIn(folder: string, from: ListedPrompt["from"]): ListedPrompt[] {
+  let names: string[];
+  try {
+    names = readdirSync(folder);
+  } catch {
+    return [];
+  }
+  return names
+    .filter((entry) => entry.endsWith(".md") && PROMPT_NAME.test(entry.slice(0, -3)))
+    .sort()
+    .flatMap((entry) => {
+      const file = join(folder, entry);
+      const text = readText(file);
+      return text === undefined ? [] : [{ name: entry.slice(0, -3), from, file, text }];
+    });
 }
 
 /** A file's text, or `undefined` when it cannot be read: missing, a folder, or not ours to read. */

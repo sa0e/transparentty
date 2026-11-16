@@ -4,7 +4,8 @@ import type { ActivityStatus } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
 import { firstChoice } from "./model-choice.ts";
 import { ModelPicker } from "./model-picker.tsx";
-import { ANSWERED_BY_TEXT } from "./text.ts";
+import { PromptPicker } from "./prompt-picker.tsx";
+import { ANSWERED_BY_TEXT, DEFAULT_PROMPT_TEXT } from "./text.ts";
 
 /**
  * Sends a prompt as a command, and while a reply is being awaited, the
@@ -37,6 +38,7 @@ export function PromptBox({
   const [problem, setProblem] = useState<string>();
   const choosing = conversation === undefined && providers.length > 0;
   const [by, setBy] = useState<Answerer>();
+  const [prompt, setPrompt] = useState<string>();
   const chosen = by ?? firstChoice(providers);
 
   async function submit(event: FormEvent): Promise<void> {
@@ -44,7 +46,11 @@ export function PromptBox({
     if (text.trim() === "") return;
     let to: { conversation?: EventId } = where;
     if (choosing) {
-      const started = await sendCommand(token, { kind: "start", ...chosen });
+      const started = await sendCommand(token, {
+        kind: "start",
+        ...chosen,
+        ...(prompt === undefined ? {} : { prompt }),
+      });
       if (!started.ok) {
         setProblem(started.problem);
         return;
@@ -64,7 +70,12 @@ export function PromptBox({
   return (
     <form className="prompt" onSubmit={submit}>
       {problem !== undefined && <p className="problem">{problem}</p>}
-      {choosing && <ModelPicker label={ANSWERED_BY_TEXT} value={by} onChange={setBy} />}
+      {choosing && (
+        <div className="starts">
+          <PromptPicker value={prompt} onChange={setPrompt} unnamed={DEFAULT_PROMPT_TEXT} />
+          <ModelPicker label={ANSWERED_BY_TEXT} value={by} onChange={setBy} />
+        </div>
+      )}
       <div className="row">
         <input
           aria-label="Prompt"

@@ -1,0 +1,46 @@
+import { promptGroupsOf, usePrompts } from "./prompts.ts";
+import { PROMPT_LABEL, promptFromText, promptOptionText } from "./text.ts";
+
+/**
+ * Chooses the prompt a conversation starts with (ADR-0030, decision 4),
+ * beside its model: the first choice is what happens when none is named,
+ * `system-prompt` for a new conversation, or a split's own; then every
+ * prompt, the project's first. One of yours that the project's hides cannot
+ * be chosen. `undefined` names none.
+ */
+export function PromptPicker({
+  value,
+  onChange,
+  unnamed,
+}: {
+  value: string | undefined;
+  onChange: (prompt: string | undefined) => void;
+  /** What the first choice, naming none, is called. */
+  unnamed: string;
+}) {
+  const { prompts } = usePrompts();
+  return (
+    <label className="row prompt-picker">
+      {PROMPT_LABEL}
+      <select
+        value={value ?? ""}
+        onChange={(event) => onChange(event.target.value === "" ? undefined : event.target.value)}
+      >
+        <option value="">{unnamed}</option>
+        {promptGroupsOf(prompts).map(({ from, prompts: inIt }) => (
+          <optgroup key={from} label={promptFromText(from)}>
+            {inIt.map((prompt) => (
+              <option
+                key={`${from} ${prompt.name}`}
+                value={prompt.name}
+                disabled={prompt.hidden === true}
+              >
+                {promptOptionText(prompt)}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+  );
+}

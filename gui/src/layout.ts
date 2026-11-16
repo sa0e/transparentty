@@ -16,7 +16,8 @@ export type PanelId =
   | "history"
   | "conversations"
   | "tools"
-  | "rules";
+  | "rules"
+  | "prompts";
 
 /** Where a panel is put when it is opened: next to another one, if that one is open. */
 export type Placement = {
@@ -43,6 +44,8 @@ export const PANELS: readonly PanelDescription[] = [
   { id: "tools", title: "Tools", opensAt: { beside: "inspector", direction: "within" } },
   // What decides a call before it waits, beside the tools the rules name.
   { id: "rules", title: "Rules", opensAt: { beside: "inspector", direction: "within" } },
+  // What every new conversation is told, beside the rules that decide its calls (ADR-0030).
+  { id: "prompts", title: "Prompts", opensAt: { beside: "inspector", direction: "within" } },
   // Behind the conversation, so that it can stand beside the context: what was said, and what was sent.
   { id: "history", title: "History", opensAt: { beside: "conversation", direction: "within" } },
   // A narrow column at the left: the list that chooses what the others show.

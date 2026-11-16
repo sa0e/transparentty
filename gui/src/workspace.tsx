@@ -21,6 +21,7 @@ import {
   savedLayout,
   saveLayout,
 } from "./layout.ts";
+import { PromptsPanel } from "./prompts-panel.tsx";
 import { RulesPanel } from "./rules-panel.tsx";
 import { ToolsPanel } from "./tools-panel.tsx";
 
@@ -34,6 +35,7 @@ const COMPONENTS: Record<PanelId, FunctionComponent> = {
   conversations: ConversationsPanel,
   tools: ToolsPanel,
   rules: RulesPanel,
+  prompts: PromptsPanel,
 };
 
 /**

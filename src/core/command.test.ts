@@ -246,6 +246,21 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts saving a prompt whole, empty included, and deleting one, each by a prompt's name", () => {
+    expect(parseCommand({ kind: "save_prompt", name: "notes", text: "" })).toStrictEqual({
+      ok: true,
+      command: { kind: "save_prompt", name: "notes", text: "" },
+    });
+    expect(parseCommand({ kind: "delete_prompt", name: "notes" })).toStrictEqual({
+      ok: true,
+      command: { kind: "delete_prompt", name: "notes" },
+    });
+    expect(parseCommand({ kind: "save_prompt", name: "notes" })).toMatchObject({ ok: false });
+    for (const name of ["../x", "a/b", "", 3]) {
+      expect(parseCommand({ kind: "delete_prompt", name })).toMatchObject({ ok: false });
+    }
+  });
+
   test("accepts a new_session, which names nothing", () => {
     expect(parseCommand({ kind: "new_session", session: "ignored" })).toStrictEqual({
       ok: true,

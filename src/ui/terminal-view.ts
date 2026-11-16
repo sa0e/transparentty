@@ -23,7 +23,9 @@ import {
   formatContextEdit,
   formatModelsListed,
   formatModelsUnlisted,
+  formatPromptDeleted,
   formatPromptFileWritten,
+  formatPromptSaved,
   formatRefusal,
   formatServerStarted,
   formatSessionClosed,
@@ -370,6 +372,12 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "prompt_file_written":
           notes(formatPromptFileWritten(event.file));
+          return;
+        case "prompt_saved":
+          notes(formatPromptSaved(event.name, event.file));
+          return;
+        case "prompt_deleted":
+          notes(formatPromptDeleted(event.name, event.file));
           return;
         case "call_target":
           // The decision that follows is the line; the main argument is for trying rules later.

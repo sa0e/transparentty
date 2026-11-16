@@ -20,7 +20,7 @@ import {
   type EventId,
   type PromptSource,
 } from "./core/agent-event.ts";
-import type { CommandOutcome } from "./core/command.ts";
+import type { Command, CommandOutcome } from "./core/command.ts";
 import type { RequestReader } from "./core/context.ts";
 import { ApiError, NetworkError, SilenceError, StreamProtocolError } from "./core/errors.ts";
 import { createEventLog, type EventLog } from "./core/event-log.ts";
@@ -33,7 +33,15 @@ import { DEFAULT_PROMPT, dateText, fillPlaceholders } from "./core/system-prompt
 import { listingOf } from "./core/tool.ts";
 import { createTurns, providersAvailable, type TurnEnd, type Turns } from "./core/turn.ts";
 import { createWireRecorder } from "./core/wire-recorder.ts";
-import { AGENTS_FILE, ensureSystemPrompt, readAgentsFile, readPrompt } from "./prompts/prompts.ts";
+import {
+  AGENTS_FILE,
+  deletePrompt,
+  ensureSystemPrompt,
+  listPrompts,
+  readAgentsFile,
+  readPrompt,
+  savePrompt,
+} from "./prompts/prompts.ts";
 import { AnthropicClient } from "./providers/anthropic/client.ts";
 import { outlineMessagesRequest } from "./providers/anthropic/outline.ts";
 import { AnthropicProvider } from "./providers/anthropic/provider.ts";
@@ -351,6 +359,30 @@ async function main(argv: string[], env: Environment): Promise<number> {
     });
   }
 
+  /**
+   * Writes or deletes one of the user's prompts from the page, the only files
+   * the page writes (ADR-0030, decision 14), and records it, the whole text
+   * saved, in the open session's log.
+   */
+  function writePrompt(
+    command: Extract<Command, { kind: "save_prompt" | "delete_prompt" }>,
+  ): CommandOutcome {
+    const { name } = command;
+    try {
+      if (command.kind === "save_prompt") {
+        const file = savePrompt(promptsRoot, name, command.text);
+        return {
+          accepted: open.log.append({ kind: "prompt_saved", name, file, text: command.text }).id,
+        };
+      }
+      const file = deletePrompt(promptsRoot, name);
+      if (file === undefined) return { refused: "unknown_prompt" };
+      return { accepted: open.log.append({ kind: "prompt_deleted", name, file }).id };
+    } catch {
+      return { refused: "unwritable_prompt" };
+    }
+  }
+
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.
   // With nothing to stop, or a stop already asked for, it ends the program.
   process.on("SIGINT", () => {
@@ -381,6 +413,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       session: () => open.session,
       sessions: () =>
         listSessions(root, folder.root, open.file === undefined ? undefined : open.session),
+      prompts: () => listPrompts(promptsRoot, folder.root),
       // Proposed rules are checked as the rules file is, then tried against every saved call (ADR-0027).
       tryRules(value) {
         const checked = checkRules(value, tools);
@@ -408,6 +441,9 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return open.turns.start(command.provider, command.model, command.prompt);
           case "list_models":
             return { accepted: askModels(open.log, "refresh") };
+          case "save_prompt":
+          case "delete_prompt":
+            return writePrompt(command);
           case "remove":
             return turns.remove(command.item, command.conversation);
           case "restore":

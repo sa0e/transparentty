@@ -1426,6 +1426,7 @@ describe("createTurns, with a system prompt", () => {
   const PROMPTS: Record<string, string> = {
     "system-prompt": "Be brief.",
     review: "Review the code.",
+    blank: "  \n",
   };
   function prompted() {
     const log = createEventLog(() => 0);
@@ -1468,6 +1469,18 @@ describe("createTurns, with a system prompt", () => {
       ["Review the code.", "Run the tests."],
     ]);
     expect(turns.start(undefined, undefined, "missing")).toEqual({ refused: "unknown_prompt" });
+  });
+
+  test("records an empty prompt and sends only the parts that hold text", async () => {
+    const { log, turns, asked } = prompted();
+    const blank = turns.start(undefined, undefined, "blank");
+    if (!("accepted" in blank)) throw new Error("expected the start to be taken");
+    await accepted(turns.submit("hi", "client", blank.accepted)).finished;
+
+    expect(log.since().findLast(({ kind }) => kind === "system_prompt_set")).toMatchObject({
+      parts: [{ name: "blank", text: "  \n" }, { name: "AGENTS.md" }],
+    });
+    expect(asked[0]?.request.system).toEqual(["Run the tests."]);
   });
 
   test("keeps the origin's system prompt for a split, and leaves out the reasoning written under another when a split names one", async () => {

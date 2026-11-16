@@ -12,8 +12,9 @@ import {
 } from "./conversations.ts";
 import { firstChoice } from "./model-choice.ts";
 import { ModelPicker } from "./model-picker.tsx";
+import { PromptPicker } from "./prompt-picker.tsx";
 import { useSession } from "./session.ts";
-import { answererText, conversationLabel, countOf } from "./text.ts";
+import { answererText, conversationLabel, countOf, DEFAULT_PROMPT_TEXT } from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
@@ -59,10 +60,15 @@ export function ConversationsPanel() {
 function NewConversation({ providers }: { providers: readonly ProviderOffer[] }) {
   const { token, chooseConversation } = useSession();
   const [by, setBy] = useState<Answerer>();
+  const [prompt, setPrompt] = useState<string>();
   const [problem, setProblem] = useState<string>();
 
   async function start(): Promise<void> {
-    const result = await sendCommand(token, { kind: "start", ...(by ?? firstChoice(providers)) });
+    const result = await sendCommand(token, {
+      kind: "start",
+      ...(by ?? firstChoice(providers)),
+      ...(prompt === undefined ? {} : { prompt }),
+    });
     if (!result.ok) {
       setProblem(result.problem);
       return;
@@ -76,6 +82,7 @@ function NewConversation({ providers }: { providers: readonly ProviderOffer[] })
       <button type="button" onClick={() => void start()}>
         New conversation
       </button>
+      <PromptPicker value={prompt} onChange={setPrompt} unnamed={DEFAULT_PROMPT_TEXT} />
       <ModelPicker label="answered by" value={by} onChange={setBy} />
       {problem !== undefined && <p className="problem">{problem}</p>}
     </div>

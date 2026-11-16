@@ -14,6 +14,7 @@ import type { RefusalReason } from "../core/agent-event.ts";
 import { type CommandHandler, parseCommand, type Refusal } from "../core/command.ts";
 import type { EventLog } from "../core/event-log.ts";
 import type { SessionSummary } from "../core/session.ts";
+import type { ListedPrompt } from "../core/system-prompt.ts";
 import type { Pages } from "./pages.ts";
 
 export type ProtocolHandlerOptions = {
@@ -40,6 +41,8 @@ export type ProtocolHandlerOptions = {
   session?: () => string;
   /** This folder's saved sessions, for `GET /sessions`. Without it, nothing is served there. */
   sessions?: () => readonly SessionSummary[];
+  /** The project's prompts and the user's, for `GET /prompts` (ADR-0030). Without it, nothing is served there. */
+  prompts?: () => readonly ListedPrompt[];
   /**
    * Tries proposed rules against this folder's saved sessions, for
    * `POST /rules/try` (ADR-0027, decision 4): the body's value in, what was
@@ -77,7 +80,7 @@ const PAGE_HEADERS = {
 };
 
 export function createProtocolHandler(options: ProtocolHandlerOptions): ProtocolHandler {
-  const { port, submit, pages, session, sessions, tryRules } = options;
+  const { port, submit, pages, session, sessions, prompts, tryRules } = options;
   const { log: given } = options;
   const logNow = typeof given === "function" ? given : () => given;
   const hosts = [`${LOOPBACK}:${port}`, `localhost:${port}`];
@@ -129,6 +132,7 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
       pathname === "/events" ||
       pathname === "/commands" ||
       pathname === "/sessions" ||
+      pathname === "/prompts" ||
       pathname === "/rules/try";
     // A page is this program's own code and holds no secret. It is served
     // without the token, because a browser cannot send one when an address is opened.
@@ -140,6 +144,9 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
     }
     if (request.method === "GET" && pathname === "/sessions" && sessions !== undefined) {
       return json(200, sessions());
+    }
+    if (request.method === "GET" && pathname === "/prompts" && prompts !== undefined) {
+      return json(200, prompts());
     }
     if (request.method === "POST" && pathname === "/commands") {
       return receiveCommand(request, submit);
@@ -306,6 +313,7 @@ const REFUSALS: Record<Refusal, string> = {
     "That session's file cannot be read back: a line in its middle is not an event",
   already_new: "The open session is new: it holds no conversation yet",
   unknown_prompt: "No prompt of that name can be read, in the project's prompts or yours",
+  unwritable_prompt: "Your prompts folder cannot be written",
   provider_not_set_up:
     "That conversation is answered by a provider this run has not set up; split it to go on with another",
   unknown_model:

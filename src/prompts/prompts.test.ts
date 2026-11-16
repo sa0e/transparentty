@@ -3,7 +3,14 @@ import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { STOCK_TEMPLATE } from "../core/system-prompt.ts";
-import { ensureSystemPrompt, readAgentsFile, readPrompt } from "./prompts.ts";
+import {
+  deletePrompt,
+  ensureSystemPrompt,
+  listPrompts,
+  readAgentsFile,
+  readPrompt,
+  savePrompt,
+} from "./prompts.ts";
 
 let base: string;
 let user: string;
@@ -66,5 +73,41 @@ describe("readAgentsFile", () => {
       file: join(project, "AGENTS.md"),
       text: "Run bun run check.",
     });
+  });
+});
+
+describe("listPrompts, savePrompt and deletePrompt", () => {
+  test("list the project's prompts, then yours, marking one the project's hides, and write only yours", async () => {
+    const projectFolder = join(project, ".transparentty", "prompts");
+    await mkdir(projectFolder, { recursive: true });
+    await writeFile(join(projectFolder, "review.md"), "The project's review.");
+    await writeFile(join(projectFolder, "not a prompt.txt"), "skipped");
+
+    expect(savePrompt(user, "review", "Your review.")).toBe(join(user, "review.md"));
+    savePrompt(user, "notes", "");
+    expect((await stat(join(user, "notes.md"))).mode & 0o777).toBe(0o600);
+
+    expect(listPrompts(user, project)).toEqual([
+      {
+        name: "review",
+        from: "project",
+        file: join(projectFolder, "review.md"),
+        text: "The project's review.",
+      },
+      { name: "notes", from: "yours", file: join(user, "notes.md"), text: "" },
+      {
+        name: "review",
+        from: "yours",
+        file: join(user, "review.md"),
+        text: "Your review.",
+        hidden: true,
+      },
+    ]);
+
+    expect(deletePrompt(user, "notes")).toBe(join(user, "notes.md"));
+    expect(deletePrompt(user, "notes")).toBeUndefined();
+    expect(() => savePrompt(user, "../escape", "x")).toThrow(RangeError);
+    expect(() => deletePrompt(user, "../escape")).toThrow(RangeError);
+    expect(listPrompts(join(base, "nowhere"), join(base, "nothing"))).toEqual([]);
   });
 });

@@ -598,6 +598,64 @@ const PILES: Record<ItemKind, string> = {
 };
 
 /** The heading of the pile of tools the next request offers. */
+/** The words before the choice of a conversation's prompt (ADR-0030). */
+export const PROMPT_LABEL = "Prompt";
+
+/** The first choice of a new conversation's prompt: none named, so `system-prompt`. */
+export const DEFAULT_PROMPT_TEXT = "system-prompt (the default)";
+
+/** The first choice of a split's prompt: none named, so the conversation's own, as recorded. */
+export function ownPromptText(prompt: string | undefined): string {
+  return prompt === undefined ? "none (this conversation's)" : `${prompt} (this conversation's)`;
+}
+
+/** Where a prompt lives, as its group is headed. */
+export function promptFromText(from: "project" | "yours"): string {
+  return from === "project" ? "the project's" : "yours";
+}
+
+/** A prompt as the picker offers it: its name, its size, and whether the project's hides it. */
+export function promptOptionText(prompt: {
+  readonly name: string;
+  readonly text: string;
+  readonly hidden?: true;
+}): string {
+  return prompt.hidden === true
+    ? `${prompt.name} (hidden by the project's)`
+    : `${prompt.name} · ${sizeText(prompt.text.length)}`;
+}
+
+/** The Prompts panel's words (ADR-0030). */
+export const PROMPTS_NOTE =
+  "A conversation keeps the prompt it started with; what you save here reaches new conversations.";
+export const DEFAULT_PROMPT_NOTE =
+  "Used by every new conversation that names no prompt. Reset puts the stock template back.";
+export const HIDDEN_PROMPT_NOTE =
+  "The project has a prompt of this name, which wins: no conversation can start with this one while the project's is there.";
+export const RESET_CONFIRM_TEXT = "Put the stock template back, losing your edits?";
+export const NEW_PROMPT_PLACEHOLDER = "A new prompt's name, such as code-review";
+export const BAD_PROMPT_NAME_TEXT =
+  "A prompt's name is letters, digits, dots, dashes and underscores, and starts with a letter or digit.";
+
+/** Asks before one of your prompts is deleted. */
+export function deleteConfirmText(name: string): string {
+  return `Delete ${name} for good?`;
+}
+
+/** Says where a project's prompt is changed: in its file, not here. */
+export function projectPromptNote(file: string): string {
+  return `The project's prompts are edited as files: ${file}`;
+}
+
+/** The folder a file is in. */
+export function folderOf(file: string): string {
+  const slash = file.lastIndexOf("/");
+  return slash <= 0 ? file : file.slice(0, slash);
+}
+
+/** What a part of the system prompt with no text says on its tile: it is recorded, and not sent. */
+export const EMPTY_PART_TEXT = "empty, so nothing of it is sent";
+
 /** The heading of the system prompt's pile: its parts, and how much text they hold together (ADR-0030). */
 export function toldText(parts: readonly { text: string }[]): { title: string; total: string } {
   const characters = parts.reduce((sum, { text }) => sum + text.length, 0);

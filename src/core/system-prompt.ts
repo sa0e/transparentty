@@ -26,6 +26,17 @@ Everything you do is shown to the user: every request, every tool call and every
 Answer plainly and briefly. Say what you did and what you did not check. When you are unsure, say so; when a choice is the user's, ask.
 `;
 
+/** A prompt as the page lists it (ADR-0030). */
+export type ListedPrompt = {
+  readonly name: string;
+  /** The project's `.transparentty/prompts`, or the user's prompts folder. */
+  readonly from: "project" | "yours";
+  readonly file: string;
+  readonly text: string;
+  /** One of the user's that a project's prompt of the same name hides. */
+  readonly hidden?: true;
+};
+
 /** What the placeholders stand for, worked out when a conversation starts. */
 export type PlaceholderValues = {
   /** The project folder, as an absolute path. */

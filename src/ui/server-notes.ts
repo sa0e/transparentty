@@ -45,6 +45,16 @@ export function formatPromptFileWritten(file: string): string {
   return `[wrote ${file} from the stock template; edit it to change what every new conversation is told]\n`;
 }
 
+/** Says that one of the user's prompts was saved from the page, and where (ADR-0030). */
+export function formatPromptSaved(name: string, file: string): string {
+  return `[saved your prompt ${name} in ${file}; new conversations use it]\n`;
+}
+
+/** Says that one of the user's prompts was deleted from the page. */
+export function formatPromptDeleted(name: string, file: string): string {
+  return `[deleted your prompt ${name}, ${file}]\n`;
+}
+
 /** Says how many models a provider listed (ADR-0029). */
 export function formatModelsListed(provider: string, count: number): string {
   return `[${provider} lists ${count} model${count === 1 ? "" : "s"}]\n`;

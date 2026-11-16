@@ -1246,3 +1246,84 @@ button:disabled {
 .triedcalls tr.loosens {
   color: var(--waiting-text);
 }
+
+/* What a conversation starts with: a prompt, then who answers it, side by side when there is room. */
+.starts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+}
+
+.prompt-picker {
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.prompt-picker select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The Prompts panel: the prompts by where they live, then the one chosen, written in place when it is yours. */
+.prompts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.promptlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.promptlist button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 13px;
+  text-align: left;
+}
+
+.promptlist button[aria-pressed="true"] {
+  background: var(--chosen-surface);
+}
+
+.promptlist button.hidden {
+  color: var(--text-muted);
+}
+
+.promptshown {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.promptshown .heading {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.promptshown textarea {
+  font: 12px / 1.5 var(--font-mono);
+}
+
+.prompts .confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}

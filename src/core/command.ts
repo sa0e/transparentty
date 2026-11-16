@@ -61,6 +61,10 @@ export type Command =
     }
   /** Ask every provider again which models it offers (ADR-0029): the page's Refresh. */
   | { readonly kind: "list_models" }
+  /** Write one of the user's prompts, whole (ADR-0030, decision 14). */
+  | { readonly kind: "save_prompt"; readonly name: string; readonly text: string }
+  /** Delete one of the user's prompts; `system-prompt` comes back from the stock template. */
+  | { readonly kind: "delete_prompt"; readonly name: string }
   /**
    * Answer a wait for permission, named by its `permission_asked` event:
    * run the call once, or do not, with words for the model if given.
@@ -121,7 +125,8 @@ export type CommandOutcome =
  * - `already_new`: the open session has not begun: it holds no conversation, so a new one would be the same.
  * - `unknown_model`: the model named is neither the one set up for its provider nor one the provider's newest list holds.
  * - `provider_not_set_up`: the conversation is answered by a provider this run has not set up; a split that names one goes on.
- * - `unknown_prompt`: neither prompts folder holds a prompt of that name that can be read.
+ * - `unknown_prompt`: neither prompts folder holds a prompt of that name that can be read, or, to delete, the user's holds none.
+ * - `unwritable_prompt`: the user's prompts folder cannot be written.
  */
 export type Refusal =
   | "busy"
@@ -143,6 +148,7 @@ export type Refusal =
   | "unknown_model"
   | "provider_not_set_up"
   | "unknown_prompt"
+  | "unwritable_prompt"
   | NoRule;
 
 export type CommandHandler = (command: Command) => CommandOutcome;
@@ -175,6 +181,18 @@ export function parseCommand(value: unknown): ParsedCommand {
   const where = conversation === undefined ? {} : { conversation };
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
   if (kind === "new_session" || kind === "list_models") return { ok: true, command: { kind } };
+  if (kind === "save_prompt" || kind === "delete_prompt") {
+    const { name } = value as { readonly name?: unknown };
+    // A prompt's name is a file's name in the user's prompts folder, so nothing that could lead elsewhere is taken.
+    if (typeof name !== "string" || !PROMPT_NAME.test(name)) {
+      return { ok: false, problem: `A ${kind} command needs a "name": a prompt's name` };
+    }
+    if (kind === "delete_prompt") return { ok: true, command: { kind, name } };
+    if (typeof text !== "string") {
+      return { ok: false, problem: 'A save_prompt command needs a "text": the whole prompt' };
+    }
+    return { ok: true, command: { kind, name, text } };
+  }
   if (kind === "open_session") {
     // A session's name is a file's name in the sessions folder, so nothing that could lead elsewhere is taken.
     if (typeof session !== "string" || !/^[0-9A-Za-z][0-9A-Za-z._-]{0,99}$/.test(session)) {

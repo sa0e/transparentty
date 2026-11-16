@@ -8,6 +8,7 @@ import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
 import type { Command } from "../../src/core/command.ts";
 import type { SessionSummary } from "../../src/core/session.ts";
 import { createSseParser } from "../../src/core/sse.ts";
+import type { ListedPrompt } from "../../src/core/system-prompt.ts";
 import type { TriedSessions } from "../../src/core/try-rules.ts";
 
 export type ConnectionStatus =
@@ -207,4 +208,26 @@ export async function tryRules(
     ? answer.problems.filter((each): each is string => typeof each === "string")
     : [typeof answer?.problem === "string" ? answer.problem : `HTTP ${response.status}`];
   return { ok: false, problems };
+}
+
+export type PromptsResult =
+  | { readonly ok: true; readonly prompts: readonly ListedPrompt[] }
+  | { readonly ok: false; readonly problem: string };
+
+/** Reads the project's prompts and the user's with `GET /prompts` (ADR-0030). */
+export async function fetchPrompts(
+  token: string,
+  fetcher: typeof fetch = fetch,
+): Promise<PromptsResult> {
+  let response: Response;
+  try {
+    response = await fetcher("/prompts", { headers: { authorization: `Bearer ${token}` } });
+  } catch {
+    return { ok: false, problem: "The agent could not be reached" };
+  }
+  if (response.status === 401) return { ok: false, problem: "The agent refused the token" };
+  const answer: unknown = await response.json().catch(() => undefined);
+  if (!response.ok || !Array.isArray(answer))
+    return { ok: false, problem: `HTTP ${response.status}` };
+  return { ok: true, prompts: answer as ListedPrompt[] };
 }

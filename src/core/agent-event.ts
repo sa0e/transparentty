@@ -334,6 +334,18 @@ export type EventBody =
    */
   | { readonly kind: "prompt_file_written"; readonly file: string }
   /**
+   * One of the user's prompts written from the page, whole (ADR-0030,
+   * decision 14): the only file the page writes. New conversations use it.
+   */
+  | {
+      readonly kind: "prompt_saved";
+      readonly name: string;
+      readonly file: string;
+      readonly text: string;
+    }
+  /** One of the user's prompts deleted from the page; a deleted `system-prompt` comes back from the template. */
+  | { readonly kind: "prompt_deleted"; readonly name: string; readonly file: string }
+  /**
    * A call's main argument as its tool worked it out, before anything was
    * decided (ADR-0027, decision 13): the path every link leads to, relative
    * to the folder, or the command, the program's own secrets masked. Under

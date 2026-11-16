@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "../../src/core/agent-event.ts";
 import {
   type ConnectionStatus,
+  fetchPrompts,
   fetchSessions,
   followEvents,
   sendCommand,
@@ -295,6 +296,28 @@ describe("tryRules", () => {
     expect(await tryRules("t", {}, away.fetcher)).toEqual({
       ok: false,
       problems: ["The agent could not be reached"],
+    });
+  });
+});
+
+describe("fetchPrompts", () => {
+  test("asks for the prompts with the token, and says why there are none", async () => {
+    const listed = [{ name: "notes", from: "yours" as const, file: "/p/notes.md", text: "Hi" }];
+    const asked: string[] = [];
+    const answer = (response: Response) =>
+      (async (url: string) => {
+        asked.push(url);
+        return response;
+      }) as unknown as typeof fetch;
+
+    expect(await fetchPrompts("t", answer(Response.json(listed)))).toEqual({
+      ok: true,
+      prompts: listed,
+    });
+    expect(asked).toEqual(["/prompts"]);
+    expect(await fetchPrompts("t", answer(new Response(null, { status: 401 })))).toEqual({
+      ok: false,
+      problem: "The agent refused the token",
     });
   });
 });

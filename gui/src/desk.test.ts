@@ -15,6 +15,7 @@ import {
   EMPTY_DESK_VIEW,
   fatesOf,
   nearestOf,
+  ownPromptOf,
   tileShape,
   turnOf,
 } from "./desk.ts";
@@ -618,6 +619,23 @@ describe("deskOf, with the providers the run offers", () => {
     );
 
     expect(made?.told).toEqual(parts);
+  });
+
+  test("names the prompt a conversation started with, which a split keeps unless it names another", () => {
+    const parts = [
+      { kind: "prompt" as const, name: "review", file: "/p/review.md", text: "Review." },
+    ];
+    const shown = view([
+      offered({ name: "test", model: "m", reasoning: "never" }),
+      { id: 2, time: 0, kind: "conversation_started", provider: "test", model: "m" },
+      { id: 3, time: 0, kind: "system_prompt_set", prompt: "review", parts, parent: 2 },
+      { id: 4, time: 0, kind: "conversation_started", provider: "test", model: "m" },
+    ]);
+    expect([ownPromptOf(shown, 2), ownPromptOf(shown, 4), ownPromptOf(shown)]).toEqual([
+      "review",
+      undefined,
+      "review",
+    ]);
   });
 
   test("shows the tools the next request offers, each sized by its name, description and schema", () => {

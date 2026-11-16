@@ -343,6 +343,18 @@ describe("createTerminalView and the protocol server", () => {
     );
   });
 
+  test("says when one of your prompts is saved or deleted from the page", () => {
+    const { log, read } = setup(false);
+
+    log.append({ kind: "prompt_saved", name: "notes", file: "/p/notes.md", text: "Hi" });
+    log.append({ kind: "prompt_deleted", name: "notes", file: "/p/notes.md" });
+
+    expect(read("notes")).toBe(
+      "[saved your prompt notes in /p/notes.md; new conversations use it]\n" +
+        "[deleted your prompt notes, /p/notes.md]\n",
+    );
+  });
+
   test("says where the server listens", () => {
     const { log, read } = setup(false);
 

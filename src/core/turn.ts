@@ -695,6 +695,7 @@ export function createTurns(options: TurnsOptions): Turns {
     const asked = { provider: name, model };
     // The system prompt the conversation started with, every request of it the same (ADR-0030).
     const told = history.systems.get(turn.conversation)?.parts ?? [];
+    const spoken = told.flatMap(({ text }) => (text.trim() === "" ? [] : [text]));
     const { messages, sent, edited, omitted } = selectContext(line, {
       ...own,
       reasoning,
@@ -710,7 +711,8 @@ export function createTurns(options: TurnsOptions): Turns {
       model,
       ...(offers.length === 0 ? {} : { tools: offers }),
       messages,
-      ...(told.length === 0 ? {} : { system: told.map(({ text }) => text) }),
+      // A part with no text, such as an emptied prompt, is recorded and not sent: Anthropic refuses an empty block.
+      ...(spoken.length === 0 ? {} : { system: spoken }),
       ...(reasons === false ? { noReasoning: true as const } : {}),
     };
     const stop = turn.controller.signal;

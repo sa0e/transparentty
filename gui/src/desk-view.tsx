@@ -26,16 +26,19 @@ import {
   fatesOf,
   nearestOf,
   type OfferedTool,
+  ownPromptOf,
   tileShape,
   turnOf,
 } from "./desk.ts";
 import { ModelPicker } from "./model-picker.tsx";
+import { PromptPicker } from "./prompt-picker.tsx";
 import { useSession } from "./session.ts";
 import {
   blockText,
   chainHeading,
   costText,
   deskLine,
+  EMPTY_PART_TEXT,
   editedText,
   editSizeText,
   fateText,
@@ -43,6 +46,7 @@ import {
   nodeText,
   offeredText,
   offText,
+  ownPromptText,
   pileText,
   sizeText,
   tileText,
@@ -100,11 +104,16 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
    * the provider chosen, and shows it. The page moves to it once its event
    * has arrived.
    */
-  async function split(after: EventId, answerer: Answerer | undefined): Promise<void> {
+  async function split(
+    after: EventId,
+    answerer: Answerer | undefined,
+    prompt: string | undefined,
+  ): Promise<void> {
     setHeld(undefined);
     const where = conversation === undefined ? {} : { conversation };
     const by = answerer ?? {};
-    const result = await sendCommand(token, { kind: "fork", after, ...where, ...by });
+    const told = prompt === undefined ? {} : { prompt };
+    const result = await sendCommand(token, { kind: "fork", after, ...where, ...by, ...told });
     if (!result.ok) {
       setProblem(result.problem);
       return;
@@ -227,7 +236,8 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
             answering={answering}
             onEdit={() => setEditing(chain.item.id)}
             answerer={answererOf(view, conversation)}
-            split={(answerer) => void split(chain.item.id, answerer)}
+            ownPrompt={ownPromptOf(view, conversation)}
+            split={(answerer, prompt) => void split(chain.item.id, answerer, prompt)}
           />
         </ChainView>
       )}
@@ -324,7 +334,7 @@ function ToldPile({ parts }: { parts: readonly SystemPart[] }) {
                 <span>{sizeText(part.text.length)}</span>
               </p>
               <p className="tilebody" style={{ WebkitLineClamp: lines }}>
-                {part.text}
+                {part.text.trim() === "" ? <em>{EMPTY_PART_TEXT}</em> : part.text}
               </p>
             </div>
           );
@@ -425,9 +435,12 @@ function Actions(props: {
   onEdit: () => void;
   /** Who answers the conversation shown: what a split is answered by unless another is chosen. */
   answerer: ProviderOffer | undefined;
-  split: (answerer: Answerer | undefined) => void;
+  /** The prompt the conversation shown started with: what a split keeps unless another is chosen. */
+  ownPrompt: string | undefined;
+  split: (answerer: Answerer | undefined, prompt: string | undefined) => void;
 }) {
-  const { chain, turn, ask, answering, onEdit, answerer, split } = props;
+  const { chain, turn, ask, answering, onEdit, answerer, ownPrompt, split } = props;
+  const [prompt, setPrompt] = useState<string>();
   const { id, off, version } = chain.item;
   // What the conversation shown is answered by, until another model is chosen.
   const [by, setBy] = useState<Answerer | undefined>(
@@ -462,9 +475,12 @@ function Actions(props: {
         </button>
       )}
       {canSplitAfter(chain.item) && (
-        <button type="button" onClick={() => split(by)}>
+        <button type="button" onClick={() => split(by, prompt)}>
           Split after this
         </button>
+      )}
+      {canSplitAfter(chain.item) && (
+        <PromptPicker value={prompt} onChange={setPrompt} unnamed={ownPromptText(ownPrompt)} />
       )}
       {canSplitAfter(chain.item) && <ModelPicker label="answered by" value={by} onChange={setBy} />}
       {(canEdit(chain.item) || version !== undefined) && answering && (

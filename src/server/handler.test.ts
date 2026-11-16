@@ -492,6 +492,21 @@ describe("GET /events", () => {
     expect((await handle(request("/sessions", { without: ["authorization"] }))).status).toBe(401);
   });
 
+  test("serves the prompts at /prompts behind the token, when it has them", async () => {
+    const listed = [{ name: "notes", from: "yours" as const, file: "/p/notes.md", text: "Hi" }];
+    const handle = createProtocolHandler({
+      log: createEventLog(() => 0),
+      token: TOKEN,
+      port: PORT,
+      submit: () => ({ accepted: 1 }),
+      prompts: () => listed,
+    });
+    expect(await (await handle(request("/prompts"))).json()).toEqual(listed);
+    expect((await handle(request("/prompts", { without: ["authorization"] }))).status).toBe(401);
+    const { handle: without } = setup();
+    expect((await without(request("/prompts"))).status).toBe(404);
+  });
+
   test("tries proposed rules at /rules/try behind the token, and lists every problem with them", async () => {
     const given: unknown[] = [];
     const handle = createProtocolHandler({
