@@ -6,6 +6,7 @@ import {
   parseBlock,
   parseUsageUpdate,
   readErrorEnvelope,
+  readModelsPage,
   toMessagesRequest,
   UnsendableRequestError,
 } from "./wire.ts";
@@ -357,5 +358,18 @@ describe("readErrorEnvelope", () => {
 
     expect(readErrorEnvelope(undefined)).toEqual(nothing);
     expect(readErrorEnvelope({ error: "boom" })).toEqual(nothing);
+  });
+});
+
+describe("readModelsPage", () => {
+  test("keeps a model's name only when it is not its id", () => {
+    const page = {
+      data: [
+        { id: "x", display_name: "x" },
+        { id: "y", display_name: "Why" },
+      ],
+    };
+
+    expect(readModelsPage(page).models).toEqual([{ id: "x" }, { id: "y", name: "Why" }]);
   });
 });

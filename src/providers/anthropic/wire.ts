@@ -312,7 +312,8 @@ export function readModelsPage(body: unknown): {
     const adaptive = supported(capabilities, ["thinking", "types", "adaptive"]);
     return {
       id,
-      ...(typeof name === "string" ? { name } : {}),
+      // A name is kept only when it says more than the id (ADR-0029, decision 7).
+      ...(typeof name === "string" && name !== id ? { name } : {}),
       ...(adaptive === undefined ? {} : { reasons: adaptive }),
     };
   });
