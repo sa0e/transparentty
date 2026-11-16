@@ -34,13 +34,19 @@ export function unifiedDiff(path: string, before: string | undefined, after: str
     : `${headOf(diff, MAX_DIFF_CHARS)}\n… (the diff is cut at ${MAX_DIFF_CHARS.toLocaleString("en")} characters)`;
 }
 
-/** How many lines a diff adds and removes. */
+/**
+ * How many lines a diff adds and removes. The two lines before its first
+ * hunk name the files; after it, a line's first character says what it is,
+ * so a line whose text begins with `--` or `++` counts too.
+ */
 export function linesChanged(diff: string): { readonly added: number; readonly removed: number } {
   let added = 0;
   let removed = 0;
+  let inHunks = false;
   for (const line of diff.split("\n")) {
-    if (line.startsWith("+") && !line.startsWith("+++")) added += 1;
-    if (line.startsWith("-") && !line.startsWith("---")) removed += 1;
+    if (line.startsWith("@@")) inHunks = true;
+    else if (inHunks && line.startsWith("+")) added += 1;
+    else if (inHunks && line.startsWith("-")) removed += 1;
   }
   return { added, removed };
 }

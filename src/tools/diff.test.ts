@@ -73,6 +73,18 @@ describe("unifiedDiff", () => {
 
     expect(linesChanged(unifiedDiff("big", before, after))).toEqual({ added: 2500, removed: 2500 });
   });
+
+  test("counts a line whose text begins with -- or ++, as a comment or a front matter's line does", () => {
+    const changed = (before: string, after: string) =>
+      linesChanged(unifiedDiff("q.sql", before, after));
+
+    expect(changed("select 1;\n-- old\n", "select 1;\n-- new\n")).toEqual({ added: 1, removed: 1 });
+    expect(changed("i;\n", "++i;\n")).toEqual({ added: 1, removed: 1 });
+    expect(changed("---\ntitle: x\n---\nbody\n", "title: x\nbody\n")).toEqual({
+      added: 0,
+      removed: 2,
+    });
+  });
 });
 
 describe("linesOf", () => {
