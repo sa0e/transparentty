@@ -386,7 +386,7 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | 12    | SDK swap                                                  | Testing the abstraction                       |
 | 13–16 | Slash commands and skills, hooks, MCP client, subagents   | Extension points                              |
 
-Milestones 0 to 7, G1, C1, C2 and C3 are complete. Each milestone begins with a short design discussion and may add ADRs.
+Milestones 0 to 8, G1, C1, C2 and C3 are complete. Each milestone begins with a short design discussion and may add ADRs.
 
 The graphical interface has its own milestones, lettered so the numbered ones keep their numbers. G1 comes before Milestone 3 so that prompts and cancellation are built once, as commands from the GUI. Its increments, proposed and to be confirmed in its design discussion:
 
@@ -506,7 +506,7 @@ Its increments, each with a brief of its own:
 3. "Always allow" for the run: a command that answers an ask and adds a rule made from it, which lasts until the program stops, recorded as an event. Built: `always_allow`, whose rule covers a file's folder, by the owner's choice, or for a command the words the user names, which must begin it; `rule_added` under the answer, with an id `run-N` of its own; a rule that cannot be made refused with the ask left open; an open ask left open.
 4. The page: the rules listed, each decision naming its rule on the call's card, "Always allow" beside Allow once and Deny, and a rule's text to copy into the file. Briefed with mockups first. Built, as the mockup drew it, each answer the recommended one: a Rules panel beside Tools, with each rule's source and use and the rules file with this run's rules added to copy; a tag under a call's head naming the rule that decided it; Always allow beside Allow once and Deny, with a field for a command's words that starts as the whole command.
 
-**Milestone 8, sessions: every increment is built, and 3, the live check, has run; the owner has not closed it yet.** Its design discussion was held on 2026-11-15 ([ADR-0027](adr/0027-a-session-is-the-event-log-on-disk-resumed-by-appending.md)), and its resume was redesigned the same day, page first, by the owner ([ADR-0028](adr/0028-sessions-are-opened-from-the-page-and-the-app-opens-with-none.md)).
+**Milestone 8, sessions, is complete: every increment is built, the live check has run, and the owner closed it on 2026-11-15.** Its design discussion was held on 2026-11-15 ([ADR-0027](adr/0027-a-session-is-the-event-log-on-disk-resumed-by-appending.md)), and its resume was redesigned the same day, page first, by the owner ([ADR-0028](adr/0028-sessions-are-opened-from-the-page-and-the-app-opens-with-none.md)).
 
 - **What a session is:** the event log of one sitting, written to disk as JSON Lines as each event is recorded, in the user's data folder outside the project, readable by the user alone. It may hold several conversations; a conversation is one line of prompts and replies, answered by one provider and model.
 - **The app opens with none:** no session and no conversation. A session begins when its first conversation is started, with its provider and model chosen in the page.

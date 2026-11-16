@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Every step of Milestone 8 is built.</strong> Sessions are saved and opened from their tabs, any model a provider lists can answer, resume was checked live, and the Rules panel tries other rules against every saved call. It closes when you say so; then Milestone 9's design discussion.</p>
+      <p><strong>Milestone 8 is closed.</strong> Every sitting is saved as it happens and opened again from its tab; any model a provider lists can answer; a resumed conversation sends only what still fits, which the live check confirmed on Anthropic; and the Rules panel tries other rules against every saved call. Next, Milestone 9's design discussion: the system prompt, project instructions and the agents you keep.</p>
     </div>
-    <p class="next">next: close Milestone 8<br>then Milestone 9's design</p>
+    <p class="next">next: Milestone 9<br>the design discussion</p>
   </div>
 
   <section aria-labelledby="map">
@@ -219,8 +219,8 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">C3</span><span class="name">Edit and trim</span><span class="what">Change what was said</span></li>
       <li class="station done"><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read, edit, run</span></li>
       <li class="station done"><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules between model and tools</span></li>
-      <li class="station now"><span class="id">8 · here</span><span class="name">Sessions</span><span class="what">Save and resume</span></li>
-      <li class="station"><span class="id">9</span><span class="name">System prompt</span><span class="what">Instructions, your agents</span></li>
+      <li class="station done"><span class="id">8</span><span class="name">Sessions</span><span class="what">Save and resume</span></li>
+      <li class="station now"><span class="id">9 · here</span><span class="name">System prompt</span><span class="what">Instructions, your agents</span></li>
       <li class="station"><span class="id">10</span><span class="name">Caching and cost</span><span class="what">What a change costs</span></li>
       <li class="station"><span class="id">11</span><span class="name">Compaction</span><span class="what">Summaries you can edit</span></li>
       <li class="station"><span class="id">12</span><span class="name">SDK swap</span><span class="what">Test the abstraction</span></li>
@@ -230,91 +230,19 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Now: Milestone 8 · Sessions</h2>
-      <span class="pill now">in progress</span>
+      <h2 id="now">Next: Milestone 9 · System prompt</h2>
+      <span class="pill plan">planned</span>
     </div>
-    <p class="lede">The event log kept on disk, and a session resumed from the page: no session or conversation on open, your earlier sessions as tabs with their conversations inside (ADR-0028). With it, trying a proposed rule against past decisions.</p>
+    <p class="lede">What the model is told before the conversation: the program's own instructions, the project's, and the agents you keep, each with a purpose and a memory, which you placed here.</p>
     <ol class="steps">
-      <li class="step">
+      <li class="step next-up">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">A session is one run's log on disk, in your data folder; resuming appends to the same file; everything is kept; a rule is tried in the Rules panel.</p>
-          <p class="how">ADR-0027 and five steps in <code>architecture.md</code>, no code.</p>
+          <p class="gets">Where instructions come from, how they are put together and shown, what an agent definition holds, and how a change to them is counted for earlier reasoning.</p>
+          <p class="how">Page first, under your rule of no command line. An ADR and the steps, no code.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">ADR-0027</span></div>
-      </li>
-      <li class="step">
-        <span class="num">1</span>
-        <div class="body">
-          <h3>The log on disk</h3>
-          <p class="gets">Every run a session with an id; each event written as a line as it is recorded; files readable by you alone; one run per session.</p>
-          <p class="how">The server's event ids carry the session, and the page starts over by itself on a new one. A failed write is said, and the run goes on.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">b4d0a10</span></div>
-      </li>
-      <li class="step">
-        <span class="num">2a</span>
-        <div class="body">
-          <h3>The agent opens sessions</h3>
-          <p class="gets">No conversation or session at start; a session begun with its first conversation; this folder's sessions listed; one opened where it stopped, its unfinished turn closed.</p>
-          <p class="how">One at a time, by a lock. Redesigned page first by your rule: no command line.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">d221734</span></div>
-      </li>
-      <li class="step">
-        <span class="num">2b</span>
-        <div class="body">
-          <h3>The page's tabs</h3>
-          <p class="gets">Every saved session a tab above the panels, its conversations in the panel below; New session; who answers chosen before the first prompt.</p>
-          <p class="how">Tabs, as you chose over one Sessions panel. One increment.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">0f82997</span></div>
-      </li>
-      <li class="step">
-        <span class="num">2c</span>
-        <div class="body">
-          <h3>What a resumed conversation sends</h3>
-          <p class="gets">Reasoning written under other tools is left out, and says so on the desk; a conversation whose provider is not set up is refused, pointing to Split.</p>
-          <p class="how">Each answer the recommended one.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">a9602ac</span></div>
-      </li>
-      <li class="step">
-        <span class="num">2d</span>
-        <div class="body">
-          <h3>Any model of a provider</h3>
-          <p class="gets">Each provider's own list of models, asked for when a session starts and by Refresh; any of them chosen wherever a provider is; an older model asked for no reasoning.</p>
-          <p class="how">Your design, ADR-0029. Both lists asked for live first, free.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">0a8c0e0</span></div>
-      </li>
-      <li class="step">
-        <span class="num">3</span>
-        <div class="body">
-          <h3>A live check of resume</h3>
-          <p class="gets">The tools rule confirmed: a changed tool drops earlier reasoning, another order does not; a session opened from its tab after a restart; Haiku 4.5 answered with no reasoning asked.</p>
-          <p class="how">About 7 cents. Reasoning after a restart untried: the model did not reason.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">878b635</span></div>
-      </li>
-      <li class="step">
-        <span class="num">4</span>
-        <div class="body">
-          <h3>Trying a rule in core</h3>
-          <p class="gets">Every call records its main argument; a proposed rule set decides each saved call again, and what differs is listed; read-only POST /rules/try.</p>
-          <p class="how">Each answer the recommended one; older calls read from their input.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">f6fcd0e</span></div>
-      </li>
-      <li class="step">
-        <span class="num">5</span>
-        <div class="body">
-          <h3>The page</h3>
-          <p class="gets">Try in the Rules panel: the rules file's text to change, and the saved calls that would come out otherwise, by session.</p>
-          <p class="how">Each answer the recommended one.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
     </ol>
   </section>
@@ -470,6 +398,20 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">4</span><span>The page: the rule on each card, Always allow, the Rules panel with the file to copy. <span class="c">ca4d25b</span></span></li>
         </ul>
       </details>
+      <details class="card">
+        <summary><span class="id">8</span><span class="title">Sessions</span><span class="count">9 steps</span><span class="sum">Every sitting saved as it happens and opened again from its tab; any model a provider lists; resume checked live; other rules tried against every saved call.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>A session is the event log on disk, resumed by appending (ADR-0027). <span class="c">018bb04</span></span></li>
+          <li><span class="n">1</span><span>The log on disk: every event a line as it happens; the session in the stream's ids. <span class="c">b4d0a10</span></span></li>
+          <li><span class="n">2a</span><span>Redesigned page first by your rule (ADR-0028): no session on open; the agent opens a saved one. <span class="c">d221734</span></span></li>
+          <li><span class="n">2b</span><span>The page's tabs, New session, and who answers chosen before the first prompt. <span class="c">0f82997</span></span></li>
+          <li><span class="n">2d</span><span>Any model of a provider, from its own list, at each start and by Refresh (ADR-0029). <span class="c">0a8c0e0</span></span></li>
+          <li><span class="n">2c</span><span>Reasoning written under other tools left out; a provider that is gone refused. <span class="c">a9602ac</span></span></li>
+          <li><span class="n">3</span><span>Live on Anthropic: the tools rule held; Haiku 4.5 answered; about 7 cents. <span class="c">878b635</span></span></li>
+          <li><span class="n">4</span><span>Every call's main argument recorded; other rules tried in core and by POST /rules/try. <span class="c">f6fcd0e</span></span></li>
+          <li><span class="n">5</span><span>Try in the Rules panel: the calls that would come out otherwise, by session. <span class="c">feef05b</span></span></li>
+        </ul>
+      </details>
     </div>
   </section>
 
@@ -477,7 +419,6 @@ footer { color: var(--muted); font-size: 0.8rem; }
     <h2 id="ahead">Ahead</h2>
     <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; nothing here is designed yet.</p>
     <ul class="ahead">
-      <li><span class="id">9</span><span class="name">System prompt</span><span class="what">Project instructions assembled into the request. With them, by your choice on 2026-11-13, the agents you keep: each a name, a purpose, a provider and model, and a memory file, managed in a panel of their own. The memory comes earlier only if something needs it.</span></li>
       <li><span class="id">10</span><span class="name">Caching and cost</span><span class="what">See what a change to the context costs before it is sent.</span></li>
       <li><span class="id">11</span><span class="name">Compaction</span><span class="what">A summary of old turns that you can read and edit first.</span></li>
       <li><span class="id">12</span><span class="name">SDK swap</span><span class="what">Replace the hand-written client to prove the design holds.</span></li>
@@ -507,5 +448,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 8's step 5, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with the close of Milestone 8, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

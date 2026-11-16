@@ -101,6 +101,8 @@ The owner chose the recommended option in all four questions. Keeping sessions o
 - ADR-0007's "one thing with two storage choices" is answered: the log stays in memory, and a file writer keeps a copy of every event as it is appended. ADR-0008's three questions are answered by decisions 3, 5 and 7. ADR-0026's decision 4 has its place.
 - **Not covered:** replaying a past session without calling a model; comparing two runs side by side; deleting or archiving sessions from the page; sharing a session with another machine; the page's arrangement kept by the agent; a session shared by two runs at once.
 
+- **Built and closed on 2026-11-15,** in five increments, resume cut in four by ADR-0028 and ADR-0029: every sitting that starts a conversation is saved as it happens and opened again from its tab in the page, where `--continue` was first planned (ADR-0028); any model a provider lists can answer; reasoning written under other tools is left out, which the live check confirmed on Anthropic; and every call records its main argument, so the Rules panel tries other rules against every saved call. Left open: reasoning sent back after a restart was not tried live, since the model did not reason in either try; Try's rows do not link to their calls.
+
 ## Revisit when
 
 - Session files grow too large in use: request bodies stored once.
