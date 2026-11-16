@@ -5,6 +5,7 @@
  */
 
 import type { AgentEvent, EventId } from "./agent-event.ts";
+import { headOf } from "./cut.ts";
 import type { EventLog } from "./event-log.ts";
 import { historyOf } from "./history.ts";
 
@@ -139,5 +140,5 @@ export function closeUnfinished(log: EventLog): number {
 /** A session's title made from its first prompt: on one line, cut at `TITLE_CHARS`. */
 export function titleOf(prompt: string): string {
   const text = prompt.replace(/\s+/g, " ").trim();
-  return text.length <= TITLE_CHARS ? text : `${text.slice(0, TITLE_CHARS - 1)}…`;
+  return text.length <= TITLE_CHARS ? text : `${headOf(text, TITLE_CHARS - 1)}…`;
 }

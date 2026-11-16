@@ -19,6 +19,8 @@
  * problem at once, each naming its field, for the model to read and correct.
  */
 
+import { headOf } from "../core/cut.ts";
+
 /** A JSON Schema, as it is sent. */
 export type JsonSchema = { readonly [keyword: string]: unknown };
 
@@ -207,7 +209,7 @@ function kindOf(value: unknown): string {
 
 /** A word the model gave, quoted, and cut short if it is long. */
 function shortQuote(text: string): string {
-  return JSON.stringify(text.length > 40 ? `${text.slice(0, 40)}…` : text);
+  return JSON.stringify(text.length > 40 ? `${headOf(text, 40)}…` : text);
 }
 
 function descriptionOf({ description }: Described): JsonSchema {

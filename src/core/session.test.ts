@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody, EventId } from "./agent-event.ts";
 import { createEventLog } from "./event-log.ts";
 import { historyOf } from "./history.ts";
-import { closeUnfinished, summaryOf } from "./session.ts";
+import { closeUnfinished, summaryOf, titleOf } from "./session.ts";
 import type { StreamEvent } from "./stream-event.ts";
 
 const reply = (event: StreamEvent): EventBody => ({ kind: "reply", event });
@@ -69,6 +69,7 @@ describe("summaryOf", () => {
     expect(summary.title).toHaveLength(80);
     expect(summary.title.endsWith("…")).toBe(true);
     expect(summary).toMatchObject({ conversations: 2, prompts: 2, started: 7, lastUsed: 7 });
+    expect(titleOf(`${"x".repeat(78)}🎉${"y".repeat(10)}`)).toBe(`${"x".repeat(78)}…`);
     expect(summaryOf([])).toEqual({
       title: "",
       conversations: 0,

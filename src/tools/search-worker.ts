@@ -12,6 +12,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
+import { headOf } from "../core/cut.ts";
 import { globToRegExp } from "../core/glob.ts";
 import { type Hiding, hiderOf } from "../core/rules.ts";
 import { isDenied } from "./folder.ts";
@@ -115,5 +116,5 @@ async function textOf(job: SearchJob, path: string): Promise<string | undefined>
 }
 
 function cut(line: string, chars: number): string {
-  return line.length <= chars ? line : `${line.slice(0, chars)}…`;
+  return line.length <= chars ? line : `${headOf(line, chars)}…`;
 }

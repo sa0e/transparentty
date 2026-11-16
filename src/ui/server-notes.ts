@@ -1,4 +1,5 @@
 import type { AgentEvent, ConversationOrigin, EventId } from "../core/agent-event.ts";
+import { headOf } from "../core/cut.ts";
 import { spelledOut } from "./text.ts";
 
 /**
@@ -154,7 +155,7 @@ export function formatContextEdit(
       return `[a client put back the original of item ${edit.item} in what is sent to the model${where}]\n`;
     case "context_item_edited": {
       // The text is the client's: quoted as JSON, so a line break or a control character cannot steer the terminal.
-      const shown = edit.text.slice(0, EDIT_SHOWN);
+      const shown = headOf(edit.text, EDIT_SHOWN);
       const more = edit.text.length - shown.length;
       const rest = more > 0 ? `… (${more} more characters)` : "";
       const sizes =

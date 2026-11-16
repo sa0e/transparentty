@@ -197,4 +197,15 @@ describe("createOutput", () => {
 
     expect(output.text()).toBe("0123456789\n… 20 characters of output cut here …\nklmnopqrst");
   });
+
+  test("cuts beside a character of two units, never through it, and keeps the order it came in", () => {
+    const head = createOutput(20);
+    head.add(`123456789🎉${"x".repeat(40)}`);
+    head.add("y");
+    const tail = createOutput(20);
+    tail.add(`${"x".repeat(40)}🎉123456789`);
+
+    expect(head.text()).toBe("123456789\n… 33 characters of output cut here …\nxxxxxxxxxy");
+    expect(tail.text()).toBe("xxxxxxxxxx\n… 32 characters of output cut here …\n123456789");
+  });
 });

@@ -123,6 +123,12 @@ describe("numbered", () => {
     expect(text).toEndWith("… (5 more characters on this line)");
   });
 
+  test("cuts a long line beside a character of two units, never through it", () => {
+    const { text } = numbered("a.txt", `${"a".repeat(MAX_LINE_CHARS - 1)}🎉bbbb`, 1, 10, 30_000);
+
+    expect(text).toEndWith(`${"a".repeat(MAX_LINE_CHARS - 1)}… (6 more characters on this line)`);
+  });
+
   test("names one line as a line, and keeps a carriage return as the file has it", () => {
     expect(numbered("a.txt", "only\r\n", 1, 10, 30_000).text).toBe(
       "a.txt, line 1 of 1:\n     1\tonly\r",

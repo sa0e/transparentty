@@ -8,6 +8,8 @@
  * two large unrelated texts costs no more than reading them.
  */
 
+import { headOf } from "../core/cut.ts";
+
 /** Lines of context shown around each change. */
 export const CONTEXT_LINES = 3;
 /** A recorded diff is cut here, and says so. */
@@ -29,7 +31,7 @@ export function unifiedDiff(path: string, before: string | undefined, after: str
   const diff = parts.join("\n");
   return diff.length <= MAX_DIFF_CHARS
     ? diff
-    : `${diff.slice(0, MAX_DIFF_CHARS)}\n… (the diff is cut at ${MAX_DIFF_CHARS.toLocaleString("en")} characters)`;
+    : `${headOf(diff, MAX_DIFF_CHARS)}\n… (the diff is cut at ${MAX_DIFF_CHARS.toLocaleString("en")} characters)`;
 }
 
 /** How many lines a diff adds and removes. */

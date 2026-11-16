@@ -8,6 +8,7 @@
  */
 
 import { readFile, stat } from "node:fs/promises";
+import { headOf } from "../core/cut.ts";
 import type { Tool, ToolResult } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
 import { sha256Of } from "./file-check.ts";
@@ -125,10 +126,9 @@ export function numbered(
 }
 
 function cut(line: string): string {
-  const more = line.length - MAX_LINE_CHARS;
-  return more <= 0
-    ? line
-    : `${line.slice(0, MAX_LINE_CHARS)}… (${count(more, "more character")} on this line)`;
+  const kept = headOf(line, MAX_LINE_CHARS);
+  const more = line.length - kept.length;
+  return more <= 0 ? line : `${kept}… (${count(more, "more character")} on this line)`;
 }
 
 function count(n: number, noun: string): string {

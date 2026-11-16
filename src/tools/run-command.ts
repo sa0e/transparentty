@@ -13,6 +13,7 @@
  */
 
 import { spawn } from "node:child_process";
+import { headOf, tailOf } from "../core/cut.ts";
 import type { RunContext, Tool, ToolResult } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
 import type { Folder } from "./folder.ts";
@@ -158,15 +159,18 @@ export function createOutput(chars: number): { add(text: string): void; text(): 
   let head = "";
   let tail = "";
   let total = 0;
+  /** Whether output has gone past the head, which then takes no more, so the order stays as it came. */
+  let headDone = false;
   return {
     add(text) {
       total += text.length;
-      const room = half - head.length;
-      if (room > 0) {
-        head += text.slice(0, room);
-        text = text.slice(room);
+      if (!headDone) {
+        const piece = headOf(text, half - head.length);
+        head += piece;
+        text = text.slice(piece.length);
+        headDone = text.length > 0;
       }
-      tail = (tail + text).slice(-half);
+      if (text.length > 0) tail = tailOf(tail + text, half);
     },
     text() {
       if (total === 0) return "(no output)";

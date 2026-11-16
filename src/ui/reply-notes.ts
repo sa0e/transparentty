@@ -1,4 +1,5 @@
 import type { AgentEvent, ErrorDescription, EventId, UsageReport } from "../core/agent-event.ts";
+import { headOf } from "../core/cut.ts";
 import type { Rule } from "../core/rules.ts";
 import type { ToolOutcome } from "../core/tool.ts";
 import { indent } from "./text.ts";
@@ -128,8 +129,9 @@ export function formatRoundLimit(rounds: number): string {
 }
 
 function shortened(text: string): string {
-  const more = text.length - RESULT_SHOWN;
-  return more <= 0 ? text : `${text.slice(0, RESULT_SHOWN)}… (${more} more characters)`;
+  const kept = headOf(text, RESULT_SHOWN);
+  const more = text.length - kept.length;
+  return more <= 0 ? text : `${kept}… (${more} more characters)`;
 }
 
 /** States why the model stopped, for a reason other than having finished its turn. */
