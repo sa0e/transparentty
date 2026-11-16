@@ -17,7 +17,8 @@ export type OpenMenu = {
 };
 
 /**
- * The page's own right-click menu (ADR-0033, decision 2). It is a popover in
+ * The page's own menu (ADR-0033, decision 2), opened by a right-click or, as
+ * the bar's Panels menu, by a button. It is a popover in
  * the browser's top layer, so it stands above every panel, and the browser
  * closes it on a click elsewhere or Escape. The arrow keys, Home and End move
  * between its items; Tab, switching windows and resizing close it too.
@@ -29,17 +30,18 @@ export function ContextMenu({ menu, onClose }: { menu: OpenMenu; onClose: () => 
   const [active, setActive] = useState(() => nextItem(menu.items, -1, 1));
   const { items } = menu;
 
-  // Shown, then measured, before the browser paints it in the wrong place.
+  const { at } = menu;
+  // Shown, then measured, before the browser paints it in the wrong place; once, while its items may change.
   useLayoutEffect(() => {
     const element = ref.current;
     if (element === null) return;
     element.showPopover();
     const size = { width: element.offsetWidth, height: element.offsetHeight };
-    setPlace(menuPlace(menu.at, size, { width: window.innerWidth, height: window.innerHeight }));
-  }, [menu]);
+    setPlace(menuPlace(at, size, { width: window.innerWidth, height: window.innerHeight }));
+  }, [at]);
 
   useEffect(() => {
-    ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]')[active]?.focus();
+    ref.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]')[active]?.focus();
   }, [active]);
 
   useEffect(() => {
@@ -91,15 +93,25 @@ export function ContextMenu({ menu, onClose }: { menu: OpenMenu; onClose: () => 
           {item.divided === true && <hr className="divider" />}
           <button
             type="button"
-            role="menuitem"
+            {...(item.checked === undefined
+              ? { role: "menuitem" }
+              : { role: "menuitemcheckbox", "aria-checked": item.checked })}
             tabIndex={index === active ? 0 : -1}
             disabled={item.unavailable !== undefined}
             onClick={() => {
-              leave(true);
+              if (item.keepsOpen !== true) leave(true);
+              else setActive(index);
               item.choose();
             }}
           >
-            {item.label}
+            <span className="label">
+              {item.checked !== undefined && (
+                <span className="tick" aria-hidden="true">
+                  {item.checked ? "\u2713" : ""}
+                </span>
+              )}
+              {item.label}
+            </span>
             {item.unavailable !== undefined && <span className="note">{item.unavailable}</span>}
           </button>
         </div>

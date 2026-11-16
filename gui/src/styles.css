@@ -1131,8 +1131,6 @@ button:disabled {
 }
 
 .sessions button[aria-pressed="true"] {
-  border-color: var(--border);
-  background: var(--surface-raised);
   color: var(--text);
 }
 
@@ -1329,15 +1327,26 @@ button:disabled {
 }
 
 /* A tab is its button and, for a saved session, a close mark beside it. */
+/* The tab carries the frame, so its close mark sits inside it, centred (G2, increment 5). */
 .sessions .tab {
   display: flex;
   flex: none;
-  align-items: flex-start;
+  align-items: center;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+}
+
+.sessions .tab.open {
+  border-color: var(--border);
+  background: var(--surface-raised);
 }
 
 .sessions .tab > .close {
-  padding: 4px 6px 0 0;
+  margin-right: 6px;
+  padding: 2px 5px;
   border: 0;
+  border-radius: 4px;
   color: var(--text-muted);
   font-size: 14px;
   line-height: 1;
@@ -1506,4 +1515,26 @@ button:disabled {
   fill: none;
   stroke: currentColor;
   stroke-width: 1;
+}
+
+/* The folder button in the desktop window's bar: its name, the whole path in its tooltip (G2, increment 5). */
+.bar .folder {
+  max-width: 240px;
+  overflow: hidden;
+  padding: 2px 10px;
+  font: 12px var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A ticked item of the page's menu, such as a panel shown. */
+.context-menu .label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.context-menu .tick {
+  width: 1em;
+  color: var(--ok-text);
 }

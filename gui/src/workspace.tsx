@@ -5,8 +5,10 @@ import {
   type SerializedDockview,
   themeLight,
 } from "dockview-react";
-import { type FunctionComponent, type ReactNode, useState } from "react";
+import { type FunctionComponent, type ReactNode, useRef, useState } from "react";
 import { AgentsPanel } from "./agents-panel.tsx";
+import type { MenuItem, Point } from "./context-menu.ts";
+import { ContextMenu } from "./context-menu.tsx";
 import { ContextPanel } from "./context-panel.tsx";
 import { ConversationPanel } from "./conversation-panel.tsx";
 import { ConversationsPanel } from "./conversations-panel.tsx";
@@ -25,6 +27,7 @@ import {
 } from "./layout.ts";
 import { PromptsPanel } from "./prompts-panel.tsx";
 import { RulesPanel } from "./rules-panel.tsx";
+import { PANELS_MENU_TEXT, RESET_LAYOUT_TEXT } from "./text.ts";
 import { ToolsPanel } from "./tools-panel.tsx";
 import { WindowButtons } from "./window-buttons.tsx";
 
@@ -59,6 +62,10 @@ export function Workspace(props: {
   const { preferences } = props;
   const [dock, setDock] = useState<DockviewApi>();
   const [open, setOpen] = useState<readonly string[]>([]);
+  /** The Panels menu while it is open: where, and the button that opened it. */
+  const [panels, setPanels] = useState<{ readonly at: Point; readonly opener: HTMLElement }>();
+  // A click on the button while the menu is open first closes it, as a click elsewhere; it must not open it again.
+  const closedAt = useRef(0);
 
   /** Called once by the docking library, when its area is in the page. */
   function onReady(event: DockviewReadyEvent): void {
@@ -80,6 +87,23 @@ export function Workspace(props: {
     else shown.api.close();
   }
 
+  function openPanels(button: HTMLElement): void {
+    if (Date.now() - closedAt.current < 300) return;
+    const box = button.getBoundingClientRect();
+    setPanels({ at: { x: box.right, y: box.bottom }, opener: button });
+  }
+
+  /** One ticked item a panel, which leaves the menu open, then Reset layout. */
+  const panelItems: MenuItem[] = [
+    ...PANELS.map((panel) => ({
+      label: panel.title,
+      checked: open.includes(panel.id),
+      keepsOpen: true as const,
+      choose: () => toggle(panel),
+    })),
+    { label: RESET_LAYOUT_TEXT, divided: true, choose: reset },
+  ];
+
   function reset(): void {
     if (dock === undefined) return;
     forgetLayout(preferences);
@@ -92,23 +116,28 @@ export function Workspace(props: {
         <h1>transparentty</h1>
         {props.status}
         <div className="tools">
-          {PANELS.map((panel) => (
-            <button
-              key={panel.id}
-              type="button"
-              className="toggle"
-              aria-pressed={open.includes(panel.id)}
-              onClick={() => toggle(panel)}
-            >
-              {panel.title}
-            </button>
-          ))}
-          <button type="button" onClick={reset}>
-            Reset layout
+          <button
+            type="button"
+            className="toggle"
+            aria-haspopup="menu"
+            aria-expanded={panels !== undefined}
+            aria-pressed={panels !== undefined}
+            onClick={(event) => openPanels(event.currentTarget)}
+          >
+            {PANELS_MENU_TEXT} {"\u25be"}
           </button>
         </div>
         {props.desktop !== undefined && <WindowButtons desktop={props.desktop} />}
       </header>
+      {panels !== undefined && (
+        <ContextMenu
+          menu={{ ...panels, label: PANELS_MENU_TEXT, items: panelItems }}
+          onClose={() => {
+            closedAt.current = Date.now();
+            setPanels(undefined);
+          }}
+        />
+      )}
       {props.tabs}
       <div className="dock">
         <DockviewReact

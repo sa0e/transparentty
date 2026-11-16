@@ -43,6 +43,7 @@ import {
   promptChoiceText,
   readableBody,
   reasoningLabel,
+  refusedText,
   requestText,
   responseText,
   retryText,
@@ -908,5 +909,12 @@ describe("showShortfallText (ADR-0033)", () => {
     expect(showShortfallText({ tries })).toBe(
       "The file couldn't be shown (gdbus: ENOENT; xdg-open: exited with 4).",
     );
+  });
+});
+
+describe("refusedText", () => {
+  test("counts the requests the agent refused", () => {
+    expect(refusedText(1)).toBe("1 request refused");
+    expect(refusedText(3)).toBe("3 requests refused");
   });
 });

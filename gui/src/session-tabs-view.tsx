@@ -111,7 +111,10 @@ export function SessionTabs() {
           {tabsOf(saved, open).map((tab) => {
             const title = tab.kind === "new" ? NEW_SESSION_TEXT : tabTitle(tab);
             return (
-              <div className="tab" key={tab.kind === "new" ? "" : tab.session}>
+              <div
+                className={tab.open ? "tab open" : "tab"}
+                key={tab.kind === "new" ? "" : tab.session}
+              >
                 <button
                   type="button"
                   aria-pressed={tab.open}

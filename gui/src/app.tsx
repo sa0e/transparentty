@@ -8,7 +8,7 @@ import { createEventStore } from "./event-store.ts";
 import type { Preferences } from "./layout.ts";
 import { SessionContext } from "./session.ts";
 import { SessionTabs } from "./session-tabs-view.tsx";
-import { activityText, UNSAVED_TEXT } from "./text.ts";
+import { activityText, OPEN_FOLDER_TEXT, refusedText, UNSAVED_TEXT } from "./text.ts";
 import { forgetToken, keepToken, type Page, takeToken, watchForToken } from "./token.ts";
 import { useFold } from "./use-fold.ts";
 import { Workspace } from "./workspace.tsx";
@@ -134,12 +134,20 @@ function Session({ token, preferences, desktop, onRefused, onNewSession }: Sessi
               {status === "connected" && (
                 <span className={`pill ${activity}`}>{activityText(activity)}</span>
               )}
-              <span className="facts" title={desktop !== undefined ? folder : undefined}>
-                {/* In the window the folder stands where its title had it; a tab keeps the address. */}
-                {desktop !== undefined && folder !== undefined ? folderName(folder) : location.host}{" "}
-                · {tally.events} events
-                {tally.refused > 0 && ` · ${tally.refused} refused`}
-              </span>
+              {/* In the window the folder is a button that starts the agent in another; a tab shows the address. */}
+              {desktop !== undefined ? (
+                <button
+                  type="button"
+                  className="folder"
+                  title={folder === undefined ? OPEN_FOLDER_TEXT : `${OPEN_FOLDER_TEXT}\n${folder}`}
+                  onClick={desktop.openFolder}
+                >
+                  {folder === undefined ? OPEN_FOLDER_TEXT : folderName(folder)} {"\u25be"}
+                </button>
+              ) : (
+                <span className="facts">{location.host}</span>
+              )}
+              {tally.refused > 0 && <span className="facts">{refusedText(tally.refused)}</span>}
               {tally.unsaved && <span className="pill unsaved">{UNSAVED_TEXT}</span>}
             </p>
           }

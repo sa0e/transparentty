@@ -55,14 +55,14 @@ describe("applyOpenSessionEvent", () => {
 });
 
 describe("tabsOf", () => {
-  test("puts the new session's tab first and open while no session has begun, then the saved ones newest first", () => {
-    const tabs = tabsOf([saved("older", 1), saved("newer", 3)], openOf(START));
+  test("puts the saved sessions oldest first, then the new session's tab last, open while no session has begun", () => {
+    const tabs = tabsOf([saved("newer", 3), saved("older", 1)], openOf(START));
     expect(
       tabs.map((tab) => (tab.kind === "new" ? ["+", tab.open] : [tab.session, tab.open])),
     ).toEqual([
-      ["+", true],
-      ["newer", false],
       ["older", false],
+      ["newer", false],
+      ["+", true],
     ]);
   });
 
@@ -76,11 +76,11 @@ describe("tabsOf", () => {
       ],
       open,
     );
-    expect(tabs[0]).toEqual({ kind: "new", open: false });
-    expect(tabs.slice(1)).toMatchObject([
-      { session: "later", open: false },
-      { session: "s-now", title: "Now", conversations: 1, open: true },
+    expect(tabs.at(-1)).toEqual({ kind: "new", open: false });
+    expect(tabs.slice(0, -1)).toMatchObject([
       { session: "before", open: false },
+      { session: "s-now", title: "Now", conversations: 1, open: true },
+      { session: "later", open: false },
     ]);
   });
 
@@ -89,9 +89,9 @@ describe("tabsOf", () => {
       [saved("broken", 0, { title: "", unreadable: true })],
       openOf(START, CONVERSATION, BEGUN),
     );
-    expect(tabs.slice(1)).toMatchObject([
-      { session: "s-now", title: "", open: true, unreadable: false },
+    expect(tabs.slice(0, -1)).toMatchObject([
       { session: "broken", unreadable: true },
+      { session: "s-now", title: "", open: true, unreadable: false },
     ]);
   });
 });

@@ -7,6 +7,7 @@ describe("desktopOf", () => {
     minimize: () => {},
     toggleMaximize: () => {},
     close: () => {},
+    openFolder: () => {},
     onMaximized: () => {},
   };
 

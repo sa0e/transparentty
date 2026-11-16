@@ -852,6 +852,18 @@ export function deleteSessionConfirmText(title: string): string {
   return `Delete "${title}" for good? Its file is removed.`;
 }
 
+/** The folder button in the desktop window's bar: the folder dialog, then the agent started again there. */
+export const OPEN_FOLDER_TEXT = "Open another folder";
+
+/** Said in the bar when the agent has refused requests; nothing is said when it has refused none. */
+export function refusedText(count: number): string {
+  return count === 1 ? "1 request refused" : `${count} requests refused`;
+}
+
+/** The bar's menu of panels, each ticked while it is open (G2, increment 5). */
+export const PANELS_MENU_TEXT = "Panels";
+export const RESET_LAYOUT_TEXT = "Reset layout";
+
 /** The desktop window's own buttons, at the end of the bar (ADR-0033, increment 3b). */
 export const MINIMIZE_WINDOW_LABEL = "Minimize";
 export const MAXIMIZE_WINDOW_LABEL = "Maximize";

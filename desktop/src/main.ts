@@ -15,6 +15,7 @@ import { agentSpec, failureOf, findBun, type RunningAgent, startAgent } from "./
 import { APP_ID } from "./entry.ts";
 import { startingPage, stoppedPage, stoppedText } from "./pages.ts";
 import { readSettings, writeSettings } from "./settings.ts";
+import { shortcutOf } from "./shortcuts.ts";
 
 /** The repository this shell sits in: `desktop/dist/main.js` is two folders down. */
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
@@ -84,6 +85,14 @@ function openWindow(): BrowserWindow {
   opened.webContents.on("will-navigate", (event, url) => {
     if (new URL(url).hostname !== LOOPBACK) event.preventDefault();
   });
+  opened.webContents.on("before-input-event", (event, input) => {
+    const wanted = shortcutOf(input);
+    if (wanted === undefined) return;
+    event.preventDefault();
+    if (wanted === "reload") opened.webContents.reload();
+    else if (wanted === "devtools") opened.webContents.toggleDevTools();
+    else void openAnotherFolder();
+  });
   const tell = (): void => opened.webContents.send("window:maximized", opened.isMaximized());
   opened.on("maximize", tell);
   opened.on("unmaximize", tell);
@@ -100,6 +109,9 @@ function windowOf(event: IpcMainEvent): BrowserWindow | undefined {
 
 ipcMain.on("window:minimize", (event) => windowOf(event)?.minimize());
 ipcMain.on("window:close", (event) => windowOf(event)?.close());
+ipcMain.on("window:open-folder", (event) => {
+  if (windowOf(event) !== undefined) void openAnotherFolder();
+});
 ipcMain.on("window:toggle-maximize", (event) => {
   const shown = windowOf(event);
   if (shown?.isMaximized()) shown.unmaximize();
@@ -163,34 +175,13 @@ async function openAnotherFolder(): Promise<void> {
   await run(folder);
 }
 
-function setMenu(): void {
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      {
-        label: "File",
-        submenu: [
-          {
-            label: "Open folder…",
-            accelerator: "CmdOrCtrl+O",
-            click: () => void openAnotherFolder(),
-          },
-          { type: "separator" },
-          { role: "quit" },
-        ],
-      },
-      { role: "editMenu" },
-      { role: "viewMenu" },
-      { role: "windowMenu" },
-    ]),
-  );
-}
-
 app.whenReady().then(async () => {
   // Only clipboard writes are granted, which the Rules panel's Copy needs.
   session.defaultSession.setPermissionRequestHandler((_contents, permission, grant) =>
     grant(permission === "clipboard-sanitized-write"),
   );
-  setMenu();
+  // A window without a frame shows no menu bar on Linux; what it held is kept as keys (`shortcuts.ts`).
+  Menu.setApplicationMenu(null);
   const remembered = readSettings(SETTINGS).folder;
   const folder = remembered ?? (await askFolder());
   if (folder === undefined) {

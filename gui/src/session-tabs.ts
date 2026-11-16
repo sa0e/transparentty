@@ -90,10 +90,12 @@ export type SessionTab =
     };
 
 /**
- * The tabs in the order they are drawn: the new session's first, then every
- * session by when it started, newest first. Not by when it was last used,
- * which is the list's own order: opening a session uses it, and its tab would
- * jump to the front under the pointer.
+ * The tabs in the order they are drawn: every session by when it started,
+ * oldest first, then the new session's last, on the right as a browser's new
+ * tab is (the owner's choice, G2 increment 5). A session that begins in the
+ * new tab then takes the place beside it. Not by when it was last used, which
+ * is the list's own order: opening a session uses it, and its tab would jump
+ * under the pointer.
  */
 export function tabsOf(saved: readonly SessionSummary[], open: OpenSession): readonly SessionTab[] {
   const tabs: Extract<SessionTab, { kind: "saved" }>[] = saved
@@ -118,6 +120,6 @@ export function tabsOf(saved: readonly SessionSummary[], open: OpenSession): rea
       unreadable: false,
     });
   }
-  tabs.sort((one, other) => other.started - one.started);
-  return [{ kind: "new", open: open.session === undefined }, ...tabs];
+  tabs.sort((one, other) => one.started - other.started);
+  return [...tabs, { kind: "new", open: open.session === undefined }];
 }

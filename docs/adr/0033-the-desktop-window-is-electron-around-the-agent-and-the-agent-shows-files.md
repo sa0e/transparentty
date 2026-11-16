@@ -105,6 +105,8 @@ On 2026-11-16 (increment 1), on KDE Plasma under Wayland: the agent's `gdbus` ca
 
 On 2026-11-16, after trying increment 3, the owner asked for the window without its title bar, the page taking over its buttons (increment 3b). The window opens with `frame: false`; the page's bar moves it (`app-region: drag`, its controls `no-drag`) and ends with minimize, maximize and close, drawn by the page; and a preload script gives the page one object, `window.desktop`, whose calls reach the shell over Electron's own messages, which the shell answers only from its own window. The page gets nothing else of Electron, and moving or minimizing the window is not an action of the harness, so none of it is an event. In the window the bar shows the folder's name where the address was.
 
+After the owner's first try (G2 increment 5), the window's own menu is gone: a window without a frame shows no menu bar on Linux, so Open folder… could not be reached. The folder became a button in the page's bar, calling the bridge's `openFolder`, which the shell answers with its folder dialog and the agent started again there; the menu's keys are kept by the shell itself (Ctrl+R, Ctrl+Shift+I or F12, Ctrl+O). The folder stays per window; a folder per session, the agent working in several at once, is left to a later milestone.
+
 ## Revisit when
 
 - A package is wanted: how the agent and the shell are bundled, Bun with them.

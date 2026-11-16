@@ -22,6 +22,10 @@ export type MenuItem = {
   readonly unavailable?: string;
   /** Set to draw a line above the item, between groups. */
   readonly divided?: true;
+  /** Set for an item that is ticked or not, such as a panel shown or hidden; it is announced as a checkbox. */
+  readonly checked?: boolean;
+  /** Set for an item whose choice leaves the menu open, so several can be ticked in one go. */
+  readonly keepsOpen?: true;
 };
 
 /** How far the menu keeps from the window's edges. */

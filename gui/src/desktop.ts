@@ -12,6 +12,8 @@ export type DesktopBridge = {
   minimize(): void;
   toggleMaximize(): void;
   close(): void;
+  /** Shows the folder dialog; a folder chosen starts the agent again there, and the page with it. */
+  openFolder(): void;
   /** Calls `listener` with whether the window is maximized, now and whenever that changes. */
   onMaximized(listener: (maximized: boolean) => void): void;
 };
@@ -20,8 +22,11 @@ export type DesktopBridge = {
 export function desktopOf(scope: object): DesktopBridge | undefined {
   const bridge: unknown = (scope as { desktop?: unknown }).desktop;
   if (typeof bridge !== "object" || bridge === null) return undefined;
-  const { minimize, toggleMaximize, close, onMaximized } = bridge as Record<string, unknown>;
-  const all = [minimize, toggleMaximize, close, onMaximized];
+  const { minimize, toggleMaximize, close, openFolder, onMaximized } = bridge as Record<
+    string,
+    unknown
+  >;
+  const all = [minimize, toggleMaximize, close, openFolder, onMaximized];
   return all.every((part) => typeof part === "function") ? (bridge as DesktopBridge) : undefined;
 }
 

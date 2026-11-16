@@ -194,7 +194,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for your own try: Electron around the agent as it is, starting it in a folder you choose once and stopping it when you close the window; no title bar of the system's, the page's own bar moving it and drawing its buttons; a right-click on a session to show its file in Dolphin, selected and in front; and <code>bun run desktop:install</code> adds it to your app menu with its icon. Next, your try, from your own checkout once G2 is on main.</p>
+      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for your own try: Electron around the agent as it is, starting it in a folder you choose once and stopping it when you close the window; no title bar of the system's, the page's own bar moving it and drawing its buttons; a right-click on a session to show its file in Dolphin, selected and in front; and <code>bun run desktop:install</code> adds it to your app menu with its icon. After your first try the bar holds a folder button and one Panels menu, and New session sits last. Next, the rest of your try, then G2's close.</p>
     </div>
     <p class="next">next: your try of G2,<br>then its close</p>
   </div>
@@ -287,6 +287,15 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <h3>From the app menu</h3>
           <p class="gets">A desktop entry with its icon, added once by <code>bun run desktop:install</code>: the window without a command line.</p>
           <p class="how">Tried in a scratch folder, then by you; the icon now goes in first.</p>
+        </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">52dfaa7</span></div>
+      </li>
+      <li class="step">
+        <span class="num">5</span>
+        <div class="body">
+          <h3>The bar and the strip, after your try</h3>
+          <p class="gets">Panels in one menu with ticks; the folder a button; no event count; the × inside its tab; New session last.</p>
+          <p class="how">Your five notes; tried in the window, the folder dialog yours.</p>
         </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
@@ -528,5 +537,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with the two fixes after your install of G2 (the icon's order, one copy of Node's types), in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with G2's step 5, after your first try, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>
