@@ -564,6 +564,20 @@ Its increments, each with a brief of its own:
 5. The page: the lifetime chosen in the three places a model is, and changed on the desk; the markers on the desk; the totals in the Conversations panel. Briefed with mockups first. Built, briefed in words in the run: `LifetimePicker`, the desk's lifetime and markers lines, each row's totals and the session's. Tried in the browser, offline.
 6. A live check on Anthropic: a long conversation read from the cache, a split, a change against its preview. Ran on 2026-11-16 (`docs/research/2026-11-16-cache-live-check.md`), about 2.2 cents: reads exact where an entry matched; the start estimated about 3% high after an edit or a split; the writes on the desk leave out the prompt still to be typed.
 
+**Milestone 11, compaction, is under way: nothing of it is built. Its design discussion was held on 2026-11-16** ([ADR-0032](adr/0032-tool-results-are-rationed-as-edits-and-old-turns-summarized.md)), in the owner's run to Milestone 11, from the roadmap's summaries and the owner's own idea of rationing tool results.
+
+- **Rationing, an option per conversation:** when a turn ends, each tool result it read is passed to a model the user chooses, with the prompt that started the turn, and its shorter text becomes an edit of the result, at once, which can be put back.
+- **The rationing prompt is a file,** `ration.md` in the user's prompts folder, written from a stock template when missing.
+- **Summaries next:** a run of whole turns replaced in what is sent by one summary item, edited before it is accepted; pinned items left alone.
+
+Its increments, each with a brief of its own:
+
+1. Rationing in core: the option and its model (a command, an event), `ration.md` and its stock template, the rationing call when a turn ends, recorded with its wire, and its answer as an edit; a floor below which nothing is rationed. Proven with a protocol client.
+2. Rationing on the page: the option and its model on the desk beside the lifetime; a rationed tile marked with the call that made it.
+3. Summaries in core: pins, a summary of a run of turns proposed by the chosen model, edited and accepted, and the selection that sends it in their place.
+4. Summaries on the page. Briefed with mockups first.
+5. A live check: rationing and a summary on Anthropic, and on the endpoint where it can be reached.
+
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
 ## Direction after the landscape check

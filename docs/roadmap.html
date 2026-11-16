@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 9 is built</strong>: every conversation is told a prompt file you chose and the project's AGENTS.md, and agents you keep each have a memory only they add to. <strong>Milestone 10 is designed</strong>: the harness will ask Anthropic to cache what requests start with, the lifetime your choice, and count everything in tokens. A live probe showed it holds: a split reads the shared start, about 97% of a short request, and an edit costs from the last marker before it. Every Anthropic request now carries the two markers, recorded with its lifetime, the terminal sums each conversation's tokens, the desk estimates what the next request will read and write, and the page chooses how long the cache keeps each conversation's start and shows the totals. Live, each turn read all the turn before wrote, and the desk's read was exact. Next, Milestone 11's design discussion.</p>
+      <p><strong>Milestones 9 and 10 are built</strong>: prompts and agents you keep; the cache asked for and counted in tokens, with what a change will cost shown first. <strong>Milestone 11 is designed</strong>: your rationing of tool results, as edits you can put back, then summaries of old turns. Next, rationing in core.</p>
     </div>
-    <p class="next">next: Milestone 11<br>its design discussion</p>
+    <p class="next">next: Milestone 11<br>step 1, rationing in core</p>
   </div>
 
   <section aria-labelledby="map">
@@ -221,8 +221,8 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules between model and tools</span></li>
       <li class="station done"><span class="id">8</span><span class="name">Sessions</span><span class="what">Save and resume</span></li>
       <li class="station done"><span class="id">9</span><span class="name">System prompt</span><span class="what">Instructions, your agents</span></li>
-      <li class="station now"><span class="id">10 · here</span><span class="name">Caching and cost</span><span class="what">What a change costs</span></li>
-      <li class="station"><span class="id">11</span><span class="name">Compaction</span><span class="what">Summaries you can edit</span></li>
+      <li class="station done"><span class="id">10</span><span class="name">Caching and cost</span><span class="what">What a change costs</span></li>
+      <li class="station now"><span class="id">11 · here</span><span class="name">Compaction</span><span class="what">Summaries you can edit</span></li>
       <li class="station"><span class="id">12</span><span class="name">SDK swap</span><span class="what">Test the abstraction</span></li>
       <li class="station"><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Commands, hooks, MCP, sub-agents</span></li>
     </ol>
@@ -230,73 +230,64 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Now: Milestone 10 · Caching and cost</h2>
+      <h2 id="now">Now: Milestone 11 · Compaction</h2>
       <span class="pill now">in progress</span>
     </div>
-    <p class="lede">Ask Anthropic to keep what every request starts with, so later requests read it for a twentieth of the price, and show in tokens what each request read, wrote and sent, and what a change will cost before you make it (ADR-0031).</p>
+    <p class="lede">Keep a long conversation small: each tool result rationed to what the goal still needs once its turn ends, as an edit you can put back, and old turns replaced by a summary you edit first (ADR-0032).</p>
     <ol class="steps">
       <li class="step">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">Two cache markers the harness places and records; how long the cache keeps them, your choice per conversation; tokens only, no money; a preview estimated with nothing sent.</p>
-          <p class="how">ADR-0031 and six steps in <code>architecture.md</code>, no code. Two of your answers were not my recommendation: the lifetime on the page, and tokens only.</p>
+          <p class="gets">Your rationing first, then summaries; a rationed result an edit at once, undoable; when a turn ends; by a model you choose.</p>
+          <p class="how">ADR-0032 and five steps in <code>architecture.md</code>, no code.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">8587bb6</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">1</span>
         <div class="body">
-          <h3>A live probe of caching</h3>
-          <p class="gets">The two markers, both lifetimes, the counts, a split reading the shared start, an edit's cost.</p>
-          <p class="how">Seven requests, every expectation held, about 3.7 cents. The writes by lifetime come only at the stream's start.</p>
+          <h3>Rationing in core</h3>
+          <p class="gets">The option and its model; ration.md; each result rationed when its turn ends, as an edit.</p>
+          <p class="how">Proven with a protocol client.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">6d315e1</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">2</span>
         <div class="body">
-          <h3>The markers in core</h3>
-          <p class="gets">The rule that places them, each conversation's lifetime, each request's record of what it asked to be cached.</p>
-          <p class="how">The lifetime an event a split inherits; set_cache changes it. Proven with a protocol client.</p>
+          <h3>Rationing on the page</h3>
+          <p class="gets">The option on the desk beside the lifetime; a rationed tile marked.</p>
+          <p class="how">Tried in the browser.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">2359875</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">3</span>
         <div class="body">
-          <h3>Token totals</h3>
-          <p class="gets">Read, written, sent at full price and generated, per conversation and per session.</p>
-          <p class="how">A fold; the terminal says them.</p>
+          <h3>Summaries in core</h3>
+          <p class="gets">Pins; a run of turns summarized, edited, accepted, and sent in their place.</p>
+          <p class="how">The originals stay in the history.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">45cca7e</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">4</span>
         <div class="body">
-          <h3>The preview</h3>
-          <p class="gets">What the next request will read and write, and what a change will cost, before it is made.</p>
-          <p class="how">An estimate from the last request, with nothing sent.</p>
+          <h3>Summaries on the page</h3>
+          <p class="gets">Choose turns, read and edit the summary, accept it; pin an item.</p>
+          <p class="how">Briefed with mockups first.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">8043df0</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">5</span>
         <div class="body">
-          <h3>The page</h3>
-          <p class="gets">The lifetime beside the model, the markers on the desk, the totals in Conversations.</p>
-          <p class="how">Briefed in words in the run; tried in the browser.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">07868d7</span></div>
-      </li>
-      <li class="step">
-        <span class="num">6</span>
-        <div class="body">
           <h3>A live check</h3>
-          <p class="gets">A long conversation read from the cache, a split, a change against its preview.</p>
-          <p class="how">About 2.2 cents: reads exact where an entry matched, the start about 3% high after a change.</p>
+          <p class="gets">Rationing and a summary on Anthropic, and on your endpoint where it can be reached.</p>
+          <p class="how">Within the run's budget.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
     </ol>
   </section>
@@ -478,6 +469,18 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">6</span><span>Live on Anthropic, about 4.4 cents; your endpoint out of reach from here. <span class="c">cfb99cc</span></span></li>
         </ul>
       </details>
+      <details class="card">
+        <summary><span class="id">10</span><span class="title">Caching and cost</span><span class="count">7 steps</span><span class="sum">Anthropic asked to cache each request's start by two recorded markers, the lifetime yours; tokens counted per conversation and session; the desk's estimate of what the next request reads and writes. Its close waits for you.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>Two markers the harness places, the lifetime yours, tokens only (ADR-0031). <span class="c">8587bb6</span></span></li>
+          <li><span class="n">1</span><span>A live probe: every expectation held, about 3.7 cents. <span class="c">6d315e1</span></span></li>
+          <li><span class="n">2</span><span>The markers in core, recorded with each request; the lifetime an event. <span class="c">2359875</span></span></li>
+          <li><span class="n">3</span><span>Token totals per conversation and session. <span class="c">45cca7e</span></span></li>
+          <li><span class="n">4</span><span>The desk's preview of what the next request reads and writes. <span class="c">8043df0</span></span></li>
+          <li><span class="n">5</span><span>The lifetime picker in four places, the markers and the totals on the page. <span class="c">07868d7</span></span></li>
+          <li><span class="n">6</span><span>Live: reads exact where an entry matched, about 2.2 cents. <span class="c">bb320d3</span></span></li>
+        </ul>
+      </details>
     </div>
   </section>
 
@@ -485,7 +488,6 @@ footer { color: var(--muted); font-size: 0.8rem; }
     <h2 id="ahead">Ahead</h2>
     <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; nothing here is designed yet.</p>
     <ul class="ahead">
-      <li><span class="id">11</span><span class="name">Compaction</span><span class="what">A summary of old turns that you can read and edit first.</span></li>
       <li><span class="id">12</span><span class="name">SDK swap</span><span class="what">Replace the hand-written client to prove the design holds.</span></li>
       <li><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Slash commands and skills, hooks, an MCP client, sub-agents.</span></li>
     </ul>
@@ -513,5 +515,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with Milestone 10's step 6, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with Milestone 11's design discussion, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>
