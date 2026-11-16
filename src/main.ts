@@ -40,7 +40,13 @@ import { maskable, type Secret } from "./core/mask.ts";
 import type { Provider } from "./core/provider.ts";
 import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
 import { closeUnfinished } from "./core/session.ts";
-import { DEFAULT_PROMPT, dateText, fillPlaceholders, RATION_PROMPT } from "./core/system-prompt.ts";
+import {
+  DEFAULT_PROMPT,
+  dateText,
+  fillPlaceholders,
+  RATION_PROMPT,
+  SUMMARY_PROMPT,
+} from "./core/system-prompt.ts";
 import { listingOf } from "./core/tool.ts";
 import { createTurns, providersAvailable, type TurnEnd, type Turns } from "./core/turn.ts";
 import { createWireRecorder } from "./core/wire-recorder.ts";
@@ -48,6 +54,7 @@ import {
   AGENTS_FILE,
   deletePrompt,
   ensureRationPrompt,
+  ensureSummaryPrompt,
   ensureSystemPrompt,
   listPrompts,
   readAgentsFile,
@@ -285,6 +292,16 @@ async function main(argv: string[], env: Environment): Promise<number> {
           // A folder that cannot be written leaves the prompt to be found, or not, as it is.
         }
         return readPrompt(promptsRoot, folder.root, RATION_PROMPT)?.text;
+      },
+      // What a summarizing call is told: the user's summary.md, written from its template when missing.
+      summaryPrompt: () => {
+        try {
+          const written = ensureSummaryPrompt(promptsRoot);
+          if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
+        } catch {
+          // As for ration.md.
+        }
+        return readPrompt(promptsRoot, folder.root, SUMMARY_PROMPT)?.text;
       },
       agent: (name) => {
         const found = readAgent(config.agentsRoot, folder.root, name);
@@ -545,6 +562,15 @@ async function main(argv: string[], env: Environment): Promise<number> {
             );
           case "set_cache":
             return turns.setCache(command.lifetime, command.conversation);
+          case "summarize":
+            return turns.summarize(command.from, command.to, command.conversation);
+          case "accept_summary":
+            return turns.acceptSummary(command.proposal, command.text);
+          case "undo_summary":
+            return turns.undoSummary(command.summary, command.conversation);
+          case "pin":
+          case "unpin":
+            return turns.pin(command.item, command.kind === "pin", command.conversation);
           case "set_rationing":
             return turns.setRationing(
               command.on,

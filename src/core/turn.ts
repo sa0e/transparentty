@@ -87,6 +87,14 @@ import {
   textInForce,
 } from "./selection.ts";
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
+import {
+  applySummaryEvent,
+  NO_SUMMARIES,
+  pinsIn,
+  summariesIn,
+  transcriptOf,
+  turnsSpan,
+} from "./summary.ts";
 import { RATION_FLOOR, rationInput } from "./system-prompt.ts";
 import {
   offersOf,
@@ -232,6 +240,18 @@ export type Turns = {
    * Switches a conversation's rationing on or off, the first one when none is
    * named (ADR-0032), by the provider and model named, or else its own.
    */
+  /**
+   * Asks the conversation's rationing model, or else its own, for a summary
+   * of the whole turns from the prompt `from` through the turn of the prompt
+   * `to` (ADR-0032). It is proposed, and sent only once accepted.
+   */
+  summarize(from: EventId, to: EventId, conversation?: EventId): SummaryChange;
+  /** Accepts a proposed summary, as written or with the text given. */
+  acceptSummary(proposal: EventId, text?: string): SummaryChange;
+  /** Undoes a summary in force: its turns are sent again. */
+  undoSummary(summary: EventId, conversation?: EventId): SummaryChange;
+  /** Pins an item, so no summary may stand for it, or lets it go. */
+  pin(item: EventId, pinned: boolean, conversation?: EventId): SummaryChange;
   setRationing(
     on: boolean,
     conversation?: EventId,
@@ -291,6 +311,24 @@ export type Start =
  * `unusable_agent`: its definition does not fit (ADR-0030, decision 13).
  */
 export type AgentRefusal = "unknown_agent" | "unusable_agent";
+
+/**
+ * What became of a request about summaries and pins (ADR-0032). `busy`: the
+ * conversation is answering. `unknown_item`: no such prompt, item, proposal
+ * or summary there. `pinned`: a pinned item stands in the turns. `no_change`:
+ * already so. `unknown_prompt`: no summarizing prompt can be read.
+ */
+export type SummaryChange =
+  | { readonly accepted: EventId }
+  | {
+      readonly refused:
+        | "busy"
+        | "unknown_conversation"
+        | "unknown_item"
+        | "pinned"
+        | "no_change"
+        | "unknown_prompt";
+    };
 
 /** What became of a request to remove, restore, edit or revert an item. */
 export type ContextEdit =
@@ -381,6 +419,8 @@ export type TurnsOptions = {
    * made; without it, or when it gives none, nothing is rationed.
    */
   readonly rationPrompt?: () => string | undefined;
+  /** What a summarizing call is told (ADR-0032, decision 9); without it, nothing is summarized. */
+  readonly summaryPrompt?: () => string | undefined;
 };
 
 export function createTurns(options: TurnsOptions): Turns {
@@ -411,6 +451,8 @@ export function createTurns(options: TurnsOptions): Turns {
   let history = historyOf(log.since());
   // What the user removed, and what each call sent: the rest of what decides the next request.
   let edits: EditRecord = log.since().reduce(applyEditEvent, EMPTY_EDIT_RECORD);
+  // The summaries in force and the pins of each conversation (ADR-0032).
+  let summaries = log.since().reduce(applySummaryEvent, NO_SUMMARIES);
   // What each provider listed of its models, which a conversation may be started with (ADR-0029).
   let lists = log.since().reduce(applyModelsEvent, NO_MODEL_LISTS);
   // For each call that is being made, the request sent last for it, so a retry can name the attempt it follows.
@@ -421,6 +463,7 @@ export function createTurns(options: TurnsOptions): Turns {
   log.subscribe((event) => {
     history = applyHistoryEvent(history, event);
     edits = applyEditEvent(edits, event);
+    summaries = applySummaryEvent(summaries, event);
     lists = applyModelsEvent(lists, event);
     if (
       event.kind === "tool_run_finished" &&
@@ -866,6 +909,7 @@ export function createTurns(options: TurnsOptions): Turns {
       asked,
       system: systemKey(told),
       ...withTools(toolsOfferedIn(history, turn.conversation)),
+      summaries: summariesIn(summaries, turn.conversation),
     });
     const versions = edited.length === 0 ? {} : { edited };
     // The two cache markers, for a provider that takes them, and the conversation's lifetime (ADR-0031).
@@ -1060,6 +1104,92 @@ export function createTurns(options: TurnsOptions): Turns {
       if (system === "unknown_prompt") return { refused: "unknown_prompt" };
       const started = { kind: "conversation_started", ...answererOf(answerer) } as const;
       return { accepted: begin(started, system, agent) };
+    },
+    summarize(from, to, conversation = first()) {
+      if (conversation === undefined || !history.conversations.has(conversation)) {
+        return { refused: "unknown_conversation" };
+      }
+      if (running.has(conversation)) return { refused: "busy" };
+      const line = lineOf(history, conversation).messages;
+      const span = turnsSpan(line, from, to);
+      if (span === undefined) return { refused: "unknown_item" };
+      const turns = line.slice(span.start, span.end);
+      const pins = pinsIn(summaries, conversation);
+      if (turns.some(({ blocks }) => blocks.some(({ id }) => pins.has(id)))) {
+        return { refused: "pinned" };
+      }
+      const prompt = options.summaryPrompt?.();
+      if (prompt === undefined) return { refused: "unknown_prompt" };
+      // The model that rations the conversation summarizes it too, or else the one that answers it.
+      const setting = rationingOf(history, conversation);
+      const own = choiceFor(conversation);
+      const choice = providers.find(({ provider }) => provider.name === setting?.provider) ?? own;
+      const model = setting?.provider === choice.provider.name ? setting.model : choice.model;
+      const { provider } = choice;
+      const started = log.append(
+        { kind: "summary_started", from, to, provider: provider.name, model },
+        conversation,
+      );
+      const there = editsIn(edits, conversation);
+      const transcript = transcriptOf(turns, (id) => there.edited?.get(id)?.text);
+      void (async () => {
+        const request: ModelRequest = {
+          ...settings,
+          model,
+          system: [prompt],
+          messages: [{ role: "user", blocks: [{ type: "text", text: transcript }] }],
+        };
+        const observer = options.observe?.(started.id, provider.name);
+        try {
+          let draft = EMPTY_DRAFT;
+          for await (const event of provider.stream(
+            request,
+            observer === undefined ? {} : { observer },
+          )) {
+            draft = applyStreamEvent(draft, event);
+          }
+          const reply = completeReply(draft);
+          const text = reply.blocks
+            .flatMap((block) => (block.type === "text" ? [block.text] : []))
+            .join("")
+            .trim();
+          const { usage } = replyCompleted(reply) as Extract<
+            EventBody,
+            { kind: "reply_completed" }
+          >;
+          log.append({ kind: "summary_proposed", text, usage }, started.id);
+        } catch (thrown) {
+          log.append({ kind: "summary_failed", error: describeError(thrown) }, started.id);
+        }
+      })();
+      return { accepted: started.id };
+    },
+    acceptSummary(proposal, text) {
+      const proposed = summaries.proposals.get(proposal);
+      if (proposed === undefined) return { refused: "unknown_item" };
+      if (running.has(proposed.conversation)) return { refused: "busy" };
+      const accepted = { kind: "summary_accepted", proposal, text: text ?? proposed.text } as const;
+      return { accepted: log.append(accepted, proposed.conversation).id };
+    },
+    undoSummary(summary, conversation = first()) {
+      if (conversation === undefined) return { refused: "unknown_conversation" };
+      if (running.has(conversation)) return { refused: "busy" };
+      if (!summariesIn(summaries, conversation).some(({ id }) => id === summary)) {
+        return { refused: "unknown_item" };
+      }
+      return { accepted: log.append({ kind: "summary_undone", summary }, conversation).id };
+    },
+    pin(item, pinned, conversation = first()) {
+      if (conversation === undefined || !history.conversations.has(conversation)) {
+        return { refused: "unknown_conversation" };
+      }
+      const line = lineOf(history, conversation).messages;
+      if (!line.some(({ blocks }) => blocks.some(({ id }) => id === item))) {
+        return { refused: "unknown_item" };
+      }
+      if (pinsIn(summaries, conversation).has(item) === pinned) return { refused: "no_change" };
+      const kind = pinned ? "item_pinned" : "item_unpinned";
+      return { accepted: log.append({ kind, item }, conversation).id };
     },
     setRationing(on, conversation = first(), wanted, model) {
       if (conversation === undefined || !history.conversations.has(conversation)) {

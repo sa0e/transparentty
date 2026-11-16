@@ -14,6 +14,8 @@ import {
   RATION_PROMPT,
   RATION_TEMPLATE,
   STOCK_TEMPLATE,
+  SUMMARY_PROMPT,
+  SUMMARY_TEMPLATE,
 } from "../core/system-prompt.ts";
 
 /** The project's prompts folder, relative to the project. */
@@ -52,6 +54,19 @@ export function ensureRationPrompt(userRoot: string): string | undefined {
   mkdirSync(userRoot, { recursive: true, mode: 0o700 });
   try {
     writeFileSync(file, RATION_TEMPLATE, { flag: "wx", mode: 0o600 });
+    return file;
+  } catch (error) {
+    if (codeOf(error) === "EEXIST") return undefined;
+    throw error;
+  }
+}
+
+/** Writes the user's `summary.md` from its stock template when it is missing (ADR-0032); never over one there. */
+export function ensureSummaryPrompt(userRoot: string): string | undefined {
+  const file = join(userRoot, `${SUMMARY_PROMPT}.md`);
+  mkdirSync(userRoot, { recursive: true, mode: 0o700 });
+  try {
+    writeFileSync(file, SUMMARY_TEMPLATE, { flag: "wx", mode: 0o600 });
     return file;
   } catch (error) {
     if (codeOf(error) === "EEXIST") return undefined;

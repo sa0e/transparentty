@@ -75,6 +75,18 @@ export function applyTotalsEvent(state: TotalsState, event: AgentEvent): TotalsS
         counts: new Map(state.counts).set(call, mergeUsage(earlier, arrived.usage)),
       };
     }
+    case "summary_started":
+      // A summarizing call counts with its conversation, its parent (ADR-0032).
+      return {
+        ...state,
+        callIn: new Map(state.callIn).set(event.id, event.parent),
+        counts: new Map(state.counts).set(event.id, {}),
+      };
+    case "summary_proposed": {
+      const call = event.parent;
+      if (call === undefined) return state;
+      return { ...state, counts: new Map(state.counts).set(call, { ...event.usage }) };
+    }
     case "ration_started": {
       // A rationing call counts with the conversation of the turn it rationed (ADR-0032).
       const conversation =

@@ -95,7 +95,9 @@ export function formatPromptFileWritten(file: string): string {
   // The rationing prompt is the other file the program writes when missing (ADR-0032).
   const told = file.endsWith("/ration.md")
     ? "what each rationing of a tool result is told"
-    : "what every new conversation is told";
+    : file.endsWith("/summary.md")
+      ? "what each summary of old turns is told"
+      : "what every new conversation is told";
   return `[wrote ${file} from the stock template; edit it to change ${told}]\n`;
 }
 

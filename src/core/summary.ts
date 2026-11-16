@@ -1,0 +1,147 @@
+/**
+ * Summaries of old turns, and pins (ADR-0032, decision 9). A run of whole
+ * turns, named by the prompts that began the first and the last, is replaced
+ * in what is sent by one summary, once the user accepts it. The history keeps
+ * the turns; undoing the summary brings them back. A pinned item cannot be
+ * summarized away. Pure: a fold the turn and the page share.
+ */
+
+import type { AgentEvent, EventId } from "./agent-event.ts";
+import type { HistoryBlock } from "./history.ts";
+
+/** A summary in force: its id is the `summary_accepted` event's. */
+export type Summary = {
+  readonly id: EventId;
+  /** The prompts that began the first and the last turn it stands for. */
+  readonly from: EventId;
+  readonly to: EventId;
+  readonly text: string;
+};
+
+/** A summary written and waiting to be accepted, by its `summary_proposed` id. */
+export type Proposal = {
+  readonly conversation: EventId;
+  readonly from: EventId;
+  readonly to: EventId;
+  readonly text: string;
+};
+
+export type SummaryState = {
+  /** Each summarizing call's conversation and turns, by its `summary_started` id. */
+  readonly started: ReadonlyMap<EventId, Omit<Proposal, "text">>;
+  readonly proposals: ReadonlyMap<EventId, Proposal>;
+  /** Each conversation's summaries in force, oldest first. */
+  readonly accepted: ReadonlyMap<EventId, readonly Summary[]>;
+  /** Each conversation's pinned items. */
+  readonly pinned: ReadonlyMap<EventId, ReadonlySet<EventId>>;
+};
+
+export const NO_SUMMARIES: SummaryState = {
+  started: new Map(),
+  proposals: new Map(),
+  accepted: new Map(),
+  pinned: new Map(),
+};
+
+export function applySummaryEvent(state: SummaryState, event: AgentEvent): SummaryState {
+  switch (event.kind) {
+    case "summary_started": {
+      if (event.parent === undefined) return state;
+      const { from, to } = event;
+      const started = new Map(state.started).set(event.id, {
+        conversation: event.parent,
+        from,
+        to,
+      });
+      return { ...state, started };
+    }
+    case "summary_proposed": {
+      const begun = event.parent === undefined ? undefined : state.started.get(event.parent);
+      if (begun === undefined) return state;
+      const proposals = new Map(state.proposals).set(event.id, { ...begun, text: event.text });
+      return { ...state, proposals };
+    }
+    case "summary_accepted": {
+      const proposal = state.proposals.get(event.proposal);
+      if (proposal === undefined) return state;
+      const { conversation, from, to } = proposal;
+      const summary: Summary = { id: event.id, from, to, text: event.text };
+      const accepted = new Map(state.accepted).set(conversation, [
+        ...(state.accepted.get(conversation) ?? []),
+        summary,
+      ]);
+      return { ...state, accepted };
+    }
+    case "summary_undone": {
+      const conversation = event.parent;
+      if (conversation === undefined) return state;
+      const kept = (state.accepted.get(conversation) ?? []).filter(
+        ({ id }) => id !== event.summary,
+      );
+      return { ...state, accepted: new Map(state.accepted).set(conversation, kept) };
+    }
+    case "item_pinned":
+    case "item_unpinned": {
+      const conversation = event.parent;
+      if (conversation === undefined) return state;
+      const pins = new Set(state.pinned.get(conversation));
+      if (event.kind === "item_pinned") pins.add(event.item);
+      else pins.delete(event.item);
+      return { ...state, pinned: new Map(state.pinned).set(conversation, pins) };
+    }
+    default:
+      return state;
+  }
+}
+
+/** A conversation's summaries in force, oldest first. */
+export function summariesIn(state: SummaryState, conversation: EventId): readonly Summary[] {
+  return state.accepted.get(conversation) ?? [];
+}
+
+/** A conversation's pinned items. */
+export function pinsIn(state: SummaryState, conversation: EventId): ReadonlySet<EventId> {
+  return state.pinned.get(conversation) ?? new Set();
+}
+
+/**
+ * Where a run of turns stands in a list of messages: from the message of the
+ * prompt `from` up to, not including, the first prompt after the prompt `to`.
+ * `undefined` when either prompt is not there, or `to` comes before `from`.
+ */
+export function turnsSpan(
+  messages: readonly { readonly id: EventId; readonly role: string }[],
+  from: EventId,
+  to: EventId,
+): { readonly start: number; readonly end: number } | undefined {
+  const start = messages.findIndex(({ id, role }) => id === from && role === "user");
+  const last = messages.findIndex(({ id, role }) => id === to && role === "user");
+  if (start === -1 || last === -1 || last < start) return undefined;
+  const next = messages.findIndex(({ role }, index) => index > last && role === "user");
+  return { start, end: next === -1 ? messages.length : next };
+}
+
+/**
+ * What a summarizing call is given (ADR-0032): the turns as plain text, each
+ * item as the next request would send it, an edited one as its version.
+ */
+export function transcriptOf(
+  messages: readonly { readonly role: string; readonly blocks: readonly HistoryBlock[] }[],
+  textOf: (id: EventId) => string | undefined,
+): string {
+  const lines = messages.flatMap(({ role, blocks }) =>
+    blocks.flatMap((block): string[] => {
+      switch (block.type) {
+        case "text":
+          return [`${role === "user" ? "User" : "Assistant"}: ${textOf(block.id) ?? block.text}`];
+        case "tool_call":
+          return [`Assistant called ${block.name}: ${block.input}`];
+        case "tool_result":
+          return [`${block.name} gave:\n${textOf(block.id) ?? block.text}`];
+        default:
+          return [];
+      }
+    }),
+  );
+  return lines.join("\n\n");
+}

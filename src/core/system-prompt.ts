@@ -22,6 +22,15 @@ export const RATION_TEMPLATE = `You ration the result of one tool call made by a
 You are given the task the user set, the call the agent made, and the call's result. Answer with the result cut down to what the task, and the work likely to follow from it, still needs. Keep exact names, paths, numbers, error messages and lines of code that may be used again, as they are written. Drop everything else. Add nothing that is not in the result, do not explain what you dropped, and do not do the task. If all of it is needed, give the result back whole.
 `;
 
+/** The prompt a summarizing call is told (ADR-0032, decision 9), a file in the user's prompts folder. */
+export const SUMMARY_PROMPT = "summary";
+
+/** The text of the user's `summary.md` when the program writes it. A draft. */
+export const SUMMARY_TEMPLATE = `You summarize earlier turns of a conversation between a user and a coding agent, so that the agent's later requests carry the summary in place of the turns.
+
+You are given the turns: what the user asked, what the agent answered, the tools it called and what they gave. Write what the rest of the work needs to know: the goals the user set, what was found, what was changed and where, decisions made and why, and anything still open. Keep exact names, paths, numbers and error messages. Write it as notes the agent can act on, in the order things happened, and add nothing that is not in the turns.
+`;
+
 /** What a rationing call is asked about: the task, the call and its result (ADR-0032, decision 6). */
 export function rationInput(task: string, tool: string, input: string, result: string): string {
   return `The task:\n${task}\n\nThe call: ${tool} ${input}\n\nIts result:\n${result}`;

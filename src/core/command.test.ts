@@ -266,6 +266,34 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts asking for a summary, accepting one as written or edited, undoing one, and pinning (ADR-0032)", () => {
+    expect(parseCommand({ kind: "summarize", from: 3, to: 9 })).toStrictEqual({
+      ok: true,
+      command: { kind: "summarize", from: 3, to: 9 },
+    });
+    expect(parseCommand({ kind: "accept_summary", proposal: 12, text: "Mine." })).toStrictEqual({
+      ok: true,
+      command: { kind: "accept_summary", proposal: 12, text: "Mine." },
+    });
+    expect(parseCommand({ kind: "undo_summary", summary: 14, conversation: 1 })).toStrictEqual({
+      ok: true,
+      command: { kind: "undo_summary", summary: 14, conversation: 1 },
+    });
+    expect(parseCommand({ kind: "pin", item: 5 })).toStrictEqual({
+      ok: true,
+      command: { kind: "pin", item: 5 },
+    });
+    for (const bad of [
+      { kind: "summarize", from: 3 },
+      { kind: "accept_summary" },
+      { kind: "accept_summary", proposal: 2, text: 4 },
+      { kind: "undo_summary" },
+      { kind: "unpin" },
+    ]) {
+      expect(parseCommand(bad)).toMatchObject({ ok: false });
+    }
+  });
+
   test("accepts switching rationing on or off, by a provider and model named or not (ADR-0032)", () => {
     expect(parseCommand({ kind: "set_rationing", on: true })).toStrictEqual({
       ok: true,

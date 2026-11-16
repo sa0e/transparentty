@@ -1633,6 +1633,81 @@ describe("createTurns, with cache markers", () => {
   });
 });
 
+describe("createTurns, summaries", () => {
+  const SUMMARY_REPLY: readonly StreamEvent[] = [
+    { type: "message_start", id: "msg_s", model: "m", usage: { inputTokens: 80 } },
+    { type: "block_start", index: 0, block: { type: "text", text: "" } },
+    { type: "text_delta", index: 0, text: "The user said one; the model said Hi." },
+    { type: "block_stop", index: 0 },
+    { type: "message_delta", stop: "end", stopReason: "end_turn", usage: { outputTokens: 9 } },
+    { type: "message_end" },
+  ];
+  /** Lets a summarizing call, which runs on its own, reach its end. */
+  const settle = async () => {
+    for (let tick = 0; tick < 20; tick++) await new Promise((done) => setTimeout(done, 0));
+  };
+
+  function summarized() {
+    const log = createEventLog(() => 0);
+    const { provider, asked } = standIn([
+      THOUGHTFUL,
+      THOUGHTFUL,
+      SUMMARY_REPLY,
+      THOUGHTFUL,
+      THOUGHTFUL,
+    ]);
+    const turns = createTurns({
+      log,
+      providers: only(provider),
+      settings: SETTINGS,
+      summaryPrompt: () => "Summarize.",
+    });
+    return { log, turns, asked };
+  }
+
+  test("sends an accepted summary first in the next prompt's message, in place of its turns, and the turns again once undone (ADR-0032)", async () => {
+    const { log, turns, asked } = summarized();
+    const one = accepted(turns.submit("one", "client"));
+    await one.finished;
+    await accepted(turns.submit("two", "client")).finished;
+
+    const asking = turns.summarize(one.accepted, one.accepted);
+    if (!("accepted" in asking)) throw new Error("expected the summary to be asked for");
+    await settle();
+    // Told the prompt file, and the turn as text.
+    expect(asked[2]?.request.system).toEqual(["Summarize."]);
+    expect(said(asked[2]?.request)).toEqual([["User: one\n\nAssistant: Hi"]]);
+    const proposed = log.since().find((event) => event.kind === "summary_proposed");
+    if (proposed === undefined) throw new Error("expected a proposal");
+    const taken = turns.acceptSummary(proposed.id, "They said one, and Hi.");
+    if (!("accepted" in taken)) throw new Error("expected the summary to be accepted");
+
+    await accepted(turns.submit("three", "client")).finished;
+    expect(said(asked[3]?.request)).toEqual([["They said one, and Hi.", "two"], ["Hi"], ["three"]]);
+    expect(log.since().findLast((event) => event.kind === "context_selected")).toMatchObject({
+      omitted: expect.arrayContaining([{ id: one.accepted, reason: "summarized" }]),
+    });
+
+    expect(turns.undoSummary(taken.accepted)).toMatchObject({ accepted: expect.any(Number) });
+    await accepted(turns.submit("four", "client")).finished;
+    expect(said(asked[4]?.request)?.[0]).toEqual(["one"]);
+  });
+
+  test("will not summarize turns that hold a pinned item, nor a prompt it does not know", async () => {
+    const { turns } = summarized();
+    const one = accepted(turns.submit("one", "client"));
+    await one.finished;
+    expect(turns.pin(one.accepted, true)).toMatchObject({ accepted: expect.any(Number) });
+    expect(turns.pin(one.accepted, true)).toEqual({ refused: "no_change" });
+    expect(turns.summarize(one.accepted, one.accepted)).toEqual({ refused: "pinned" });
+    expect(turns.summarize(999, 999)).toEqual({ refused: "unknown_item" });
+    turns.pin(one.accepted, false);
+    expect(turns.summarize(one.accepted, one.accepted)).toMatchObject({
+      accepted: expect.any(Number),
+    });
+  });
+});
+
 describe("createTurns, with tools", () => {
   /** A reply that asks for each tool named, with the input given, and stops for them. */
   const asking = (...calls: ReadonlyArray<readonly [string, string]>): readonly StreamEvent[] => [

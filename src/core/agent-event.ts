@@ -381,6 +381,33 @@ export type EventBody =
     }
   /** The rationing call failed; the result stays whole. Its parent is `ration_started`. */
   | { readonly kind: "ration_failed"; readonly item: EventId; readonly error: ErrorDescription }
+  /**
+   * A run of whole turns, from the prompt `from` through the turn of the
+   * prompt `to`, is passed to a model to be summarized (ADR-0032, decision
+   * 9). Its parent is the conversation; the request's wire hangs under it.
+   */
+  | {
+      readonly kind: "summary_started";
+      readonly from: EventId;
+      readonly to: EventId;
+      readonly provider: string;
+      readonly model: string;
+    }
+  /** The summary the model wrote, waiting to be accepted. Its parent is `summary_started`. */
+  | { readonly kind: "summary_proposed"; readonly text: string; readonly usage: UsageReport }
+  /** The summarizing call failed. Its parent is `summary_started`. */
+  | { readonly kind: "summary_failed"; readonly error: ErrorDescription }
+  /**
+   * The user accepted a proposed summary, as written or edited: from the
+   * conversation's next request, the turns it stands for are sent as it. Its
+   * parent is the conversation, and its id names the summary.
+   */
+  | { readonly kind: "summary_accepted"; readonly proposal: EventId; readonly text: string }
+  /** A summary in force was undone: its turns are sent again. Its parent is the conversation. */
+  | { readonly kind: "summary_undone"; readonly summary: EventId }
+  /** An item is pinned: no summary may stand for it. Its parent is the conversation. */
+  | { readonly kind: "item_pinned"; readonly item: EventId }
+  | { readonly kind: "item_unpinned"; readonly item: EventId }
   /** One of the user's agents was written from the page, whole (ADR-0030, decision 14). */
   | { readonly kind: "agent_saved"; readonly agent: Agent }
   /** One of the user's agents was deleted from the page; its memory is kept. */

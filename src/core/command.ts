@@ -82,6 +82,19 @@ export type Command =
       readonly provider?: string;
       readonly model?: string;
     }
+  /** Ask for a summary of the whole turns from the prompt `from` through the turn of `to` (ADR-0032). */
+  | {
+      readonly kind: "summarize";
+      readonly from: EventId;
+      readonly to: EventId;
+      readonly conversation?: EventId;
+    }
+  /** Accept a proposed summary, as written or with the text given. */
+  | { readonly kind: "accept_summary"; readonly proposal: EventId; readonly text?: string }
+  /** Undo a summary in force. */
+  | { readonly kind: "undo_summary"; readonly summary: EventId; readonly conversation?: EventId }
+  /** Pin an item, so no summary may stand for it, or let it go. */
+  | { readonly kind: "pin" | "unpin"; readonly item: EventId; readonly conversation?: EventId }
   /** Ask every provider again which models it offers (ADR-0029): the page's Refresh. */
   | { readonly kind: "list_models" }
   /** Write one of the user's prompts, whole (ADR-0030, decision 14). */
@@ -170,6 +183,7 @@ export type CommandOutcome =
  * - `unwritable_prompt`: the user's prompts folder cannot be written.
  * - `unknown_agent`: neither agents folder holds an agent of that name.
  * - `unusable_agent`: that agent's definition does not fit; `GET /agents` lists why.
+ * - `pinned`: a pinned item stands in the turns a summary would stand for.
  * - `unwritable_agent`: the user's agents folder, or the memories' folder, cannot be written, or there is none.
  */
 export type Refusal =
@@ -196,6 +210,7 @@ export type Refusal =
   | "unknown_agent"
   | "unusable_agent"
   | "unwritable_agent"
+  | "pinned"
   | NoRule;
 
 export type CommandHandler = (command: Command) => CommandOutcome;
@@ -245,6 +260,47 @@ export function parseCommand(value: unknown): ParsedCommand {
   const where = conversation === undefined ? {} : { conversation };
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
   if (kind === "new_session" || kind === "list_models") return { ok: true, command: { kind } };
+  if (kind === "summarize" || kind === "accept_summary" || kind === "undo_summary") {
+    const { from, to, proposal, summary } = value as {
+      readonly from?: unknown;
+      readonly to?: unknown;
+      readonly proposal?: unknown;
+      readonly summary?: unknown;
+    };
+    if (kind === "summarize") {
+      if (!isEventId(from) || !isEventId(to)) {
+        return {
+          ok: false,
+          problem:
+            'A summarize command needs "from" and "to": the prompts of the first and last turn',
+        };
+      }
+      return { ok: true, command: { kind, from, to, ...where } };
+    }
+    if (kind === "accept_summary") {
+      if (!isEventId(proposal) || (text !== undefined && typeof text !== "string")) {
+        return {
+          ok: false,
+          problem: 'An accept_summary command needs a "proposal", and a "text" only as text',
+        };
+      }
+      return {
+        ok: true,
+        command: { kind, proposal, ...(typeof text === "string" ? { text } : {}) },
+      };
+    }
+    if (!isEventId(summary)) {
+      return {
+        ok: false,
+        problem: 'An undo_summary command needs a "summary": the id of a summary in force',
+      };
+    }
+    return { ok: true, command: { kind, summary, ...where } };
+  }
+  if (kind === "pin" || kind === "unpin") {
+    if (!isEventId(item)) return { ok: false, problem: `A ${kind} command needs an "item"` };
+    return { ok: true, command: { kind, item, ...where } };
+  }
   if (kind === "set_rationing") {
     const { on } = value as { readonly on?: unknown };
     const named = [provider, model].every(

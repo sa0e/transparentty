@@ -394,6 +394,29 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
         case "agent_set":
           notes(formatAgentSet(event.agent.name, event.agent.file, event.agent.description));
           return;
+        case "summary_started":
+          notes(
+            `[summarizing the turns from item ${event.from} through item ${event.to}'s, by ${event.provider} · ${event.model}]\n`,
+          );
+          return;
+        case "summary_proposed":
+          notes(`[a summary of ${event.text.length} characters waits to be accepted]\n`);
+          return;
+        case "summary_failed":
+          notes(`[the summary failed: ${event.error.message}]\n`);
+          return;
+        case "summary_accepted":
+          notes(`[summary ${event.id} accepted: from the next request its turns are sent as it]\n`);
+          return;
+        case "summary_undone":
+          notes(`[summary ${event.summary} undone: its turns are sent again]\n`);
+          return;
+        case "item_pinned":
+          notes(`[item ${event.item} pinned: no summary may stand for it]\n`);
+          return;
+        case "item_unpinned":
+          notes(`[item ${event.item} no longer pinned]\n`);
+          return;
         case "rationing_set":
           notes(formatRationingSet(event.parent, event.on, event.provider, event.model));
           return;

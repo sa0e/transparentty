@@ -323,6 +323,7 @@ const REFUSALS: Record<Refusal, string> = {
   unknown_agent: "No agent of that name, in the project's agents or yours",
   unusable_agent: "That agent's definition does not fit; the list of agents says why",
   unwritable_agent: "Your agents folder, or the folder of memories, cannot be written",
+  pinned: "A pinned item stands in those turns; let it go first, or summarize around it",
   provider_not_set_up:
     "That conversation is answered by a provider this run has not set up; split it to go on with another",
   unknown_model:

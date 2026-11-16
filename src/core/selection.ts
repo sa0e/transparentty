@@ -25,6 +25,7 @@ import type { AgentEvent, Answerer, EditedItem, EventId } from "./agent-event.ts
 import type { History, HistoryBlock } from "./history.ts";
 import type { ModelBlock, ModelMessage } from "./provider.ts";
 import { judgeReasoning, type ReasoningPolicy } from "./reasoning.ts";
+import { type Summary, turnsSpan } from "./summary.ts";
 
 /**
  * Why something in the history is not in the request.
@@ -66,6 +67,7 @@ export type OmissionReason =
   | "other_model"
   | "tools_changed"
   | "system_changed"
+  | "summarized"
   | "empty";
 
 /** One thing left out. `id` names a block, or a whole message when all of it was left out. */
@@ -259,6 +261,8 @@ export type ContextView = ContextEdits & {
    * history's whole list.
    */
   readonly tools?: string;
+  /** The summaries in force, each sent in place of the turns it stands for (ADR-0032). */
+  readonly summaries?: readonly Summary[];
 };
 
 export function selectContext(history: History, view: ContextView): Selection {
@@ -287,7 +291,27 @@ export function selectContext(history: History, view: ContextView): Selection {
     sent: new Set<EventId>(),
   };
 
-  for (const message of history.messages) {
+  // Where each summary's turns stand, and the summary that waits to go out before the next prompt.
+  const spans = (view.summaries ?? []).flatMap((summary) => {
+    const span = turnsSpan(history.messages, summary.from, summary.to);
+    return span === undefined ? [] : [{ summary, ...span }];
+  });
+  let waiting: Summary | undefined;
+  const summaryBlock = (summary: Summary): ModelBlock => {
+    sent.push(summary.id);
+    now.plain.push(summary.id);
+    return { type: "text", text: summary.text };
+  };
+  for (const [index, message] of history.messages.entries()) {
+    const span = spans.find(({ start, end }) => index >= start && index < end);
+    if (span !== undefined) {
+      for (const block of message.blocks) omitted.push({ id: block.id, reason: "summarized" });
+      if (index === span.end - 1) waiting = span.summary;
+      continue;
+    }
+    // A summary goes out as the first block of the prompt that follows its turns.
+    const leading = waiting === undefined ? [] : [summaryBlock(waiting)];
+    waiting = undefined;
     if (message.role === "assistant" && message.outcome.status !== "completed") {
       omitted.push({ id: message.id, reason: message.outcome.status });
       continue;
@@ -317,7 +341,7 @@ export function selectContext(history: History, view: ContextView): Selection {
       message.role === "assistant" && message.call !== undefined
         ? history.writtenBy.get(message.call)
         : undefined;
-    const blocks: ModelBlock[] = [];
+    const blocks: ModelBlock[] = [...leading];
     for (const block of message.blocks) {
       // The tools offered when it was written, against those offered now; a log that does not say is taken as unchanged.
       const writtenWith =
@@ -356,6 +380,8 @@ export function selectContext(history: History, view: ContextView): Selection {
       omitted.push({ id: message.id, reason: "empty" });
     }
   }
+  // A summary of the last turns, with no prompt after them yet, goes out alone.
+  if (waiting !== undefined) messages.push({ role: "user", blocks: [summaryBlock(waiting)] });
   return { messages, sent, edited: asVersions, omitted };
 }
 
@@ -408,7 +434,8 @@ function whyNot(
     hasProviderData: block.providerMetadata !== undefined,
     whenWritten: then,
     now,
-    anythingChanged: view.removed.size > 0 || (view.edited?.size ?? 0) > 0,
+    anythingChanged:
+      view.removed.size > 0 || (view.edited?.size ?? 0) > 0 || (view.summaries?.length ?? 0) > 0,
     ...changed,
   });
 }

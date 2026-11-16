@@ -430,6 +430,7 @@ const REASONS: Record<OmissionReason, string> = {
   other_model: "written by another model",
   tools_changed: "written when other tools were offered",
   system_changed: "written under another system prompt",
+  summarized: "sent as a summary of its turns",
   empty: "nothing left of it to send",
 };
 
@@ -745,6 +746,7 @@ const OFF: Record<OmissionReason, string> = {
   other_model: "written by another model",
   tools_changed: "written when other tools were offered",
   system_changed: "written under another system prompt",
+  summarized: "in a summary",
   empty: "nothing left of it",
 };
 
