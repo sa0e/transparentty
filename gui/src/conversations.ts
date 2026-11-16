@@ -101,3 +101,18 @@ export function applyProvidersEvent(
 ): readonly ProviderOffer[] {
   return event.kind === "providers_available" ? event.providers : providers;
 }
+
+/**
+ * Who answers a conversation, when that is a provider this run has not set
+ * up: a session saved by a run that had it. A prompt there is refused, and a
+ * split that names a provider goes on (ADR-0027). `undefined` otherwise.
+ */
+export function answererNotSetUp(
+  history: History,
+  providers: readonly ProviderOffer[],
+  conversation: EventId | undefined,
+): Answerer | undefined {
+  const named = conversation === undefined ? undefined : history.answeredBy.get(conversation);
+  if (named === undefined || providers.length === 0) return undefined;
+  return providers.some(({ name }) => name === named.provider) ? undefined : named;
+}

@@ -240,6 +240,11 @@ export function listsText(groups: readonly ModelGroup[]): string {
     .join(" · ");
 }
 
+/** Why a conversation takes no prompt: its provider is not set up in this run (ADR-0027). */
+export function notSetUpText(answerer: Answerer): string {
+  return `Answered by ${answererText(answerer)}, which this run has not set up. Split it to go on with another model.`;
+}
+
 /** Why a provider offers only its model set up. */
 export function unlistedText(provider: string, problem: string): string {
   return `${provider} gave no list (${problem}): only the model set in .env is offered.`;
@@ -370,6 +375,7 @@ const REASONS: Record<OmissionReason, string> = {
   unsigned: "no provider data to send back with it",
   not_sent_back: "never sent back to this provider",
   other_model: "written by another model",
+  tools_changed: "written when other tools were offered",
   empty: "nothing left of it to send",
 };
 
@@ -567,6 +573,7 @@ const OFF: Record<OmissionReason, string> = {
   unsigned: "no provider data to send back with it",
   not_sent_back: "never sent back to this provider",
   other_model: "written by another model",
+  tools_changed: "written when other tools were offered",
   empty: "nothing left of it",
 };
 

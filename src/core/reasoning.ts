@@ -36,8 +36,15 @@ export type Before<Id> = { readonly plain: readonly Id[]; readonly thinking: rea
  * - `unbound`: what stands before it is no longer what stood there when it
  *   was written.
  * - `not_sent_back`: its provider never takes reasoning back.
+ * - `tools_changed`: the tools offered are not the ones offered when it was
+ *   written, which its provider's data covers too (ADR-0027, decision 12).
  */
-export type ReasoningVerdict = "unsigned" | "unbound" | "not_sent_back" | undefined;
+export type ReasoningVerdict =
+  | "unsigned"
+  | "unbound"
+  | "not_sent_back"
+  | "tools_changed"
+  | undefined;
 
 export type ReasoningQuestion<Id> = {
   /** Whether the block carries data of its provider. */
@@ -48,11 +55,14 @@ export type ReasoningQuestion<Id> = {
   readonly now: Before<Id>;
   /** Whether the user has taken anything out of what is sent, or edited anything in it. */
   readonly anythingChanged: boolean;
+  /** Whether the tools offered now differ from those offered when it was written. */
+  readonly toolsChanged: boolean;
 };
 
 const RULES: Record<ReasoningPolicy, <Id>(question: ReasoningQuestion<Id>) => ReasoningVerdict> = {
-  while_unchanged({ hasProviderData, whenWritten, now, anythingChanged }) {
+  while_unchanged({ hasProviderData, whenWritten, now, anythingChanged, toolsChanged }) {
     if (!hasProviderData) return "unsigned";
+    if (toolsChanged) return "tools_changed";
     // Without a record of what it was written with, it is taken to fit only an untouched conversation.
     if (whenWritten === undefined) return anythingChanged ? "unbound" : undefined;
     // Everything else before it must be exactly what was there. Earlier

@@ -1187,3 +1187,8 @@ button:disabled {
 .model-picker p {
   flex-basis: 100%;
 }
+
+/* A line beside the prompt box, as wide as its own padding. */
+.pad-x {
+  padding: 0 16px;
+}

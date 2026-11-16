@@ -46,6 +46,8 @@ import { judgeReasoning, type ReasoningPolicy } from "./reasoning.ts";
  *   is not what stood there when it was written.
  * - `not_sent_back`: reasoning, under a provider that never takes it back.
  * - `other_model`: reasoning that another provider or model wrote.
+ * - `tools_changed`: reasoning written when other tools were offered, under a
+ *   provider whose data with it covers the tools (ADR-0027, decision 12).
  * - `empty`: a message with nothing left in it to send.
  */
 export type OmissionReason =
@@ -60,6 +62,7 @@ export type OmissionReason =
   | "unbound"
   | "not_sent_back"
   | "other_model"
+  | "tools_changed"
   | "empty";
 
 /** One thing left out. `id` names a block, or a whole message when all of it was left out. */
@@ -301,9 +304,15 @@ export function selectContext(history: History, view: ContextView): Selection {
         : undefined;
     const blocks: ModelBlock[] = [];
     for (const block of message.blocks) {
+      // The tools offered when it was written, against those offered now; a log that does not say is taken as unchanged.
+      const writtenWith =
+        message.role === "assistant" && message.call !== undefined
+          ? history.toolsAt.get(message.call)
+          : undefined;
+      const toolsChanged = writtenWith !== undefined && writtenWith !== history.tools;
       const reason = view.removed.has(block.id)
         ? "removed"
-        : whyNot(block, view, then, now, author, pairs);
+        : whyNot(block, view, then, now, author, pairs, toolsChanged);
       const version = isEditable(block) ? edited.get(block.id) : undefined;
       const out = reason === undefined ? toModelBlock(block, version?.text) : undefined;
       if (out !== undefined) {
@@ -361,6 +370,7 @@ function whyNot(
   now: { plain: EventId[]; thinking: EventId[] },
   author: Answerer | undefined,
   pairs: { readonly answered: ReadonlySet<EventId>; readonly sent: ReadonlySet<EventId> },
+  toolsChanged: boolean,
 ): OmissionReason | undefined {
   if (block.type === "unrecognized") return "unmodelled";
   if (block.type === "tool_call") return pairs.answered.has(block.id) ? undefined : "unanswered";
@@ -377,6 +387,7 @@ function whyNot(
     whenWritten: then,
     now,
     anythingChanged: view.removed.size > 0 || (view.edited?.size ?? 0) > 0,
+    toolsChanged,
   });
 }
 

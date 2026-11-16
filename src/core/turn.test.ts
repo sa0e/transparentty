@@ -1392,6 +1392,24 @@ describe("createTurns, with more than one provider", () => {
     });
   });
 
+  test("refuses a prompt, and a split that names no provider, in a conversation whose provider is not set up; a split that names one goes on", async () => {
+    const { log, turns, first } = twoProviders();
+    // As a session saved by a run that had a provider this one has not.
+    const gone = log.append({ kind: "conversation_started", provider: "gone", model: "g1" }).id;
+    log.append({ kind: "prompt_submitted", text: "earlier", source: "client" }, gone);
+    const count = log.since().length;
+
+    expect(turns.submit("again", "client", gone)).toEqual({ refused: "provider_not_set_up" });
+    expect(turns.fork(count, gone)).toEqual({ refused: "provider_not_set_up" });
+    expect(log.since()).toHaveLength(count);
+
+    const onward = turns.fork(count, gone, "first");
+    if (!("accepted" in onward)) throw new Error("expected the split to be taken");
+    await accepted(turns.submit("again", "client", onward.accepted)).finished;
+    expect(first[0]?.request.model).toBe("m1");
+    expect(said(first[0]?.request)).toEqual([["earlier"], ["again"]]);
+  });
+
   test("refuses a split for a provider that is not set up, and records nothing", async () => {
     const { log, turns } = twoProviders();
     await accepted(turns.submit("one", "client")).finished;

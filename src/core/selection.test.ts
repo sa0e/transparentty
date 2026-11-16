@@ -529,6 +529,43 @@ describe("selectContext, asked of another provider or model than wrote the reaso
   });
 });
 
+describe("selectContext, after the tools offered changed", () => {
+  const tool = (name: string, description: string) => ({
+    name,
+    description,
+    inputSchema: { type: "object" },
+    readOnly: true,
+  });
+
+  test("sends reasoning back while the same tools are listed again, in any order", () => {
+    const c = conversation();
+    c.offer(tool("clock", "The time."), tool("timer", "Waits."));
+    const one = c.turn("why?");
+    c.offer(tool("timer", "Waits."), { ...tool("clock", "The time."), readOnly: false });
+
+    expect(c.next().sent).toEqual([one.prompt, one.thinking, one.text]);
+  });
+
+  test("leaves out reasoning written when other tools were offered, and keeps the rest", () => {
+    const c = conversation();
+    c.offer(tool("run_command", "Ended after 120 s."));
+    const one = c.turn("why?");
+    c.offer(tool("run_command", "Ended after 300 s."));
+    const two = c.turn("and now?");
+
+    expect(c.next().sent).toEqual([one.prompt, one.text, two.prompt, two.thinking, two.text]);
+    expect(c.next().omitted).toEqual([{ id: one.thinking, reason: "tools_changed" }]);
+  });
+
+  test("takes a log that never listed its tools to be unchanged", () => {
+    const c = conversation();
+    const one = c.turn("why?");
+    c.offer(tool("clock", "The time."));
+
+    expect(c.next().sent).toEqual([one.prompt, one.thinking, one.text]);
+  });
+});
+
 describe("selectContext: a call goes with its result", () => {
   const view = (removed: readonly number[] = []) => ({
     removed: new Set(removed),

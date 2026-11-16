@@ -111,6 +111,7 @@ export type CommandOutcome =
  * - `unreadable_session`: that session's file cannot be read back: a line in its middle is not an event.
  * - `already_new`: the open session has not begun: it holds no conversation, so a new one would be the same.
  * - `unknown_model`: the model named is neither the one set up for its provider nor one the provider's newest list holds.
+ * - `provider_not_set_up`: the conversation is answered by a provider this run has not set up; a split that names one goes on.
  */
 export type Refusal =
   | "busy"
@@ -130,6 +131,7 @@ export type Refusal =
   | "unreadable_session"
   | "already_new"
   | "unknown_model"
+  | "provider_not_set_up"
   | NoRule;
 
 export type CommandHandler = (command: Command) => CommandOutcome;

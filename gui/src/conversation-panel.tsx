@@ -20,6 +20,7 @@ import {
   turnsIn,
 } from "./conversation.ts";
 import {
+  answererNotSetUp,
   applyProvidersEvent,
   inConversation,
   NO_PROVIDERS,
@@ -36,6 +37,7 @@ import {
   changeText,
   DENY_WORDS_PLACEHOLDER,
   decisionText,
+  notSetUpText,
   reasoningLabel,
   retryText,
   takenOverText,
@@ -66,13 +68,15 @@ export function ConversationPanel() {
   const splitAt = from === undefined ? -1 : ownFrom === -1 ? turns.length : ownFrom;
   // Its own calls only, so a reply arriving in another conversation does not turn Send into Stop.
   const here = statusOf(activityOf(activity, inConversation(history, shown)));
+  // A conversation whose provider this run has not set up takes no prompt; the page says so first.
+  const gone = answererNotSetUp(history, providers, shown);
   // Keeps the newest text in view until the reader scrolls up to read something earlier.
   const { ref, onScroll } = useFollow<HTMLDivElement>(turns);
 
   return (
     <section className="panel" aria-label="Conversation">
       <div className="conversation" ref={ref} onScroll={onScroll}>
-        {turns.length === 0 && from === undefined && (
+        {turns.length === 0 && from === undefined && gone === undefined && (
           <p className="empty">Send a prompt to start.</p>
         )}
         {turns.map(({ turn, reply }, at) => (
@@ -87,6 +91,7 @@ export function ConversationPanel() {
           <p className="note split">{takenOverText(from)}</p>
         )}
       </div>
+      {gone !== undefined && <p className="problem pad-x">{notSetUpText(gone)}</p>}
       <PromptBox token={token} activity={here} conversation={shown} providers={providers} />
     </section>
   );

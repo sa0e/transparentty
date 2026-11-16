@@ -118,8 +118,10 @@ export type Submission =
   /**
    * `busy`: a prompt is already being answered in that conversation; there is
    * no queue yet. `unknown_conversation`: the log holds no such conversation.
+   * `provider_not_set_up`: the conversation is answered by a provider this
+   * run has not set up; a split that names one goes on (ADR-0027).
    */
-  | { readonly refused: "busy" | "unknown_conversation" }
+  | { readonly refused: "busy" | "unknown_conversation" | "provider_not_set_up" }
   | {
       /** The id of the `prompt_submitted` event. */
       readonly accepted: EventId;
@@ -151,6 +153,7 @@ export type Fork =
    * `unknown_provider`: no provider of the name given is set up.
    * `unknown_model`: the model named is neither the one set up for its
    * provider nor one the provider's newest list in the log holds.
+   * `provider_not_set_up`: none is named, and the conversation's own is not set up.
    */
   | {
       readonly refused:
@@ -158,7 +161,8 @@ export type Fork =
         | "arriving"
         | "unknown_conversation"
         | "unknown_provider"
-        | "unknown_model";
+        | "unknown_model"
+        | "provider_not_set_up";
     };
 
 export type Turns = {
@@ -379,6 +383,17 @@ export function createTurns(options: TurnsOptions): Turns {
     return choice === undefined || named === undefined
       ? providers[0]
       : { ...choice, model: named.model };
+  }
+
+  /**
+   * Whether a conversation names a provider this run has not set up. It
+   * is not answered by another without being asked to (ADR-0027).
+   */
+  function providerGone(conversation: EventId): boolean {
+    const named = history.answeredBy.get(conversation);
+    return (
+      named !== undefined && !providers.some(({ provider }) => provider.name === named.provider)
+    );
   }
 
   /**
@@ -713,6 +728,7 @@ export function createTurns(options: TurnsOptions): Turns {
         log.append({ kind: "conversation_started", ...answererOf(providers[0]) }).id;
       if (!history.conversations.has(conversation)) return { refused: "unknown_conversation" };
       if (running.has(conversation)) return { refused: "busy" };
+      if (providerGone(conversation)) return { refused: "provider_not_set_up" };
       const { id } = log.append({ kind: "prompt_submitted", text, source }, conversation);
       const turn: RunningTurn = {
         prompt: id,
@@ -752,6 +768,9 @@ export function createTurns(options: TurnsOptions): Turns {
       }
       const conversation = named ?? holderOf(history.messages, after)?.conversation;
       if (conversation === undefined) return { refused: "unknown_item" };
+      if (wanted === undefined && providerGone(conversation)) {
+        return { refused: "provider_not_set_up" };
+      }
       const choice =
         wanted === undefined
           ? choiceFor(conversation)

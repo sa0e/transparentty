@@ -6,7 +6,7 @@
  * and a text.
  */
 
-import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
+import type { AgentEvent, EventBody, ToolListing } from "../../src/core/agent-event.ts";
 import { historyOf } from "../../src/core/history.ts";
 import type { ReasoningPolicy } from "../../src/core/reasoning.ts";
 import {
@@ -119,6 +119,19 @@ export function conversation(reasoning: ReasoningPolicy = "while_unchanged") {
     },
     revert(item: number): void {
       add({ kind: "context_item_reverted", item });
+    },
+    /** Lists the tools every request offers from here on, as a session's start does. */
+    offer(...tools: ToolListing[]): void {
+      add({
+        kind: "tools_available",
+        tools,
+        folder: "/work",
+        resultChars: 30_000,
+        searchSeconds: 10,
+        commandSeconds: 120,
+        withheldFromCommands: [],
+        secretsMasked: [],
+      });
     },
   };
 }

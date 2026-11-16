@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Any model a provider lists can answer a conversation.</strong> Your earlier sessions are tabs above the panels; before the first prompt, and for a new conversation or a split, you choose a model from each provider's own list, asked for when a session starts and by Refresh, the <code>.env</code> one first.</p>
+      <p><strong>Resume is built, all four parts.</strong> Your earlier sessions are tabs; any model a provider lists can answer; a session opened by a run with other tools sends none of its earlier reasoning, and a conversation whose provider is not set up points you to Split. Next, a live check of resume on Anthropic, briefed and approved before anything is sent.</p>
     </div>
-    <p class="next">next: Milestone 8<br>step 2c, what resume sends</p>
+    <p class="next">next: Milestone 8<br>step 3, the live check</p>
   </div>
 
   <section aria-labelledby="map">
@@ -271,14 +271,14 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">0f82997</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">2c</span>
         <div class="body">
           <h3>What a resumed conversation sends</h3>
-          <p class="gets">Reasoning written under other tools is left out; a conversation whose provider is gone is refused.</p>
-          <p class="how">The reasons named in the Context panel.</p>
+          <p class="gets">Reasoning written under other tools is left out, and says so on the desk; a conversation whose provider is not set up is refused, pointing to Split.</p>
+          <p class="how">Each answer the recommended one.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
       <li class="step">
         <span class="num">2d</span>
@@ -287,16 +287,16 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Each provider's own list of models, asked for when a session starts and by Refresh; any of them chosen wherever a provider is; an older model asked for no reasoning.</p>
           <p class="how">Your design, ADR-0029. Both lists asked for live first, free.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">0a8c0e0</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">3</span>
         <div class="body">
           <h3>A live check of resume</h3>
-          <p class="gets">A conversation with reasoning, the program stopped and started again, the session opened from the page, and one more prompt on Anthropic.</p>
+          <p class="gets">A conversation with reasoning, the program stopped and started again, the session opened from the page, and one more prompt on Anthropic; and a probe with one tool changed.</p>
           <p class="how">Once you approve it.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">4</span>
@@ -507,5 +507,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 8's step 2d, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 8's step 2c, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

@@ -72,7 +72,10 @@ export const EMPTY_DESK_VIEW: DeskView = {
 /** The view after one more event. An event that says nothing new returns the view it was given. */
 export function applyDeskEvent(view: DeskView, event: AgentEvent): DeskView {
   if (event.kind === "providers_available") return { ...view, providers: event.providers };
-  if (event.kind === "tools_available") return { ...view, tools: event.tools };
+  // The history reads the tools too: reasoning written when others were offered is not sent (ADR-0027).
+  if (event.kind === "tools_available") {
+    return { ...view, tools: event.tools, history: applyHistoryEvent(view.history, event) };
+  }
   if (event.kind === "model_call_started") {
     const { parent: prompt, reasoning } = event;
     const calls =

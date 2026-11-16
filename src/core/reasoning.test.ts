@@ -6,11 +6,19 @@ const SIGNED: ReasoningQuestion<number> = {
   whenWritten: { plain: [1, 8, 12], thinking: [5] },
   now: { plain: [1, 8, 12], thinking: [5] },
   anythingChanged: false,
+  toolsChanged: false,
 };
 
 describe("judgeReasoning, for a provider that binds reasoning", () => {
   test("lets reasoning go back when what stands before it is what stood there", () => {
     expect(judgeReasoning("while_unchanged", SIGNED)).toBeUndefined();
+  });
+
+  test("keeps back reasoning written when other tools were offered, however well the rest fits", () => {
+    expect(judgeReasoning("while_unchanged", { ...SIGNED, toolsChanged: true })).toBe(
+      "tools_changed",
+    );
+    expect(judgeReasoning("never", { ...SIGNED, toolsChanged: true })).toBe("not_sent_back");
   });
 
   test.each([
@@ -86,6 +94,7 @@ describe("judgeReasoning, for a provider whose reasoning is free", () => {
       whenWritten: SIGNED.whenWritten,
       now: { plain: [], thinking: [9] },
       anythingChanged: true,
+      toolsChanged: true,
     };
 
     expect(judgeReasoning("always", worst)).toBeUndefined();

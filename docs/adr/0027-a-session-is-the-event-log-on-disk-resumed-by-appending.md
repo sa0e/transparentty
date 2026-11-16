@@ -40,7 +40,7 @@ Shown and not objected to:
 9. **A resumed run records its start events again:** the providers, the tools and the rules, since any of them may have changed between runs.
 10. **One run per session at a time,** enforced by a lock file. A second run on the same session is refused, with the reason. _Moved to increment 2, where a resume first puts two runs on one file; in increment 1 a fresh id cannot collide, and the file is created only if it is not there._ _Built in increment 2a: `<id>.lock` holds the process's id, a lock whose process is gone is taken over, and the lock is given back on exit and on SIGTERM._
 11. **Nothing is deleted automatically.**
-12. **A change in the tools offered counts as a change before every reasoning block.** A conversation resumed with other tools sends none of its earlier reasoning to Anthropic, rather than reasoning the provider would refuse.
+12. **A change in the tools offered counts as a change before every reasoning block.** A conversation resumed with other tools sends none of its earlier reasoning to Anthropic, rather than reasoning the provider would refuse. _Built in Milestone 8 increment 2c (2026-11-15): the history keeps the tools offered when each call was made (`toolsKey`: each tool's name, description and input schema, in the order of their names, compared by content, so a session that lists the same tools again changes nothing), and reasoning written under other tools is left out as `tools_changed` under `while_unchanged`, by the owner's choice a reason of its own, which the Context panel names "written when other tools were offered". A changed setting is enough: `run_command`'s description holds its time limit. It rests on the provider's guide; the owner put a probe of it in increment 3, the live check._
 13. **Every call records its main argument** when it is worked out, so that a rule can be tried against it later.
 14. **The increments, in this order:**
     1. the log on disk;
@@ -55,7 +55,7 @@ Mine, and not discussed beyond a sketch:
 
 15. **Names:** the start event's name, how the server's event id carries the session, the lock file's form, and how `<project>` names a folder are each settled in their increment's brief.
 16. **The page's arrangement stays in the browser** (ADR-0011): a session does not need it.
-17. **A conversation whose provider is not set up when it is resumed** is refused with the reason, as a conversation naming an unknown provider is today.
+17. **A conversation whose provider is not set up when it is resumed** is refused with the reason, as a conversation naming an unknown provider is today. _Built in 2c, the owner's choice: a prompt, or a split that names no provider, is refused as `provider_not_set_up`, and a split that names one goes on; the Conversation panel says so above the prompt box. A conversation whose model its provider no longer lists is sent as it is, by the owner's choice, and the provider's answer is recorded._
 
 ## Options considered
 

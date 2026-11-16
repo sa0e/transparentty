@@ -35,6 +35,7 @@ import type {
   ErrorDescription,
   EventId,
   PromptSource,
+  ToolListing,
   UsageReport,
 } from "./agent-event.ts";
 import type { AssistantBlock, StopKind } from "./reply.ts";
@@ -150,6 +151,13 @@ export type History = {
   readonly open: ReadonlyMap<EventId | undefined, OpenReply>;
   /** Every run that started, by the id of its `tool_run_started` event: what its result answers. */
   readonly runs: ReadonlyMap<EventId, Run>;
+  /**
+   * The tools offered now, as one text that is the same exactly when they are
+   * (`toolsKey`); `undefined` before the log lists them.
+   */
+  readonly tools: string | undefined;
+  /** The tools that were offered when each model call was made, by its id, as `tools` was then. */
+  readonly toolsAt: ReadonlyMap<EventId, string>;
 };
 
 /** A run, as its result needs it: the model call whose reply asked, the call's block, the tool's name. */
@@ -172,7 +180,22 @@ export const EMPTY_HISTORY: History = {
   writtenBy: new Map(),
   open: new Map(),
   runs: new Map(),
+  tools: undefined,
+  toolsAt: new Map(),
 };
+
+/**
+ * The tools a request offers as one text: each one's name, description and
+ * input schema, in the order of their names. Anthropic's signature covers the
+ * tools as a set sorted by name, so this is the same exactly when what it
+ * covers is (ADR-0027, decision 12); whether a tool only reads is not sent.
+ */
+export function toolsKey(tools: readonly ToolListing[]): string {
+  const byName = [...tools].sort((one, other) => (one.name < other.name ? -1 : 1));
+  return JSON.stringify(
+    byName.map(({ name, description, inputSchema }) => [name, description, inputSchema]),
+  );
+}
 
 /** The history a list of events gives, in one go. */
 export function historyOf(events: readonly AgentEvent[]): History {
@@ -207,6 +230,11 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       };
       return { ...history, messages: [...history.messages, prompt] };
     }
+    case "tools_available": {
+      // Every session's start lists the tools again; only a different list is news.
+      const tools = toolsKey(event.tools);
+      return tools === history.tools ? history : { ...history, tools };
+    }
     case "model_call_started": {
       // A call names its prompt, and the prompt its conversation.
       const prompt = history.messages.findLast(
@@ -214,9 +242,18 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       );
       const { id, provider, model } = event;
       const writtenBy = new Map(history.writtenBy).set(id, { provider, model });
+      const toolsAt =
+        history.tools === undefined
+          ? history.toolsAt
+          : new Map(history.toolsAt).set(id, history.tools);
       return prompt?.conversation === undefined
-        ? { ...history, writtenBy }
-        : { ...history, writtenBy, callsIn: new Map(history.callsIn).set(id, prompt.conversation) };
+        ? { ...history, writtenBy, toolsAt }
+        : {
+            ...history,
+            writtenBy,
+            toolsAt,
+            callsIn: new Map(history.callsIn).set(id, prompt.conversation),
+          };
     }
     case "reply": {
       const call = event.parent;

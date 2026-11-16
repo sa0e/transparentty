@@ -2,13 +2,14 @@ import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
 import { historyOf } from "../../src/core/history.ts";
 import {
+  answererNotSetUp,
   applyProvidersEvent,
   inConversation,
   NO_PROVIDERS,
   rowsOf,
   shownConversation,
 } from "./conversations.ts";
-import { conversationLabel } from "./text.ts";
+import { conversationLabel, notSetUpText } from "./text.ts";
 
 /** Numbers bodies as the log would, each with the parent given beside it. */
 function log(...entries: Array<[EventBody, number?]>): AgentEvent[] {
@@ -131,5 +132,28 @@ describe("applyProvidersEvent", () => {
     );
 
     expect(events.reduce(applyProvidersEvent, NO_PROVIDERS)).toEqual(offered);
+  });
+});
+
+describe("answererNotSetUp", () => {
+  const offers = [{ name: "anthropic", model: "opus", reasoning: "while_unchanged" as const }];
+  const history = historyOf(
+    log(
+      [{ kind: "conversation_started", provider: "anthropic", model: "haiku" }],
+      [{ kind: "conversation_started", provider: "local", model: "coder" }],
+      [{ kind: "conversation_started" }],
+    ),
+  );
+
+  test("names who answers a conversation whose provider this run has not set up, and nobody otherwise", () => {
+    expect(answererNotSetUp(history, offers, 2)).toEqual({ provider: "local", model: "coder" });
+    expect(answererNotSetUp(history, offers, 1)).toBeUndefined();
+    expect(answererNotSetUp(history, offers, 3)).toBeUndefined();
+    expect(answererNotSetUp(history, offers, undefined)).toBeUndefined();
+    // A log that does not say what this run can ask names nobody.
+    expect(answererNotSetUp(history, [], 2)).toBeUndefined();
+    expect(notSetUpText({ provider: "local", model: "coder" })).toBe(
+      "Answered by local · coder, which this run has not set up. Split it to go on with another model.",
+    );
   });
 });

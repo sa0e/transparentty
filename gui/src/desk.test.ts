@@ -55,6 +55,21 @@ describe("deskOf", () => {
     expect(made.items).toBe(6);
   });
 
+  test("puts reasoning written when other tools were offered off the desk, saying so", () => {
+    const tool = (description: string) => ({
+      name: "run_command",
+      description,
+      inputSchema: { type: "object" },
+      readOnly: false,
+    });
+    const c = conversation();
+    c.offer(tool("Ended after 120 s."));
+    const one = c.turn("why?");
+    c.offer(tool("Ended after 300 s."));
+
+    expect(offReasons(desk(c.events))).toEqual({ [one.thinking]: "tools_changed" });
+  });
+
   test("holds exactly what the agent's own selection would send", () => {
     const c = conversation();
     const one = c.turn("why?");

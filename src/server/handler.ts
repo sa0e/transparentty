@@ -264,6 +264,8 @@ const REFUSALS: Record<Refusal, string> = {
   unreadable_session:
     "That session's file cannot be read back: a line in its middle is not an event",
   already_new: "The open session is new: it holds no conversation yet",
+  provider_not_set_up:
+    "That conversation is answered by a provider this run has not set up; split it to go on with another",
   unknown_model:
     "That provider has no such model: it is neither the one set up for it nor one its newest list holds",
   needs_words:
