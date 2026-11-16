@@ -44,6 +44,8 @@ type Adapter = {
   readonly recording: string;
   /** A recorded reply that asks for the clock twice, for Oslo and for Tokyo (Milestone 5's probe). */
   readonly toolRecording: string;
+  /** A recorded list of its provider's models (ADR-0029). */
+  readonly models: string;
   /** The reader `main.ts` gives the wire recorder for this adapter. */
   readonly reader: RequestReader;
   /** The fields of its request body that hold items; every other field is a setting. */
@@ -65,6 +67,7 @@ const ADAPTERS: readonly Adapter[] = [
       }),
     recording: "anthropic/stream-thinking-summarized.sse",
     toolRecording: "anthropic/stream-tool-calls-two-cities.sse",
+    models: "anthropic/models.json",
     reader: outlineMessagesRequest,
     itemFields: ["tools", "system", "messages"],
     reasoningMetadata: { signature: "c2lnbmVkIGJ5IHRoZSBwcm92aWRlcg==" },
@@ -79,6 +82,7 @@ const ADAPTERS: readonly Adapter[] = [
       ),
     recording: "openai-compatible/stream-reasoning.sse",
     toolRecording: "openai-compatible/stream-tool-calls-two-cities.sse",
+    models: "openai-compatible/models.json",
     reader: outlineChatRequest,
     itemFields: ["tools", "messages"],
     resultRole: "tool",
@@ -377,6 +381,35 @@ describe.each(ADAPTERS)("the $name adapter keeps the contract", (adapter) => {
       );
 
       // The key was sent, so its absence below means something.
+      expect(JSON.stringify(calls[0]?.init.headers)).toContain(KEY);
+      expect(everythingSaid(reports, thrown)).not.toContain(KEY);
+    }
+  });
+
+  test("reports a listing of its models as an exchange, and lets its key reach no report there either", async () => {
+    const listed = recording(adapter.models);
+    for (const [respond, said] of [
+      [
+        () => new Response(listed, { headers: { "content-type": "application/json" } }),
+        ["sent", "started", "chunk", "ended"],
+      ],
+      [
+        () => jsonResponse({ error: { message: "no" } }, { status: 401 }),
+        ["sent", "started", "chunk", "ended"],
+      ],
+      [() => Promise.reject(new TypeError("fetch failed")), ["sent", "failed"]],
+    ] as const) {
+      const { provider, calls } = setup(respond);
+      const { observer, reports } = recordingObserver();
+      expect(provider.listModels).toBeDefined();
+
+      const thrown = await (provider.listModels?.({ observer }) ?? Promise.resolve()).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+
+      expect(names(reports)).toEqual([...said]);
+      expect(reports[0]?.request.method).toBe("GET");
       expect(JSON.stringify(calls[0]?.init.headers)).toContain(KEY);
       expect(everythingSaid(reports, thrown)).not.toContain(KEY);
     }
