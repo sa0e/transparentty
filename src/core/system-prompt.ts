@@ -5,8 +5,6 @@
  * adapter's.
  */
 
-import type { SystemPart } from "./agent-event.ts";
-
 /** The prompt a conversation starts with when it names none. */
 export const DEFAULT_PROMPT = "system-prompt";
 
@@ -55,9 +53,4 @@ export function dateText(time: number, timeZone?: string): string {
   });
   const weekday = new Intl.DateTimeFormat("en-GB", { ...zone, weekday: "long" });
   return `${weekday.format(time)}, ${day.format(time)}`;
-}
-
-/** The text a request sends for each part, in order: the system prompt as the model reads it. */
-export function systemTextOf(parts: readonly SystemPart[]): readonly string[] {
-  return parts.map(({ text }) => text);
 }
