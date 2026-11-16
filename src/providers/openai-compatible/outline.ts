@@ -90,18 +90,29 @@ function messageItems(message: unknown): ContextItem[] {
   ];
 }
 
-/** Each call of a message, its input as the text sent; `undefined` when one is not a function call. */
+/**
+ * Each call of a message, its input as the text sent; `undefined` when one is
+ * not a function call with exactly the fields this reader knows, so that a
+ * field it does not show keeps the whole message as it was sent.
+ */
 function callItems(role: string, calls: unknown): ContextItem[] | undefined {
   if (!Array.isArray(calls)) return undefined;
   const items: ContextItem[] = [];
   for (const call of calls) {
-    const { id, type, function: called } = isRecord(call) ? call : {};
-    const { name, arguments: input } = isRecord(called) ? called : {};
+    if (!isRecord(call) || fieldsOf(call) !== "function,id,type") return undefined;
+    const { id, type, function: called } = call;
+    if (!isRecord(called) || fieldsOf(called) !== "arguments,name") return undefined;
+    const { name, arguments: input } = called;
     if (type !== "function" || typeof id !== "string") return undefined;
     if (typeof name !== "string" || typeof input !== "string") return undefined;
     items.push({ role, kind: "tool_call", name, callId: id, text: input });
   }
   return items;
+}
+
+/** An object's field names, sorted and joined, to compare with the fields a shape has. */
+function fieldsOf(value: { readonly [field: string]: unknown }): string {
+  return Object.keys(value).sort().join();
 }
 
 /** Something this code does not model, kept as it was sent. */

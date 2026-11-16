@@ -227,6 +227,18 @@ describe("outlineChatRequest", () => {
     ]);
   });
 
+  test("keeps a call whole that holds a field it does not show, beside its function or inside it", () => {
+    for (const call of [
+      { id: "x", type: "function", index: 0, function: { name: "clock", arguments: "{}" } },
+      { id: "x", type: "function", function: { name: "clock", arguments: "{}", strict: true } },
+    ]) {
+      const message = { role: "assistant", content: "", tool_calls: [call] };
+      expect(outlineChatRequest(sent({ messages: [message] })).items).toEqual([
+        { role: "assistant", kind: "other", text: JSON.stringify(message) },
+      ]);
+    }
+  });
+
   test("says when the body cannot be read", () => {
     expect(outlineChatRequest(sent("{nope")).unread).toBe("The request body is not JSON.");
   });
