@@ -1382,3 +1382,56 @@ button:disabled {
   color: var(--text);
   font-size: 12px;
 }
+
+/* The page's own right-click menu (ADR-0033): a popover in the top layer, placed by the page at the pointer. */
+.context-menu {
+  position: fixed;
+  inset: auto;
+  min-width: 200px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.context-menu [role="menuitem"] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.context-menu [role="menuitem"]:hover:enabled,
+.context-menu [role="menuitem"]:focus-visible {
+  outline: none;
+  background: var(--chosen-surface);
+}
+
+.context-menu [role="menuitem"]:disabled {
+  color: var(--text-muted);
+}
+
+.context-menu .note {
+  font-size: 11px;
+}
+
+.context-menu .divider {
+  margin: 4px 6px;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* Said under the strip when showing a session's file fell short. */
+.sessions .shortfall {
+  padding: 4px 16px;
+  color: var(--waiting-text);
+}

@@ -48,6 +48,7 @@ import {
   retryText,
   ruleMatchText,
   rulesSummaryText,
+  showShortfallText,
   sizeText,
   startedText,
   summaryWritingText,
@@ -876,6 +877,36 @@ describe("the closed sessions' words", () => {
     expect(closedSessionsText(2)).toBe("Closed · 2");
     expect(deleteSessionConfirmText("Read big.txt")).toBe(
       'Delete "Read big.txt" for good? Its file is removed.',
+    );
+  });
+});
+
+describe("showShortfallText (ADR-0033)", () => {
+  const gdbus = { program: "gdbus", args: ["call"] };
+  const xdgOpen = { program: "xdg-open", args: ["/s"] };
+
+  test("says nothing when the file was shown selected, or before anything came of it", () => {
+    expect(showShortfallText({ selected: true, tries: [{ ...gdbus, exit: 0 }] })).toBeUndefined();
+    expect(showShortfallText(undefined)).toBeUndefined();
+  });
+
+  test("says only the folder opened, and what the file manager's call said", () => {
+    const tries = [
+      { ...gdbus, exit: 1, problem: "no such name" },
+      { ...xdgOpen, exit: 0 },
+    ];
+    expect(showShortfallText({ selected: false, tries })).toBe(
+      "Only its folder could be opened, so the file isn't selected (gdbus: no such name).",
+    );
+  });
+
+  test("says nothing could show it, with every program's words", () => {
+    const tries = [
+      { ...gdbus, problem: "ENOENT" },
+      { ...xdgOpen, exit: 4 },
+    ];
+    expect(showShortfallText({ tries })).toBe(
+      "The file couldn't be shown (gdbus: ENOENT; xdg-open: exited with 4).",
     );
   });
 });

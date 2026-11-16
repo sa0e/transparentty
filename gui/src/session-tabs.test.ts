@@ -4,6 +4,8 @@ import type { SessionSummary } from "../../src/core/session.ts";
 import {
   applyOpenSessionEvent,
   applySessionListEvent,
+  applyShowEvent,
+  NO_OUTCOMES,
   NO_SESSION,
   type OpenSession,
   tabsOf,
@@ -100,5 +102,34 @@ describe("applySessionListEvent", () => {
       ({ kind, id: 1, time: 0, session: "s", file: "f" }) as unknown as AgentEvent;
     const kinds = ["session_archived", "session_unarchived", "session_deleted", "session_closed"];
     expect(kinds.map(event).reduce(applySessionListEvent, 0)).toBe(3);
+  });
+});
+
+describe("applyShowEvent", () => {
+  const tries = [{ program: "gdbus", args: ["call"], exit: 0 }];
+  const event = (id: number, body: EventBody, parent?: number): AgentEvent => ({
+    ...body,
+    id,
+    time: 0,
+    ...(parent === undefined ? {} : { parent }),
+  });
+
+  test("keeps what came of each asking, by the asking's id", () => {
+    const outcomes = [
+      event(1, { kind: "file_show_asked", session: "s1", file: "/s/s1.jsonl" }),
+      event(2, { kind: "file_shown", selected: true, tries }, 1),
+      event(3, { kind: "file_show_asked", session: "s2", file: "/s/s2.jsonl" }),
+      event(4, { kind: "file_not_shown", tries }, 3),
+    ].reduce(applyShowEvent, NO_OUTCOMES);
+    expect(outcomes.get(1)).toEqual({ selected: true, tries });
+    expect(outcomes.get(3)).toEqual({ tries });
+  });
+
+  test("leaves every other event alone", () => {
+    const after = applyShowEvent(
+      NO_OUTCOMES,
+      event(2, { kind: "session_deleted", session: "s1", file: "/s/s1.jsonl" }, 1),
+    );
+    expect(after).toBe(NO_OUTCOMES);
   });
 });

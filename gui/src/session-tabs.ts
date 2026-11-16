@@ -10,7 +10,7 @@
  * Like the other view models these are pure functions and hold no display text.
  */
 
-import type { AgentEvent } from "../../src/core/agent-event.ts";
+import type { AgentEvent, EventId, ShowTry } from "../../src/core/agent-event.ts";
 import { type SessionSummary, titleOf } from "../../src/core/session.ts";
 
 /** What the page's log says about the session open in the agent. */
@@ -53,6 +53,26 @@ export function applySessionListEvent(count: number, event: AgentEvent): number 
     event.kind === "session_deleted"
     ? count + 1
     : count;
+}
+
+/** What came of an asking to show a session's file (ADR-0033): `selected` absent when nothing could show it. */
+export type ShowOutcome = { readonly selected?: boolean; readonly tries: readonly ShowTry[] };
+
+export const NO_OUTCOMES: ReadonlyMap<EventId, ShowOutcome> = new Map();
+
+/** Keeps what came of each asking to show a file, by the asking's id, so the page can say what came of its own. */
+export function applyShowEvent(
+  outcomes: ReadonlyMap<EventId, ShowOutcome>,
+  event: AgentEvent,
+): ReadonlyMap<EventId, ShowOutcome> {
+  if (event.parent === undefined) return outcomes;
+  if (event.kind === "file_shown") {
+    return new Map(outcomes).set(event.parent, { selected: event.selected, tries: event.tries });
+  }
+  if (event.kind === "file_not_shown") {
+    return new Map(outcomes).set(event.parent, { tries: event.tries });
+  }
+  return outcomes;
 }
 
 /** One tab of the strip. `open` marks the session the agent has open. */

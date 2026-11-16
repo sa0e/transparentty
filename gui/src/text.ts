@@ -5,7 +5,7 @@
  * view models, which hold facts only.
  */
 
-import type { AgentEvent, Answerer, UsageReport } from "../../src/core/agent-event.ts";
+import type { AgentEvent, Answerer, ShowTry, UsageReport } from "../../src/core/agent-event.ts";
 import type { CachePreview } from "../../src/core/cache.ts";
 import type { ContextItem } from "../../src/core/context.ts";
 import type { Message, ToolResultBlock } from "../../src/core/history.ts";
@@ -850,6 +850,32 @@ export function closedSessionsText(count: number): string {
 /** Asks before a closed session is deleted for good. */
 export function deleteSessionConfirmText(title: string): string {
   return `Delete "${title}" for good? Its file is removed.`;
+}
+
+/** The words of a session's right-click menu (ADR-0033). */
+export const SESSION_MENU_LABEL = "Session";
+export const SHOW_IN_FILE_MANAGER_TEXT = "Show in file manager";
+export const CLOSE_SESSION_MENU_TEXT = "Close session";
+export const DELETE_SESSION_MENU_TEXT = "Delete\u2026";
+export const NOT_SAVED_YET_TEXT = "Not saved until it starts";
+
+/**
+ * What the page says when showing a file fell short: only its folder opened,
+ * or nothing could show it, with what each program that did not work said.
+ * Nothing when the file was shown selected.
+ */
+export function showShortfallText(
+  outcome: { readonly selected?: boolean; readonly tries: readonly ShowTry[] } | undefined,
+): string | undefined {
+  if (outcome === undefined || outcome.selected === true) return undefined;
+  const failed = outcome.selected === false ? outcome.tries.slice(0, -1) : outcome.tries;
+  const said = failed
+    .map(({ program, exit, problem }) => `${program}: ${problem ?? `exited with ${exit}`}`)
+    .join("; ");
+  const why = said === "" ? "" : ` (${said})`;
+  return outcome.selected === false
+    ? `Only its folder could be opened, so the file isn't selected${why}.`
+    : `The file couldn't be shown${why}.`;
 }
 
 /** The words of the desk's summaries (ADR-0032, decision 9). */
