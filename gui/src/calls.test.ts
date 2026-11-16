@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
 import { applyCallsEvent, type CallsView, diffLines, NO_CALLS, OUTPUT_LINES } from "./calls.ts";
+import { changeText } from "./text.ts";
 
 let next = 1;
 const at = (body: EventBody, parent?: number): AgentEvent =>
@@ -155,5 +156,19 @@ describe("diffLines", () => {
       "del",
       "add",
     ]);
+  });
+
+  test("names a line whose text begins with -- or ++ by its mark, after the files' two lines", () => {
+    const diff = ["--- a/a.md", "+++ b/a.md", "@@ -1,2 +1,2 @@", "----", " x", "+++i;"].join("\n");
+
+    expect(diffLines(diff).map(({ kind }) => kind)).toEqual([
+      "ctx",
+      "ctx",
+      "hunk",
+      "del",
+      "ctx",
+      "add",
+    ]);
+    expect(changeText(diff)).toBe("The change · +1 −1");
   });
 });

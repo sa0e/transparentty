@@ -19,7 +19,7 @@ import type {
 } from "../../src/core/try-rules.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { ActivityStatus } from "./activity.ts";
-import type { Decision } from "./calls.ts";
+import { type Decision, diffLines } from "./calls.ts";
 import type { Retry, ToolState } from "./conversation.ts";
 import type { ConversationRow } from "./conversations.ts";
 import type {
@@ -541,12 +541,9 @@ export const KEEP_RULES_TEXT =
 
 /** A change folded under a call's result: "The change · +2 −1". */
 export function changeText(diff: string): string {
-  let added = 0;
-  let removed = 0;
-  for (const line of diff.split("\n")) {
-    if (line.startsWith("+") && !line.startsWith("+++")) added += 1;
-    if (line.startsWith("-") && !line.startsWith("---")) removed += 1;
-  }
+  const kinds = diffLines(diff).map(({ kind }) => kind);
+  const added = kinds.filter((kind) => kind === "add").length;
+  const removed = kinds.filter((kind) => kind === "del").length;
   return `The change · +${added} −${removed}`;
 }
 

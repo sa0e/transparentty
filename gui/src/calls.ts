@@ -155,14 +155,23 @@ function lastLines(text: string): string {
   return lines.length <= OUTPUT_LINES ? text : lines.slice(-OUTPUT_LINES).join("\n");
 }
 
-/** A diff's lines, each with its kind, for drawing: added, removed, a hunk's heading, or context. */
+/**
+ * A diff's lines, each with its kind, for drawing: added, removed, a hunk's
+ * heading, or context. The lines before the first hunk name the files; after
+ * it, a line's first character says what it is, so a line whose text begins
+ * with `--` or `++` is drawn as what it is.
+ */
 export function diffLines(
   diff: string,
 ): { readonly kind: "add" | "del" | "hunk" | "ctx"; readonly text: string }[] {
+  let inHunks = false;
   return diff.split("\n").map((text) => {
-    if (text.startsWith("@@")) return { kind: "hunk", text };
-    if (text.startsWith("+") && !text.startsWith("+++")) return { kind: "add", text };
-    if (text.startsWith("-") && !text.startsWith("---")) return { kind: "del", text };
+    if (text.startsWith("@@")) {
+      inHunks = true;
+      return { kind: "hunk", text };
+    }
+    if (inHunks && text.startsWith("+")) return { kind: "add", text };
+    if (inHunks && text.startsWith("-")) return { kind: "del", text };
     return { kind: "ctx", text };
   });
 }
