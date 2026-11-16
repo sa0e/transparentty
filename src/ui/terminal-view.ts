@@ -209,8 +209,10 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
     for (const event of given.past) listener(event);
     muted = false;
     // A reply the past left half printed was closed when its session was opened: start clean.
+    // Nothing of the past was printed here, so the next output names its conversation again.
     live = undefined;
     waiting = [];
+    lastShown = undefined;
     print = createPrinter(options);
   }
   return listener;

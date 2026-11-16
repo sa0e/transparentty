@@ -292,6 +292,46 @@ describe("createTerminalView and the protocol server", () => {
     );
   });
 
+  test("names the conversation of the first reply after a past, though the past's last reply was there too", () => {
+    const written: string[] = [];
+    const call: EventBody = {
+      kind: "model_call_started",
+      provider: "p",
+      model: "m",
+      maxTokens: 1,
+      settings: {},
+      reasoning: "never",
+    };
+    const past: AgentEvent[] = [
+      { id: 1, time: 0, kind: "conversation_started", provider: "p", model: "m" },
+      { id: 2, time: 0, kind: "conversation_started", provider: "p", model: "m" },
+      { id: 3, time: 0, kind: "prompt_submitted", text: "Before", source: "client", parent: 2 },
+      { ...call, id: 4, time: 0, parent: 3 },
+      { ...TEXT_START, id: 5, time: 0, parent: 4 },
+      { ...text("Old answer"), id: 6, time: 0, parent: 4 },
+      { ...COMPLETED, id: 7, time: 0, parent: 4 },
+    ] as AgentEvent[];
+    const log = createEventLog(() => 0, past);
+    log.subscribe(
+      createTerminalView({
+        answer: (text) => written.push(text),
+        notes: (text) => written.push(text),
+        showWire: false,
+        past,
+      }),
+    );
+    const prompt = log.append({ kind: "prompt_submitted", text: "Now", source: "client" }, 2).id;
+    const asked = log.append(call, prompt).id;
+    log.append(TEXT_START, asked);
+    log.append(text("New answer"), asked);
+    log.append(COMPLETED, asked);
+
+    const shown = written.join("");
+    expect(shown).not.toContain("Old answer");
+    expect(shown).toContain("[conversation 2]\n");
+    expect(shown.indexOf("[conversation 2]")).toBeLessThan(shown.indexOf("New answer"));
+  });
+
   test("names the session and its file, and says when it is no longer saved", () => {
     const { log, read } = setup(false);
 
