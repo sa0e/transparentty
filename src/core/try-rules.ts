@@ -8,6 +8,7 @@
 import type { AgentEvent, EventId, ToolListing } from "./agent-event.ts";
 import { historyOf } from "./history.ts";
 import { type Rule, ruleBook, type Target } from "./rules.ts";
+import type { ToolFailure, ToolOutcome } from "./tool.ts";
 
 /** What became of a call, as its session's log tells it. */
 export type Happened =
@@ -68,6 +69,10 @@ export function tryRules(
   const asks = new Map<EventId, EventId>();
   const answers = new Map<EventId, Extract<AgentEvent, { kind: "permission_answered" }>>();
   const started = new Set<EventId>();
+  /** Each run's call, by the run's id. */
+  const runOf = new Map<EventId, EventId>();
+  /** Calls whose run ended before their tool ran, as a call whose input did not fit: no rule was asked about them. */
+  const refused = new Set<EventId>();
   for (const event of events) {
     if (event.kind === "tools_available")
       for (const tool of event.tools) tools.set(tool.name, tool);
@@ -76,7 +81,14 @@ export function tryRules(
     if (event.kind === "permission_answered" && event.parent !== undefined) {
       answers.set(event.parent, event);
     }
-    if (event.kind === "tool_run_started") started.add(event.item);
+    if (event.kind === "tool_run_started") {
+      started.add(event.item);
+      runOf.set(event.id, event.item);
+    }
+    if (event.kind === "tool_run_finished" && event.parent !== undefined) {
+      const call = runOf.get(event.parent);
+      if (call !== undefined && BEFORE_THE_TOOL.has(failureOf(event.outcome))) refused.add(call);
+    }
   }
   const calls = historyOf(events).messages.flatMap((message) =>
     message.role === "assistant" && message.outcome.status === "completed"
@@ -91,7 +103,7 @@ export function tryRules(
     const target = recorded ?? read;
     const asked = asks.get(id);
     const happened = happenedTo(asked === undefined ? undefined : answers.get(asked), asked, {
-      ran: started.has(id) && readOnly,
+      ran: started.has(id) && readOnly && !refused.has(id),
     });
     const rule = book.decide(name, target);
     const now: Decision =
@@ -111,6 +123,18 @@ export function tryRules(
       differs: then !== undefined && then !== outcomeOf(now),
     };
   });
+}
+
+/** The failures of a call that never reached its tool (ToolFailure's first four). */
+const BEFORE_THE_TOOL: ReadonlySet<ToolFailure | undefined> = new Set<ToolFailure>([
+  "no_such_tool",
+  "not_json",
+  "not_read_only",
+  "input_refused",
+]);
+
+function failureOf(outcome: ToolOutcome): ToolFailure | undefined {
+  return outcome.kind === "failed" ? outcome.reason : undefined;
 }
 
 function happenedTo(

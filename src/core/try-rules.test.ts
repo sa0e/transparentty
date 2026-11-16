@@ -216,6 +216,29 @@ describe("tryRules", () => {
       tryRules(log.since(), [{ id: "no-timer", effect: "deny", tool: "timer" }])[2]?.now,
     ).toEqual({ kind: "rule", effect: "deny", rule: "no-timer" });
   });
+
+  test("never counts a read whose input did not fit, which no rule is asked about, but counts one its tool failed", () => {
+    const { log, ids } = session([
+      ["read_file", '{"path": "secrets/key", "lines": "all"}'],
+      ["read_file", '{"path": "secrets/gone"}'],
+    ]);
+    const [refused, failed] = ids;
+    const ran = (item: EventId, reason: "input_refused" | "tool_failed") => {
+      const started = log.append({ kind: "tool_run_started", item, name: "read_file" }).id;
+      log.append(
+        { kind: "tool_run_finished", outcome: { kind: "failed", reason, text: "x" } },
+        started,
+      );
+    };
+    ran(refused ?? 0, "input_refused");
+    ran(failed ?? 0, "tool_failed");
+
+    const tried = tryRules(log.since(), [{ id: "no-reads", effect: "deny", tool: "read_file" }]);
+    expect(tried.map(({ happened, differs }) => [happened.kind, differs])).toEqual([
+      ["not_decided", false],
+      ["ran", true],
+    ]);
+  });
 });
 
 describe("targetFromInput", () => {
