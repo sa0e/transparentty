@@ -34,7 +34,9 @@ The lists of models were made on 2026-11-15 for Milestone 8 increment 2d ([ADR-0
 
 `wire.ts` is a helper as well: stand-ins for `fetch`, response bodies cut into pieces, and an observer that keeps every report, shared by the tests of the stream code, of each client and of the contract suite.
 
-`conversation.ts` is a helper too: it builds an event log the way the turn does, recording each call's choice before its reply, with turns that can be asked, failed, and have items removed and restored.
+`conversation.ts` is a helper too: it builds an event log the way the turn does, recording each call's choice before its reply, with turns that can be asked, failed, have items removed, restored, edited and reverted, and be offered tools.
+
+`tool-round.ts` is a helper as well: one round of the loop as the log holds it ([ADR-0023](../../docs/adr/0023-tools-run-in-a-loop-with-a-limit-checked-by-our-own-schema-builder.md)), a prompt, a reply that asks for the clock twice and the two runs, with the log's ids from 1 so that a test can name a block by them. The ends of the two runs can be replaced, to make one fail or stop.
 
 When adding a recording, strip anything secret or account-specific first. Record only the body; response headers carry account identifiers.
 
