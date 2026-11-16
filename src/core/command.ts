@@ -7,6 +7,7 @@
  */
 
 import type { EventId } from "./agent-event.ts";
+import type { CacheLifetime } from "./cache.ts";
 import type { NoRule } from "./rules.ts";
 import { PROMPT_NAME } from "./system-prompt.ts";
 
@@ -49,6 +50,8 @@ export type Command =
       readonly prompt?: string;
       /** An agent, whose prompt, provider and model it takes; given alone (ADR-0030, decision 6). */
       readonly agent?: string;
+      /** How long its start is kept in the cache; without it, its origin's (ADR-0031). */
+      readonly cache?: CacheLifetime;
     }
   /**
    * Start a conversation from nothing, answered by the provider named, or else
@@ -62,6 +65,14 @@ export type Command =
       readonly prompt?: string;
       /** An agent, whose prompt, provider and model it takes; given alone (ADR-0030, decision 6). */
       readonly agent?: string;
+      /** How long its start is kept in the cache; without it, 5 minutes (ADR-0031). */
+      readonly cache?: CacheLifetime;
+    }
+  /** Set how long a conversation's start is kept in the provider's cache (ADR-0031); the first when none is named. */
+  | {
+      readonly kind: "set_cache";
+      readonly lifetime: CacheLifetime;
+      readonly conversation?: EventId;
     }
   /** Ask every provider again which models it offers (ADR-0029): the page's Refresh. */
   | { readonly kind: "list_models" }
@@ -196,10 +207,14 @@ export function parseCommand(value: unknown): ParsedCommand {
     model,
     prompt,
     agent,
+    cache,
+    lifetime,
     ask,
     command,
     session,
   } = value as {
+    readonly cache?: unknown;
+    readonly lifetime?: unknown;
     readonly prompt?: unknown;
     readonly agent?: unknown;
     readonly model?: unknown;
@@ -222,6 +237,12 @@ export function parseCommand(value: unknown): ParsedCommand {
   const where = conversation === undefined ? {} : { conversation };
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
   if (kind === "new_session" || kind === "list_models") return { ok: true, command: { kind } };
+  if (kind === "set_cache") {
+    if (!isLifetime(lifetime)) {
+      return { ok: false, problem: 'A set_cache command needs a "lifetime": "5m" or "1h"' };
+    }
+    return { ok: true, command: { kind, lifetime, ...where } };
+  }
   if (kind === "save_prompt" || kind === "delete_prompt") {
     const { name } = value as { readonly name?: unknown };
     // A prompt's name is a file's name in the user's prompts folder, so nothing that could lead elsewhere is taken.
@@ -301,6 +322,7 @@ export function parseCommand(value: unknown): ParsedCommand {
     ...(typeof model === "string" ? { model } : {}),
     ...(typeof prompt === "string" ? { prompt } : {}),
     ...(typeof agent === "string" ? { agent } : {}),
+    ...(isLifetime(cache) ? { cache } : {}),
   };
   if (kind === "start" || kind === "fork") {
     for (const [field, given] of [
@@ -325,6 +347,12 @@ export function parseCommand(value: unknown): ParsedCommand {
       return {
         ok: false,
         problem: `A ${kind} command's "agent", when given, must be an agent's name`,
+      };
+    }
+    if (cache !== undefined && !isLifetime(cache)) {
+      return {
+        ok: false,
+        problem: `A ${kind} command's "cache", when given, must be "5m" or "1h"`,
       };
     }
     // An agent names its own prompt, provider and model, so none is taken beside it.
@@ -406,6 +434,11 @@ function agentCommand(
       ...(typeof model === "string" ? { model } : {}),
     },
   };
+}
+
+/** A cache lifetime, as a command names it (ADR-0031). */
+function isLifetime(value: unknown): value is CacheLifetime {
+  return value === "5m" || value === "1h";
 }
 
 /** An event is named by its id, a whole number from 1. */

@@ -7,6 +7,7 @@
  * `JSON.stringify` unchanged: no class instances, no `undefined` values.
  */
 
+import type { CacheLifetime, CacheMarker } from "./cache.ts";
 import type { RequestOutline } from "./context.ts";
 import { ApiError } from "./errors.ts";
 import type { ListedModel, ToolOffer } from "./provider.ts";
@@ -49,6 +50,8 @@ export type UsageReport = {
   readonly thinkingTokens?: number;
   readonly cacheReadTokens?: number;
   readonly cacheWriteTokens?: number;
+  /** Of the writes, those kept for an hour (ADR-0031). */
+  readonly cacheWrite1hTokens?: number;
 };
 
 /**
@@ -339,6 +342,12 @@ export type EventBody =
    * chose the prompt, provider and model recorded beside it.
    */
   | { readonly kind: "agent_set"; readonly agent: Agent }
+  /**
+   * How long the provider is asked to keep a conversation's start, its
+   * parent, from its next request on (ADR-0031, decision 2). A conversation
+   * with none takes its origin's, or 5 minutes.
+   */
+  | { readonly kind: "cache_lifetime_set"; readonly lifetime: CacheLifetime }
   /** One of the user's agents was written from the page, whole (ADR-0030, decision 14). */
   | { readonly kind: "agent_saved"; readonly agent: Agent }
   /** One of the user's agents was deleted from the page; its memory is kept. */
@@ -431,6 +440,11 @@ export type EventBody =
       readonly sent: readonly EventId[];
       readonly edited?: readonly EditedItem[];
       readonly omitted: readonly Omission[];
+      /**
+       * What the request asked its provider to cache (ADR-0031): the lifetime,
+       * and where each marker stood. Absent for a provider that takes none.
+       */
+      readonly cache?: { readonly lifetime: CacheLifetime; readonly after: readonly CacheMarker[] };
     }
   /**
    * The user took an item out of what is sent to the model, or put one back.
@@ -552,8 +566,14 @@ export type WireEvent = Extract<AgentEvent, { readonly kind: `wire_${string}` }>
 
 /** The event that closes a reply which arrived whole. */
 export function replyCompleted(reply: AssistantReply): EventBody {
-  const { inputTokens, outputTokens, thinkingTokens, cacheReadTokens, cacheWriteTokens } =
-    reply.usage;
+  const {
+    inputTokens,
+    outputTokens,
+    thinkingTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    cacheWrite1hTokens,
+  } = reply.usage;
   return {
     kind: "reply_completed",
     stop: reply.stop,
@@ -565,6 +585,7 @@ export function replyCompleted(reply: AssistantReply): EventBody {
       ...(thinkingTokens === undefined ? {} : { thinkingTokens }),
       ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
       ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
+      ...(cacheWrite1hTokens === undefined ? {} : { cacheWrite1hTokens }),
     },
   };
 }

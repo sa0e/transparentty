@@ -9,7 +9,7 @@
  */
 
 import type { ListedModel, ModelBlock, ModelMessage, ModelRequest } from "../../core/provider.ts";
-import type { UsageUpdate } from "../../core/usage.ts";
+import { hourOf, type UsageUpdate } from "../../core/usage.ts";
 import { isRecord, type JsonObject } from "../json.ts";
 
 // ── Request ────────────────────────────────────────────────────────────────
@@ -19,11 +19,15 @@ import { isRecord, type JsonObject } from "../json.ts";
  * arrived, signature included, and a call with the fields that came with it
  * (`caller`, today).
  */
-export type WireRequestBlock =
+export type WireRequestBlock = (
   | { type: "text"; text: string }
   | { type: "thinking"; thinking: string; signature: string }
   | { type: "tool_use"; id: string; name: string; input: JsonObject; [field: string]: unknown }
-  | { type: "tool_result"; tool_use_id: string; content: string; is_error?: true };
+  | { type: "tool_result"; tool_use_id: string; content: string; is_error?: true }
+) & { cache_control?: CacheControl };
+
+/** A cache marker (ADR-0031): the provider's 5 minutes, or an hour. */
+export type CacheControl = { type: "ephemeral"; ttl?: "1h" };
 
 /** A tool as the Messages API takes it. */
 export type WireTool = { name: string; description: string; input_schema: JsonObject };
@@ -44,8 +48,8 @@ const SUMMARIZED_THINKING = { type: "adaptive", display: "summarized" } as const
 export type MessagesRequest = {
   model: string;
   max_tokens: number;
-  /** One text block per part of the system prompt (ADR-0030). */
-  system?: Array<{ type: "text"; text: string }>;
+  /** One text block per part of the system prompt (ADR-0030); the last may carry a cache marker. */
+  system?: Array<{ type: "text"; text: string; cache_control?: CacheControl }>;
   thinking?: typeof SUMMARIZED_THINKING;
   tools?: WireTool[];
   messages: WireRequestMessage[];
@@ -81,12 +85,26 @@ export function toMessagesRequest(
   settings: AnthropicSettings,
 ): MessagesRequest {
   const { tools = [] } = request;
+  // The harness's two markers (ADR-0031): on the system prompt's last block, and on the last message's last block.
+  const marker: CacheControl | undefined =
+    request.cache === undefined
+      ? undefined
+      : request.cache === "1h"
+        ? { type: "ephemeral", ttl: "1h" }
+        : { type: "ephemeral" };
+  const marked = <T extends object>(block: T, last: boolean): T =>
+    marker !== undefined && last ? { ...block, cache_control: marker } : block;
+  const messages = request.messages.map(toWireMessage);
   return {
     model: request.model,
     max_tokens: request.maxTokens,
     ...(request.system === undefined
       ? {}
-      : { system: request.system.map((text) => ({ type: "text" as const, text })) }),
+      : {
+          system: request.system.map((text, index, all) =>
+            marked({ type: "text" as const, text }, index === all.length - 1),
+          ),
+        }),
     // A model whose list says it does not take adaptive thinking is asked for none (ADR-0029).
     ...(settings.thinking === "summarized" && request.noReasoning !== true
       ? { thinking: SUMMARIZED_THINKING }
@@ -100,7 +118,26 @@ export function toMessagesRequest(
             input_schema: { ...inputSchema },
           })),
         }),
-    messages: request.messages.map(toWireMessage),
+    messages:
+      marker === undefined
+        ? messages
+        : messages.map((message, index) =>
+            index === messages.length - 1 ? markLast(message, marker) : message,
+          ),
+  };
+}
+
+/** A message with a marker on its last block; one sent as plain text becomes one text block to carry it. */
+function markLast(message: WireRequestMessage, marker: CacheControl): WireRequestMessage {
+  const blocks: WireRequestBlock[] =
+    typeof message.content === "string"
+      ? [{ type: "text", text: message.content }]
+      : message.content;
+  return {
+    ...message,
+    content: blocks.map((block, at) =>
+      at === blocks.length - 1 ? { ...block, cache_control: marker } : block,
+    ),
   };
 }
 
@@ -246,7 +283,10 @@ export function parseUsageUpdate(usage: unknown, body: unknown): UsageUpdate {
     output_tokens_details: outputDetails,
     cache_read_input_tokens: cacheRead,
     cache_creation_input_tokens: cacheWrite,
+    cache_creation: byLifetime,
   } = usage;
+  // The writes by lifetime come only at the stream's start (the probe of 2026-11-16).
+  const { ephemeral_1h_input_tokens: hour } = isRecord(byLifetime) ? byLifetime : {};
   const { thinking_tokens: thinkingTokens } = isRecord(outputDetails) ? outputDetails : {};
 
   return {
@@ -255,6 +295,7 @@ export function parseUsageUpdate(usage: unknown, body: unknown): UsageUpdate {
     thinkingTokens: optionalNumber(thinkingTokens),
     cacheReadTokens: optionalNumber(cacheRead),
     cacheWriteTokens: optionalNumber(cacheWrite),
+    ...hourOf(optionalNumber(hour)),
   };
 }
 

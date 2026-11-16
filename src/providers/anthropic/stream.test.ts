@@ -65,6 +65,7 @@ describe("toStreamEvents: the recorded stream", () => {
         outputTokens: 24,
         thinkingTokens: 13,
         cacheReadTokens: 0,
+        cacheWrite1hTokens: 0,
         cacheWriteTokens: 0,
       },
     });

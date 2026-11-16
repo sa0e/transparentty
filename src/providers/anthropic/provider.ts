@@ -14,6 +14,8 @@ export class AnthropicProvider implements Provider {
    * in, and the API refuses one whose earlier conversation has changed.
    */
   readonly reasoning = "while_unchanged";
+  /** Anthropic keeps a request's start when asked, by markers (ADR-0031). */
+  readonly cacheMarkers = true;
   readonly settings: AnthropicSettings;
   readonly #client: AnthropicClient;
 

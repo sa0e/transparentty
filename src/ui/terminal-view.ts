@@ -22,6 +22,7 @@ import {
   formatAgentDeleted,
   formatAgentSaved,
   formatAgentSet,
+  formatCacheLifetime,
   formatClientPrompt,
   formatContextEdit,
   formatMemorySaved,
@@ -373,6 +374,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "agent_set":
           notes(formatAgentSet(event.agent.name, event.agent.file, event.agent.description));
+          return;
+        case "cache_lifetime_set":
+          notes(formatCacheLifetime(event.parent, event.lifetime));
           return;
         case "agent_saved":
           notes(formatAgentSaved(event.agent.name, event.agent.file));

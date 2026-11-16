@@ -49,6 +49,7 @@ import {
   type ProviderOffer,
   replyCompleted,
 } from "./agent-event.ts";
+import { type CacheLifetime, cacheMarkersOf } from "./cache.ts";
 import type { EventLog } from "./event-log.ts";
 import {
   applyHistoryEvent,
@@ -56,6 +57,7 @@ import {
   type HistoryBlock,
   hasMemory,
   historyOf,
+  lifetimeOf,
   lineOf,
   type Message,
   type SystemPrompt,
@@ -216,6 +218,14 @@ export type Turns = {
    * `item` is a block's id, and must be in the conversation's line.
    */
   remove(item: EventId, conversation?: EventId): ContextEdit;
+  /**
+   * Sets how long a conversation's start is to be kept, the first one when
+   * none is named (ADR-0031, decision 2), from its next request on.
+   */
+  setCache(
+    lifetime: CacheLifetime,
+    conversation?: EventId,
+  ): { readonly accepted: EventId } | { readonly refused: "unknown_conversation" | "no_change" };
   restore(item: EventId, conversation?: EventId): ContextEdit;
   /**
    * Changes the text of an item in what the conversation named, or else the
@@ -747,7 +757,13 @@ export function createTurns(options: TurnsOptions): Turns {
       ...withTools(toolsOfferedIn(history, turn.conversation)),
     });
     const versions = edited.length === 0 ? {} : { edited };
-    log.append({ kind: "context_selected", sent, ...versions, omitted }, call);
+    // The two cache markers, for a provider that takes them, and the conversation's lifetime (ADR-0031).
+    const lifetime = lifetimeOf(history, turn.conversation);
+    const cache =
+      provider.cacheMarkers === true
+        ? { cache: { lifetime, after: cacheMarkersOf(sent, spoken.length > 0) } }
+        : {};
+    log.append({ kind: "context_selected", sent, ...versions, omitted, ...cache }, call);
     // A model whose list says it does not take the adapter's reasoning setting is asked for none.
     const reasons = listedModel(lists, name, model)?.reasons;
     const request: ModelRequest = {
@@ -758,6 +774,7 @@ export function createTurns(options: TurnsOptions): Turns {
       // A part with no text, such as an emptied prompt, is recorded and not sent: Anthropic refuses an empty block.
       ...(spoken.length === 0 ? {} : { system: spoken }),
       ...(reasons === false ? { noReasoning: true as const } : {}),
+      ...(provider.cacheMarkers === true ? { cache: lifetime } : {}),
     };
     const stop = turn.controller.signal;
     const observer = options.observe?.(call, name);
@@ -932,6 +949,13 @@ export function createTurns(options: TurnsOptions): Turns {
       if (system === "unknown_prompt") return { refused: "unknown_prompt" };
       const started = { kind: "conversation_started", ...answererOf(answerer) } as const;
       return { accepted: begin(started, system, agent) };
+    },
+    setCache(lifetime, conversation = first()) {
+      if (conversation === undefined || !history.conversations.has(conversation)) {
+        return { refused: "unknown_conversation" };
+      }
+      if (lifetimeOf(history, conversation) === lifetime) return { refused: "no_change" };
+      return { accepted: log.append({ kind: "cache_lifetime_set", lifetime }, conversation).id };
     },
     remove(item, conversation = first()) {
       const refused = cannotEdit(item, conversation);

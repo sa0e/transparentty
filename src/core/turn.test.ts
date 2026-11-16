@@ -1581,6 +1581,58 @@ describe("createTurns, with a system prompt", () => {
   });
 });
 
+describe("createTurns, with cache markers", () => {
+  function cached(takesMarkers: boolean) {
+    const log = createEventLog(() => 0);
+    const { provider, asked } = standIn([THOUGHTFUL, THOUGHTFUL, THOUGHTFUL, THOUGHTFUL]);
+    const marking: Provider = takesMarkers ? { ...provider, cacheMarkers: true } : provider;
+    const turns = createTurns({
+      log,
+      providers: only(marking),
+      settings: SETTINGS,
+      systemPrompt: (prompt) => ({
+        prompt: prompt ?? "system-prompt",
+        parts: [{ kind: "prompt", name: "system-prompt", file: "/p/s.md", text: "Be brief." }],
+      }),
+    });
+    return { log, turns, asked };
+  }
+
+  test("asks for 5 minutes and records both markers, the second on the last item sent (ADR-0031)", async () => {
+    const { log, turns, asked } = cached(true);
+    await accepted(turns.submit("one", "client")).finished;
+
+    expect(asked[0]?.request.cache).toBe("5m");
+    const selected = log.since().find((event) => event.kind === "context_selected");
+    const sent = selected?.kind === "context_selected" ? selected.sent : [];
+    expect(selected).toMatchObject({ cache: { lifetime: "5m", after: ["system", sent.at(-1)] } });
+  });
+
+  test("keeps a lifetime set for a conversation from its next request on, and gives a split its origin's", async () => {
+    const { log, turns, asked } = cached(true);
+    await accepted(turns.submit("one", "client")).finished;
+    expect(turns.setCache("1h")).toMatchObject({ accepted: expect.any(Number) });
+    expect(turns.setCache("1h")).toEqual({ refused: "no_change" });
+    expect(turns.setCache("1h", 999)).toEqual({ refused: "unknown_conversation" });
+    await accepted(turns.submit("two", "client")).finished;
+    const split = turns.fork(newestReplyBlock(log));
+    if (!("accepted" in split)) throw new Error("expected the split");
+    await accepted(turns.submit("three", "client", split.accepted)).finished;
+
+    expect(asked.map(({ request }) => request.cache)).toEqual(["5m", "1h", "1h"]);
+  });
+
+  test("asks a provider that takes no markers for none, and records none", async () => {
+    const { log, turns, asked } = cached(false);
+    await accepted(turns.submit("one", "client")).finished;
+
+    expect(asked[0]?.request.cache).toBeUndefined();
+    expect(log.since().find((event) => event.kind === "context_selected")).not.toHaveProperty(
+      "cache",
+    );
+  });
+});
+
 describe("createTurns, with tools", () => {
   /** A reply that asks for each tool named, with the input given, and stops for them. */
   const asking = (...calls: ReadonlyArray<readonly [string, string]>): readonly StreamEvent[] => [

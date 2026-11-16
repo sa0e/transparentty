@@ -40,6 +40,7 @@ import type {
   ToolListing,
   UsageReport,
 } from "./agent-event.ts";
+import { type CacheLifetime, DEFAULT_LIFETIME } from "./cache.ts";
 import type { AssistantBlock, StopKind } from "./reply.ts";
 
 /**
@@ -168,6 +169,8 @@ export type History = {
   readonly systemAt: ReadonlyMap<EventId, string>;
   /** The agent each conversation is answered as, by its id, when it was started with one (ADR-0030). */
   readonly agents: ReadonlyMap<EventId, Agent>;
+  /** The cache lifetime each conversation was given, by its id, where one was (ADR-0031); see `lifetimeOf`. */
+  readonly lifetimes: ReadonlyMap<EventId, CacheLifetime>;
 };
 
 /** A conversation's system prompt: the prompt it was started with, by name, and the parts sent. */
@@ -199,6 +202,7 @@ export const EMPTY_HISTORY: History = {
   systems: new Map(),
   systemAt: new Map(),
   agents: new Map(),
+  lifetimes: new Map(),
 };
 
 /**
@@ -222,6 +226,21 @@ export function toolsKey(tools: readonly ToolListing[]): string {
   return JSON.stringify(
     byName.map(({ name, description, inputSchema }) => [name, description, inputSchema]),
   );
+}
+
+/**
+ * How long a conversation's start is to be kept (ADR-0031, decision 6): its
+ * own lifetime, else its origin's, else 5 minutes.
+ */
+export function lifetimeOf(history: History, conversation: EventId | undefined): CacheLifetime {
+  const seen = new Set<EventId>();
+  for (let at = conversation; at !== undefined && !seen.has(at); ) {
+    seen.add(at);
+    const own = history.lifetimes.get(at);
+    if (own !== undefined) return own;
+    at = history.conversations.get(at)?.conversation;
+  }
+  return DEFAULT_LIFETIME;
 }
 
 /**
@@ -280,6 +299,14 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       if (conversation === undefined) return history;
       const { prompt, parts } = event;
       return { ...history, systems: new Map(history.systems).set(conversation, { prompt, parts }) };
+    }
+    case "cache_lifetime_set": {
+      const conversation = event.parent;
+      if (conversation === undefined) return history;
+      return {
+        ...history,
+        lifetimes: new Map(history.lifetimes).set(conversation, event.lifetime),
+      };
     }
     case "agent_set": {
       const conversation = event.parent;

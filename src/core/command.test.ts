@@ -266,6 +266,23 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts a cache lifetime on a start and a split, and a command that sets one (ADR-0031)", () => {
+    expect(parseCommand({ kind: "start", cache: "1h" })).toStrictEqual({
+      ok: true,
+      command: { kind: "start", cache: "1h" },
+    });
+    expect(parseCommand({ kind: "fork", after: 3, cache: "5m" })).toMatchObject({
+      ok: true,
+      command: { cache: "5m" },
+    });
+    expect(parseCommand({ kind: "set_cache", lifetime: "1h", conversation: 4 })).toStrictEqual({
+      ok: true,
+      command: { kind: "set_cache", lifetime: "1h", conversation: 4 },
+    });
+    expect(parseCommand({ kind: "start", cache: "2h" })).toMatchObject({ ok: false });
+    expect(parseCommand({ kind: "set_cache" })).toMatchObject({ ok: false });
+  });
+
   test("accepts saving an agent from its fields, deleting one, and saving a memory whole, each by an agent's name", () => {
     expect(
       parseCommand({ kind: "save_agent", name: "reviewer", description: "R", prompt: "review" }),

@@ -6,6 +6,7 @@
  * so nothing in the core knows a provider's format.
  */
 
+import type { CacheLifetime } from "./cache.ts";
 import type { ReasoningPolicy } from "./reasoning.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { WireObserver } from "./wire-observer.ts";
@@ -75,6 +76,12 @@ export type ModelRequest = {
    * adapter asks as its settings say.
    */
   readonly noReasoning?: true;
+  /**
+   * Asks the provider to keep the request's start in its cache, for the
+   * lifetime given (ADR-0031): one marker after the system prompt, one on the
+   * last block. Only a provider that takes markers is asked.
+   */
+  readonly cache?: CacheLifetime;
 };
 
 /** A model a provider offers, as its list gave it (ADR-0029). */
@@ -115,6 +122,8 @@ export interface Provider {
    * holds the rules; the adapter only says which one is its provider's.
    */
   readonly reasoning: ReasoningPolicy;
+  /** Whether it takes cache markers (ADR-0031); one that caches by itself, or not at all, leaves it out. */
+  readonly cacheMarkers?: true;
   /**
    * Asks for a reply and yields its events as they arrive. Nothing is sent
    * until the first event is asked for, and every failure is thrown from the

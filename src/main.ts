@@ -30,6 +30,7 @@ import {
   type EventId,
   type PromptSource,
 } from "./core/agent-event.ts";
+import type { CacheLifetime } from "./core/cache.ts";
 import type { Command, CommandOutcome } from "./core/command.ts";
 import type { RequestReader } from "./core/context.ts";
 import { ApiError, NetworkError, SilenceError, StreamProtocolError } from "./core/errors.ts";
@@ -448,6 +449,18 @@ async function main(argv: string[], env: Environment): Promise<number> {
     }
   }
 
+  /**
+   * A conversation just started or split, given the cache lifetime its
+   * command named (ADR-0031); one that names its default, or its origin's,
+   * records nothing more.
+   */
+  function withLifetime<T extends CommandOutcome>(outcome: T, lifetime?: CacheLifetime): T {
+    if (lifetime !== undefined && "accepted" in outcome && typeof outcome.accepted === "number") {
+      open.turns.setCache(lifetime, outcome.accepted);
+    }
+    return outcome;
+  }
+
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.
   // With nothing to stop, or a stop already asked for, it ends the program.
   process.on("SIGINT", () => {
@@ -502,17 +515,25 @@ async function main(argv: string[], env: Environment): Promise<number> {
           case "cancel":
             return turns.cancel("client", command.conversation);
           case "fork":
-            return turns.fork(
-              command.after,
-              command.conversation,
-              command.provider,
-              command.model,
-              command.prompt,
-              command.agent,
+            return withLifetime(
+              turns.fork(
+                command.after,
+                command.conversation,
+                command.provider,
+                command.model,
+                command.prompt,
+                command.agent,
+              ),
+              command.cache,
             );
           case "start":
             beginSession();
-            return open.turns.start(command.provider, command.model, command.prompt, command.agent);
+            return withLifetime(
+              open.turns.start(command.provider, command.model, command.prompt, command.agent),
+              command.cache,
+            );
+          case "set_cache":
+            return turns.setCache(command.lifetime, command.conversation);
           case "list_models":
             return { accepted: askModels(open.log, "refresh") };
           case "save_agent":

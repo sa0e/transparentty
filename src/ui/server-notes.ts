@@ -60,6 +60,12 @@ export function formatMemorySaved(name: string, file: string): string {
   return `[saved the memory of ${name} in ${file}; its next conversations read it]\n`;
 }
 
+/** Says how long a conversation's start is now to be kept in the provider's cache (ADR-0031). */
+export function formatCacheLifetime(conversation: number | undefined, lifetime: string): string {
+  const how = lifetime === "1h" ? "an hour" : "5 minutes";
+  return `[conversation ${conversation ?? "?"}: the provider is asked to keep its start for ${how}, from its next request]\n`;
+}
+
 /** Says that the program wrote the user's system-prompt.md from its stock template. */
 export function formatPromptFileWritten(file: string): string {
   return `[wrote ${file} from the stock template; edit it to change what every new conversation is told]\n`;

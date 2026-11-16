@@ -11,7 +11,7 @@
 import { StreamProtocolError } from "./errors.ts";
 import type { AssistantBlock, AssistantReply, ParsedInput, StopKind } from "./reply.ts";
 import type { StreamEvent } from "./stream-event.ts";
-import { mergeUsage, type UsageUpdate } from "./usage.ts";
+import { hourOf, mergeUsage, type UsageUpdate } from "./usage.ts";
 
 /** A reply in the making. Fields are `undefined` until the event that carries them arrives. */
 export type ReplyDraft = {
@@ -147,6 +147,7 @@ export function completeReply(draft: ReplyDraft): AssistantReply {
       thinkingTokens: usage.thinkingTokens,
       cacheReadTokens: usage.cacheReadTokens,
       cacheWriteTokens: usage.cacheWriteTokens,
+      ...hourOf(usage.cacheWrite1hTokens),
     },
   };
 }

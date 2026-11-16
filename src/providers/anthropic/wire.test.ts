@@ -139,6 +139,39 @@ describe("toMessagesRequest", () => {
   );
 });
 
+describe("toMessagesRequest, with cache markers", () => {
+  const TWO: ModelRequest = {
+    ...PROMPT,
+    system: ["You are a coding agent.", "Run the tests."],
+    messages: [
+      { role: "user", blocks: [{ type: "text", text: "Say hi" }] },
+      { role: "assistant", blocks: [{ type: "text", text: "Hi" }] },
+      { role: "user", blocks: [{ type: "text", text: "Again" }] },
+    ],
+  };
+
+  test("marks the system prompt's last block and the last message's last block, and nothing else (ADR-0031)", () => {
+    const body = build({ ...TWO, cache: "5m" });
+    expect(body.system?.map(({ cache_control }) => cache_control)).toEqual([
+      undefined,
+      { type: "ephemeral" },
+    ]);
+    expect(body.messages.map(({ content }) => content)).toEqual([
+      "Say hi",
+      "Hi",
+      [{ type: "text", text: "Again", cache_control: { type: "ephemeral" } }],
+    ]);
+  });
+
+  test("asks for an hour when that is the lifetime, and sends no marker when none is asked for", () => {
+    expect(build({ ...TWO, cache: "1h" }).system?.[1]?.cache_control).toEqual({
+      type: "ephemeral",
+      ttl: "1h",
+    });
+    expect(JSON.stringify(build(TWO))).not.toContain("cache_control");
+  });
+});
+
 describe("toMessagesRequest, with tools", () => {
   const CLOCK = {
     name: "clock",
@@ -315,6 +348,20 @@ describe("parseUsageUpdate", () => {
       thinkingTokens: 13,
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
+    });
+  });
+
+  test("reads the writes kept an hour from the split by lifetime, which comes at the stream's start", () => {
+    const usage = {
+      input_tokens: 4,
+      cache_creation_input_tokens: 2359,
+      cache_read_input_tokens: 0,
+      cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 2359 },
+      output_tokens: 4,
+    };
+    expect(parseUsageUpdate(usage, {})).toMatchObject({
+      cacheWriteTokens: 2359,
+      cacheWrite1hTokens: 2359,
     });
   });
 

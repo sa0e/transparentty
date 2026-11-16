@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 9 is built</strong>: every conversation is told a prompt file you chose and the project's AGENTS.md, and agents you keep each have a memory only they add to. <strong>Milestone 10 is designed</strong>: the harness will ask Anthropic to cache what requests start with, the lifetime your choice, and count everything in tokens. A live probe showed it holds: a split reads the shared start, about 97% of a short request, and an edit costs from the last marker before it. Next, the markers in core.</p>
+      <p><strong>Milestone 9 is built</strong>: every conversation is told a prompt file you chose and the project's AGENTS.md, and agents you keep each have a memory only they add to. <strong>Milestone 10 is designed</strong>: the harness will ask Anthropic to cache what requests start with, the lifetime your choice, and count everything in tokens. A live probe showed it holds: a split reads the shared start, about 97% of a short request, and an edit costs from the last marker before it. Every Anthropic request now carries the two markers, recorded with its lifetime. Next, token totals.</p>
     </div>
-    <p class="next">next: Milestone 10<br>step 2, the markers in core</p>
+    <p class="next">next: Milestone 10<br>step 3, token totals</p>
   </div>
 
   <section aria-labelledby="map">
@@ -251,25 +251,25 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">The two markers, both lifetimes, the counts, a split reading the shared start, an edit's cost.</p>
           <p class="how">Seven requests, every expectation held, about 3.7 cents. The writes by lifetime come only at the stream's start.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">6d315e1</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">2</span>
         <div class="body">
           <h3>The markers in core</h3>
           <p class="gets">The rule that places them, each conversation's lifetime, each request's record of what it asked to be cached.</p>
-          <p class="how">Proven with a protocol client.</p>
+          <p class="how">The lifetime an event a split inherits; set_cache changes it. Proven with a protocol client.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">3</span>
         <div class="body">
           <h3>Token totals</h3>
           <p class="gets">Read, written, sent at full price and generated, per conversation and per session.</p>
           <p class="how">A fold; the terminal says them.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">4</span>
@@ -513,5 +513,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with Milestone 10's step 1, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with Milestone 10's step 2, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

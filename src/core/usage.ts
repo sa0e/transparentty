@@ -16,6 +16,8 @@ export type Usage = {
   cacheReadTokens: number | undefined;
   /** Input tokens written to the prompt cache by this request. */
   cacheWriteTokens: number | undefined;
+  /** Of `cacheWriteTokens`, those kept for an hour (ADR-0031); absent where the provider does not say. */
+  cacheWrite1hTokens?: number;
 };
 
 /**
@@ -40,5 +42,11 @@ export function mergeUsage(earlier: UsageUpdate, later: UsageUpdate): UsageUpdat
     thinkingTokens: later.thinkingTokens ?? earlier.thinkingTokens,
     cacheReadTokens: later.cacheReadTokens ?? earlier.cacheReadTokens,
     cacheWriteTokens: later.cacheWriteTokens ?? earlier.cacheWriteTokens,
+    ...hourOf(later.cacheWrite1hTokens ?? earlier.cacheWrite1hTokens),
   };
+}
+
+/** The writes kept an hour, as a field only when they are known. */
+export function hourOf(tokens: number | undefined): { cacheWrite1hTokens?: number } {
+  return tokens === undefined ? {} : { cacheWrite1hTokens: tokens };
 }
