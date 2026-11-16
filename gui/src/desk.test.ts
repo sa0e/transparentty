@@ -19,6 +19,7 @@ import {
   tileShape,
   turnOf,
 } from "./desk.ts";
+import { editedText } from "./text.ts";
 
 function view(events: readonly AgentEvent[]): DeskView {
   return events.reduce(applyDeskEvent, EMPTY_DESK_VIEW);
@@ -743,5 +744,37 @@ describe("the desk, with items edited", () => {
     expect(editable(one.text)).toBe(true);
     expect(editable(one.thinking)).toBe(false);
     expect(editable(failed.text)).toBe(false);
+  });
+});
+
+describe("a rationed item", () => {
+  test("is marked with the model that rationed it, by the edit a rationing made (ADR-0032)", () => {
+    const events: AgentEvent[] = [
+      {
+        id: 40,
+        time: 0,
+        parent: 2,
+        kind: "ration_started",
+        item: 33,
+        provider: "anthropic",
+        model: "claude-haiku-5-5",
+      },
+      {
+        id: 41,
+        time: 0,
+        parent: 1,
+        kind: "context_item_edited",
+        item: 33,
+        text: "gist",
+        ration: 40,
+      },
+      { id: 42, time: 0, parent: 1, kind: "context_item_edited", item: 34, text: "by hand" },
+    ];
+    const view = events.reduce(applyDeskEvent, EMPTY_DESK_VIEW);
+    expect([...view.rationed]).toEqual([[41, "claude-haiku-5-5"]]);
+    expect(editedText({ version: { id: 41, text: "gist" }, rationedBy: "claude-haiku-5-5" })).toBe(
+      " · rationed by claude-haiku-5-5",
+    );
+    expect(editedText({ version: { id: 42, text: "by hand" } })).toBe(" · edited");
   });
 });

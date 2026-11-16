@@ -831,9 +831,16 @@ export function nodeText(node: ChainNode): string {
 }
 
 /** " · edited" for an item with an edited version in force, and nothing for one without. */
-export function editedText(item: Pick<DeskItem, "version">): string {
-  return item.version === undefined ? "" : " · edited";
+export function editedText(item: Pick<DeskItem, "version" | "rationedBy">): string {
+  if (item.version === undefined) return "";
+  return item.rationedBy === undefined ? " · edited" : ` · rationed by ${item.rationedBy}`;
 }
+
+/** The label of a conversation's rationing on the desk (ADR-0032). */
+export const RATIONING_LABEL = "ration tool results";
+export const RATIONING_OFF_TEXT = "no";
+export const RATIONING_ON_TEXT = "when each turn ends";
+export const RATIONED_BY_LABEL = "rationed by";
 
 /** The line above a chain: which item it is, where it is, and how much text it holds. */
 export function chainHeading(node: ChainNode): string {

@@ -7,7 +7,7 @@ import type {
   UsageReport,
 } from "../../src/core/agent-event.ts";
 import type { CacheLifetime } from "../../src/core/cache.ts";
-import { firstConversation, lifetimeOf } from "../../src/core/history.ts";
+import { firstConversation, lifetimeOf, rationingOf } from "../../src/core/history.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
 import { inConversation, shownConversation } from "./conversations.ts";
@@ -55,6 +55,10 @@ import {
   ownLifetimeText,
   ownPromptText,
   pileText,
+  RATIONED_BY_LABEL,
+  RATIONING_LABEL,
+  RATIONING_OFF_TEXT,
+  RATIONING_ON_TEXT,
   sizeText,
   tileText,
   toldText,
@@ -85,6 +89,8 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
   const desk = deskOf(view, conversation);
   // How long the provider keeps this conversation's start, which a change here holds from its next request (ADR-0031).
   const lifetime = lifetimeOf(view.history, conversation ?? firstConversation(view.history));
+  // Whether this conversation's tool results are rationed, and by whom (ADR-0032).
+  const rationing = rationingOf(view.history, conversation ?? firstConversation(view.history));
   // The agent takes an edit only between turns, so the desk offers one only then.
   const answering =
     statusOf(activityOf(activity, inConversation(view.history, conversation))) !== "idle";
@@ -160,6 +166,13 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
     if (change.kind === "edit") setEditing(undefined);
   }
 
+  /** Switches this conversation's rationing on or off, by the model chosen or its own (ADR-0032). */
+  async function ration(on: boolean, by?: Answerer): Promise<void> {
+    const where = conversation === undefined ? {} : { conversation };
+    const result = await sendCommand(token, { kind: "set_rationing", on, ...where, ...by });
+    setProblem(result.ok ? undefined : result.problem);
+  }
+
   /** Asks the provider to keep this conversation's start for another lifetime, from its next request. */
   async function keep(chosen: CacheLifetime | undefined): Promise<void> {
     if (chosen === undefined || chosen === lifetime) return;
@@ -227,6 +240,23 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
       )}
       <div className="pad starts">
         <LifetimePicker value={lifetime} onChange={(chosen) => void keep(chosen)} />
+        <label className="row rationing">
+          {RATIONING_LABEL}
+          <select
+            value={rationing?.on === true ? "on" : "off"}
+            onChange={(event) => void ration(event.target.value === "on")}
+          >
+            <option value="off">{RATIONING_OFF_TEXT}</option>
+            <option value="on">{RATIONING_ON_TEXT}</option>
+          </select>
+        </label>
+        {rationing?.on === true && (
+          <ModelPicker
+            label={RATIONED_BY_LABEL}
+            value={{ provider: rationing.provider, model: rationing.model }}
+            onChange={(by) => void ration(true, by)}
+          />
+        )}
       </div>
       {desk.off.length > 0 && (
         <ul className="off">

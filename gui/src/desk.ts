@@ -79,6 +79,9 @@ export type DeskView = {
   readonly tools: readonly ToolListing[];
   /** The requests that asked for the cache and were counted, for the preview (ADR-0031). */
   readonly cache: CacheRequests;
+  /** Each rationing call's model, by its `ration_started` id, and each edit a rationing made, by the edit's id (ADR-0032). */
+  readonly rationers: ReadonlyMap<EventId, string>;
+  readonly rationed: ReadonlyMap<EventId, string>;
 };
 
 export const EMPTY_DESK_VIEW: DeskView = {
@@ -90,6 +93,8 @@ export const EMPTY_DESK_VIEW: DeskView = {
   promptOf: new Map(),
   tools: [],
   cache: NO_CACHE_REQUESTS,
+  rationers: new Map(),
+  rationed: new Map(),
 };
 
 /** The view after one more event. An event that says nothing new returns the view it was given. */
@@ -101,6 +106,15 @@ export function applyDeskEvent(view: DeskView, event: AgentEvent): DeskView {
 
 function applyOwnEvent(view: DeskView, event: AgentEvent): DeskView {
   if (event.kind === "providers_available") return { ...view, providers: event.providers };
+  if (event.kind === "ration_started") {
+    return { ...view, rationers: new Map(view.rationers).set(event.id, event.model) };
+  }
+  if (event.kind === "context_item_edited" && event.ration !== undefined) {
+    const model = view.rationers.get(event.ration) ?? "";
+    const rationed = new Map(view.rationed).set(event.id, model);
+    const edits = applyEditEvent(view.edits, event);
+    return { ...view, rationed, edits, history: applyHistoryEvent(view.history, event) };
+  }
   // The history reads the tools too: reasoning written when others were offered is not sent (ADR-0027).
   if (event.kind === "tools_available") {
     return { ...view, tools: event.tools, history: applyHistoryEvent(view.history, event) };
@@ -159,6 +173,8 @@ export type DeskItem = {
   readonly characters: number;
   /** The edited version in force, which the next request sends in its place (ADR-0024). */
   readonly version?: Version;
+  /** The model that rationed it, when the version in force is a rationing's (ADR-0032). */
+  readonly rationedBy?: string;
 };
 
 /** The items of one kind that are on the desk, oldest first, and how much text they hold together. */
@@ -282,6 +298,7 @@ export function deskOf(
         block,
         characters: version?.text.length ?? sizeOf(block),
         ...(version === undefined ? {} : { version }),
+        ...rationedOf(view, version),
       };
       if (sent.has(block.id)) {
         on.push(item);
@@ -318,6 +335,15 @@ export function deskOf(
     ...(cache === undefined ? {} : { cache }),
     ...(markers === undefined ? {} : { markers }),
   };
+}
+
+/** The model that made an item's version in force, when a rationing made it. */
+function rationedOf(
+  view: DeskView,
+  version: Version | undefined,
+): { readonly rationedBy?: string } {
+  const by = version === undefined ? undefined : view.rationed.get(version.id);
+  return by === undefined ? {} : { rationedBy: by };
 }
 
 /** Where the conversation's last request that asked for the cache put its markers. */
