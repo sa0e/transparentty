@@ -1,0 +1,180 @@
+/**
+ * The desktop window (ADR-0033): Electron around the agent as it is. It finds
+ * the folder the agent works in, the owner's choice and remembered, starts
+ * the agent there, waits until it answers, and opens a window on its page,
+ * which is one more client of the local protocol. Closing the window stops
+ * the agent. The page gets no Node and cannot leave the agent's address.
+ */
+
+import { randomBytes } from "node:crypto";
+import { createServer } from "node:net";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { app, BrowserWindow, dialog, Menu, session } from "electron";
+import { agentSpec, failureOf, findBun, type RunningAgent, startAgent } from "./agent.ts";
+import { startingPage, stoppedPage, stoppedText } from "./pages.ts";
+import { readSettings, writeSettings } from "./settings.ts";
+
+/** The repository this shell sits in: `desktop/dist/main.js` is two folders down. */
+const REPO = fileURLToPath(new URL("../../", import.meta.url));
+const LOOPBACK = "127.0.0.1";
+
+app.setPath("userData", join(app.getPath("appData"), "transparentty"));
+const SETTINGS = join(app.getPath("userData"), "desktop.json");
+
+let agent: RunningAgent | undefined;
+let window: BrowserWindow | undefined;
+
+/** Whether nothing listens on `port` on loopback yet. */
+function portIsFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const server = createServer();
+    server.once("error", () => resolve(false));
+    server.listen(port, LOOPBACK, () => server.close(() => resolve(true)));
+  });
+}
+
+/** A port the system says is free now. */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, LOOPBACK, () => {
+      const address = server.address();
+      server.close(() =>
+        typeof address === "object" && address !== null ? resolve(address.port) : reject(),
+      );
+    });
+  });
+}
+
+async function askFolder(): Promise<string | undefined> {
+  const chosen = await dialog.showOpenDialog({
+    title: "Which folder should the agent work in?",
+    properties: ["openDirectory", "createDirectory"],
+  });
+  return chosen.canceled ? undefined : chosen.filePaths[0];
+}
+
+function openWindow(): BrowserWindow {
+  const opened = new BrowserWindow({
+    width: 1400,
+    height: 900,
+    autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  // The title names the folder, whatever the page calls itself.
+  opened.on("page-title-updated", (event) => event.preventDefault());
+  opened.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  opened.webContents.on("will-navigate", (event, url) => {
+    if (new URL(url).hostname !== LOOPBACK) event.preventDefault();
+  });
+  opened.on("closed", () => {
+    window = undefined;
+  });
+  return opened;
+}
+
+/** Starts the agent in `folder`, on the remembered port when it is free, and shows its page once it answers. */
+async function run(folder: string): Promise<void> {
+  const settings = readSettings(SETTINGS);
+  const port =
+    settings.port !== undefined && (await portIsFree(settings.port))
+      ? settings.port
+      : await freePort();
+  writeSettings(SETTINGS, { folder, port });
+  const shown = window ?? openWindow();
+  window = shown;
+  shown.setTitle(`transparentty · ${folder}`);
+  await shown.loadURL(startingPage(folder));
+
+  const bun = findBun(process.env);
+  if (bun === undefined) {
+    await shown.loadURL(stoppedPage("Bun was not found on the PATH or in ~/.bun/bin.", []));
+    return;
+  }
+  const token = randomBytes(32).toString("base64url");
+  const address = `http://${LOOPBACK}:${port}/`;
+  // Each try has its own limit, and why the last one failed is kept for the page that says so.
+  let lastTry: string | undefined;
+  const started = startAgent(
+    agentSpec({ repo: REPO, folder, port, token, bun, env: process.env }),
+    () =>
+      fetch(address, { signal: AbortSignal.timeout(2000) }).then(
+        () => true,
+        (error: unknown) => {
+          lastTry = failureOf(error);
+          return false;
+        },
+      ),
+  );
+  agent = started;
+  const readiness = await started.ready;
+  if (readiness === "timeout") await started.stop();
+  if (readiness === "ready") await shown.loadURL(`${address}#token=${token}`);
+  const ended = await started.ended;
+  // An agent stopped on purpose, for another folder or to quit, says nothing.
+  if (agent === started && window !== undefined && !window.isDestroyed()) {
+    await window.loadURL(stoppedPage(stoppedText(readiness, ended, lastTry), started.lines()));
+  }
+}
+
+async function openAnotherFolder(): Promise<void> {
+  const folder = await askFolder();
+  if (folder === undefined) return;
+  const leaving = agent;
+  agent = undefined;
+  await leaving?.stop();
+  await run(folder);
+}
+
+function setMenu(): void {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: "File",
+        submenu: [
+          {
+            label: "Open folder…",
+            accelerator: "CmdOrCtrl+O",
+            click: () => void openAnotherFolder(),
+          },
+          { type: "separator" },
+          { role: "quit" },
+        ],
+      },
+      { role: "editMenu" },
+      { role: "viewMenu" },
+      { role: "windowMenu" },
+    ]),
+  );
+}
+
+app.whenReady().then(async () => {
+  // Only clipboard writes are granted, which the Rules panel's Copy needs.
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, grant) =>
+    grant(permission === "clipboard-sanitized-write"),
+  );
+  setMenu();
+  const remembered = readSettings(SETTINGS).folder;
+  const folder = remembered ?? (await askFolder());
+  if (folder === undefined) {
+    app.quit();
+    return;
+  }
+  await run(folder);
+});
+
+app.on("window-all-closed", () => app.quit());
+
+// Quitting waits for the agent to stop, so its session's lock is given back. Ended with
+// `exit`: a second `quit` after a signal's quit was cancelled was seen to do nothing.
+app.on("will-quit", (event) => {
+  const leaving = agent;
+  if (leaving === undefined) return;
+  event.preventDefault();
+  agent = undefined;
+  void leaving.stop().finally(() => app.exit(0));
+});
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => app.quit());

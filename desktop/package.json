@@ -1,0 +1,15 @@
+{
+  "name": "transparentty-desktop",
+  "version": "0.0.0",
+  "description": "The desktop window: Electron starting the agent as it is and opening the page (ADR-0033).",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "rm -rf dist && bun build src/main.ts --target=node --format=esm --external electron --outfile dist/main.js",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.3.3"
+  }
+}

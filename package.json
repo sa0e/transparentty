@@ -5,17 +5,19 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "gui"
+    "gui",
+    "desktop"
   ],
   "scripts": {
     "start": "bun run src/main.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p gui",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p gui && tsc --noEmit -p desktop",
     "lint": "biome check .",
     "format": "biome check --write .",
     "check": "bun run typecheck && bun run lint && bun run test",
     "gui:build": "rm -rf gui/dist && bun build gui/index.html --outdir gui/dist --production --sourcemap=linked",
-    "gui:watch": "bun build gui/index.html --outdir gui/dist --sourcemap=linked --watch"
+    "gui:watch": "bun build gui/index.html --outdir gui/dist --sourcemap=linked --watch",
+    "desktop": "bun run gui:build && bun run --cwd desktop build && bun run --cwd desktop start"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",

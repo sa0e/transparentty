@@ -1,0 +1,6 @@
+{
+  // The shell runs in Electron's own Node; its tests run under Bun. Everything
+  // else is inherited from the repository's settings.
+  "extends": "../tsconfig.json",
+  "include": ["src"]
+}
