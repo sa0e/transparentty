@@ -1,0 +1,131 @@
+[
+  {
+    "text": "Say hello in three words.",
+    "prompt": 19,
+    "preview": {},
+    "cache": {
+      "lifetime": "5m",
+      "after": ["system", 19]
+    },
+    "usage": {
+      "inputTokens": 4,
+      "outputTokens": 10,
+      "thinkingTokens": 0,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 2433,
+      "cacheWrite1hTokens": 0
+    }
+  },
+  {
+    "text": "Now say goodbye in three words.",
+    "prompt": 38,
+    "preview": {
+      "cache": {
+        "read": 2433,
+        "written": 8,
+        "expired": false,
+        "from": 20
+      },
+      "markers": {
+        "after": ["system", 19],
+        "lifetime": "5m"
+      }
+    },
+    "cache": {
+      "lifetime": "5m",
+      "after": ["system", 38]
+    },
+    "usage": {
+      "inputTokens": 4,
+      "outputTokens": 11,
+      "thinkingTokens": 0,
+      "cacheReadTokens": 2433,
+      "cacheWriteTokens": 23,
+      "cacheWrite1hTokens": 0
+    }
+  },
+  {
+    "text": "Now say thank you in three words.",
+    "prompt": 57,
+    "preview": {
+      "cache": {
+        "read": 2456,
+        "written": 8,
+        "expired": false,
+        "from": 39
+      },
+      "markers": {
+        "after": ["system", 38],
+        "lifetime": "5m"
+      }
+    },
+    "cache": {
+      "lifetime": "5m",
+      "after": ["system", 57]
+    },
+    "usage": {
+      "inputTokens": 4,
+      "outputTokens": 53,
+      "thinkingTokens": 43,
+      "cacheReadTokens": 2456,
+      "cacheWriteTokens": 23,
+      "cacheWrite1hTokens": 0
+    }
+  },
+  {
+    "edit": 202
+  },
+  {
+    "text": "Now say good night in three words.",
+    "prompt": 92,
+    "preview": {
+      "cache": {
+        "read": 2430,
+        "written": 63,
+        "expired": false
+      },
+      "markers": {
+        "after": ["system", 57],
+        "lifetime": "5m"
+      }
+    },
+    "cache": {
+      "lifetime": "5m",
+      "after": ["system", 92]
+    },
+    "usage": {
+      "inputTokens": 4,
+      "outputTokens": 111,
+      "thinkingTokens": 100,
+      "cacheReadTokens": 2354,
+      "cacheWriteTokens": 147,
+      "cacheWrite1hTokens": 0
+    }
+  },
+  {
+    "split": 202
+  },
+  {
+    "text": "Say well done in three words.",
+    "prompt": 133,
+    "preview": {
+      "cache": {
+        "read": 2431,
+        "written": 21,
+        "expired": false
+      }
+    },
+    "cache": {
+      "lifetime": "5m",
+      "after": ["system", 133]
+    },
+    "usage": {
+      "inputTokens": 4,
+      "outputTokens": 130,
+      "thinkingTokens": 102,
+      "cacheReadTokens": 2354,
+      "cacheWriteTokens": 100,
+      "cacheWrite1hTokens": 0
+    }
+  }
+]

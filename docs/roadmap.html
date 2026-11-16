@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 9 is built</strong>: every conversation is told a prompt file you chose and the project's AGENTS.md, and agents you keep each have a memory only they add to. <strong>Milestone 10 is designed</strong>: the harness will ask Anthropic to cache what requests start with, the lifetime your choice, and count everything in tokens. A live probe showed it holds: a split reads the shared start, about 97% of a short request, and an edit costs from the last marker before it. Every Anthropic request now carries the two markers, recorded with its lifetime, the terminal sums each conversation's tokens, the desk estimates what the next request will read and write, and the page chooses how long the cache keeps each conversation's start and shows the totals. Next, a live check.</p>
+      <p><strong>Milestone 9 is built</strong>: every conversation is told a prompt file you chose and the project's AGENTS.md, and agents you keep each have a memory only they add to. <strong>Milestone 10 is designed</strong>: the harness will ask Anthropic to cache what requests start with, the lifetime your choice, and count everything in tokens. A live probe showed it holds: a split reads the shared start, about 97% of a short request, and an edit costs from the last marker before it. Every Anthropic request now carries the two markers, recorded with its lifetime, the terminal sums each conversation's tokens, the desk estimates what the next request will read and write, and the page chooses how long the cache keeps each conversation's start and shows the totals. Live, each turn read all the turn before wrote, and the desk's read was exact. Next, Milestone 11's design discussion.</p>
     </div>
-    <p class="next">next: Milestone 10<br>step 6, a live check</p>
+    <p class="next">next: Milestone 11<br>its design discussion</p>
   </div>
 
   <section aria-labelledby="map">
@@ -287,16 +287,16 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">The lifetime beside the model, the markers on the desk, the totals in Conversations.</p>
           <p class="how">Briefed in words in the run; tried in the browser.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">07868d7</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">6</span>
         <div class="body">
           <h3>A live check</h3>
           <p class="gets">A long conversation read from the cache, a split, a change against its preview.</p>
-          <p class="how">On Anthropic.</p>
+          <p class="how">About 2.2 cents: reads exact where an entry matched, the start about 3% high after a change.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
     </ol>
   </section>
@@ -513,5 +513,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with Milestone 10's step 5, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with Milestone 10's step 6, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

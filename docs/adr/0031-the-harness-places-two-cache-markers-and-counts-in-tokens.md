@@ -81,7 +81,7 @@ Placing the markers in the harness keeps the transparency principle: the user ca
 
 ## Consequences
 
-- Every Anthropic request carries two markers; reads from the cache should become the larger part of a long conversation's input.
+- Every Anthropic request carries two markers; reads from the cache should become the larger part of a long conversation's input. _Seen live on 2026-11-16 (increment 6, [the note](../research/2026-11-16-cache-live-check.md)): from the second turn on, each turn read all the turn before wrote and wrote about 23 tokens; the preview's read was exact where an entry matched and about 3% high where only the start did; its writes leave out the prompt still to be typed._
 - A conversation records its lifetime, and each request what it asked to be cached.
 - The page shows tokens read, written and sent at the full price, and before a change, what the next request will read and write.
 - **Not covered:** money; caching on the OpenAI-compatible endpoint, which caches by itself; a marker the user pins; pre-warming a cache with an empty request; mid-conversation system messages and inline tools, which keep a prefix when the system prompt or tools change.
