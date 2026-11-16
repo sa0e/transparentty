@@ -171,12 +171,12 @@ export function formatRetry(retry: Extract<AgentEvent, { kind: "retry_scheduled"
   );
 }
 
-/** Says that a protocol client asked for the reply to be stopped. */
 /** Heads a reply, or what is printed about a call, in another conversation than the first. */
 export function formatConversation(conversation: EventId): string {
   return `[conversation ${conversation}]\n`;
 }
 
+/** Says that a protocol client asked for the reply, or the run, to be stopped. */
 export function formatCancelRequest(what: "reply" | "run" = "reply"): string {
   return `[a client asked to stop the ${what}]\n`;
 }

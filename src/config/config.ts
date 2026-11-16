@@ -165,7 +165,6 @@ export function loadConfig(env: Environment): Config {
   };
 }
 
-/** Where sessions are kept: the setting, else the XDG data folder, else the home folder's. */
 /** A folder of the user's data: the setting named, else under XDG's data folder, else under the home folder. */
 function readDataFolder(env: Environment, setting: string, name: string): string | undefined {
   const set = read(env, setting);

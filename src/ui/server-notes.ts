@@ -87,10 +87,6 @@ export function formatClientPrompt(text: string, conversation?: EventId): string
   return `[prompt from a client${where}] ${text}\n`;
 }
 
-/**
- * Says that a client started a conversation that takes over the beginning of
- * another, and what of that beginning stays thrown away in it.
- */
 /** A conversation a client started from nothing, and who answers it. */
 export function formatStarted(started: {
   readonly id: EventId;
@@ -105,6 +101,10 @@ export function formatStarted(started: {
   return `[a client started conversation ${id} from nothing${by}]\n`;
 }
 
+/**
+ * Says that a client started a conversation that takes over the beginning of
+ * another, and what of that beginning stays thrown away in it.
+ */
 export function formatSplit(split: {
   readonly id: EventId;
   readonly from: ConversationOrigin;
