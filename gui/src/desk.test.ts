@@ -591,7 +591,33 @@ describe("deskOf, with the providers the run offers", () => {
   test("is there before any call, with nothing on it", () => {
     const made = deskOf(view([offered({ name: "test", model: "m", reasoning: "never" })]));
 
-    expect(made).toEqual({ piles: [], off: [], items: 0, characters: 0, offered: [] });
+    expect(made).toEqual({ piles: [], off: [], items: 0, characters: 0, offered: [], told: [] });
+  });
+
+  test("shows the conversation's system prompt, part by part, as it was recorded", () => {
+    const parts = [
+      {
+        kind: "prompt" as const,
+        name: "system-prompt",
+        file: "/p/system-prompt.md",
+        text: "Be brief.",
+      },
+      {
+        kind: "agents_md" as const,
+        name: "AGENTS.md",
+        file: "/w/AGENTS.md",
+        text: "Run the tests.",
+      },
+    ];
+    const made = deskOf(
+      view([
+        offered({ name: "test", model: "m", reasoning: "never" }),
+        { id: 2, time: 0, kind: "conversation_started", provider: "test", model: "m" },
+        { id: 3, time: 0, kind: "system_prompt_set", prompt: "system-prompt", parts, parent: 2 },
+      ]),
+    );
+
+    expect(made?.told).toEqual(parts);
   });
 
   test("shows the tools the next request offers, each sized by its name, description and schema", () => {

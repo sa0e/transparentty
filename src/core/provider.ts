@@ -59,7 +59,12 @@ export type ModelRequest = {
   readonly model: string;
   /** The most tokens the reply may have. */
   readonly maxTokens: number;
-  readonly system?: string;
+  /**
+   * The system prompt, part by part, in the order sent (ADR-0030): each
+   * adapter sends the parts in its provider's own form. Absent when the
+   * conversation has none.
+   */
+  readonly system?: readonly string[];
   /** The tools the model may ask for. Absent when none are offered. */
   readonly tools?: readonly ToolOffer[];
   /** The conversation to answer, oldest first. */

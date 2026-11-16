@@ -44,7 +44,8 @@ const SUMMARIZED_THINKING = { type: "adaptive", display: "summarized" } as const
 export type MessagesRequest = {
   model: string;
   max_tokens: number;
-  system?: string;
+  /** One text block per part of the system prompt (ADR-0030). */
+  system?: Array<{ type: "text"; text: string }>;
   thinking?: typeof SUMMARIZED_THINKING;
   tools?: WireTool[];
   messages: WireRequestMessage[];
@@ -83,7 +84,9 @@ export function toMessagesRequest(
   return {
     model: request.model,
     max_tokens: request.maxTokens,
-    ...(request.system === undefined ? {} : { system: request.system }),
+    ...(request.system === undefined
+      ? {}
+      : { system: request.system.map((text) => ({ type: "text" as const, text })) }),
     // A model whose list says it does not take adaptive thinking is asked for none (ADR-0029).
     ...(settings.thinking === "summarized" && request.noReasoning !== true
       ? { thinking: SUMMARIZED_THINKING }

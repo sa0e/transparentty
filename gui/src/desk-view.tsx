@@ -1,5 +1,11 @@
 import { type ReactNode, useState } from "react";
-import type { Answerer, EventId, ProviderOffer, UsageReport } from "../../src/core/agent-event.ts";
+import type {
+  Answerer,
+  EventId,
+  ProviderOffer,
+  SystemPart,
+  UsageReport,
+} from "../../src/core/agent-event.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
 import { inConversation, shownConversation } from "./conversations.ts";
@@ -40,6 +46,7 @@ import {
   pileText,
   sizeText,
   tileText,
+  toldText,
   whoText,
 } from "./text.ts";
 import { useFold } from "./use-fold.ts";
@@ -149,6 +156,8 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
         </div>
       )}
       <div className="desk">
+        {/* Sent first, before the tools and the conversation. */}
+        {desk.told.length > 0 && <ToldPile parts={desk.told} />}
         {desk.piles.map((pile) => {
           const { title, total } = pileText(pile);
           return (
@@ -284,6 +293,45 @@ function Editor(props: {
 /** A class name, with the fate of an item added when a change that is held gives it one. */
 function classOf(base: string, fate: Fate | undefined): string {
   return fate === undefined ? base : `${base} ${fate}`;
+}
+
+/**
+ * The conversation's system prompt, part by part (ADR-0030): the prompt it
+ * started with and the project's `AGENTS.md`. It was fixed when the
+ * conversation started, so it cannot be thrown away here; each part is shown
+ * by its name, its size and the start of its text, its file on hover.
+ */
+function ToldPile({ parts }: { parts: readonly SystemPart[] }) {
+  const { title, total } = toldText(parts);
+  return (
+    <section className="pile" aria-label={title}>
+      <p className="pilehead">
+        <span>{title}</span>
+        <span>{total}</span>
+      </p>
+      <div className="tiles">
+        {parts.map((part) => {
+          const { basis, lines, fills } = tileShape(part.text.length);
+          return (
+            <div
+              className="tile offered"
+              key={part.file}
+              title={part.file}
+              style={{ flexBasis: `${basis}px`, flexGrow: fills ? 1 : 0 }}
+            >
+              <p className="tilehead">
+                <span>{part.name}</span>
+                <span>{sizeText(part.text.length)}</span>
+              </p>
+              <p className="tilebody" style={{ WebkitLineClamp: lines }}>
+                {part.text}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 /** One item on the desk. Its size on screen follows the size of its text. */

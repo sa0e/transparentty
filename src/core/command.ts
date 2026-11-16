@@ -8,6 +8,7 @@
 
 import type { EventId } from "./agent-event.ts";
 import type { NoRule } from "./rules.ts";
+import { PROMPT_NAME } from "./system-prompt.ts";
 
 export type Command =
   /** A prompt, said in the conversation it names, or in the first one when it names none. */
@@ -44,12 +45,20 @@ export type Command =
       readonly provider?: string;
       /** The model the split is answered by, as for `start` (ADR-0029). */
       readonly model?: string;
+      /** The prompt the split is started with; without it, its origin's (ADR-0030). */
+      readonly prompt?: string;
     }
   /**
    * Start a conversation from nothing, answered by the provider named, or else
    * by the first, with the model named, or else the one set up for it (ADR-0029).
    */
-  | { readonly kind: "start"; readonly provider?: string; readonly model?: string }
+  | {
+      readonly kind: "start";
+      readonly provider?: string;
+      readonly model?: string;
+      /** The prompt it is started with, by name; without it, `system-prompt` (ADR-0030). */
+      readonly prompt?: string;
+    }
   /** Ask every provider again which models it offers (ADR-0029): the page's Refresh. */
   | { readonly kind: "list_models" }
   /**
@@ -112,6 +121,7 @@ export type CommandOutcome =
  * - `already_new`: the open session has not begun: it holds no conversation, so a new one would be the same.
  * - `unknown_model`: the model named is neither the one set up for its provider nor one the provider's newest list holds.
  * - `provider_not_set_up`: the conversation is answered by a provider this run has not set up; a split that names one goes on.
+ * - `unknown_prompt`: neither prompts folder holds a prompt of that name that can be read.
  */
 export type Refusal =
   | "busy"
@@ -132,6 +142,7 @@ export type Refusal =
   | "already_new"
   | "unknown_model"
   | "provider_not_set_up"
+  | "unknown_prompt"
   | NoRule;
 
 export type CommandHandler = (command: Command) => CommandOutcome;
@@ -141,8 +152,9 @@ export function parseCommand(value: unknown): ParsedCommand {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return { ok: false, problem: "A command must be a JSON object" };
   }
-  const { kind, text, item, after, conversation, provider, model, ask, command, session } =
+  const { kind, text, item, after, conversation, provider, model, prompt, ask, command, session } =
     value as {
+      readonly prompt?: unknown;
       readonly model?: unknown;
       readonly ask?: unknown;
       readonly session?: unknown;
@@ -225,6 +237,7 @@ export function parseCommand(value: unknown): ParsedCommand {
   const answerer = {
     ...(typeof provider === "string" ? { provider } : {}),
     ...(typeof model === "string" ? { model } : {}),
+    ...(typeof prompt === "string" ? { prompt } : {}),
   };
   if (kind === "start" || kind === "fork") {
     for (const [field, given] of [
@@ -237,6 +250,13 @@ export function parseCommand(value: unknown): ParsedCommand {
           problem: `A ${kind} command's "${field}", when given, must be its name`,
         };
       }
+    }
+    // A prompt's name is a file's name in a prompts folder, so nothing that could lead elsewhere is taken.
+    if (prompt !== undefined && (typeof prompt !== "string" || !PROMPT_NAME.test(prompt))) {
+      return {
+        ok: false,
+        problem: `A ${kind} command's "prompt", when given, must be a prompt's name`,
+      };
     }
   }
   if (kind === "start") return { ok: true, command: { kind, ...answerer } };

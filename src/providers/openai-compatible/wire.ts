@@ -73,7 +73,8 @@ export function toChatRequest(request: ModelRequest): ChatRequest {
     messages: [
       ...(request.system === undefined
         ? []
-        : [{ role: "system" as const, content: request.system }]),
+        : // One message for the whole system prompt, its parts a blank line apart (ADR-0030).
+          [{ role: "system" as const, content: request.system.join("\n\n") }]),
       ...request.messages.flatMap(toChatMessages),
     ],
   };

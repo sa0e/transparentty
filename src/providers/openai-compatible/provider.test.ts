@@ -104,12 +104,12 @@ describe("OpenAiCompatibleProvider", () => {
 
 describe("toChatRequest", () => {
   test("sends each message's text as its content, asking for token counts", () => {
-    expect(toChatRequest({ ...REQUEST, system: "Be brief." })).toEqual({
+    expect(toChatRequest({ ...REQUEST, system: ["Be brief.", "In English."] })).toEqual({
       model: "local-model",
       max_tokens: 4000,
       stream_options: { include_usage: true },
       messages: [
-        { role: "system", content: "Be brief." },
+        { role: "system", content: "Be brief.\n\nIn English." },
         { role: "user", content: "What is a monad?" },
         { role: "assistant", content: "A wrapper." },
         { role: "user", content: "Shorter." },

@@ -305,6 +305,7 @@ const REFUSALS: Record<Refusal, string> = {
   unreadable_session:
     "That session's file cannot be read back: a line in its middle is not an event",
   already_new: "The open session is new: it holds no conversation yet",
+  unknown_prompt: "No prompt of that name can be read, in the project's prompts or yours",
   provider_not_set_up:
     "That conversation is answered by a provider this run has not set up; split it to go on with another",
   unknown_model:

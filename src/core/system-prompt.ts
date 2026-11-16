@@ -1,0 +1,63 @@
+/**
+ * The system prompt (ADR-0030): the stock template the program writes as the
+ * user's `system-prompt.md` when it is missing, and how a prompt's
+ * placeholders are filled when a conversation starts. Pure: the files are an
+ * adapter's.
+ */
+
+import type { SystemPart } from "./agent-event.ts";
+
+/** The prompt a conversation starts with when it names none. */
+export const DEFAULT_PROMPT = "system-prompt";
+
+/** What a prompt's name may be: a file's name without `.md`, nothing that could lead elsewhere. */
+export const PROMPT_NAME = /^[0-9A-Za-z][0-9A-Za-z._-]{0,99}$/;
+
+/**
+ * The text of the user's `system-prompt.md` when the program writes it. The
+ * owner took this draft "now", to be fixed later (Milestone 9 increment 1).
+ */
+export const STOCK_TEMPLATE = `You are a coding agent working with the user in the folder {folder}, on {platform}. Today is {date}.
+
+You work through the tools you are offered. Read a file before you change it, and change only what the task needs. Prefer a small change you can check over a large one you cannot. Run a command when it helps you learn or check something.
+
+Everything you do is shown to the user: every request, every tool call and every decision on it. A call may be denied, by the user or by a rule; when it is, read the reason, and go on another way or ask.
+
+Answer plainly and briefly. Say what you did and what you did not check. When you are unsure, say so; when a choice is the user's, ask.
+`;
+
+/** What the placeholders stand for, worked out when a conversation starts. */
+export type PlaceholderValues = {
+  /** The project folder, as an absolute path. */
+  readonly folder: string;
+  /** The day the conversation started, with its weekday (`dateText`). */
+  readonly date: string;
+  /** The operating system, such as `linux`. */
+  readonly platform: string;
+};
+
+/** A prompt with `{folder}`, `{date}` and `{platform}` filled; any other brace is left as written. */
+export function fillPlaceholders(text: string, values: PlaceholderValues): string {
+  return text.replace(
+    /\{(folder|date|platform)\}/g,
+    (_, name: keyof PlaceholderValues) => values[name],
+  );
+}
+
+/** A day as a placeholder gives it: `Sunday, 2026-11-15`, in the time zone given or the reader's own. */
+export function dateText(time: number, timeZone?: string): string {
+  const zone = timeZone === undefined ? {} : { timeZone };
+  const day = new Intl.DateTimeFormat("en-CA", {
+    ...zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const weekday = new Intl.DateTimeFormat("en-GB", { ...zone, weekday: "long" });
+  return `${weekday.format(time)}, ${day.format(time)}`;
+}
+
+/** The text a request sends for each part, in order: the system prompt as the model reads it. */
+export function systemTextOf(parts: readonly SystemPart[]): readonly string[] {
+  return parts.map(({ text }) => text);
+}

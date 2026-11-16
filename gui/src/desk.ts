@@ -14,7 +14,13 @@
  * Like the other view models this is a fold and holds no display text.
  */
 
-import type { AgentEvent, Answerer, EventId, ProviderOffer } from "../../src/core/agent-event.ts";
+import type {
+  AgentEvent,
+  Answerer,
+  EventId,
+  ProviderOffer,
+  SystemPart,
+} from "../../src/core/agent-event.ts";
 import {
   applyHistoryEvent,
   EMPTY_HISTORY,
@@ -23,6 +29,7 @@ import {
   type HistoryBlock,
   lineOf,
   type Message,
+  systemKey,
 } from "../../src/core/history.ts";
 import type { ToolOffer } from "../../src/core/provider.ts";
 import type { ReasoningPolicy } from "../../src/core/reasoning.ts";
@@ -152,6 +159,8 @@ export type Desk = {
   readonly characters: number;
   /** The tools the next request offers, beside the items, in the order they are offered. */
   readonly offered: readonly OfferedTool[];
+  /** The conversation's system prompt, part by part, as recorded when it started (ADR-0030). */
+  readonly told: readonly SystemPart[];
 };
 
 /**
@@ -187,12 +196,23 @@ export function answererOf(view: DeskView, conversation?: EventId): ProviderOffe
 function ruleFor(
   view: DeskView,
   conversation?: EventId,
-): { readonly reasoning: ReasoningPolicy; readonly asked?: Answerer } | undefined {
+):
+  | { readonly reasoning: ReasoningPolicy; readonly asked?: Answerer; readonly system: string }
+  | undefined {
   const offer = answererOf(view, conversation);
+  // The system prompt the request goes with, so reasoning written under another is left out as the agent leaves it.
+  const shown = conversation ?? firstConversation(view.history);
+  const system = systemKey(
+    shown === undefined ? undefined : view.history.systems.get(shown)?.parts,
+  );
   if (offer !== undefined) {
-    return { reasoning: offer.reasoning, asked: { provider: offer.name, model: offer.model } };
+    return {
+      reasoning: offer.reasoning,
+      asked: { provider: offer.name, model: offer.model },
+      system,
+    };
   }
-  return view.reasoning === undefined ? undefined : { reasoning: view.reasoning };
+  return view.reasoning === undefined ? undefined : { reasoning: view.reasoning, system };
 }
 
 /** The desk as it stands. `undefined` while there is no rule for reasoning to apply. */
@@ -237,7 +257,9 @@ export function deskOf(view: DeskView, conversation?: EventId): Desk | undefined
     description: tool.description,
     characters: sizeOfTool(tool),
   }));
-  return { piles, off, items: on.length, characters: total(on), offered };
+  const told =
+    view.history.systems.get(conversation ?? firstConversation(view.history) ?? 0)?.parts ?? [];
+  return { piles, off, items: on.length, characters: total(on), offered, told };
 }
 
 /**

@@ -1422,6 +1422,78 @@ describe("createTurns, with more than one provider", () => {
   });
 });
 
+describe("createTurns, with a system prompt", () => {
+  const PROMPTS: Record<string, string> = {
+    "system-prompt": "Be brief.",
+    review: "Review the code.",
+  };
+  function prompted() {
+    const log = createEventLog(() => 0);
+    const answers = standIn([THOUGHTFUL, THOUGHTFUL, THOUGHTFUL, THOUGHTFUL]);
+    const turns = createTurns({
+      log,
+      providers: only(answers.provider),
+      settings: SETTINGS,
+      systemPrompt: (prompt) => {
+        const name = prompt ?? "system-prompt";
+        const text = PROMPTS[name];
+        if (text === undefined) return undefined;
+        return {
+          prompt: name,
+          parts: [
+            { kind: "prompt", name, file: `/p/${name}.md`, text },
+            { kind: "agents_md", name: "AGENTS.md", file: "/w/AGENTS.md", text: "Run the tests." },
+          ],
+        };
+      },
+    });
+    return { log, turns, asked: answers.asked };
+  }
+
+  test("starts a conversation with the prompt named, or the default, records it under the conversation, and sends its parts", async () => {
+    const { log, turns, asked } = prompted();
+
+    await accepted(turns.submit("one", "client")).finished;
+    const review = turns.start(undefined, undefined, "review");
+    if (!("accepted" in review)) throw new Error("expected the start to be taken");
+    await accepted(turns.submit("two", "client", review.accepted)).finished;
+
+    const set = log.since().filter(({ kind }) => kind === "system_prompt_set");
+    expect(set).toMatchObject([
+      { prompt: "system-prompt", parent: 1 },
+      { prompt: "review", parent: review.accepted },
+    ]);
+    expect(asked.map(({ request }) => request.system)).toEqual([
+      ["Be brief.", "Run the tests."],
+      ["Review the code.", "Run the tests."],
+    ]);
+    expect(turns.start(undefined, undefined, "missing")).toEqual({ refused: "unknown_prompt" });
+  });
+
+  test("keeps the origin's system prompt for a split, and leaves out the reasoning written under another when a split names one", async () => {
+    const { log, turns, asked } = prompted();
+    await accepted(turns.submit("one", "client")).finished;
+    const text = newestReplyBlock(log);
+    const thinking = text - 3;
+
+    const same = turns.fork(text);
+    const other = turns.fork(text, undefined, undefined, undefined, "review");
+    if (!("accepted" in same) || !("accepted" in other)) throw new Error("expected both splits");
+    await accepted(turns.submit("two", "client", same.accepted)).finished;
+    await accepted(turns.submit("three", "client", other.accepted)).finished;
+
+    expect(asked[1]?.request.system).toEqual(["Be brief.", "Run the tests."]);
+    expect(said(asked[1]?.request)).toEqual([["one"], ["Hm.", "Hi"], ["two"]]);
+    expect(asked[2]?.request.system).toEqual(["Review the code.", "Run the tests."]);
+    expect(log.since().findLast((event) => event.kind === "context_selected")).toMatchObject({
+      omitted: [{ id: thinking, reason: "system_changed" }],
+    });
+    expect(turns.fork(text, undefined, undefined, undefined, "missing")).toEqual({
+      refused: "unknown_prompt",
+    });
+  });
+});
+
 describe("createTurns, with tools", () => {
   /** A reply that asks for each tool named, with the input given, and stops for them. */
   const asking = (...calls: ReadonlyArray<readonly [string, string]>): readonly StreamEvent[] => [

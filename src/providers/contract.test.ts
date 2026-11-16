@@ -52,6 +52,8 @@ type Adapter = {
   readonly reasoningMetadata?: unknown;
   /** Who its provider is told a tool's result comes from. */
   readonly resultRole: string;
+  /** Whether it sends the system prompt's parts as one text, a blank line apart, or as one item each (ADR-0030). */
+  readonly joinsSystem: boolean;
 };
 
 const ADAPTERS: readonly Adapter[] = [
@@ -67,6 +69,7 @@ const ADAPTERS: readonly Adapter[] = [
     itemFields: ["tools", "system", "messages"],
     reasoningMetadata: { signature: "c2lnbmVkIGJ5IHRoZSBwcm92aWRlcg==" },
     resultRole: "user",
+    joinsSystem: false,
   },
   {
     name: "openai-compatible",
@@ -79,6 +82,7 @@ const ADAPTERS: readonly Adapter[] = [
     reader: outlineChatRequest,
     itemFields: ["tools", "messages"],
     resultRole: "tool",
+    joinsSystem: true,
   },
 ];
 
@@ -108,7 +112,7 @@ function requestsFor(adapter: Adapter): Array<[string, ModelRequest]> {
       "a system prompt and three turns",
       {
         ...PROMPT,
-        system: "Be brief.",
+        system: ["Be brief.", "Answer in English."],
         messages: [
           user("What is a monad?"),
           answer({ type: "text", text: "A wrapper." }),
@@ -164,7 +168,11 @@ function meant(
     ...(request.tools ?? []).map(({ name }) => ({ role: "", kind: "tool" as const, text: name })),
     ...(request.system === undefined
       ? []
-      : [{ role: "system", kind: "text" as const, text: request.system }]),
+      : (adapter.joinsSystem ? [request.system.join("\n\n")] : request.system).map((text) => ({
+          role: "system",
+          kind: "text" as const,
+          text,
+        }))),
     ...request.messages.flatMap((message) =>
       message.blocks.map((block) => {
         switch (block.type) {

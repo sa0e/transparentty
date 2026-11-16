@@ -324,6 +324,25 @@ describe("createTerminalView and the protocol server", () => {
     );
   });
 
+  test("names a conversation's system prompt part by part, and says when it wrote system-prompt.md", () => {
+    const { log, read } = setup(false);
+
+    log.append({ kind: "prompt_file_written", file: "/p/system-prompt.md" });
+    log.append({
+      kind: "system_prompt_set",
+      prompt: "system-prompt",
+      parts: [
+        { kind: "prompt", name: "system-prompt", file: "/p/system-prompt.md", text: "Be brief." },
+        { kind: "agents_md", name: "AGENTS.md", file: "/w/AGENTS.md", text: "Run the tests." },
+      ],
+    });
+
+    expect(read("notes")).toBe(
+      "[wrote /p/system-prompt.md from the stock template; edit it to change what every new conversation is told]\n" +
+        "[system prompt: system-prompt from /p/system-prompt.md; AGENTS.md from /w/AGENTS.md]\n",
+    );
+  });
+
   test("says where the server listens", () => {
     const { log, read } = setup(false);
 

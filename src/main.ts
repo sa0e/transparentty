@@ -24,13 +24,16 @@ import type { CommandOutcome } from "./core/command.ts";
 import type { RequestReader } from "./core/context.ts";
 import { ApiError, NetworkError, SilenceError, StreamProtocolError } from "./core/errors.ts";
 import { createEventLog, type EventLog } from "./core/event-log.ts";
+import type { SystemPrompt } from "./core/history.ts";
 import { maskable, type Secret } from "./core/mask.ts";
 import type { Provider } from "./core/provider.ts";
 import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
 import { closeUnfinished } from "./core/session.ts";
+import { DEFAULT_PROMPT, dateText, fillPlaceholders } from "./core/system-prompt.ts";
 import { listingOf } from "./core/tool.ts";
 import { createTurns, providersAvailable, type TurnEnd, type Turns } from "./core/turn.ts";
 import { createWireRecorder } from "./core/wire-recorder.ts";
+import { AGENTS_FILE, ensureSystemPrompt, readAgentsFile, readPrompt } from "./prompts/prompts.ts";
 import { AnthropicClient } from "./providers/anthropic/client.ts";
 import { outlineMessagesRequest } from "./providers/anthropic/outline.ts";
 import { AnthropicProvider } from "./providers/anthropic/provider.ts";
@@ -172,6 +175,57 @@ async function main(argv: string[], env: Environment): Promise<number> {
   }
 
   /** The turns of one session's log. */
+  // The user's prompts, beside the sessions (ADR-0030, decision 3); without a folder for them, the program does not start.
+  if (config.promptsRoot === undefined) {
+    throw new ConfigError(
+      "There is no folder for prompts: set TRANSPARENTTY_PROMPTS_DIR, or HOME, or XDG_DATA_HOME.",
+    );
+  }
+  const promptsRoot: string = config.promptsRoot;
+
+  /**
+   * A conversation's system prompt (ADR-0030), put together as it starts:
+   * the prompt named, or `system-prompt`, its placeholders filled, then the
+   * project's `AGENTS.md` as written. The user's `system-prompt.md` is
+   * written from the stock template whenever it is missing, and that is
+   * recorded in the session's log.
+   */
+  const systemPromptOf =
+    (log: EventLog) =>
+    (prompt: string | undefined): SystemPrompt | undefined => {
+      const name = prompt ?? DEFAULT_PROMPT;
+      try {
+        const written = ensureSystemPrompt(promptsRoot);
+        if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
+      } catch {
+        // A folder that cannot be written leaves the prompt to be found, or refused, as it is.
+      }
+      const found = readPrompt(promptsRoot, folder.root, name);
+      if (found === undefined) return undefined;
+      const values = {
+        folder: folder.root,
+        date: dateText(Date.now()),
+        platform: process.platform,
+      };
+      const agents = readAgentsFile(folder.root);
+      return {
+        prompt: name,
+        parts: [
+          { kind: "prompt", name, file: found.file, text: fillPlaceholders(found.text, values) },
+          ...(agents === undefined
+            ? []
+            : [
+                {
+                  kind: "agents_md" as const,
+                  name: AGENTS_FILE,
+                  file: agents.file,
+                  text: agents.text,
+                },
+              ]),
+        ],
+      };
+    };
+
   const turnsOf = (log: EventLog): Turns =>
     createTurns({
       log,
@@ -186,6 +240,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       canAsk: values.serve,
       // Offered every call before it waits; a deny rule first, then an allow rule, then the user.
       rules,
+      systemPrompt: systemPromptOf(log),
       ...(config.maxRounds === undefined ? {} : { maxRounds: config.maxRounds }),
     });
 
@@ -341,10 +396,16 @@ async function main(argv: string[], env: Environment): Promise<number> {
           case "cancel":
             return turns.cancel("client", command.conversation);
           case "fork":
-            return turns.fork(command.after, command.conversation, command.provider, command.model);
+            return turns.fork(
+              command.after,
+              command.conversation,
+              command.provider,
+              command.model,
+              command.prompt,
+            );
           case "start":
             beginSession();
-            return open.turns.start(command.provider, command.model);
+            return open.turns.start(command.provider, command.model, command.prompt);
           case "list_models":
             return { accepted: askModels(open.log, "refresh") };
           case "remove":

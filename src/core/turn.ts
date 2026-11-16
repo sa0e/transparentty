@@ -56,6 +56,8 @@ import {
   historyOf,
   lineOf,
   type Message,
+  type SystemPrompt,
+  systemKey,
 } from "./history.ts";
 import { mask, maskable, type Secret } from "./mask.ts";
 import { applyModelsEvent, listedModel, NO_MODEL_LISTS } from "./models.ts";
@@ -121,7 +123,9 @@ export type Submission =
    * `provider_not_set_up`: the conversation is answered by a provider this
    * run has not set up; a split that names one goes on (ADR-0027).
    */
-  | { readonly refused: "busy" | "unknown_conversation" | "provider_not_set_up" }
+  | {
+      readonly refused: "busy" | "unknown_conversation" | "provider_not_set_up" | "unknown_prompt";
+    }
   | {
       /** The id of the `prompt_submitted` event. */
       readonly accepted: EventId;
@@ -162,7 +166,8 @@ export type Fork =
         | "unknown_conversation"
         | "unknown_provider"
         | "unknown_model"
-        | "provider_not_set_up";
+        | "provider_not_set_up"
+        | "unknown_prompt";
     };
 
 export type Turns = {
@@ -185,12 +190,18 @@ export type Turns = {
    * is a block's id. It is answered by the provider named, or else by the
    * one that answers its origin.
    */
-  fork(after: EventId, conversation?: EventId, provider?: string, model?: string): Fork;
+  fork(
+    after: EventId,
+    conversation?: EventId,
+    provider?: string,
+    model?: string,
+    prompt?: string,
+  ): Fork;
   /**
    * Starts a conversation from nothing, answered by the provider named, or
    * else by the first, with the model named, or else the one set up for it.
    */
-  start(provider?: string, model?: string): Start;
+  start(provider?: string, model?: string, prompt?: string): Start;
   /**
    * Takes an item out of what the conversation named, or else the first,
    * sends, or puts it back, and records that. It shapes that conversation's
@@ -242,7 +253,7 @@ export type Start =
   /** The id of the `conversation_started` event: the new conversation. */
   | { readonly accepted: EventId }
   /** `unknown_provider` and `unknown_model` as for a split. */
-  | { readonly refused: "unknown_provider" | "unknown_model" };
+  | { readonly refused: "unknown_provider" | "unknown_model" | "unknown_prompt" };
 
 /** What became of a request to remove, restore, edit or revert an item. */
 export type ContextEdit =
@@ -315,6 +326,13 @@ export type TurnsOptions = {
    * @throws {SyntaxError} from `createTurns` when a rule's path is not a glob.
    */
   readonly rules?: readonly Rule[];
+  /**
+   * The system prompt of a conversation about to start (ADR-0030): the prompt
+   * named, or else the default, with the project's instructions, part by
+   * part; `undefined` when no prompt of that name can be read. Without it, a
+   * conversation has no system prompt, and naming one is refused.
+   */
+  readonly systemPrompt?: (prompt: string | undefined) => SystemPrompt | undefined;
 };
 
 export function createTurns(options: TurnsOptions): Turns {
@@ -383,6 +401,27 @@ export function createTurns(options: TurnsOptions): Turns {
     return choice === undefined || named === undefined
       ? providers[0]
       : { ...choice, model: named.model };
+  }
+
+  /**
+   * The system prompt of a conversation about to start: the prompt named, or
+   * else the default; `unknown_prompt` when none of that name can be read.
+   * Without a source of prompts, a conversation has none.
+   */
+  function systemFor(prompt: string | undefined): SystemPrompt | "unknown_prompt" | undefined {
+    if (options.systemPrompt === undefined)
+      return prompt === undefined ? undefined : "unknown_prompt";
+    return options.systemPrompt(prompt) ?? "unknown_prompt";
+  }
+
+  /** Starts a conversation, and records its system prompt under it, which it keeps (ADR-0030, decision 9). */
+  function begin(
+    started: Extract<EventBody, { kind: "conversation_started" }>,
+    system: SystemPrompt | undefined,
+  ): EventId {
+    const { id } = log.append(started);
+    if (system !== undefined) log.append({ kind: "system_prompt_set", ...system }, id);
+    return id;
   }
 
   /**
@@ -654,7 +693,14 @@ export function createTurns(options: TurnsOptions): Turns {
     const line = lineOf(history, turn.conversation);
     const own = editsIn(edits, turn.conversation);
     const asked = { provider: name, model };
-    const { messages, sent, edited, omitted } = selectContext(line, { ...own, reasoning, asked });
+    // The system prompt the conversation started with, every request of it the same (ADR-0030).
+    const told = history.systems.get(turn.conversation)?.parts ?? [];
+    const { messages, sent, edited, omitted } = selectContext(line, {
+      ...own,
+      reasoning,
+      asked,
+      system: systemKey(told),
+    });
     const versions = edited.length === 0 ? {} : { edited };
     log.append({ kind: "context_selected", sent, ...versions, omitted }, call);
     // A model whose list says it does not take the adapter's reasoning setting is asked for none.
@@ -664,6 +710,7 @@ export function createTurns(options: TurnsOptions): Turns {
       model,
       ...(offers.length === 0 ? {} : { tools: offers }),
       messages,
+      ...(told.length === 0 ? {} : { system: told.map(({ text }) => text) }),
       ...(reasons === false ? { noReasoning: true as const } : {}),
     };
     const stop = turn.controller.signal;
@@ -731,10 +778,12 @@ export function createTurns(options: TurnsOptions): Turns {
   return {
     submit(text, source, named) {
       // A prompt that names none, with no conversation yet, starts one with the first provider (ADR-0028).
-      const conversation =
-        named ??
-        firstConversation(history) ??
-        log.append({ kind: "conversation_started", ...answererOf(providers[0]) }).id;
+      let conversation = named ?? firstConversation(history);
+      if (conversation === undefined) {
+        const system = systemFor(undefined);
+        if (system === "unknown_prompt") return { refused: "unknown_prompt" };
+        conversation = begin({ kind: "conversation_started", ...answererOf(providers[0]) }, system);
+      }
       if (!history.conversations.has(conversation)) return { refused: "unknown_conversation" };
       if (running.has(conversation)) return { refused: "busy" };
       if (providerGone(conversation)) return { refused: "provider_not_set_up" };
@@ -771,7 +820,7 @@ export function createTurns(options: TurnsOptions): Turns {
       for (const turn of toStop) turn.controller.abort();
       return { accepted };
     },
-    fork(after, named, wanted, model) {
+    fork(after, named, wanted, model, prompt) {
       if (named !== undefined && !history.conversations.has(named)) {
         return { refused: "unknown_conversation" };
       }
@@ -793,6 +842,9 @@ export function createTurns(options: TurnsOptions): Turns {
       if (message.role === "assistant" && message.outcome.status === "arriving") {
         return { refused: "arriving" };
       }
+      // A split keeps its origin's system prompt, unless it names another (ADR-0030, decision 11).
+      const system = prompt === undefined ? history.systems.get(conversation) : systemFor(prompt);
+      if (system === "unknown_prompt") return { refused: "unknown_prompt" };
       // What the split takes over, and of that what was thrown away in its origin, in the order sent.
       const taken = line.slice(0, line.indexOf(message) + 1).flatMap(({ blocks }) => blocks);
       const there = editsIn(edits, conversation);
@@ -807,9 +859,9 @@ export function createTurns(options: TurnsOptions): Turns {
         ...(edited.length === 0 ? {} : { edited }),
         ...answererOf(answerer),
       } as const;
-      return { accepted: log.append(started).id };
+      return { accepted: begin(started, system) };
     },
-    start(wanted, model) {
+    start(wanted, model, prompt) {
       const choice =
         wanted === undefined
           ? providers[0]
@@ -817,7 +869,9 @@ export function createTurns(options: TurnsOptions): Turns {
       if (choice === undefined) return { refused: "unknown_provider" };
       const answerer = withModel(choice, model);
       if (answerer === undefined) return { refused: "unknown_model" };
-      return { accepted: log.append({ kind: "conversation_started", ...answererOf(answerer) }).id };
+      const system = systemFor(prompt);
+      if (system === "unknown_prompt") return { refused: "unknown_prompt" };
+      return { accepted: begin({ kind: "conversation_started", ...answererOf(answerer) }, system) };
     },
     remove(item, conversation = first()) {
       const refused = cannotEdit(item, conversation);

@@ -23,10 +23,13 @@ const build = (request: ModelRequest, settings: AnthropicSettings = { thinking: 
 
 describe("toMessagesRequest", () => {
   test("maps a request onto the snake_case wire body, a single prompt as plain text", () => {
-    expect(build({ ...PROMPT, system: "Be brief." })).toEqual({
+    expect(build({ ...PROMPT, system: ["Be brief.", "In English."] })).toEqual({
       model: "claude-opus-5-5",
       max_tokens: 1024,
-      system: "Be brief.",
+      system: [
+        { type: "text", text: "Be brief." },
+        { type: "text", text: "In English." },
+      ],
       messages: [{ role: "user", content: "Say hi" }],
     });
   });

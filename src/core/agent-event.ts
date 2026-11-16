@@ -319,6 +319,21 @@ export type EventBody =
    * asked; `item` is the call. Its id is what an `allow` or `deny` names.
    */
   /**
+   * The system prompt of a conversation, its parent, put together when the
+   * conversation started and fixed for it (ADR-0030, decision 9): the prompt
+   * named, then the project's `AGENTS.md`, each part as it was sent.
+   */
+  | {
+      readonly kind: "system_prompt_set";
+      readonly prompt: string;
+      readonly parts: readonly SystemPart[];
+    }
+  /**
+   * The user's `system-prompt.md` was missing, so the program wrote it from
+   * its stock template (ADR-0030, decision 2), the one file it writes unasked.
+   */
+  | { readonly kind: "prompt_file_written"; readonly file: string }
+  /**
    * A call's main argument as its tool worked it out, before anything was
    * decided (ADR-0027, decision 13): the path every link leads to, relative
    * to the folder, or the command, the program's own secrets masked. Under
@@ -437,6 +452,18 @@ export type ToolListing = ToolOffer & {
   readonly readOnly: boolean;
   /** What the rules match it by, a path or a command; absent for a tool matched by name alone (ADR-0026). */
   readonly argument?: Argument;
+};
+
+/** One part of a conversation's system prompt, as it was sent (ADR-0030). */
+export type SystemPart = {
+  /** A prompt from a prompts folder, or the project's instructions. */
+  readonly kind: "prompt" | "agents_md";
+  /** The prompt's name, or `AGENTS.md`. */
+  readonly name: string;
+  /** The file it was read from. */
+  readonly file: string;
+  /** Its text as sent, its placeholders filled. */
+  readonly text: string;
 };
 
 /** Who answers: a provider, as its adapter names itself, and the model it is asked for. */

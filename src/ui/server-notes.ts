@@ -35,6 +35,16 @@ export function formatSessionClosed(session: string, next: string): string {
   return `[session ${session} closed; opening ${next}]\n`;
 }
 
+/** Says what a conversation's system prompt is made of, part by part, and where each came from (ADR-0030). */
+export function formatSystemPrompt(parts: readonly { name: string; file: string }[]): string {
+  return `[system prompt: ${parts.map(({ name, file }) => `${name} from ${file}`).join("; ")}]\n`;
+}
+
+/** Says that the program wrote the user's system-prompt.md from its stock template. */
+export function formatPromptFileWritten(file: string): string {
+  return `[wrote ${file} from the stock template; edit it to change what every new conversation is told]\n`;
+}
+
 /** Says how many models a provider listed (ADR-0029). */
 export function formatModelsListed(provider: string, count: number): string {
   return `[${provider} lists ${count} model${count === 1 ? "" : "s"}]\n`;

@@ -17,6 +17,20 @@ describe("loadConfig", () => {
     expect(loadConfig(key).sessionsRoot).toBeUndefined();
   });
 
+  test("keeps the user's prompts beside the sessions, unless the setting names a folder", () => {
+    const key = { ANTHROPIC_API_KEY: "test-key" };
+    expect(loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_PROMPTS_DIR: "/p" }).promptsRoot).toBe(
+      "/p",
+    );
+    expect(loadConfig({ ...key, HOME: "/h", XDG_DATA_HOME: "/x" }).promptsRoot).toBe(
+      "/x/transparentty/prompts",
+    );
+    expect(loadConfig({ ...key, HOME: "/h" }).promptsRoot).toBe(
+      "/h/.local/share/transparentty/prompts",
+    );
+    expect(loadConfig(key).promptsRoot).toBeUndefined();
+  });
+
   test("needs only Anthropic's key, and fills in Anthropic's defaults", () => {
     const config = loadConfig({ ANTHROPIC_API_KEY: "test-key" });
 

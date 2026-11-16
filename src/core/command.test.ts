@@ -232,6 +232,20 @@ describe("parseCommand", () => {
     });
   });
 
+  test("accepts a prompt's name on a start and a split, and refuses one that could lead elsewhere", () => {
+    expect(parseCommand({ kind: "start", prompt: "code-review" })).toStrictEqual({
+      ok: true,
+      command: { kind: "start", prompt: "code-review" },
+    });
+    expect(parseCommand({ kind: "fork", after: 3, prompt: "notes" })).toStrictEqual({
+      ok: true,
+      command: { kind: "fork", after: 3, prompt: "notes" },
+    });
+    for (const prompt of ["../secret", ".hidden", "a/b", "", 4]) {
+      expect(parseCommand({ kind: "start", prompt })).toMatchObject({ ok: false });
+    }
+  });
+
   test("accepts a new_session, which names nothing", () => {
     expect(parseCommand({ kind: "new_session", session: "ignored" })).toStrictEqual({
       ok: true,

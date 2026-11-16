@@ -96,6 +96,13 @@ export type Config = {
    * three can be named, and the program then refuses to start.
    */
   sessionsRoot?: string;
+  /**
+   * The user's prompts folder, for every project (ADR-0030, decision 3):
+   * `TRANSPARENTTY_PROMPTS_DIR`, else `$XDG_DATA_HOME/transparentty/prompts`,
+   * else `~/.local/share/transparentty/prompts`, beside the sessions. Absent
+   * when none of the three can be named.
+   */
+  promptsRoot?: string;
 };
 
 /** About 7,500 tokens: one result costs that much on every later request until it is trimmed. */
@@ -142,7 +149,8 @@ export function loadConfig(env: Environment): Config {
   const serverToken = readServerToken(env);
   const serverPort = readServerPort(env);
   const maxRounds = readMaxRounds(env);
-  const sessionsRoot = readSessionsRoot(env);
+  const sessionsRoot = readDataFolder(env, "TRANSPARENTTY_SESSIONS_DIR", "sessions");
+  const promptsRoot = readDataFolder(env, "TRANSPARENTTY_PROMPTS_DIR", "prompts");
   return {
     providers: [first, ...others],
     maxTokens: DEFAULT_MAX_TOKENS,
@@ -153,17 +161,19 @@ export function loadConfig(env: Environment): Config {
     ...(serverPort === undefined ? {} : { serverPort }),
     ...(maxRounds === undefined ? {} : { maxRounds }),
     ...(sessionsRoot === undefined ? {} : { sessionsRoot }),
+    ...(promptsRoot === undefined ? {} : { promptsRoot }),
   };
 }
 
 /** Where sessions are kept: the setting, else the XDG data folder, else the home folder's. */
-function readSessionsRoot(env: Environment): string | undefined {
-  const set = read(env, "TRANSPARENTTY_SESSIONS_DIR");
+/** A folder of the user's data: the setting named, else under XDG's data folder, else under the home folder. */
+function readDataFolder(env: Environment, setting: string, name: string): string | undefined {
+  const set = read(env, setting);
   if (set !== undefined) return set;
   const data = read(env, "XDG_DATA_HOME");
-  if (data !== undefined) return `${data}/transparentty/sessions`;
+  if (data !== undefined) return `${data}/transparentty/${name}`;
   const home = read(env, "HOME");
-  return home === undefined ? undefined : `${home}/.local/share/transparentty/sessions`;
+  return home === undefined ? undefined : `${home}/.local/share/transparentty/${name}`;
 }
 
 /**

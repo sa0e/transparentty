@@ -35,6 +35,7 @@ import type {
   ErrorDescription,
   EventId,
   PromptSource,
+  SystemPart,
   ToolListing,
   UsageReport,
 } from "./agent-event.ts";
@@ -158,7 +159,14 @@ export type History = {
   readonly tools: string | undefined;
   /** The tools that were offered when each model call was made, by its id, as `tools` was then. */
   readonly toolsAt: ReadonlyMap<EventId, string>;
+  /** Each conversation's system prompt, by its id, as recorded when it started (ADR-0030). */
+  readonly systems: ReadonlyMap<EventId, SystemPrompt>;
+  /** The system prompt each model call was sent with, by its id, as `systemKey` gives it. */
+  readonly systemAt: ReadonlyMap<EventId, string>;
 };
+
+/** A conversation's system prompt: the prompt it was started with, by name, and the parts sent. */
+export type SystemPrompt = { readonly prompt: string; readonly parts: readonly SystemPart[] };
 
 /** A run, as its result needs it: the model call whose reply asked, the call's block, the tool's name. */
 type Run = { readonly call: EventId; readonly item: EventId; readonly name: string };
@@ -182,7 +190,19 @@ export const EMPTY_HISTORY: History = {
   runs: new Map(),
   tools: undefined,
   toolsAt: new Map(),
+  systems: new Map(),
+  systemAt: new Map(),
 };
+
+/**
+ * A system prompt as one text that is the same exactly when what is sent is:
+ * its parts' texts, in order. A conversation with none gives the empty text.
+ */
+export function systemKey(parts: readonly SystemPart[] | undefined): string {
+  return parts === undefined || parts.length === 0
+    ? ""
+    : JSON.stringify(parts.map(({ text }) => text));
+}
 
 /**
  * The tools a request offers as one text: each one's name, description and
@@ -230,6 +250,12 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       };
       return { ...history, messages: [...history.messages, prompt] };
     }
+    case "system_prompt_set": {
+      const conversation = event.parent;
+      if (conversation === undefined) return history;
+      const { prompt, parts } = event;
+      return { ...history, systems: new Map(history.systems).set(conversation, { prompt, parts }) };
+    }
     case "tools_available": {
       // Every session's start lists the tools again; only a different list is news.
       const tools = toolsKey(event.tools);
@@ -246,14 +272,19 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
         history.tools === undefined
           ? history.toolsAt
           : new Map(history.toolsAt).set(id, history.tools);
-      return prompt?.conversation === undefined
-        ? { ...history, writtenBy, toolsAt }
-        : {
-            ...history,
-            writtenBy,
-            toolsAt,
-            callsIn: new Map(history.callsIn).set(id, prompt.conversation),
-          };
+      if (prompt?.conversation === undefined) return { ...history, writtenBy, toolsAt };
+      // Sent with its conversation's system prompt, which is fixed once the conversation starts.
+      const systemAt = new Map(history.systemAt).set(
+        id,
+        systemKey(history.systems.get(prompt.conversation)?.parts),
+      );
+      return {
+        ...history,
+        writtenBy,
+        toolsAt,
+        systemAt,
+        callsIn: new Map(history.callsIn).set(id, prompt.conversation),
+      };
     }
     case "reply": {
       const call = event.parent;

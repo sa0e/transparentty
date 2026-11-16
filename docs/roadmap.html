@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 9 is planned, on your design.</strong> A prompts folder, yours and the project's, with a required <code>system-prompt.md</code> made from a stock template; a prompt chosen beside the model for each new conversation; the project's <code>AGENTS.md</code>; and agents that name a prompt, a model and a memory they add to. Next, the system prompt in core.</p>
+      <p><strong>Every conversation has a system prompt.</strong> It is the prompt you name, or your <code>system-prompt.md</code>, written from the stock template when missing and kept as you edit it; its folder, date and platform filled in; then the project's <code>AGENTS.md</code>. It is fixed for the conversation, named in the terminal and shown first on the desk. Next, choosing a prompt in the page, and a Prompts panel.</p>
     </div>
-    <p class="next">next: Milestone 9<br>step 1, the system prompt in core</p>
+    <p class="next">next: Milestone 9<br>step 2, the page's prompts</p>
   </div>
 
   <section aria-labelledby="map">
@@ -242,25 +242,25 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Your prompts folder with a required system-prompt.md from a stock template; a prompt chosen per conversation; AGENTS.md; agents naming a prompt, a model and a memory; yours and the project's, both.</p>
           <p class="how">ADR-0030 and six steps in <code>architecture.md</code>, no code.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">2df494d</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">1</span>
         <div class="body">
           <h3>The system prompt in core</h3>
-          <p class="gets">The stock template and its placeholders; your prompts and the project's; AGENTS.md; a prompt chosen per conversation, recorded, sent and shown; system_changed.</p>
-          <p class="how">Proven with curl, as 2a was.</p>
+          <p class="gets">The stock template written when missing; {folder}, {date}, {platform}; your prompts and the project's; AGENTS.md; a prompt named per conversation, recorded, sent as parts and shown first on the desk; system_changed.</p>
+          <p class="how">The template is the draft, to fix later. Proven with curl and in the browser.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">2</span>
         <div class="body">
           <h3>The page's prompts</h3>
           <p class="gets">A prompt chosen beside the model, and a Prompts panel that shows every prompt and edits yours.</p>
           <p class="how">A brief with mockups first. The server's first write path.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">3</span>
@@ -502,5 +502,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with the plan of Milestone 9, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 9's step 1, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

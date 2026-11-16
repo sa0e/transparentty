@@ -23,6 +23,7 @@ import {
   formatContextEdit,
   formatModelsListed,
   formatModelsUnlisted,
+  formatPromptFileWritten,
   formatRefusal,
   formatServerStarted,
   formatSessionClosed,
@@ -30,6 +31,7 @@ import {
   formatSessionWriteFailed,
   formatSplit,
   formatStarted,
+  formatSystemPrompt,
 } from "./server-notes.ts";
 import { createStreamRenderer } from "./stream-renderer.ts";
 import { printable } from "./text.ts";
@@ -362,6 +364,12 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "session_write_failed":
           notes(formatSessionWriteFailed(event.code, event.after));
+          return;
+        case "system_prompt_set":
+          if (event.parts.length > 0) notes(formatSystemPrompt(event.parts));
+          return;
+        case "prompt_file_written":
+          notes(formatPromptFileWritten(event.file));
           return;
         case "call_target":
           // The decision that follows is the line; the main argument is for trying rules later.

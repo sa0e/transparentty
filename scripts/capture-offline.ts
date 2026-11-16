@@ -48,6 +48,8 @@ const { PATH = "" } = process.env;
 const standIn = await startStandIn(STAND_IN_PORT);
 // Each run is a session (ADR-0027); its files go to a folder of their own, removed at the end.
 const sessions = await mkdtemp(join(tmpdir(), "transparentty-capture-sessions-"));
+// And the user's prompts too (ADR-0030), so no run writes system-prompt.md into the real home folder.
+const prompts = await mkdtemp(join(tmpdir(), "transparentty-capture-prompts-"));
 try {
   for (const [name, baseUrl] of SITUATIONS) {
     for (const wire of [false, true]) {
@@ -58,6 +60,7 @@ try {
           ANTHROPIC_API_KEY: "anything",
           ANTHROPIC_BASE_URL: baseUrl,
           TRANSPARENTTY_SESSIONS_DIR: sessions,
+          TRANSPARENTTY_PROMPTS_DIR: prompts,
         },
         stdout: "pipe",
         stderr: "pipe",
@@ -77,11 +80,17 @@ try {
 } finally {
   await standIn.stop();
   await rm(sessions, { recursive: true, force: true });
+  await rm(prompts, { recursive: true, force: true });
 }
 
-/** A wait between two attempts is shortened at random, so its length is taken out. */
+/**
+ * A wait between two attempts is shortened at random, so its length is taken
+ * out, and so are the temporary folders the session and the prompts are in.
+ */
 function masked(text: string): string {
   return text
     .replace(/trying again in [0-9.]+ s/g, "trying again in N s")
-    .replace(/\[session [^,]+, saved in [^\]]+\]/g, "[session S, saved in F]");
+    .replace(/\[session [^,]+, saved in [^\]]+\]/g, "[session S, saved in F]")
+    .replaceAll(prompts, "P")
+    .replace(/ from \S+\/AGENTS\.md\]/g, " from F/AGENTS.md]");
 }

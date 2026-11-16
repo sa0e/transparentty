@@ -428,6 +428,7 @@ const REASONS: Record<OmissionReason, string> = {
   not_sent_back: "never sent back to this provider",
   other_model: "written by another model",
   tools_changed: "written when other tools were offered",
+  system_changed: "written under another system prompt",
   empty: "nothing left of it to send",
 };
 
@@ -597,6 +598,15 @@ const PILES: Record<ItemKind, string> = {
 };
 
 /** The heading of the pile of tools the next request offers. */
+/** The heading of the system prompt's pile: its parts, and how much text they hold together (ADR-0030). */
+export function toldText(parts: readonly { text: string }[]): { title: string; total: string } {
+  const characters = parts.reduce((sum, { text }) => sum + text.length, 0);
+  return {
+    title: "System prompt",
+    total: `${countOf(parts.length, "part")} · ${countOf(characters, "character")}`,
+  };
+}
+
 export function offeredText(tools: readonly OfferedTool[]): { title: string; total: string } {
   const characters = tools.reduce((sum, tool) => sum + tool.characters, 0);
   return {
@@ -626,6 +636,7 @@ const OFF: Record<OmissionReason, string> = {
   not_sent_back: "never sent back to this provider",
   other_model: "written by another model",
   tools_changed: "written when other tools were offered",
+  system_changed: "written under another system prompt",
   empty: "nothing left of it",
 };
 
