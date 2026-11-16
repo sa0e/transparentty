@@ -184,6 +184,25 @@ describe("write_file", () => {
     expect(result.change).not.toHaveProperty("before");
   });
 
+  test("refuses a file it has not read without reading it, so one it cannot read is refused the same way", async () => {
+    await writeFile(join(base, "locked.txt"), "secret\n", { mode: 0o000 });
+    const refusal =
+      "locked.txt has not been read in this conversation. Read it with read_file before changing it.";
+
+    const write = await run(
+      await tool(createWriteFile),
+      { path: "locked.txt", text: "x\n" },
+      NOTHING_SEEN,
+    );
+    const edit = await run(
+      await tool(createEditFile),
+      { path: "locked.txt", old_text: "secret", new_text: "x" },
+      NOTHING_SEEN,
+    );
+    expect(write).toMatchObject({ text: refusal, failed: true });
+    expect(edit).toMatchObject({ text: refusal, failed: true });
+  });
+
   test("replaces a file the conversation read as it is, and refuses one it has not", async () => {
     const write = await tool(createWriteFile);
 

@@ -38,10 +38,19 @@ export function notAsSeen(
   context: RunContext,
 ): string | undefined {
   const seen = context.seen(canonical);
-  if (seen === undefined) {
-    return `${shown} has not been read in this conversation. Read it with read_file before changing it.`;
-  }
+  if (seen === undefined) return notSeen(shown, canonical, context);
   return seen === sha256
     ? undefined
     : `${shown} changed since you last read it. Read it again before changing it.`;
+}
+
+/**
+ * Why a file that is there may not be changed before it is even read, or
+ * `undefined` when this conversation has read or written it. Asked first, so
+ * a file never seen is refused without reading it whole.
+ */
+export function notSeen(shown: string, canonical: string, context: RunContext): string | undefined {
+  return context.seen(canonical) === undefined
+    ? `${shown} has not been read in this conversation. Read it with read_file before changing it.`
+    : undefined;
 }
