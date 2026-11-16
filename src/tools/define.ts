@@ -20,11 +20,13 @@ export type ToolDefinition<T> = {
   /** The call's main argument, which the rules match, and which kind it is. */
   readonly target?: (input: T) => Promise<Target | undefined>;
   readonly argument?: Argument;
+  /** An agent's memory tool (ADR-0030, decision 8). */
+  readonly memory?: true;
 };
 
 /** @throws {TypeError} if the input is not an object: such a tool could never be offered. */
 export function defineTool<T>(definition: ToolDefinition<T>): Tool {
-  const { name, description, input, readOnly, run, preview, target, argument } = definition;
+  const { name, description, input, readOnly, run, preview, target, argument, memory } = definition;
   const { type } = input.json;
   if (type !== "object") throw new TypeError(`The input of tool "${name}" must be an object`);
   return {
@@ -50,6 +52,7 @@ export function defineTool<T>(definition: ToolDefinition<T>): Tool {
           },
         }),
     ...(argument === undefined ? {} : { argument }),
+    ...(memory === undefined ? {} : { memory }),
     ...(target === undefined
       ? {}
       : {

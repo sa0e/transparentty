@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkAgent, listAgents, readAgent } from "./agents.ts";
+import { checkAgent, listAgents, memoryFileOf, readAgent, readMemory } from "./agents.ts";
 
 let base: string;
 let user: string;
@@ -26,22 +26,22 @@ const write = (folder: string, name: string, value: unknown) =>
     typeof value === "string" ? value : JSON.stringify(value),
   );
 
+const at = (name: string) => ({ name, from: "yours" as const, file: `/a/${name}.json` });
+
 describe("checkAgent", () => {
   test("takes a definition that fits, the provider and model only when given", () => {
-    expect(
-      checkAgent("reviewer", "/a/reviewer.json", '{"description": "Reviews", "prompt": "review"}'),
-    ).toEqual({
+    expect(checkAgent(at("reviewer"), '{"description": "Reviews", "prompt": "review"}')).toEqual({
       ok: true,
       agent: {
         name: "reviewer",
+        from: "yours",
         file: "/a/reviewer.json",
         description: "Reviews",
         prompt: "review",
       },
     });
     const named = checkAgent(
-      "local",
-      "/a/local.json",
+      at("local"),
       JSON.stringify({
         description: "Local",
         prompt: "p",
@@ -53,17 +53,16 @@ describe("checkAgent", () => {
   });
 
   test("gives every problem at once: its shape, then its meaning", () => {
-    expect(checkAgent("a", "/a/a.json", "{ not json")).toMatchObject({
+    expect(checkAgent(at("a"), "{ not json")).toMatchObject({
       ok: false,
       problems: [expect.stringContaining("It is not JSON")],
     });
-    const shape = checkAgent("a", "/a/a.json", JSON.stringify({ prompt: 3, colour: "red" }));
+    const shape = checkAgent(at("a"), JSON.stringify({ prompt: 3, colour: "red" }));
     expect(shape.ok).toBe(false);
     expect(shape.ok ? [] : shape.problems).toHaveLength(3);
     // A field of the wrong shape beside one whose meaning is wrong: both said.
     const both = checkAgent(
-      "a",
-      "/a/a.json",
+      at("a"),
       JSON.stringify({ description: "D", prompt: "p", model: "m", colour: "red" }),
     );
     expect(both.ok ? [] : both.problems).toEqual([
@@ -71,11 +70,7 @@ describe("checkAgent", () => {
       '"model" needs a "provider": a model is named within one',
     ]);
     expect(
-      checkAgent(
-        "a",
-        "/a/a.json",
-        JSON.stringify({ description: " ", prompt: "../secret", model: "m" }),
-      ),
+      checkAgent(at("a"), JSON.stringify({ description: " ", prompt: "../secret", model: "m" })),
     ).toEqual({
       ok: false,
       file: "/a/a.json",
@@ -123,5 +118,17 @@ describe("readAgent and listAgents", () => {
       { name: "reviewer", from: "yours", hidden: true },
     ]);
     expect(listAgents(undefined, join(base, "nowhere"))).toEqual([]);
+  });
+});
+
+describe("memoryFileOf and readMemory", () => {
+  test("keep a memory in the user's data folder, a project's agent under that project's folder there", async () => {
+    expect(memoryFileOf("/m", "work-abc123", { name: "notes", from: "yours" })).toBe("/m/notes.md");
+    expect(memoryFileOf("/m", "work-abc123", { name: "reviewer", from: "project" })).toBe(
+      "/m/projects/work-abc123/reviewer.md",
+    );
+    expect(readMemory(join(base, "missing.md"))).toBe("");
+    await writeFile(join(base, "kept.md"), "A note.\n\n");
+    expect(readMemory(join(base, "kept.md"))).toBe("A note.\n\n");
   });
 });

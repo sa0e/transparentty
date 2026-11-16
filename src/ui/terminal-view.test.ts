@@ -330,7 +330,13 @@ describe("createTerminalView and the protocol server", () => {
     log.append({ kind: "prompt_file_written", file: "/p/system-prompt.md" });
     log.append({
       kind: "agent_set",
-      agent: { name: "reviewer", file: "/a/reviewer.json", description: "Reviews", prompt: "p" },
+      agent: {
+        name: "reviewer",
+        from: "yours",
+        file: "/a/reviewer.json",
+        description: "Reviews",
+        prompt: "p",
+      },
     });
     log.append({
       kind: "system_prompt_set",

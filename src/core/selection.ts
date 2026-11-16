@@ -253,6 +253,12 @@ export type ContextView = ContextEdits & {
    * nothing is compared.
    */
   readonly system?: string;
+  /**
+   * The tools the request offers, as `toolsKey` gives them; reasoning written
+   * when others were offered is left out as `tools_changed`. Absent, the
+   * history's whole list.
+   */
+  readonly tools?: string;
 };
 
 export function selectContext(history: History, view: ContextView): Selection {
@@ -318,7 +324,8 @@ export function selectContext(history: History, view: ContextView): Selection {
         message.role === "assistant" && message.call !== undefined
           ? history.toolsAt.get(message.call)
           : undefined;
-      const toolsChanged = writtenWith !== undefined && writtenWith !== history.tools;
+      const toolsChanged =
+        writtenWith !== undefined && writtenWith !== (view.tools ?? history.tools);
       const underSystem =
         message.role === "assistant" && message.call !== undefined
           ? history.systemAt.get(message.call)

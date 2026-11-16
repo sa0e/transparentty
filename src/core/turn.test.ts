@@ -1431,6 +1431,7 @@ describe("createTurns, with a system prompt", () => {
   const AGENTS: Record<string, Agent | "unusable_agent"> = {
     reviewer: {
       name: "reviewer",
+      from: "project",
       file: "/a/reviewer.json",
       description: "Reviews a change",
       prompt: "review",
@@ -1439,12 +1440,19 @@ describe("createTurns, with a system prompt", () => {
     },
     elsewhere: {
       name: "elsewhere",
+      from: "yours",
       file: "/a/e.json",
       description: "E",
       prompt: "review",
       provider: "other",
     },
-    lost: { name: "lost", file: "/a/lost.json", description: "Lost", prompt: "missing" },
+    lost: {
+      name: "lost",
+      from: "yours",
+      file: "/a/lost.json",
+      description: "Lost",
+      prompt: "missing",
+    },
     broken: "unusable_agent",
   };
   function prompted() {
@@ -1635,6 +1643,53 @@ describe("createTurns, with tools", () => {
       .since()
       .filter(({ kind }) => kind !== "reply")
       .map(({ id, kind, parent }) => [id, kind, parent]);
+
+  test("offers an agent's memory tool only where there is a memory, and runs it there without asking, handed that memory's file", async () => {
+    const log = createEventLog(() => 0);
+    const handed: (string | undefined)[] = [];
+    const remember: Tool = {
+      ...fakeTool("remember", async (_input, _signal, context) => {
+        handed.push(context.memory);
+        return { text: "kept", failed: false };
+      }),
+      readOnly: false,
+      memory: true,
+    };
+    const { provider, asked } = standIn([REPLY, asking(["remember", '{"note": "n"}']), REPLY]);
+    const turns = createTurns({
+      log,
+      providers: only(provider),
+      settings: SETTINGS,
+      tools: [clock, remember],
+      canAsk: true,
+      systemPrompt: (prompt, agent) => ({
+        prompt: prompt ?? "system-prompt",
+        parts: [
+          { kind: "prompt", name: prompt ?? "system-prompt", file: "/p/p.md", text: "Be brief." },
+          ...(agent === undefined
+            ? []
+            : [{ kind: "memory" as const, name: "memory", file: "/m/reviewer.md", text: "" }]),
+        ],
+      }),
+      agent: (name) => ({
+        name,
+        from: "yours",
+        file: "/a/reviewer.json",
+        description: "D",
+        prompt: "p",
+      }),
+    });
+
+    await accepted(turns.submit("plain", "client")).finished;
+    const agent = turns.start(undefined, undefined, undefined, "reviewer");
+    if (!("accepted" in agent)) throw new Error("expected the start to be taken");
+    await accepted(turns.submit("as an agent", "client", agent.accepted)).finished;
+
+    const offered = asked.map(({ request }) => request.tools?.map(({ name }) => name));
+    expect(offered).toEqual([["clock"], ["clock", "remember"], ["clock", "remember"]]);
+    expect(log.since().some(({ kind }) => kind === "permission_asked")).toBe(false);
+    expect(handed).toEqual(["/m/reviewer.md"]);
+  });
 
   test("runs what the reply asks for under its call, then asks again with the call and its result", async () => {
     const { log, asked, turns } = loop([asking(["clock", '{"zone": "UTC"}']), REPLY], [clock]);

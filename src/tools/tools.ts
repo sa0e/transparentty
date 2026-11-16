@@ -4,6 +4,7 @@ import { createEditFile } from "./edit-file.ts";
 import type { Folder } from "./folder.ts";
 import { createListFiles } from "./list-files.ts";
 import { createReadFile } from "./read-file.ts";
+import { createRemember } from "./remember.ts";
 import { createRunCommand } from "./run-command.ts";
 import { createSearch } from "./search.ts";
 import { createTimer } from "./timer.ts";
@@ -46,5 +47,6 @@ export function createTools(needs: ToolNeeds): readonly Tool[] {
       maxSeconds: commands.maxSeconds,
       resultChars,
     }),
+    createRemember(),
   ];
 }

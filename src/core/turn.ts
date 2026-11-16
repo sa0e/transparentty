@@ -54,11 +54,13 @@ import {
   applyHistoryEvent,
   firstConversation,
   type HistoryBlock,
+  hasMemory,
   historyOf,
   lineOf,
   type Message,
   type SystemPrompt,
   systemKey,
+  toolsOfferedIn,
 } from "./history.ts";
 import { mask, maskable, type Secret } from "./mask.ts";
 import { applyModelsEvent, listedModel, NO_MODEL_LISTS } from "./models.ts";
@@ -343,7 +345,7 @@ export type TurnsOptions = {
    * part; `undefined` when no prompt of that name can be read. Without it, a
    * conversation has no system prompt, and naming one is refused.
    */
-  readonly systemPrompt?: (prompt: string | undefined) => SystemPrompt | undefined;
+  readonly systemPrompt?: (prompt: string | undefined, agent?: Agent) => SystemPrompt | undefined;
   /**
    * An agent by name, as its definition is read now (ADR-0030, decision 6):
    * `unusable_agent` when it does not fit, `undefined` when there is none.
@@ -371,7 +373,9 @@ export function createTurns(options: TurnsOptions): Turns {
     }
   >();
   // What every request says about the tools: the same list each time, so a request's bytes stay stable.
+  // An agent's memory tool is offered only where there is a memory (ADR-0030, decision 8).
   const offers = offersOf(tools);
+  const offersWithoutMemory = offersOf(tools.filter(({ memory }) => memory !== true));
   // One prompt at a time in each conversation: a second one has nowhere to wait.
   const running = new Map<EventId, RunningTurn>();
   // The conversation so far, kept up to date with every event the log records.
@@ -425,10 +429,13 @@ export function createTurns(options: TurnsOptions): Turns {
    * else the default; `unknown_prompt` when none of that name can be read.
    * Without a source of prompts, a conversation has none.
    */
-  function systemFor(prompt: string | undefined): SystemPrompt | "unknown_prompt" | undefined {
+  function systemFor(
+    prompt: string | undefined,
+    agent?: Agent,
+  ): SystemPrompt | "unknown_prompt" | undefined {
     if (options.systemPrompt === undefined)
       return prompt === undefined ? undefined : "unknown_prompt";
-    return options.systemPrompt(prompt) ?? "unknown_prompt";
+    return options.systemPrompt(prompt, agent) ?? "unknown_prompt";
   }
 
   /** Starts a conversation, and records its system prompt under it, which it keeps (ADR-0030, decision 9). */
@@ -441,6 +448,12 @@ export function createTurns(options: TurnsOptions): Turns {
     if (agent !== undefined) log.append({ kind: "agent_set", agent }, id);
     if (system !== undefined) log.append({ kind: "system_prompt_set", ...system }, id);
     return id;
+  }
+
+  /** The memory file a conversation's system prompt recorded, for its memory tool to write. */
+  function memoryOf(conversation: EventId): { readonly memory?: string } {
+    const part = history.systems.get(conversation)?.parts.find(({ kind }) => kind === "memory");
+    return part === undefined ? {} : { memory: part.file };
   }
 
   /** An agent named for a conversation about to start, or why it cannot be. */
@@ -530,12 +543,17 @@ export function createTurns(options: TurnsOptions): Turns {
             const context: RunContext = {
               seen: (path) => seenBy.get(turn.conversation)?.get(path),
               hiding: rules.hiding(name),
+              ...memoryOf(turn.conversation),
             };
             // A deny rule ends any call at once, before anything is worked out (ADR-0026, decision 8).
             // A call whose tool does not only read works out what it would do, then an allow rule or
             // the user decides; one that cannot run, or whose preview fails, is not decided on.
             const denied = rule?.effect === "deny";
-            if (prepared.ok && (denied || !prepared.call.tool.readOnly)) {
+            // An agent's memory tool writes its own memory alone, so it runs without asking (ADR-0030, decision 8).
+            if (
+              prepared.ok &&
+              (denied || (!prepared.call.tool.readOnly && prepared.call.tool.memory !== true))
+            ) {
               let preview: Preview | undefined;
               if (!denied) {
                 const previewed = await previewPreparedCall(
@@ -719,12 +737,14 @@ export function createTurns(options: TurnsOptions): Turns {
     const asked = { provider: name, model };
     // The system prompt the conversation started with, every request of it the same (ADR-0030).
     const told = history.systems.get(turn.conversation)?.parts ?? [];
+    const offered = hasMemory(history, turn.conversation) ? offers : offersWithoutMemory;
     const spoken = told.flatMap(({ text }) => (text.trim() === "" ? [] : [text]));
     const { messages, sent, edited, omitted } = selectContext(line, {
       ...own,
       reasoning,
       asked,
       system: systemKey(told),
+      ...withTools(toolsOfferedIn(history, turn.conversation)),
     });
     const versions = edited.length === 0 ? {} : { edited };
     log.append({ kind: "context_selected", sent, ...versions, omitted }, call);
@@ -733,7 +753,7 @@ export function createTurns(options: TurnsOptions): Turns {
     const request: ModelRequest = {
       ...settings,
       model,
-      ...(offers.length === 0 ? {} : { tools: offers }),
+      ...(offered.length === 0 ? {} : { tools: offered }),
       messages,
       // A part with no text, such as an emptied prompt, is recorded and not sent: Anthropic refuses an empty block.
       ...(spoken.length === 0 ? {} : { system: spoken }),
@@ -874,7 +894,8 @@ export function createTurns(options: TurnsOptions): Turns {
         return { refused: "arriving" };
       }
       // A split keeps its origin's system prompt, and with it its agent, unless it names another (ADR-0030, decision 11).
-      const system = prompt === undefined ? history.systems.get(conversation) : systemFor(prompt);
+      const system =
+        prompt === undefined ? history.systems.get(conversation) : systemFor(prompt, agent);
       if (system === "unknown_prompt") return { refused: "unknown_prompt" };
       const answeredAs =
         agent ?? (prompt === undefined ? history.agents.get(conversation) : undefined);
@@ -907,7 +928,7 @@ export function createTurns(options: TurnsOptions): Turns {
       if (choice === undefined) return { refused: "unknown_provider" };
       const answerer = withModel(choice, model);
       if (answerer === undefined) return { refused: "unknown_model" };
-      const system = systemFor(prompt);
+      const system = systemFor(prompt, agent);
       if (system === "unknown_prompt") return { refused: "unknown_prompt" };
       const started = { kind: "conversation_started", ...answererOf(answerer) } as const;
       return { accepted: begin(started, system, agent) };
@@ -1135,6 +1156,11 @@ function maskedRun(
       ? {}
       : { change: { ...change, diff: diff.text } }),
   };
+}
+
+/** A view's tools, when the log has listed any. */
+function withTools(tools: string | undefined): { readonly tools?: string } {
+  return tools === undefined ? {} : { tools };
 }
 
 function answererOf({ provider, model }: ProviderChoice): Answerer {

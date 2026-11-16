@@ -109,6 +109,12 @@ export type Config = {
    * can be named; then only the project's agents exist.
    */
   agentsRoot?: string;
+  /**
+   * The folder of agents' memories (ADR-0030, decision 13):
+   * `TRANSPARENTTY_MEMORY_DIR`, else beside the prompts. Absent when none can
+   * be named; then no agent has a memory.
+   */
+  memoryRoot?: string;
 };
 
 /** About 7,500 tokens: one result costs that much on every later request until it is trimmed. */
@@ -158,6 +164,7 @@ export function loadConfig(env: Environment): Config {
   const sessionsRoot = readDataFolder(env, "TRANSPARENTTY_SESSIONS_DIR", "sessions");
   const promptsRoot = readDataFolder(env, "TRANSPARENTTY_PROMPTS_DIR", "prompts");
   const agentsRoot = readDataFolder(env, "TRANSPARENTTY_AGENTS_DIR", "agents");
+  const memoryRoot = readDataFolder(env, "TRANSPARENTTY_MEMORY_DIR", "memory");
   return {
     providers: [first, ...others],
     maxTokens: DEFAULT_MAX_TOKENS,
@@ -170,6 +177,7 @@ export function loadConfig(env: Environment): Config {
     ...(sessionsRoot === undefined ? {} : { sessionsRoot }),
     ...(promptsRoot === undefined ? {} : { promptsRoot }),
     ...(agentsRoot === undefined ? {} : { agentsRoot }),
+    ...(memoryRoot === undefined ? {} : { memoryRoot }),
   };
 }
 

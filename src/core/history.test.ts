@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { DONE_UTC, numbered, toolRound, toolRoundBodies } from "../../test/fixtures/tool-round.ts";
 import type { AgentEvent, EventBody, UsageReport } from "./agent-event.ts";
-import { applyHistoryEvent, EMPTY_HISTORY, historyOf, lineOf, type Message } from "./history.ts";
+import {
+  applyHistoryEvent,
+  EMPTY_HISTORY,
+  historyOf,
+  lineOf,
+  type Message,
+  toolsKey,
+  toolsOfferedIn,
+} from "./history.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { ToolOutcome } from "./tool.ts";
 
@@ -573,5 +581,56 @@ describe("tool results", () => {
     };
 
     expect(applyHistoryEvent(history, orphan)).toBe(history);
+  });
+});
+
+describe("toolsOfferedIn", () => {
+  test("offers an agent's memory tool only where the system prompt holds a memory, and keeps each call's tools so", () => {
+    const listing = (name: string, memory?: true) => ({
+      name,
+      description: name,
+      inputSchema: { type: "object" },
+      readOnly: false,
+      ...(memory === undefined ? {} : { memory }),
+    });
+    const call: EventBody = {
+      kind: "model_call_started",
+      provider: "p",
+      model: "m",
+      maxTokens: 1,
+      settings: {},
+      reasoning: "never",
+    };
+    const history = historyOf(
+      log(
+        {
+          kind: "tools_available",
+          tools: [listing("clock"), listing("remember", true)],
+          folder: "/w",
+          resultChars: 1,
+          searchSeconds: 1,
+          commandSeconds: 1,
+          withheldFromCommands: [],
+          secretsMasked: [],
+        },
+        { kind: "conversation_started", provider: "p", model: "m" },
+        { kind: "conversation_started", provider: "p", model: "m" },
+        {
+          kind: "system_prompt_set",
+          prompt: "p",
+          parts: [{ kind: "memory", name: "memory", file: "/m/a.md", text: "" }],
+          parent: 3,
+        },
+        { ...prompt("plain"), parent: 2 },
+        { ...call, parent: 5 },
+        { ...prompt("as an agent"), parent: 3 },
+        { ...call, parent: 7 },
+      ),
+    );
+
+    const bare = toolsKey([listing("clock")]);
+    expect(toolsOfferedIn(history, 2)).toBe(bare);
+    expect(toolsOfferedIn(history, 3)).toBe(history.tools);
+    expect([history.toolsAt.get(6), history.toolsAt.get(8)]).toEqual([bare, history.tools]);
   });
 });

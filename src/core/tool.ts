@@ -47,6 +47,8 @@ export type RunContext = {
   readonly output?: (text: string, stream: "stdout" | "stderr") => void;
   /** What a walk leaves out, by the deny rules that cover its tool (ADR-0026); nothing when absent. */
   readonly hiding?: readonly Hiding[];
+  /** The file of the conversation's memory, as its system prompt recorded it; absent outside an agent's conversation. */
+  readonly memory?: string;
 };
 
 /**
@@ -99,6 +101,12 @@ export type Tool = ToolOffer & {
   readonly target?: (input: unknown) => Promise<Target | undefined>;
   /** What the rules match the tool by, when `target` gives anything: a path or a command. */
   readonly argument?: Argument;
+  /**
+   * An agent's memory tool (ADR-0030, decision 8): offered only to a
+   * conversation that has a memory, it writes that memory alone, and runs
+   * without asking; a deny rule still ends it.
+   */
+  readonly memory?: true;
 };
 
 /** What a request says about each tool: the same list, in the same order, every time. */
@@ -108,12 +116,13 @@ export function offersOf(tools: readonly Tool[]): ToolOffer[] {
 
 /** What the run records about each tool at its start: its offer, and whether it only reads. */
 export function listingOf(tools: readonly Tool[]): ToolListing[] {
-  return tools.map(({ name, description, inputSchema, readOnly, argument }) => ({
+  return tools.map(({ name, description, inputSchema, readOnly, argument, memory }) => ({
     name,
     description,
     inputSchema,
     readOnly,
     ...(argument === undefined ? {} : { argument }),
+    ...(memory === undefined ? {} : { memory }),
   }));
 }
 

@@ -23,6 +23,7 @@ function session(calls: ReadonlyArray<readonly [string, string]>) {
       listed("edit_file", false, "path"),
       listed("run_command", false, "command"),
       listed("timer", false),
+      { ...listed("remember", false), memory: true as const },
     ],
     folder: "/work",
     resultChars: 30_000,
@@ -215,6 +216,21 @@ describe("tryRules", () => {
     expect(
       tryRules(log.since(), [{ id: "no-timer", effect: "deny", tool: "timer" }])[2]?.now,
     ).toEqual({ kind: "rule", effect: "deny", rule: "no-timer" });
+  });
+});
+
+describe("tryRules, an agent's memory tool", () => {
+  test("runs without asking, as it does live, unless a rule denies it", () => {
+    const { log, ids, decided } = session([["remember", '{"note": "n"}']]);
+    const [note] = ids;
+    decided(note ?? 0, "remember", { ran: true });
+
+    expect(tryRules(log.since(), [])).toMatchObject([
+      { name: "remember", happened: { kind: "ran" }, now: { kind: "runs" }, differs: false },
+    ]);
+    expect(
+      tryRules(log.since(), [{ id: "no-notes", effect: "deny", tool: "remember" }])[0]?.now,
+    ).toEqual({ kind: "rule", effect: "deny", rule: "no-notes" });
   });
 });
 

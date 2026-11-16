@@ -85,7 +85,8 @@ export function tryRules(
   );
   return calls.map(({ id, name, input }): TriedCall => {
     const tool = tools.get(name);
-    const readOnly = tool?.readOnly ?? false;
+    // An agent's memory tool runs without asking, as one that only reads does (ADR-0030, decision 8).
+    const readOnly = (tool?.readOnly ?? false) || tool?.memory === true;
     const recorded = targets.get(id);
     const read = recorded === undefined ? targetFromInput(tool?.argument, input) : undefined;
     const target = recorded ?? read;

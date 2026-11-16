@@ -20,6 +20,7 @@ import type {
   EventId,
   ProviderOffer,
   SystemPart,
+  ToolListing,
 } from "../../src/core/agent-event.ts";
 import {
   applyHistoryEvent,
@@ -27,11 +28,12 @@ import {
   firstConversation,
   type History,
   type HistoryBlock,
+  hasMemory,
   lineOf,
   type Message,
   systemKey,
+  toolsOfferedIn,
 } from "../../src/core/history.ts";
-import type { ToolOffer } from "../../src/core/provider.ts";
 import type { ReasoningPolicy } from "../../src/core/reasoning.ts";
 import {
   applyEditEvent,
@@ -62,8 +64,8 @@ export type DeskView = {
   readonly calls: ReadonlyMap<EventId, EventId>;
   /** For each model call, the prompt it was made for: a prompt that used tools has a call per round. */
   readonly promptOf: ReadonlyMap<EventId, EventId>;
-  /** The tools every request of the run offers, as `tools_available` recorded them. */
-  readonly tools: readonly ToolOffer[];
+  /** The tools of the run, as `tools_available` recorded them; an agent's memory tool is offered only where there is a memory. */
+  readonly tools: readonly ToolListing[];
 };
 
 export const EMPTY_DESK_VIEW: DeskView = {
@@ -203,7 +205,12 @@ function ruleFor(
   view: DeskView,
   conversation?: EventId,
 ):
-  | { readonly reasoning: ReasoningPolicy; readonly asked?: Answerer; readonly system: string }
+  | {
+      readonly reasoning: ReasoningPolicy;
+      readonly asked?: Answerer;
+      readonly system: string;
+      readonly tools?: string;
+    }
   | undefined {
   const offer = answererOf(view, conversation);
   // The system prompt the request goes with, so reasoning written under another is left out as the agent leaves it.
@@ -211,14 +218,17 @@ function ruleFor(
   const system = systemKey(
     shown === undefined ? undefined : view.history.systems.get(shown)?.parts,
   );
+  // And the tools it offers, which differ where there is an agent's memory (ADR-0030, decision 8).
+  const offered = toolsOfferedIn(view.history, shown);
+  const keys = { system, ...(offered === undefined ? {} : { tools: offered }) };
   if (offer !== undefined) {
     return {
       reasoning: offer.reasoning,
       asked: { provider: offer.name, model: offer.model },
-      system,
+      ...keys,
     };
   }
-  return view.reasoning === undefined ? undefined : { reasoning: view.reasoning, system };
+  return view.reasoning === undefined ? undefined : { reasoning: view.reasoning, ...keys };
 }
 
 /** The desk as it stands. `undefined` while there is no rule for reasoning to apply. */
@@ -258,11 +268,14 @@ export function deskOf(view: DeskView, conversation?: EventId): Desk | undefined
     const items = on.filter((item) => item.kind === kind);
     return { kind, items: kind === "tool_use" ? paired(items) : items, characters: total(items) };
   }).filter(({ items }) => items.length > 0);
-  const offered = view.tools.map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    characters: sizeOfTool(tool),
-  }));
+  const memory = hasMemory(view.history, conversation ?? firstConversation(view.history));
+  const offered = view.tools
+    .flatMap((tool) => (tool.memory === true && !memory ? [] : [tool]))
+    .map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      characters: sizeOfTool(tool),
+    }));
   const told =
     view.history.systems.get(conversation ?? firstConversation(view.history) ?? 0)?.parts ?? [];
   return { piles, off, items: on.length, characters: total(on), offered, told };

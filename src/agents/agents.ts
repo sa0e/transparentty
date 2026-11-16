@@ -44,7 +44,7 @@ export function readAgent(
   for (const folder of foldersOf(userRoot, projectRoot)) {
     const file = join(folder.path, `${name}.json`);
     const text = readText(file);
-    if (text !== undefined) return checkAgent(name, file, text);
+    if (text !== undefined) return checkAgent({ name, from: folder.from, file }, text);
   }
   return undefined;
 }
@@ -61,7 +61,7 @@ export function listAgents(
       const found: FoundAgent =
         text === undefined
           ? { ok: false, file, problems: ["It cannot be read"] }
-          : checkAgent(name, file, text);
+          : checkAgent({ name, from, file }, text);
       return found.ok
         ? { name, from, file, agent: found.agent }
         : { name, from, file, problems: found.problems };
@@ -77,7 +77,8 @@ export function listAgents(
 }
 
 /** Checks a definition's text, its shape and then its meaning, and gives every problem at once. */
-export function checkAgent(name: string, file: string, text: string): FoundAgent {
+export function checkAgent(where: Pick<Agent, "name" | "from" | "file">, text: string): FoundAgent {
+  const { file } = where;
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -105,8 +106,7 @@ export function checkAgent(name: string, file: string, text: string): FoundAgent
   return {
     ok: true,
     agent: {
-      name,
-      file,
+      ...where,
       description: checked.value.description,
       prompt: checked.value.prompt,
       ...(provider === undefined ? {} : { provider }),
@@ -129,6 +129,26 @@ function textFieldsOf(value: unknown): {
       return typeof given === "string" ? [[field, given]] : [];
     }),
   );
+}
+
+/**
+ * Where an agent's memory is kept (ADR-0030, decision 13): in the user's
+ * data folder for both kinds, so no tool writes into the project; a
+ * project's agent under that project's folder there, named as its sessions'.
+ */
+export function memoryFileOf(
+  memoryRoot: string,
+  projectFolder: string,
+  agent: Pick<Agent, "name" | "from">,
+): string {
+  return agent.from === "project"
+    ? join(memoryRoot, "projects", projectFolder, `${agent.name}.md`)
+    : join(memoryRoot, `${agent.name}.md`);
+}
+
+/** A memory's text as written, or nothing when there is none yet or it cannot be read. */
+export function readMemory(file: string): string {
+  return readText(file) ?? "";
 }
 
 function foldersOf(

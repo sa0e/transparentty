@@ -35,7 +35,7 @@ async function offers(seconds: number) {
       searchSeconds: 10,
       commands: { env: {}, seconds, maxSeconds: 600 },
     });
-    return offersOf(tools);
+    return offersOf(tools.filter(({ memory }) => memory !== true));
   } finally {
     await rm(base, { recursive: true, force: true });
   }

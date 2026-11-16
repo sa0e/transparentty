@@ -468,15 +468,17 @@ export type EditedItem = { readonly item: EventId; readonly version: EventId };
 /** A tool as the run lists it: what a request offers, and whether it only reads. */
 export type ToolListing = ToolOffer & {
   readonly readOnly: boolean;
+  /** An agent's memory tool: offered only where there is a memory, and run without asking (ADR-0030, decision 8). */
+  readonly memory?: true;
   /** What the rules match it by, a path or a command; absent for a tool matched by name alone (ADR-0026). */
   readonly argument?: Argument;
 };
 
 /** One part of a conversation's system prompt, as it was sent (ADR-0030). */
 export type SystemPart = {
-  /** A prompt from a prompts folder, or the project's instructions. */
-  readonly kind: "prompt" | "agents_md";
-  /** The prompt's name, or `AGENTS.md`. */
+  /** A prompt from a prompts folder, the project's instructions, or an agent's memory. */
+  readonly kind: "prompt" | "agents_md" | "memory";
+  /** The prompt's name, `AGENTS.md`, or `memory`. */
   readonly name: string;
   /** The file it was read from. */
   readonly file: string;
@@ -491,6 +493,8 @@ export type SystemPart = {
  */
 export type Agent = {
   readonly name: string;
+  /** The project's agents folder, or the user's. */
+  readonly from: "project" | "yours";
   readonly file: string;
   readonly description: string;
   readonly prompt: string;

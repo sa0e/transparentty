@@ -56,7 +56,10 @@ const { apiKey, baseUrl = DEFAULT_BASE_URL, model } = anthropicOf(loaded);
 const client = new AnthropicClient({ apiKey, baseUrl });
 const folder = await openFolder(process.cwd());
 
-/** The program's tools as it offers them with the given time limit for a command. Nothing here runs one. */
+/**
+ * The program's tools as it offers them to a conversation that is not an
+ * agent's, with the given time limit for a command. Nothing here runs one.
+ */
 function offered(seconds: number): readonly ToolOffer[] {
   return offersOf(
     createTools({
@@ -66,7 +69,7 @@ function offered(seconds: number): readonly ToolOffer[] {
       resultChars: loaded.resultChars,
       searchSeconds: loaded.searchSeconds,
       commands: { env: {}, seconds, maxSeconds: MAX_COMMAND_SECONDS },
-    }),
+    }).filter(({ memory }) => memory !== true),
   );
 }
 const usual = offered(loaded.commandSeconds);

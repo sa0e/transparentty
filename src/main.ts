@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { listAgents, readAgent } from "./agents/agents.ts";
+import { listAgents, memoryFileOf, readAgent, readMemory } from "./agents/agents.ts";
 import {
   type Config,
   ConfigError,
@@ -15,6 +15,7 @@ import {
   type ProviderConfig,
 } from "./config/config.ts";
 import { checkRules, RULES_FILE, readRulesFile } from "./config/rules-file.ts";
+import type { Agent } from "./core/agent-event.ts";
 import {
   type AgentEvent,
   describeError,
@@ -54,7 +55,12 @@ import { MalformedChunkError } from "./providers/openai-compatible/stream.ts";
 import { LOOPBACK } from "./server/handler.ts";
 import { startProtocolServer } from "./server/listener.ts";
 import { loadPages } from "./server/pages.ts";
-import { createSessionFile, newSessionId, type SessionFile } from "./session/session-file.ts";
+import {
+  createSessionFile,
+  newSessionId,
+  projectFolderName,
+  type SessionFile,
+} from "./session/session-file.ts";
 import { listSessions, loadSession, lockSession, trySessions } from "./session/sessions.ts";
 import { openFolder } from "./tools/folder.ts";
 import { createTools } from "./tools/tools.ts";
@@ -201,7 +207,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
    */
   const systemPromptOf =
     (log: EventLog) =>
-    (prompt: string | undefined): SystemPrompt | undefined => {
+    (prompt: string | undefined, agent?: Agent): SystemPrompt | undefined => {
       const name = prompt ?? DEFAULT_PROMPT;
       try {
         const written = ensureSystemPrompt(promptsRoot);
@@ -217,6 +223,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
         platform: process.platform,
       };
       const agents = readAgentsFile(folder.root);
+      // An agent's memory comes last, as written (ADR-0030, decision 13); without a folder for memories it has none.
+      const memory =
+        agent === undefined || config.memoryRoot === undefined
+          ? undefined
+          : memoryFileOf(config.memoryRoot, projectFolderName(folder.root), agent);
       return {
         prompt: name,
         parts: [
@@ -230,6 +241,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
                   file: agents.file,
                   text: agents.text,
                 },
+              ]),
+          ...(memory === undefined
+            ? []
+            : [
+                { kind: "memory" as const, name: "memory", file: memory, text: readMemory(memory) },
               ]),
         ],
       };

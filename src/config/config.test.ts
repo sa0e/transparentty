@@ -36,6 +36,13 @@ describe("loadConfig", () => {
       "/h/.local/share/transparentty/agents",
     );
     expect(loadConfig(key).agentsRoot).toBeUndefined();
+    expect(loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_MEMORY_DIR: "/m" }).memoryRoot).toBe(
+      "/m",
+    );
+    expect(loadConfig({ ...key, HOME: "/h" }).memoryRoot).toBe(
+      "/h/.local/share/transparentty/memory",
+    );
+    expect(loadConfig(key).memoryRoot).toBeUndefined();
   });
 
   test("needs only Anthropic's key, and fills in Anthropic's defaults", () => {
