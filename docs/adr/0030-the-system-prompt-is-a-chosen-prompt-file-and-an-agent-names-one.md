@@ -79,6 +79,7 @@ The owner's design puts every word the model is told in a file the user can see 
 - The program writes `system-prompt.md` when it is missing, the one file it writes without being asked.
 - A conversation can be answered by an agent; its memory grows by a tool of its own, and every addition is an event.
 - The local server writes files: the user's prompts and agents, from the page.
+- **Tried live on 2026-11-16** (increment 6, [the note](../research/2026-11-16-agents-live-check.md)), on Anthropic only, the owner's endpoint being out of reach: `AGENTS.md` reached the model, an agent's `remember` was offered to it alone and used at once, and a new conversation as the agent answered from its memory.
 - **Not covered:** a prompt that includes another; watching files and sending diffs mid-conversation, as opencode does; `AGENTS.md` files in folders below the root or above it; an agent's own tools or rules; sharing agents between machines; named scopes; rules of the user's own across projects.
 
 ## Revisit when

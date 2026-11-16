@@ -1,0 +1,315 @@
+[
+  {
+    "provider": "anthropic",
+    "plainAnswer": "Before I say anything is done in this folder, I must run `bun run check`.",
+    "plain": {
+      "conversation": 17,
+      "system": [
+        {
+          "kind": "prompt",
+          "name": "system-prompt",
+          "chars": 839
+        },
+        {
+          "kind": "agents_md",
+          "name": "AGENTS.md",
+          "chars": 50
+        }
+      ],
+      "calls": [
+        {
+          "model": "claude-opus-5-5",
+          "tools": [
+            "clock",
+            "timer",
+            "read_file",
+            "list_files",
+            "search",
+            "edit_file",
+            "write_file",
+            "run_command"
+          ],
+          "systemBlocks": 2,
+          "stop": "end",
+          "usage": {
+            "inputTokens": 2451,
+            "outputTokens": 25,
+            "thinkingTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        }
+      ],
+      "runs": []
+    },
+    "rememberAnswer": "Remembered.",
+    "remember": {
+      "conversation": 40,
+      "agent": "keeper-anthropic",
+      "system": [
+        {
+          "kind": "prompt",
+          "name": "keeper",
+          "chars": 431
+        },
+        {
+          "kind": "agents_md",
+          "name": "AGENTS.md",
+          "chars": 50
+        },
+        {
+          "kind": "memory",
+          "name": "memory",
+          "chars": 0,
+          "text": ""
+        }
+      ],
+      "calls": [
+        {
+          "model": "claude-opus-5-5",
+          "tools": [
+            "clock",
+            "timer",
+            "read_file",
+            "list_files",
+            "search",
+            "edit_file",
+            "write_file",
+            "run_command",
+            "remember"
+          ],
+          "systemBlocks": 2,
+          "stop": "tool",
+          "usage": {
+            "inputTokens": 2506,
+            "outputTokens": 58,
+            "thinkingTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        },
+        {
+          "model": "claude-opus-5-5",
+          "tools": [
+            "clock",
+            "timer",
+            "read_file",
+            "list_files",
+            "search",
+            "edit_file",
+            "write_file",
+            "run_command",
+            "remember"
+          ],
+          "systemBlocks": 2,
+          "stop": "end",
+          "usage": {
+            "inputTokens": 2701,
+            "outputTokens": 7,
+            "thinkingTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        }
+      ],
+      "runs": [
+        {
+          "kind": "done",
+          "text": "Added to your memory, <scratch>/memory/projects/project-46ebbf/keeper-anthropic.md. Your next conversations will read it."
+        }
+      ]
+    },
+    "recallAnswer": "The owner's favourite colour is teal.",
+    "recall": {
+      "conversation": 85,
+      "agent": "keeper-anthropic",
+      "system": [
+        {
+          "kind": "prompt",
+          "name": "keeper",
+          "chars": 431
+        },
+        {
+          "kind": "agents_md",
+          "name": "AGENTS.md",
+          "chars": 50
+        },
+        {
+          "kind": "memory",
+          "name": "memory",
+          "chars": 39,
+          "text": "The owner's favourite colour is teal.\n\n"
+        }
+      ],
+      "calls": [
+        {
+          "model": "claude-opus-5-5",
+          "tools": [
+            "clock",
+            "timer",
+            "read_file",
+            "list_files",
+            "search",
+            "edit_file",
+            "write_file",
+            "run_command",
+            "remember"
+          ],
+          "systemBlocks": 3,
+          "stop": "end",
+          "usage": {
+            "inputTokens": 2517,
+            "outputTokens": 88,
+            "thinkingTokens": 73,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        }
+      ],
+      "runs": []
+    },
+    "memory": "The owner's favourite colour is teal.\n\n"
+  },
+  {
+    "provider": "openai-compatible",
+    "plainAnswer": "",
+    "plain": {
+      "conversation": 120,
+      "system": [
+        {
+          "kind": "prompt",
+          "name": "system-prompt",
+          "chars": 839
+        },
+        {
+          "kind": "agents_md",
+          "name": "AGENTS.md",
+          "chars": 50
+        }
+      ],
+      "calls": [
+        {
+          "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+          "tools": [
+            "clock",
+            "timer",
+            "read_file",
+            "list_files",
+            "search",
+            "edit_file",
+            "write_file",
+            "run_command"
+          ],
+          "systemBlocks": 1,
+          "failed": {
+            "name": "NetworkError",
+            "message": "Request to http://192.168.1.56:8888/v1/chat/completions failed before a complete response was received",
+            "cause": {
+              "name": "TypeError",
+              "message": "ECONNREFUSED: Unable to connect. Is the computer able to access the url?"
+            }
+          }
+        }
+      ],
+      "runs": []
+    },
+    "rememberAnswer": "",
+    "remember": {
+      "conversation": 137,
+      "agent": "keeper-openai-compatible",
+      "system": [
+        {
+          "kind": "prompt",
+          "name": "keeper",
+          "chars": 431
+        },
+        {
+          "kind": "agents_md",
+          "name": "AGENTS.md",
+          "chars": 50
+        },
+        {
+          "kind": "memory",
+          "name": "memory",
+          "chars": 0,
+          "text": ""
+        }
+      ],
+      "calls": [
+        {
+          "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+          "tools": [
+            "clock",
+            "timer",
+            "read_file",
+            "list_files",
+            "search",
+            "edit_file",
+            "write_file",
+            "run_command",
+            "remember"
+          ],
+          "systemBlocks": 1,
+          "failed": {
+            "name": "NetworkError",
+            "message": "Request to http://192.168.1.56:8888/v1/chat/completions failed before a complete response was received",
+            "cause": {
+              "name": "TypeError",
+              "message": "ECONNREFUSED: Unable to connect. Is the computer able to access the url?"
+            }
+          }
+        }
+      ],
+      "runs": []
+    },
+    "recallAnswer": "",
+    "recall": {
+      "conversation": 155,
+      "agent": "keeper-openai-compatible",
+      "system": [
+        {
+          "kind": "prompt",
+          "name": "keeper",
+          "chars": 431
+        },
+        {
+          "kind": "agents_md",
+          "name": "AGENTS.md",
+          "chars": 50
+        },
+        {
+          "kind": "memory",
+          "name": "memory",
+          "chars": 0,
+          "text": ""
+        }
+      ],
+      "calls": [
+        {
+          "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+          "tools": [
+            "clock",
+            "timer",
+            "read_file",
+            "list_files",
+            "search",
+            "edit_file",
+            "write_file",
+            "run_command",
+            "remember"
+          ],
+          "systemBlocks": 1,
+          "failed": {
+            "name": "NetworkError",
+            "message": "Request to http://192.168.1.56:8888/v1/chat/completions failed before a complete response was received",
+            "cause": {
+              "name": "TypeError",
+              "message": "ECONNREFUSED: Unable to connect. Is the computer able to access the url?"
+            }
+          }
+        }
+      ],
+      "runs": []
+    }
+  }
+]
