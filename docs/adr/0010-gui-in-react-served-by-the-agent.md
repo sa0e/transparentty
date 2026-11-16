@@ -89,5 +89,5 @@ A fixed token trades the main property of the per-run token, that it dies with t
 - Markdown, code or diffs are rendered: decide how model output becomes markup without becoming script.
 - A conversation is long enough to stutter: render only what is on screen.
 - Sessions are persisted (Milestone 8): give the log an identity, so a page can tell a restarted agent from a dropped connection. _Planned in [ADR-0027](0027-a-session-is-the-event-log-on-disk-resumed-by-appending.md) on 2026-11-15, as for ADR-0009._
-- The GUI is packaged: the desktop window reads the token from configuration itself.
+- The GUI is packaged: the desktop window reads the token from configuration itself. _Decided otherwise in [ADR-0033](0033-the-desktop-window-is-electron-around-the-agent-and-the-agent-shows-files.md) on 2026-11-16: the shell makes the token and hands it to the agent it starts, so nothing is read from configuration._
 - Working on the interface by hand becomes common: add a development server with live reload, and the allow-list it needs.

@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9 and 10 are built</strong>: prompts and agents you keep; the cache asked for and counted in tokens, with what a change will cost shown first. <strong>Milestone 11 is designed</strong>: your rationing of tool results, as edits you can put back, then summaries of old turns. Rationing works, switched on from the desk: a long result goes out once, then as the model's short version, marked on its tile; and old turns can be summarized from the desk, edited, accepted and undone, a pinned item kept out; live, a result was rationed from 8,315 characters to 108 and a summary stood in for a turn. The run to Milestone 11 is done, and session tabs now close. Next, the rest of the re-examination with you.</p>
+      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is designed</strong>: Electron around the agent as it is, with the agent showing a file in your file manager as a recorded command and the page drawing its own right-click menu; Linux first, started from your app menu. Next, its first step: a session's file shown from the agent.</p>
     </div>
-    <p class="next">next: the re-examination<br>with you</p>
+    <p class="next">next: G2 step 1,<br>a file shown from the agent</p>
   </div>
 
   <section aria-labelledby="map">
@@ -222,7 +222,8 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">8</span><span class="name">Sessions</span><span class="what">Save and resume</span></li>
       <li class="station done"><span class="id">9</span><span class="name">System prompt</span><span class="what">Instructions, your agents</span></li>
       <li class="station done"><span class="id">10</span><span class="name">Caching and cost</span><span class="what">What a change costs</span></li>
-      <li class="station now"><span class="id">11 · here</span><span class="name">Compaction</span><span class="what">Summaries you can edit</span></li>
+      <li class="station done"><span class="id">11</span><span class="name">Compaction</span><span class="what">Summaries you can edit</span></li>
+      <li class="station now"><span class="id">G2 · here</span><span class="name">Desktop window</span><span class="what">Out of the browser</span></li>
       <li class="station"><span class="id">12</span><span class="name">SDK swap</span><span class="what">Test the abstraction</span></li>
       <li class="station"><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Commands, hooks, MCP, sub-agents</span></li>
     </ol>
@@ -230,64 +231,55 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Now: Milestone 11 · Compaction</h2>
+      <h2 id="now">Now: G2 · The desktop window</h2>
       <span class="pill now">in progress</span>
     </div>
-    <p class="lede">Keep a long conversation small: each tool result rationed to what the goal still needs once its turn ends, as an edit you can put back, and old turns replaced by a summary you edit first (ADR-0032).</p>
+    <p class="lede">Out of the browser: an Electron window around the agent as it is, a right-click menu the page draws itself, and a session's file shown in your file manager by the agent, as a command the log records (ADR-0033).</p>
     <ol class="steps">
       <li class="step">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">Your rationing first, then summaries; a rationed result an edit at once, undoable; when a turn ends; by a model you choose.</p>
-          <p class="how">ADR-0032 and five steps in <code>architecture.md</code>, no code.</p>
+          <p class="gets">Electron; the agent makes the system's calls and the page draws its menus; the shell starts the agent as it is; Linux first, from the app menu.</p>
+          <p class="how">ADR-0033 and four steps in <code>architecture.md</code>, no code.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">028b9d0</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
       <li class="step">
         <span class="num">1</span>
         <div class="body">
-          <h3>Rationing in core</h3>
-          <p class="gets">The option and its model; ration.md; each result rationed when its turn ends, as an edit.</p>
-          <p class="how">Offline: a 2,877-character result went out as 66.</p>
+          <h3>Showing a file, from the agent</h3>
+          <p class="gets">A command that names a session, never a path; the file shown in Dolphin with it selected, else its folder opened.</p>
+          <p class="how">Tested with a stand-in; tried once on your machine.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">2736c50</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">2</span>
         <div class="body">
-          <h3>Rationing on the page</h3>
-          <p class="gets">The option on the desk beside the lifetime; a rationed tile marked.</p>
-          <p class="how">Tried in the browser.</p>
+          <h3>The right-click menu</h3>
+          <p class="gets">The page's own menu, by mouse or keyboard; “Show in file manager” on a session tab.</p>
+          <p class="how">A mockup first; tried in the browser.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">a1a56e9</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">3</span>
         <div class="body">
-          <h3>Summaries in core</h3>
-          <p class="gets">Pins; a run of turns summarized, edited, accepted, and sent in their place.</p>
-          <p class="how">Offline: a turn that read a 2,877-character file went out as a 71-character summary.</p>
+          <h3>The window</h3>
+          <p class="gets">Electron starts the agent with its token, opens the page, and stops the agent when you close it.</p>
+          <p class="how">Which folder the agent works in is your choice, asked here.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">04ac2f1</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">4</span>
         <div class="body">
-          <h3>Summaries on the page</h3>
-          <p class="gets">Choose turns, read and edit the summary, accept it; pin an item.</p>
-          <p class="how">Briefed in words in the run; tried in the browser.</p>
+          <h3>From the app menu</h3>
+          <p class="gets">A desktop entry with an icon: the window without a command line.</p>
+          <p class="how">Tried from start to close on your machine.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">22703b4</span></div>
-      </li>
-      <li class="step">
-        <span class="num">5</span>
-        <div class="body">
-          <h3>A live check</h3>
-          <p class="gets">Rationing and a summary on Anthropic, and on your endpoint where it can be reached.</p>
-          <p class="how">About 4.3 cents: the model noticed the cut and checked again.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">92f8e01</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
     </ol>
   </section>
@@ -455,7 +447,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">3</span><span>Live on Anthropic: the tools rule held; Haiku 4.5 answered; about 7 cents. <span class="c">878b635</span></span></li>
           <li><span class="n">4</span><span>Every call's main argument recorded; other rules tried in core and by POST /rules/try. <span class="c">f6fcd0e</span></span></li>
           <li><span class="n">5</span><span>Try in the Rules panel: the calls that would come out otherwise, by session. <span class="c">feef05b</span></span></li>
-          <li><span class="n">after</span><span>Session tabs close into an archived folder; a Closed menu reopens or deletes them (asked for on 2026-11-16). <span class="c">this commit</span></span></li>
+          <li><span class="n">after</span><span>Session tabs close into an archived folder; a Closed menu reopens or deletes them (asked for on 2026-11-16). <span class="c">df8a04b</span></span></li>
         </ul>
       </details>
       <details class="card">
@@ -482,6 +474,17 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">6</span><span>Live: reads exact where an entry matched, about 2.2 cents. <span class="c">bb320d3</span></span></li>
         </ul>
       </details>
+      <details class="card">
+        <summary><span class="id">11</span><span class="title">Compaction</span><span class="count">6 steps</span><span class="sum">Each tool result rationed to what the goal still needs once its turn ends, as an edit you can put back; old turns replaced by a summary you edit first; pinned items kept. Its close waits for you.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>Your rationing first, then summaries; an edit at once, undoable; by a model you choose (ADR-0032). <span class="c">028b9d0</span></span></li>
+          <li><span class="n">1</span><span>Rationing in core: a 2,877-character result went out as 66. <span class="c">2736c50</span></span></li>
+          <li><span class="n">2</span><span>Rationing on the desk; a rationed tile marked. <span class="c">a1a56e9</span></span></li>
+          <li><span class="n">3</span><span>Summaries in core: pins, a summary accepted and sent in the turns' place. <span class="c">04ac2f1</span></span></li>
+          <li><span class="n">4</span><span>Summaries on the desk: ask, edit, accept, undo; pin an item. <span class="c">22703b4</span></span></li>
+          <li><span class="n">5</span><span>Live on Anthropic, about 4.3 cents: the model noticed the cut and checked again. <span class="c">92f8e01</span></span></li>
+        </ul>
+      </details>
     </div>
   </section>
 
@@ -502,8 +505,8 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <div class="layer"><span class="pill done">done</span><span class="name">Remove and restore</span><span class="what">Throw items off the desk. C1.</span></div>
       <div class="layer"><span class="pill done">done</span><span class="name">Split</span><span class="what">Try two directions from one point. C2.</span></div>
       <div class="layer"><span class="pill done">done</span><span class="name">Edit and trim</span><span class="what">Change an item, cut a tool result. C3.</span></div>
-      <div class="layer"><span class="pill plan">planned</span><span class="name">Preview cost</span><span class="what">What a change costs in cache. 10.</span></div>
-      <div class="layer"><span class="pill plan">planned</span><span class="name">Pin</span><span class="what">Keep items through compaction. 11.</span></div>
+      <div class="layer"><span class="pill done">done</span><span class="name">Preview cost</span><span class="what">What a change costs in cache. 10.</span></div>
+      <div class="layer"><span class="pill done">done</span><span class="name">Pin</span><span class="what">Keep items through compaction. 11.</span></div>
     </div>
   </section>
 
@@ -516,5 +519,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with the closing of session tabs, after the run to Milestone 11, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with the plan of G2, the desktop window, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>
