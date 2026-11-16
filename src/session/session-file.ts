@@ -80,7 +80,21 @@ export function createSessionFile(
   const file = join(folder, `${session}.jsonl`);
   // "r+" never makes a file, so a session that is not there fails here.
   const fd = keep === undefined ? openSync(file, "wx", 0o600) : openSync(file, "r+");
-  if (keep !== undefined) ftruncateSync(fd, keep);
+  if (keep !== undefined) {
+    try {
+      ftruncateSync(fd, keep);
+    } catch (error) {
+      closeQuietly(fd);
+      throw error;
+    }
+  }
+  // Closed once, by a failed write or by `close`: the system soon gives the same number to another file or socket.
+  let closed = false;
+  const closeOnce = (): void => {
+    if (closed) return;
+    closed = true;
+    closeQuietly(fd);
+  };
   let offset = keep ?? 0;
   let unsubscribe = (): void => {};
   const write = lineWriter(
@@ -88,7 +102,7 @@ export function createSessionFile(
       offset += writeSync(fd, line, offset);
     },
     (failure) => {
-      closeQuietly(fd);
+      closeOnce();
       failed(failure);
     },
   );
@@ -101,7 +115,7 @@ export function createSessionFile(
     },
     close() {
       unsubscribe();
-      closeQuietly(fd);
+      closeOnce();
     },
   };
 }

@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -76,6 +77,28 @@ describe("createSessionFile", () => {
   test("never writes into a file that is there already", () => {
     createSessionFile(base, "/p/app", "s1", () => {});
     expect(() => createSessionFile(base, "/p/app", "s1", () => {})).toThrow("EEXIST");
+  });
+
+  test("closes its file once after a write fails, since the system soon reuses the number", async () => {
+    const closes = spyOn(fs, "closeSync");
+    const writes = spyOn(fs, "writeSync").mockImplementation(() => {
+      throw Object.assign(new Error("full"), { code: "ENOSPC" });
+    });
+    try {
+      const log = createEventLog(() => 0);
+      const failures: WriteFailure[] = [];
+      const opened = createSessionFile(base, "/p/app", "s1", (failure) => failures.push(failure));
+      opened.follow(log);
+      log.append({ kind: "server_started", host: "h", port: 1 });
+      await Promise.resolve();
+      opened.close();
+
+      expect(failures).toEqual([{ code: "ENOSPC", after: 0 }]);
+      expect(closes).toHaveBeenCalledTimes(1);
+    } finally {
+      writes.mockRestore();
+      closes.mockRestore();
+    }
   });
 });
 
