@@ -17,6 +17,12 @@ describe("the window's pages", () => {
     expect(page).not.toContain("<script>");
   });
 
+  test("have a strip to move the window by and a close button, the window having no title bar", () => {
+    const page = html(startingPage("/p"));
+    expect(page).toContain("-webkit-app-region:drag");
+    expect(page).toContain('aria-label="Close" onclick="window.desktop?.close()"');
+  });
+
   test("say so when the agent printed nothing", () => {
     expect(html(stoppedPage("It stopped.", []))).toContain("It printed nothing.");
   });

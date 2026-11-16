@@ -41,8 +41,10 @@ export function stoppedText(
     : `The agent stopped before it was ready: it ${how}.`;
 }
 
+/** The window has no title bar of the system's (increment 3b), so each page has a strip to move it by and a close button. */
 function page(title: string, body: string): string {
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>:root{color-scheme:light dark;font:14px/1.5 system-ui,sans-serif}body{margin:24px;background:Canvas;color:CanvasText}pre{padding:12px;border:1px solid GrayText;border-radius:6px;white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace}.why{font-weight:600}</style></head><body>${body}</body></html>`;
+  const strip = `<header><span>transparentty</span><button type="button" aria-label="Close" onclick="window.desktop?.close()">\u00d7</button></header>`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>:root{color-scheme:light dark;font:14px/1.5 system-ui,sans-serif}body{margin:0;background:Canvas;color:CanvasText}header{display:flex;align-items:center;justify-content:space-between;padding:0 0 0 16px;border-bottom:1px solid GrayText;-webkit-app-region:drag}header button{-webkit-app-region:no-drag;width:44px;height:36px;border:0;background:none;color:inherit;font-size:18px}main{margin:24px}pre{padding:12px;border:1px solid GrayText;border-radius:6px;white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace}.why{font-weight:600}</style></head><body>${strip}<main>${body}</main></body></html>`;
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
 }
 

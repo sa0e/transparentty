@@ -10,6 +10,7 @@ import { AgentsPanel } from "./agents-panel.tsx";
 import { ContextPanel } from "./context-panel.tsx";
 import { ConversationPanel } from "./conversation-panel.tsx";
 import { ConversationsPanel } from "./conversations-panel.tsx";
+import type { DesktopBridge } from "./desktop.ts";
 import { EventsPanel } from "./events-panel.tsx";
 import { HistoryPanel } from "./history-panel.tsx";
 import { InspectorPanel } from "./inspector-panel.tsx";
@@ -25,6 +26,7 @@ import {
 import { PromptsPanel } from "./prompts-panel.tsx";
 import { RulesPanel } from "./rules-panel.tsx";
 import { ToolsPanel } from "./tools-panel.tsx";
+import { WindowButtons } from "./window-buttons.tsx";
 
 /** The component behind each panel id. The docking library looks a panel up here by name. */
 const COMPONENTS: Record<PanelId, FunctionComponent> = {
@@ -48,6 +50,8 @@ const COMPONENTS: Record<PanelId, FunctionComponent> = {
  */
 export function Workspace(props: {
   preferences: Preferences;
+  /** The desktop window's bridge: the bar then moves the window and ends with its buttons. */
+  desktop: DesktopBridge | undefined;
   status: ReactNode;
   /** What stands between the bar and the panels: the session tabs. */
   tabs: ReactNode;
@@ -84,7 +88,7 @@ export function Workspace(props: {
 
   return (
     <>
-      <header className="bar">
+      <header className={props.desktop === undefined ? "bar" : "bar in-window"}>
         <h1>transparentty</h1>
         {props.status}
         <div className="tools">
@@ -103,6 +107,7 @@ export function Workspace(props: {
             Reset layout
           </button>
         </div>
+        {props.desktop !== undefined && <WindowButtons desktop={props.desktop} />}
       </header>
       {props.tabs}
       <div className="dock">

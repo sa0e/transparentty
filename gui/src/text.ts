@@ -852,6 +852,12 @@ export function deleteSessionConfirmText(title: string): string {
   return `Delete "${title}" for good? Its file is removed.`;
 }
 
+/** The desktop window's own buttons, at the end of the bar (ADR-0033, increment 3b). */
+export const MINIMIZE_WINDOW_LABEL = "Minimize";
+export const MAXIMIZE_WINDOW_LABEL = "Maximize";
+export const RESTORE_WINDOW_LABEL = "Restore";
+export const CLOSE_WINDOW_LABEL = "Close the window";
+
 /** The words of a session's right-click menu (ADR-0033). */
 export const SESSION_MENU_LABEL = "Session";
 export const SHOW_IN_FILE_MANAGER_TEXT = "Show in file manager";

@@ -8,9 +8,9 @@
 
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, Menu, session } from "electron";
+import { app, BrowserWindow, dialog, type IpcMainEvent, ipcMain, Menu, session } from "electron";
 import { agentSpec, failureOf, findBun, type RunningAgent, startAgent } from "./agent.ts";
 import { startingPage, stoppedPage, stoppedText } from "./pages.ts";
 import { readSettings, writeSettings } from "./settings.ts";
@@ -18,6 +18,8 @@ import { readSettings, writeSettings } from "./settings.ts";
 /** The repository this shell sits in: `desktop/dist/main.js` is two folders down. */
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const LOOPBACK = "127.0.0.1";
+/** The bridge the page gets, built beside this file; Electron runs a sandboxed one only as CommonJS. */
+const PRELOAD = join(dirname(fileURLToPath(import.meta.url)), "preload.cjs");
 
 app.setPath("userData", join(app.getPath("appData"), "transparentty"));
 const SETTINGS = join(app.getPath("userData"), "desktop.json");
@@ -56,24 +58,54 @@ async function askFolder(): Promise<string | undefined> {
   return chosen.canceled ? undefined : chosen.filePaths[0];
 }
 
+/**
+ * The window, with no title bar of the system's (increment 3b): the page's bar
+ * moves it and draws its buttons, which reach the shell through the bridge.
+ */
 function openWindow(): BrowserWindow {
   const opened = new BrowserWindow({
     width: 1400,
     height: 900,
+    frame: false,
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+    webPreferences: {
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      preload: PRELOAD,
+    },
   });
-  // The title names the folder, whatever the page calls itself.
+  // The title names the folder, whatever the page calls itself; the taskbar and Alt+Tab show it.
   opened.on("page-title-updated", (event) => event.preventDefault());
   opened.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   opened.webContents.on("will-navigate", (event, url) => {
     if (new URL(url).hostname !== LOOPBACK) event.preventDefault();
   });
+  const tell = (): void => opened.webContents.send("window:maximized", opened.isMaximized());
+  opened.on("maximize", tell);
+  opened.on("unmaximize", tell);
   opened.on("closed", () => {
     window = undefined;
   });
   return opened;
 }
+
+/** The window a message came from, when it is ours; any other sender is not answered. */
+function windowOf(event: IpcMainEvent): BrowserWindow | undefined {
+  return window !== undefined && event.sender === window.webContents ? window : undefined;
+}
+
+ipcMain.on("window:minimize", (event) => windowOf(event)?.minimize());
+ipcMain.on("window:close", (event) => windowOf(event)?.close());
+ipcMain.on("window:toggle-maximize", (event) => {
+  const shown = windowOf(event);
+  if (shown?.isMaximized()) shown.unmaximize();
+  else shown?.maximize();
+});
+ipcMain.on("window:ask-maximized", (event) => {
+  const shown = windowOf(event);
+  shown?.webContents.send("window:maximized", shown.isMaximized());
+});
 
 /** Starts the agent in `folder`, on the remembered port when it is free, and shows its page once it answers. */
 async function run(folder: string): Promise<void> {

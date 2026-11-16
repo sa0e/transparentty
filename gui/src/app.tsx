@@ -3,6 +3,7 @@ import type { EventId } from "../../src/core/agent-event.ts";
 import { applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { type ConnectionStatus, followEvents } from "./connection.ts";
 import { count, EMPTY_TALLY } from "./conversation.ts";
+import { applyFolderEvent, type DesktopBridge, folderName } from "./desktop.ts";
 import { createEventStore } from "./event-store.ts";
 import type { Preferences } from "./layout.ts";
 import { SessionContext } from "./session.ts";
@@ -13,7 +14,16 @@ import { useFold } from "./use-fold.ts";
 import { Workspace } from "./workspace.tsx";
 
 /** The whole page: asks for a token until it has one, then shows a session. */
-export function App({ page, preferences }: { page: Page; preferences: Preferences }) {
+export function App({
+  page,
+  preferences,
+  desktop,
+}: {
+  page: Page;
+  preferences: Preferences;
+  /** The desktop window's bridge; absent in a browser tab. */
+  desktop?: DesktopBridge | undefined;
+}) {
   const [token, setToken] = useState(() => takeToken(page));
   const [problem, setProblem] = useState<string>();
   const [run, setRun] = useState(0);
@@ -54,6 +64,7 @@ export function App({ page, preferences }: { page: Page; preferences: Preference
       key={`${token} ${run}`}
       token={token}
       preferences={preferences}
+      desktop={desktop}
       onRefused={onRefused}
       onNewSession={startOver}
     />
@@ -70,15 +81,17 @@ const STATUS: Record<ConnectionStatus, string> = {
 type SessionProps = {
   token: string;
   preferences: Preferences;
+  desktop: DesktopBridge | undefined;
   onRefused: () => void;
   onNewSession: () => void;
 };
 
 /** One connection to one run of the agent, and the workspace whose panels show its log. */
-function Session({ token, preferences, onRefused, onNewSession }: SessionProps) {
+function Session({ token, preferences, desktop, onRefused, onNewSession }: SessionProps) {
   const [store] = useState(createEventStore);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const tally = useFold(store, count, EMPTY_TALLY);
+  const folder = useFold(store, applyFolderEvent, undefined);
   const activity = statusOf(useFold(store, applyActivityEvent, NO_ACTIVITY));
   const [chosenRequest, chooseRequest] = useState<EventId>();
   const [chosenConversation, setConversation] = useState<EventId>();
@@ -112,6 +125,7 @@ function Session({ token, preferences, onRefused, onNewSession }: SessionProps) 
       <SessionContext value={session}>
         <Workspace
           preferences={preferences}
+          desktop={desktop}
           tabs={<SessionTabs />}
           status={
             <p className="status">
@@ -120,8 +134,10 @@ function Session({ token, preferences, onRefused, onNewSession }: SessionProps) 
               {status === "connected" && (
                 <span className={`pill ${activity}`}>{activityText(activity)}</span>
               )}
-              <span className="facts">
-                {location.host} · {tally.events} events
+              <span className="facts" title={desktop !== undefined ? folder : undefined}>
+                {/* In the window the folder stands where its title had it; a tab keeps the address. */}
+                {desktop !== undefined && folder !== undefined ? folderName(folder) : location.host}{" "}
+                · {tally.events} events
                 {tally.refused > 0 && ` · ${tally.refused} refused`}
               </span>
               {tally.unsaved && <span className="pill unsaved">{UNSAVED_TEXT}</span>}

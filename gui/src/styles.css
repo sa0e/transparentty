@@ -1435,3 +1435,75 @@ button:disabled {
   padding: 4px 16px;
   color: var(--waiting-text);
 }
+
+/* In the desktop window the bar is the title bar (ADR-0033, increment 3b): it moves the window, and its controls stay clickable. */
+.bar.in-window {
+  flex-wrap: nowrap;
+  padding-right: 0;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+/* The folder gives way first, on one line with its end cut; the panel buttons scroll only when nothing else can. */
+.bar.in-window .status {
+  flex: 0 1000 auto;
+  min-width: 0;
+}
+
+.bar.in-window .facts {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar.in-window .tools {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.bar.in-window .tools button {
+  white-space: nowrap;
+}
+
+.bar.in-window :is(button, select, input, a, textarea) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.bar.in-window .window-buttons {
+  display: flex;
+  align-self: stretch;
+  margin: -8px 0;
+  border-left: 1px solid var(--border);
+}
+
+.bar.in-window .window-buttons button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+.bar.in-window .window-buttons button:hover {
+  background: var(--chosen-surface);
+  color: var(--text);
+}
+
+.bar.in-window .window-buttons .close:hover {
+  background: var(--problem-surface);
+  color: var(--problem-text);
+}
+
+.bar.in-window .window-buttons svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+}

@@ -101,6 +101,10 @@ Letting the agent, not the shell, show a file costs a menu we draw ourselves and
 
 On 2026-11-16 (increment 1), on KDE Plasma under Wayland: the agent's `gdbus` call to `ShowItems` ended in 262 ms, and Dolphin showed the session's file selected, in front of every other window by the owner's word, though the agent passes no activation token. Only this desktop has been tried.
 
+## Added after the design
+
+On 2026-11-16, after trying increment 3, the owner asked for the window without its title bar, the page taking over its buttons (increment 3b). The window opens with `frame: false`; the page's bar moves it (`app-region: drag`, its controls `no-drag`) and ends with minimize, maximize and close, drawn by the page; and a preload script gives the page one object, `window.desktop`, whose calls reach the shell over Electron's own messages, which the shell answers only from its own window. The page gets nothing else of Electron, and moving or minimizing the window is not an action of the harness, so none of it is an event. In the window the bar shows the folder's name where the address was.
+
 ## Revisit when
 
 - A package is wanted: how the agent and the shell are bundled, Bun with them.
