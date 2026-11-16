@@ -67,7 +67,21 @@ async function relay(
     outgoing.writeHead(400).end();
     return;
   }
-  const response = await handle(request);
+  try {
+    await answer(await handle(request), outgoing);
+  } catch (error) {
+    // A client that left in the middle of sending a body breaks the read of it; that ends its request only.
+    if (incoming.destroyed || outgoing.destroyed) {
+      outgoing.destroy();
+      return;
+    }
+    // Anything else is a bug, and ends the program as any other does.
+    throw error;
+  }
+}
+
+/** Sends a response, its body as the client takes it. */
+async function answer(response: Response, outgoing: ServerResponse): Promise<void> {
   outgoing.writeHead(response.status, Object.fromEntries(response.headers));
   if (response.body === null) {
     outgoing.end();

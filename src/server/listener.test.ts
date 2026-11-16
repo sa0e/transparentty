@@ -113,4 +113,25 @@ describe("the listener", () => {
     // Something on this machine may knock on a new port, and its refusal is an event too.
     expect(ids.slice(0, last)).toEqual(Array.from({ length: last }, (_, n) => n + 1));
   });
+
+  test("goes on serving after a client leaves in the middle of a command's body", async () => {
+    const { server } = await start();
+    const socket = connect(server.port, "127.0.0.1");
+    open?.sockets.push(socket);
+    await new Promise((connected) => socket.once("connect", connected));
+    socket.write(
+      `POST /commands HTTP/1.1\r\nHost: 127.0.0.1:${server.port}\r\nAuthorization: Bearer ${TOKEN}\r\n` +
+        "Content-Type: application/json\r\nContent-Length: 100\r\n\r\n" +
+        '{"kind": "prom',
+    );
+    await wait(50);
+    socket.destroy();
+    await wait(50);
+
+    const response = await fetch(`http://127.0.0.1:${server.port}/events`, {
+      headers: { authorization: `Bearer ${TOKEN}` },
+    });
+    await response.body?.cancel();
+    expect(response.status).toBe(200);
+  });
 });
