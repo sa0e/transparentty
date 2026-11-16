@@ -529,6 +529,25 @@ Its increments, each with a brief of its own:
 4. Every call's main argument recorded, and trying a rule in core: each saved call decided again with the proposed rules, and what differs from what happened. Built, each answer the recommended one: `call_target` recorded for every call before it is decided; `tryRules` in core, against a whole proposed rule set; older calls read from their input and marked; and a read-only `POST /rules/try` behind the token, proven with curl.
 5. The page: trying a rule in the Rules panel. Briefed with mockups first. Built, each answer the recommended one: a Try area under the rules in force, the rules file's text to change, the calls that would come out otherwise by session, a call that would go through after being stopped marked, Show every call, and every problem with the rules listed.
 
+**Milestone 9, the system prompt, project instructions and agent definitions, is planned: its design discussion was held on 2026-11-15** ([ADR-0030](adr/0030-the-system-prompt-is-a-chosen-prompt-file-and-an-agent-names-one.md)), with the owner's own design for prompts.
+
+- **A prompt is a whole system prompt,** a Markdown file in a `prompts` folder: the user's, in their data folder, and the project's, `.transparentty/prompts/`, the project's winning on a shared name.
+- **`system-prompt.md` is required:** written from a stock template when missing, the user's edits standing once made. The program's facts (the folder, the date) are placeholders in it, filled when a conversation starts; nothing of the program's is hidden.
+- **A conversation is started with a prompt, chosen beside its model;** the prompt chosen replaces `system-prompt.md`. A project's `AGENTS.md` follows it.
+- **The system prompt is recorded when a conversation starts and fixed for it,** part by part, each a pile on the desk; a changed one is a change before every reasoning block (`system_changed`), as the tools are since increment 2c of Milestone 8.
+- **An agent names a prompt, a provider and model, and a memory,** in the user's agents folder or the project's. It adds to its memory with a tool of its own, without asking, every addition an event.
+- **Page first:** the Prompts and Agents panels write the user's folders, the server's first write path; the project's prompts and agents are edited as files.
+- **Not in this milestone:** named scopes, and rules of the user's own across projects.
+
+Its increments, each with a brief of its own:
+
+1. The system prompt in core: the user's prompts folder, `system-prompt.md` written from the stock template when missing (the template and its placeholders designed in this brief), the project's prompts and `AGENTS.md`, a prompt chosen by `start` and `fork`, the parts recorded on one event when a conversation starts and sent as `system`, the `system_changed` rule, and each part a pile on the desk. Proven with a protocol client.
+2. The page's prompts: a prompt chosen beside the model, and a Prompts panel that lists the user's and the project's prompts, shows each, and edits the user's, the server's first write path, reviewed. Briefed with mockups first.
+3. Agents in core: definitions in the user's and the project's agents folders, checked strictly and listed, and a conversation started with an agent, which names its prompt, provider and model.
+4. Memory: an agent's memory read into its conversations as a part, and the tool that adds to it without asking, every addition an event.
+5. The Agents panel: the user's agents listed, made, edited and deleted, the project's shown, and an agent's memory shown and editable. Briefed with mockups first.
+6. A live check on both providers, approved first: a conversation with a prompt and `AGENTS.md`, an agent that adds to its memory, and a new conversation with it that reads what it wrote.
+
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). Packaging as a desktop window and themes are later G milestones; themes come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
 ## Direction after the landscape check
@@ -651,7 +670,7 @@ This is a direction, not a plan. Nothing of it is built, it has no milestone, an
 
 On 2026-11-13, between Milestones 4 and 5, the owner added a section to [`investigate.md`](investigate.md), "Agent Definitions", and asked for it to be considered and placed in the roadmap. In their words: "I would like to be able to define persistent 'Agents'." They would be kept in "a separate panel or list or some type of inventory of 'Agents' where we're able to create and manage existing Agents", each with "a description and purpose", and "each agent can have a separate agent-memory.md file somewhere on disk" that the agent adds to when it is given an assignment. Their example is an agent that answers questions about dogs. Its "incoming phone calls" stand for incoming text, the owner said, so nothing here touches the non-goals.
 
-**Placed in Milestone 9, by the owner's choice on 2026-11-13.** A definition's purpose is one source of the system prompt, so definitions are built where the system prompt is put together. The memory file comes with them, and earlier only if something needs it first. Nothing of it is designed; Milestone 9's design discussion settles it. Two other places were offered and not taken: a small lettered milestone before Milestone 5, which I recommended, and inside the direction "A boss and its workers".
+**Placed in Milestone 9, by the owner's choice on 2026-11-13.** A definition's purpose is one source of the system prompt, so definitions are built where the system prompt is put together. The memory file comes with them, and earlier only if something needs it first. Nothing of it is designed; Milestone 9's design discussion settles it. _Settled on 2026-11-15 in [ADR-0030](adr/0030-the-system-prompt-is-a-chosen-prompt-file-and-an-agent-names-one.md): an agent names a prompt, a provider and model, and a memory it adds to with a tool of its own; the owner designed the prompts folder it draws on._ Two other places were offered and not taken: a small lettered milestone before Milestone 5, which I recommended, and inside the direction "A boss and its workers".
 
 Everything below is mine, from the discussion. The owner has neither agreed nor objected.
 

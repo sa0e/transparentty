@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestone 8 is closed.</strong> Every sitting is saved as it happens and opened again from its tab; any model a provider lists can answer; a resumed conversation sends only what still fits, which the live check confirmed on Anthropic; and the Rules panel tries other rules against every saved call. Next, Milestone 9's design discussion: the system prompt, project instructions and the agents you keep.</p>
+      <p><strong>Milestone 9 is planned, on your design.</strong> A prompts folder, yours and the project's, with a required <code>system-prompt.md</code> made from a stock template; a prompt chosen beside the model for each new conversation; the project's <code>AGENTS.md</code>; and agents that name a prompt, a model and a memory they add to. Next, the system prompt in core.</p>
     </div>
-    <p class="next">next: Milestone 9<br>the design discussion</p>
+    <p class="next">next: Milestone 9<br>step 1, the system prompt in core</p>
   </div>
 
   <section aria-labelledby="map">
@@ -230,19 +230,73 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Next: Milestone 9 · System prompt</h2>
-      <span class="pill plan">planned</span>
+      <h2 id="now">Now: Milestone 9 · System prompt</h2>
+      <span class="pill now">in progress</span>
     </div>
-    <p class="lede">What the model is told before the conversation: the program's own instructions, the project's, and the agents you keep, each with a purpose and a memory, which you placed here.</p>
+    <p class="lede">What the model is told before the conversation, every word of it in a file you can read and change: a prompt chosen per conversation, the project's AGENTS.md, and the agents you keep (ADR-0030).</p>
     <ol class="steps">
-      <li class="step next-up">
+      <li class="step">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">Where instructions come from, how they are put together and shown, what an agent definition holds, and how a change to them is counted for earlier reasoning.</p>
-          <p class="how">Page first, under your rule of no command line. An ADR and the steps, no code.</p>
+          <p class="gets">Your prompts folder with a required system-prompt.md from a stock template; a prompt chosen per conversation; AGENTS.md; agents naming a prompt, a model and a memory; yours and the project's, both.</p>
+          <p class="how">ADR-0030 and six steps in <code>architecture.md</code>, no code.</p>
+        </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+      </li>
+      <li class="step next-up">
+        <span class="num">1</span>
+        <div class="body">
+          <h3>The system prompt in core</h3>
+          <p class="gets">The stock template and its placeholders; your prompts and the project's; AGENTS.md; a prompt chosen per conversation, recorded, sent and shown; system_changed.</p>
+          <p class="how">Proven with curl, as 2a was.</p>
         </div>
         <div class="meta"><span class="pill plan">next</span></div>
+      </li>
+      <li class="step">
+        <span class="num">2</span>
+        <div class="body">
+          <h3>The page's prompts</h3>
+          <p class="gets">A prompt chosen beside the model, and a Prompts panel that shows every prompt and edits yours.</p>
+          <p class="how">A brief with mockups first. The server's first write path.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">3</span>
+        <div class="body">
+          <h3>Agents in core</h3>
+          <p class="gets">Agents in your folder and the project's, each naming a prompt, a provider and model; a conversation started with one.</p>
+          <p class="how">Definitions checked as strictly as the rules file.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">4</span>
+        <div class="body">
+          <h3>Memory</h3>
+          <p class="gets">An agent's memory read into its conversations, and the tool that adds to it without asking.</p>
+          <p class="how">Every addition an event.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">5</span>
+        <div class="body">
+          <h3>The Agents panel</h3>
+          <p class="gets">Your agents listed, made, edited and deleted; the project's shown; memory shown and editable.</p>
+          <p class="how">A brief with mockups first.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
+      </li>
+      <li class="step">
+        <span class="num">6</span>
+        <div class="body">
+          <h3>A live check</h3>
+          <p class="gets">A prompt and AGENTS.md, an agent that adds to its memory, and a new conversation that reads it, on both providers.</p>
+          <p class="how">Once you approve it.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
     </ol>
   </section>
@@ -448,5 +502,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with the close of Milestone 8, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with the plan of Milestone 9, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

@@ -1,0 +1,89 @@
+# ADR-0030: The system prompt is a chosen prompt file, and an agent names one
+
+**Status:** Accepted
+**Date:** 2026-11-15
+**Deciders:** Project owner
+
+## Context
+
+Milestone 9, the system prompt, project instructions and agent definitions, follows Milestone 8. The owner opened its design discussion on 2026-11-15 with "Let's start the Milestone 9 design discussion", right after closing Milestone 8.
+
+What the code and the documents held when the discussion began:
+
+- **A request can carry a system prompt, and none does.** `ModelRequest.system` exists; Anthropic's adapter sends it as the top-level `system`, the OpenAI-compatible adapter as a first message with the role `system` ([ADR-0002](0002-ports-and-adapters-with-canonical-messages.md)); the Context panel's outline reads it ([ADR-0012](0012-context-panel-reads-an-outline-the-agent-records.md)). Nothing sets it, so the model is told nothing but the tools and the conversation: not its folder, not the date, not the user's instructions.
+- **The owner's agents** ([`investigate.md`](../investigate.md), placed in this milestone on 2026-11-13; "Direction: agents you keep" in `architecture.md`): persistent agents with "a description and purpose", managed in "a separate panel or list", each with "a separate agent-memory.md file somewhere on disk" that the agent adds to when it is given an assignment.
+- **The system prompt is covered by a reasoning block's signature,** as the tools and every earlier message are ([ADR-0013](0013-history-is-worked-out-from-the-event-log.md), [ADR-0018](0018-a-removal-is-an-event-and-its-cost-is-shown-before-it-is-made.md), [ADR-0024](0024-an-edit-is-a-new-version-of-an-item-made-between-turns.md)). Milestone 8's live check confirmed it for the tools: a changed tool description drops the reasoning, or the request is refused ([the note](../research/2026-11-15-resume-probe.md)).
+- **The desk expects more piles** ([ADR-0020](0020-the-context-is-drawn-as-a-desk.md), decision 10), the system prompt among them, each item named by an id.
+- **Left here by earlier decisions:** rules of the user's own across projects ([ADR-0026](0026-rules-decide-a-call-by-its-tool-and-main-argument-and-name-themselves.md)); whether a named scope keeps its own sessions ([ADR-0027](0027-a-session-is-the-event-log-on-disk-resumed-by-appending.md)).
+- **opencode,** read on 2026-11-15 ([the note](../research/2026-11-15-opencode-comparison.md)), finds project instructions by walking up from the folder, watches them, and sends a diff when they change mid-session.
+- **The owner's rule:** no command line; every option has a page counterpart, eventually ([ADR-0028](0028-sessions-are-opened-from-the-page-and-the-app-opens-with-none.md), decision 8).
+
+The brief proposed a system prompt of up to five parts: the program's own, the user's across projects, the project's, an agent's purpose and its memory. The owner answered the first question with a design of their own: "We should have a 'prompts' directory and inside there we have at least one file that is required. system-prompt.md if the user deletes it, we'll re-create it from a stock template design that we'll come up with, but if the user edits it, the edits stick. Here the user can add whatever prompts they want and choose to start new conversations with them?" Three questions followed from it.
+
+## Decision
+
+Decided by the owner:
+
+1. **A prompt is a whole system prompt in a Markdown file of a `prompts` folder.** Its name is the file's name without `.md`.
+2. **`system-prompt.md` is required.** When it is missing, the program writes it from a stock template, which this milestone designs; once the user has edited it, their edits stand. The program's own part of the system prompt is that template: there is no hidden text of the program's.
+3. **There are two prompts folders: the user's, in their data folder beside the sessions, for every project, and the project's, `.transparentty/prompts/`.** On a shared name the project's wins.
+4. **A conversation is started with a prompt, chosen beside its model; `system-prompt.md` is chosen first.** The prompt chosen replaces `system-prompt.md` in that conversation: each prompt file is a whole system prompt.
+5. **A project's instructions are `AGENTS.md` at the folder's root,** the name other coding agents read, sent after the prompt when the folder has one.
+6. **An agent names a prompt, a provider and model, and a memory.** Its purpose is written once, as a prompt.
+7. **There are two agents folders, the user's and the project's, as for prompts,** the project's winning on a shared name.
+8. **An agent adds to its memory with a tool that only it has, which can only add to its own memory file, and does not ask.** Every addition is an event, shown on the page.
+
+Mine, shown in the brief or following from the owner's answers:
+
+9. **The system prompt is put together when a conversation starts, recorded, and then fixed for that conversation.** One event under `conversation_started` holds each part as it was sent, with its source: the prompt with its placeholders filled, `AGENTS.md`, and an agent's memory. A file that changes is used by the next conversation; a conversation already going takes the new text only when asked, from the page, and the earlier reasoning that would no longer fit is shown before. A conversation resumed in a later run keeps its recorded text, so its reasoning stays valid.
+10. **The stock template has placeholders,** such as `{folder}` and `{date}`, filled when the conversation starts. The filled text is what is recorded and sent. Which placeholders exist is settled in the first increment's brief.
+11. **A changed system prompt is a change before every reasoning block, as a changed tool list is** (increment 2c): the history keeps the system prompt each call was sent with, and reasoning written under another is left out as `system_changed`. A split keeps its origin's system prompt unless it names another prompt.
+12. **Each part is a pile on the desk,** named by the id of the event that recorded it (ADR-0020, decision 10).
+13. **An agent's definition is a small JSON file,** checked as strictly as the rules file: its name, a description, the prompt it names, its provider and model. Its memory is a Markdown file kept in the user's data folder for both kinds of agent (a project agent's under that project's folder there), so no tool and no agent writes into the project's `.transparentty`, which no tool writes (ADR-0026).
+14. **The page writes only the user's folders.** The Prompts and Agents panels create and edit the user's prompts and agents; the project's are listed, marked as the project's, and edited as files. The local server writes files for the first time here, in those folders only, behind the token; its increment reviews that path.
+15. **Not in this milestone:** named scopes, and rules of the user's own across projects. Each needs a folder of the user's, which this milestone makes, so each can follow it.
+
+## Options considered
+
+What the system prompt is made of:
+
+| Option                                                  | For                                                                      | Against                                                        |
+| ------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| **A chosen prompt file, then `AGENTS.md`, then memory** | The owner's design; everything sent is a file the user can read and edit | The program's facts live in a template the user can delete     |
+| Five fixed parts, the program's own hidden              | The program's facts always there                                         | A part the user cannot change; two places for the same purpose |
+| One file only                                           | Simplest                                                                 | No choice per conversation; no project instructions            |
+
+Where prompts and agents live:
+
+| Option                          | For                                                  | Against                                              |
+| ------------------------------- | ---------------------------------------------------- | ---------------------------------------------------- |
+| **Both, the project's winning** | Personal ones everywhere; a project can ship its own | Two places to look; the page writes only one of them |
+| The user's data folder          | One place, edited from the page                      | A project cannot carry its own                       |
+| The project                     | Travels with the repository                          | The same prompt copied into every project            |
+
+How an agent writes its memory:
+
+| Option             | For                                                                        | Against                                |
+| ------------------ | -------------------------------------------------------------------------- | -------------------------------------- |
+| **A tool, no ask** | The agent keeps its own notes, as the owner described; every addition seen | A model can fill its memory with noise |
+| A tool that asks   | Nothing written unseen                                                     | An ask for every note                  |
+| The user writes it | No new write path                                                          | Not what the owner described           |
+
+## Trade-off analysis
+
+The owner's design puts every word the model is told in a file the user can see and change, which the transparency principle favours over a part the program keeps to itself; the price is that the program's facts (folder, date) live in a template, filled when a conversation starts, and a user who rewrites `system-prompt.md` can drop them. Fixing the system prompt when a conversation starts keeps the log a true record and every reasoning block valid across runs; the price is that a change to a file reaches a conversation already going only when asked. An agent naming a prompt keeps one place for a purpose, at the cost of agents and prompts depending on each other by name. Keeping memories out of the project keeps `.transparentty` a folder no tool writes.
+
+## Consequences
+
+- Every request of a conversation carries the same system prompt, recorded when the conversation started; the Context panel and the desk show it, part by part.
+- The program writes `system-prompt.md` when it is missing, the one file it writes without being asked.
+- A conversation can be answered by an agent; its memory grows by a tool of its own, and every addition is an event.
+- The local server writes files: the user's prompts and agents, from the page.
+- **Not covered:** a prompt that includes another; watching files and sending diffs mid-conversation, as opencode does; `AGENTS.md` files in folders below the root or above it; an agent's own tools or rules; sharing agents between machines; named scopes; rules of the user's own across projects.
+
+## Revisit when
+
+- A user wants a change to `AGENTS.md` or a prompt to reach a long conversation without asking.
+- Named scopes arrive: whether a scope chooses a prompt and an agent, and keeps its own sessions.
+- An agent needs tools or rules of its own.
+- Memories grow until they crowd the context: what Milestone 11 compacts.
