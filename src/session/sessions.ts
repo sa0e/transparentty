@@ -5,7 +5,7 @@
  */
 
 import { Buffer } from "node:buffer";
-import { readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentEvent } from "../core/agent-event.ts";
 import type { Rule } from "../core/rules.ts";
@@ -106,13 +106,26 @@ export function lockSession(
   pid: number,
   alive: (pid: number) => boolean,
 ): (() => void) | undefined {
-  const file = join(sessionsFolderOf(sessionsRoot, projectRoot), `${session}.lock`);
+  const folder = sessionsFolderOf(sessionsRoot, projectRoot);
+  const file = join(folder, `${session}.lock`);
+  // A project's first session is locked before its file makes the folder.
+  try {
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+  } catch {
+    // Left for the session's own file to report.
+  }
   try {
     writeFileSync(file, `${pid}\n`, { flag: "wx", mode: 0o600 });
   } catch {
+    // An empty lock, or one that names no process, is stale: a process id is never 0, and `kill(0)` signals our own group.
     const holder = Number(readFileQuietly(file).trim());
-    if (Number.isInteger(holder) && holder !== pid && alive(holder)) return undefined;
-    writeFileSync(file, `${pid}\n`, { mode: 0o600 });
+    if (Number.isInteger(holder) && holder > 0 && holder !== pid && alive(holder)) return undefined;
+    try {
+      writeFileSync(file, `${pid}\n`, { mode: 0o600 });
+    } catch {
+      // A folder that cannot be written holds no lock of ours.
+      return undefined;
+    }
   }
   return () => {
     try {

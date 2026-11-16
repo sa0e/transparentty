@@ -126,6 +126,26 @@ describe("lockSession", () => {
     await writeFile(lock, "300\n");
     expect(lockSession(base, PROJECT, "s1", 300, () => true)).toBeDefined();
   });
+
+  test("locks a project's first session, before its folder exists", async () => {
+    const release = lockSession(base, "/p/first", "s1", 100, () => true);
+
+    expect(release).toBeDefined();
+    expect(await readFile(join(sessionsFolderOf(base, "/p/first"), "s1.lock"), "utf8")).toBe(
+      "100\n",
+    );
+  });
+
+  test("takes over an empty lock, though a signal to process 0 always answers", async () => {
+    save("s1", [conversation(1)]);
+    const lock = join(sessionsFolderOf(base, PROJECT), "s1.lock");
+    await writeFile(lock, "");
+    // As the system answers: `kill(0, 0)` reaches the caller's own process group.
+    const alive = (pid: number): boolean => pid === 0;
+
+    expect(lockSession(base, PROJECT, "s1", 100, alive)).toBeDefined();
+    expect(await readFile(lock, "utf8")).toBe("100\n");
+  });
 });
 
 describe("trySessions", () => {
