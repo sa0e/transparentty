@@ -4,6 +4,7 @@ import {
   formatFailure,
   formatRetry,
   formatStopReason,
+  formatTotals,
   formatUnrecognizedBlock,
   formatUnrecognizedEvents,
   formatUsage,
@@ -140,6 +141,26 @@ describe("formatRetry", () => {
     expect(formatRetry(asked)).toBe(
       "[attempt 2 failed: Anthropic API error 429: slow down]\n" +
         "[trying again in 3.0 s, as the provider asked: attempt 3 of 3]\n",
+    );
+  });
+});
+
+describe("formatTotals", () => {
+  test("says a conversation's requests and what its input cost the cache, in tokens alone", () => {
+    const totals = {
+      requests: 3,
+      uncounted: 1,
+      sent: 12,
+      read: 4696,
+      written: 2382,
+      writtenHour: 2359,
+      generated: 30,
+    };
+    expect(formatTotals(13, totals)).toBe(
+      "[conversation 13 so far: 3 requests · 12 sent at full price · 4696 read from the cache · 2382 written to it (2359 for an hour) · 30 generated · 1 not counted]\n",
+    );
+    expect(formatTotals(2, { ...totals, requests: 1, uncounted: 0, writtenHour: 0 })).toBe(
+      "[conversation 2 so far: 1 request · 12 sent at full price · 4696 read from the cache · 2382 written to it · 30 generated]\n",
     );
   });
 });

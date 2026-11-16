@@ -1,0 +1,85 @@
+import { describe, expect, test } from "bun:test";
+import type { EventBody, EventId } from "./agent-event.ts";
+import { createEventLog } from "./event-log.ts";
+import { applyTotalsEvent, EMPTY_TOTALS_STATE, NO_TOTALS, totalsOf } from "./totals.ts";
+
+const CALL: EventBody = {
+  kind: "model_call_started",
+  provider: "p",
+  model: "m",
+  maxTokens: 1,
+  settings: {},
+  reasoning: "while_unchanged",
+};
+
+describe("totalsOf", () => {
+  test("sums each conversation's own calls, a stopped reply's first counts included, and the session's", () => {
+    const log = createEventLog(() => 0);
+    const add = (body: EventBody, parent?: EventId) => log.append(body, parent).id;
+    const one = add({ kind: "conversation_started" });
+    const two = add({ kind: "conversation_started" });
+    const ask = (conversation: EventId) =>
+      add(CALL, add({ kind: "prompt_submitted", text: "p", source: "client" }, conversation));
+
+    // A completed reply: its counts as they arrived, then its own last word.
+    const first = ask(one);
+    add(
+      {
+        kind: "reply",
+        event: {
+          type: "message_start",
+          id: "x",
+          model: "m",
+          usage: { inputTokens: 4, cacheWriteTokens: 2348, cacheReadTokens: 0 },
+        },
+      },
+      first,
+    );
+    add({ kind: "reply", event: { type: "message_delta", usage: { outputTokens: 10 } } }, first);
+    add(
+      {
+        kind: "reply_completed",
+        stop: "end",
+        stopReason: "end_turn",
+        model: "m",
+        usage: {
+          inputTokens: 4,
+          outputTokens: 10,
+          cacheWriteTokens: 2348,
+          cacheReadTokens: 0,
+          cacheWrite1hTokens: 0,
+        },
+      },
+      first,
+    );
+    // A reply stopped after its first count.
+    const stopped = ask(one);
+    add(
+      {
+        kind: "reply",
+        event: {
+          type: "message_start",
+          id: "y",
+          model: "m",
+          usage: { inputTokens: 4, cacheReadTokens: 2348, cacheWriteTokens: 23 },
+        },
+      },
+      stopped,
+    );
+    // A call in the other conversation that its provider never counted.
+    ask(two);
+
+    const state = log.since().reduce(applyTotalsEvent, EMPTY_TOTALS_STATE);
+    expect(totalsOf(state, one)).toEqual({
+      requests: 2,
+      uncounted: 0,
+      sent: 8,
+      read: 2348,
+      written: 2371,
+      writtenHour: 0,
+      generated: 10,
+    });
+    expect(totalsOf(state, two)).toEqual({ ...NO_TOTALS, requests: 1, uncounted: 1 });
+    expect(totalsOf(state)).toMatchObject({ requests: 3, uncounted: 1, written: 2371 });
+  });
+});

@@ -3,6 +3,12 @@ import { applyHistoryEvent, EMPTY_HISTORY } from "../core/history.ts";
 import { applyEditEvent, EMPTY_EDIT_RECORD, editsIn, textInForce } from "../core/selection.ts";
 import type { StreamEvent } from "../core/stream-event.ts";
 import {
+  applyTotalsEvent,
+  conversationOfCall,
+  EMPTY_TOTALS_STATE,
+  totalsOf,
+} from "../core/totals.ts";
+import {
   formatCancelled,
   formatCancelRequest,
   formatConversation,
@@ -16,6 +22,7 @@ import {
   formatStopReason,
   formatToolRun,
   formatToolSkipped,
+  formatTotals,
   formatUsage,
 } from "./reply-notes.ts";
 import {
@@ -95,6 +102,8 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
    * the edit arrives, since its line may be printed later.
    */
   let history = EMPTY_HISTORY;
+  // What each conversation was counted for so far (ADR-0031, decision 3).
+  let totals = EMPTY_TOTALS_STATE;
   let edits = EMPTY_EDIT_RECORD;
   const replaced = new Map<EventId, number>();
   let print = createPrinter(options);
@@ -205,6 +214,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
     }
     history = applyHistoryEvent(history, event);
     edits = applyEditEvent(edits, event);
+    totals = applyTotalsEvent(totals, event);
     if (event.kind.startsWith("wire_")) {
       print(event);
       return;
@@ -282,6 +292,13 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           if (event.stop !== "end" && event.stop !== "tool")
             notes(formatStopReason(event.stopReason));
           notes(formatUsage(event.usage));
+          if (event.parent !== undefined) {
+            const conversation = conversationOfCall(totals, event.parent);
+            const so = conversation === undefined ? undefined : totalsOf(totals, conversation);
+            // A conversation's first request is its own tokens line; from the second, the sum says more.
+            if (conversation !== undefined && so !== undefined && so.requests > 1)
+              notes(formatTotals(conversation, so));
+          }
           return;
         case "tool_run_started":
           // The call's own line was printed when it arrived; the run's line comes when it ends.
