@@ -564,7 +564,8 @@ function report(error: unknown): number {
 try {
   process.exitCode = await main(process.argv.slice(2), process.env);
 } catch (error) {
-  process.exitCode = report(error);
+  // At once: a list of models asked for at start, still on its way, would keep the program going and print after the message.
+  process.exit(report(error));
 }
 
 /**
