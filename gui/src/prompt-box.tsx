@@ -2,8 +2,7 @@ import { type FormEvent, useState } from "react";
 import type { Answerer, EventId, ProviderOffer } from "../../src/core/agent-event.ts";
 import type { ActivityStatus } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
-import { firstChoice } from "./model-choice.ts";
-import { ModelPicker } from "./model-picker.tsx";
+import { ModelPicker, useOffered } from "./model-picker.tsx";
 import { ANSWERED_BY_TEXT } from "./text.ts";
 
 /**
@@ -37,7 +36,8 @@ export function PromptBox({
   const [problem, setProblem] = useState<string>();
   const choosing = conversation === undefined && providers.length > 0;
   const [by, setBy] = useState<Answerer>();
-  const chosen = by ?? firstChoice(providers);
+  // What the picker shows, which is what is sent, even after a Refresh dropped the model chosen.
+  const { chosen } = useOffered(by);
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();

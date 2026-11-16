@@ -1,5 +1,5 @@
 import { type CSSProperties, useState } from "react";
-import type { Answerer, ProviderOffer } from "../../src/core/agent-event.ts";
+import type { Answerer } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
 import { applyActivityEvent, NO_ACTIVITY } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
@@ -10,8 +10,7 @@ import {
   rowsOf,
   shownConversation,
 } from "./conversations.ts";
-import { firstChoice } from "./model-choice.ts";
-import { ModelPicker } from "./model-picker.tsx";
+import { ModelPicker, useOffered } from "./model-picker.tsx";
 import { useSession } from "./session.ts";
 import { answererText, conversationLabel, countOf } from "./text.ts";
 import { useFold } from "./use-fold.ts";
@@ -46,7 +45,7 @@ export function ConversationsPanel() {
           ))}
         </ul>
       )}
-      {providers.length > 0 && <NewConversation providers={providers} />}
+      {providers.length > 0 && <NewConversation />}
       <p className="note pad">The Events panel shows every conversation at once.</p>
     </section>
   );
@@ -56,13 +55,15 @@ export function ConversationsPanel() {
  * Starts a conversation from nothing, answered by the model chosen, and
  * shows it once its event has arrived.
  */
-function NewConversation({ providers }: { providers: readonly ProviderOffer[] }) {
+function NewConversation() {
   const { token, chooseConversation } = useSession();
   const [by, setBy] = useState<Answerer>();
   const [problem, setProblem] = useState<string>();
+  // What the picker shows, which is what is sent, even after a Refresh dropped the model chosen.
+  const { chosen } = useOffered(by);
 
   async function start(): Promise<void> {
-    const result = await sendCommand(token, { kind: "start", ...(by ?? firstChoice(providers)) });
+    const result = await sendCommand(token, { kind: "start", ...chosen });
     if (!result.ok) {
       setProblem(result.problem);
       return;

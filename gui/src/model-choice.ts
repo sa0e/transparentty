@@ -62,6 +62,26 @@ export function firstChoice(providers: readonly ProviderOffer[]): Answerer | und
   return first === undefined ? undefined : { provider: first.name, model: first.model };
 }
 
+/**
+ * The choice the picker shows, and so the one a command sends: `value` while
+ * the picker offers it, else the first choice. A model the newest list no
+ * longer holds is not offered, and a list box whose value is none of its
+ * options shows its first one; sending `value` then would send a model other
+ * than the one on screen.
+ */
+export function offeredOr(
+  groups: readonly ModelGroup[],
+  value: Answerer | undefined,
+  providers: readonly ProviderOffer[],
+): Answerer | undefined {
+  const offered =
+    value !== undefined &&
+    groups.some(({ options }) =>
+      options.some(({ provider, model }) => provider === value.provider && model === value.model),
+    );
+  return offered ? value : firstChoice(providers);
+}
+
 /** A choice as one string, for an option's value. */
 export function keyOf({ provider, model }: Answerer): string {
   return JSON.stringify([provider, model]);

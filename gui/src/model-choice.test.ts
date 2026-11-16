@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ProviderOffer } from "../../src/core/agent-event.ts";
 import type { ModelLists } from "../../src/core/models.ts";
-import { choiceOf, firstChoice, groupsOf, keyOf } from "./model-choice.ts";
+import { choiceOf, firstChoice, groupsOf, keyOf, offeredOr } from "./model-choice.ts";
 import { listsText, modelOptionText, unlistedText } from "./text.ts";
 
 const PROVIDERS: readonly ProviderOffer[] = [
@@ -61,6 +61,17 @@ describe("a choice", () => {
     expect(firstChoice([])).toBeUndefined();
     const odd = { provider: "local", model: 'org/Model "8B"·GGUF' };
     expect(choiceOf(keyOf(odd))).toEqual(odd);
+  });
+
+  test("is the one chosen while it is offered, and the first once the newest list dropped it", () => {
+    const groups = groupsOf(PROVIDERS, LISTS);
+    const fable = { provider: "anthropic", model: "claude-fable-5-2" };
+    // The local server listed this model before, and its newest answer was no list.
+    const dropped = { provider: "local", model: "coder-large" };
+
+    expect(offeredOr(groups, fable, PROVIDERS)).toEqual(fable);
+    expect(offeredOr(groups, dropped, PROVIDERS)).toEqual(firstChoice(PROVIDERS));
+    expect(offeredOr(groups, undefined, PROVIDERS)).toEqual(firstChoice(PROVIDERS));
   });
 
   test("reads as a model's name and id, what sets it apart, and each provider's list", () => {

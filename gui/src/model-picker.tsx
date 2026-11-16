@@ -3,10 +3,24 @@ import type { Answerer } from "../../src/core/agent-event.ts";
 import { applyModelsEvent, NO_MODEL_LISTS } from "../../src/core/models.ts";
 import { sendCommand } from "./connection.ts";
 import { applyProvidersEvent, NO_PROVIDERS } from "./conversations.ts";
-import { choiceOf, firstChoice, groupsOf, keyOf } from "./model-choice.ts";
+import { choiceOf, groupsOf, keyOf, type ModelGroup, offeredOr } from "./model-choice.ts";
 import { useSession } from "./session.ts";
 import { listsText, modelOptionText, REFRESH_MODELS_TEXT, unlistedText } from "./text.ts";
 import { useFold } from "./use-fold.ts";
+
+/**
+ * What the picker offers, and the choice it shows for `value`: what a command
+ * should send, so that it names the model on screen.
+ */
+export function useOffered(value: Answerer | undefined): {
+  readonly groups: readonly ModelGroup[];
+  readonly chosen: Answerer | undefined;
+} {
+  const { store } = useSession();
+  const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
+  const groups = groupsOf(providers, useFold(store, applyModelsEvent, NO_MODEL_LISTS));
+  return { groups, chosen: offeredOr(groups, value, providers) };
+}
 
 /**
  * Chooses who answers a conversation: one model of one provider, grouped by
@@ -24,11 +38,9 @@ export function ModelPicker({
   value: Answerer | undefined;
   onChange: (chosen: Answerer) => void;
 }) {
-  const { store, token } = useSession();
-  const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
-  const groups = groupsOf(providers, useFold(store, applyModelsEvent, NO_MODEL_LISTS));
+  const { token } = useSession();
+  const { groups, chosen } = useOffered(value);
   const [problem, setProblem] = useState<string>();
-  const chosen = value ?? firstChoice(providers);
 
   async function refresh(): Promise<void> {
     const result = await sendCommand(token, { kind: "list_models" });
