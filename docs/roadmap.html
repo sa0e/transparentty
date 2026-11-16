@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Every conversation has a system prompt.</strong> It is the prompt you name, or your <code>system-prompt.md</code>, written from the stock template when missing and kept as you edit it; its folder, date and platform filled in; then the project's <code>AGENTS.md</code>. It is fixed for the conversation, named in the terminal and shown first on the desk. In the page you choose it wherever a conversation starts, and the Prompts panel shows every prompt and writes yours, each write an event. An agent, a JSON file naming a prompt and a model, can start a conversation, read its memory and add to it with a tool only it has, and the Agents panel makes and edits agents and their memories. Tried live on Anthropic: an agent remembered a fact and a new conversation answered from it. Next, Milestone 10's design discussion.</p>
+      <p><strong>Milestone 9 is built</strong>: every conversation is told a prompt file you chose and the project's AGENTS.md, and agents you keep each have a memory only they add to. <strong>Milestone 10 is designed</strong>: the harness will ask Anthropic to cache what requests start with, the lifetime your choice, and count everything in tokens. Next, a live probe of caching.</p>
     </div>
-    <p class="next">next: Milestone 10<br>its design discussion</p>
+    <p class="next">next: Milestone 10<br>step 1, the live probe</p>
   </div>
 
   <section aria-labelledby="map">
@@ -220,8 +220,8 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">6</span><span class="name">Core toolset</span><span class="what">Read, edit, run</span></li>
       <li class="station done"><span class="id">7</span><span class="name">Permissions</span><span class="what">Rules between model and tools</span></li>
       <li class="station done"><span class="id">8</span><span class="name">Sessions</span><span class="what">Save and resume</span></li>
-      <li class="station now"><span class="id">9 · here</span><span class="name">System prompt</span><span class="what">Instructions, your agents</span></li>
-      <li class="station"><span class="id">10</span><span class="name">Caching and cost</span><span class="what">What a change costs</span></li>
+      <li class="station done"><span class="id">9</span><span class="name">System prompt</span><span class="what">Instructions, your agents</span></li>
+      <li class="station now"><span class="id">10 · here</span><span class="name">Caching and cost</span><span class="what">What a change costs</span></li>
       <li class="station"><span class="id">11</span><span class="name">Compaction</span><span class="what">Summaries you can edit</span></li>
       <li class="station"><span class="id">12</span><span class="name">SDK swap</span><span class="what">Test the abstraction</span></li>
       <li class="station"><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Commands, hooks, MCP, sub-agents</span></li>
@@ -230,73 +230,73 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Now: Milestone 9 · System prompt</h2>
+      <h2 id="now">Now: Milestone 10 · Caching and cost</h2>
       <span class="pill now">in progress</span>
     </div>
-    <p class="lede">What the model is told before the conversation, every word of it in a file you can read and change: a prompt chosen per conversation, the project's AGENTS.md, and the agents you keep (ADR-0030).</p>
+    <p class="lede">Ask Anthropic to keep what every request starts with, so later requests read it for a twentieth of the price, and show in tokens what each request read, wrote and sent, and what a change will cost before you make it (ADR-0031).</p>
     <ol class="steps">
       <li class="step">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">Your prompts folder with a required system-prompt.md from a stock template; a prompt chosen per conversation; AGENTS.md; agents naming a prompt, a model and a memory; yours and the project's, both.</p>
-          <p class="how">ADR-0030 and six steps in <code>architecture.md</code>, no code.</p>
+          <p class="gets">Two cache markers the harness places and records; how long the cache keeps them, your choice per conversation; tokens only, no money; a preview estimated with nothing sent.</p>
+          <p class="how">ADR-0031 and six steps in <code>architecture.md</code>, no code. Two of your answers were not my recommendation: the lifetime on the page, and tokens only.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">2df494d</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">1</span>
         <div class="body">
-          <h3>The system prompt in core</h3>
-          <p class="gets">The stock template written when missing; {folder}, {date}, {platform}; your prompts and the project's; AGENTS.md; a prompt named per conversation, recorded, sent as parts and shown first on the desk; system_changed.</p>
-          <p class="how">The template is the draft, to fix later. Proven with curl and in the browser.</p>
+          <h3>A live probe of caching</h3>
+          <p class="gets">The two markers, both lifetimes, the counts, a split reading the shared start, an edit's cost.</p>
+          <p class="how">On Anthropic, within the run's budget, once its dry run passes.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">d1010b8</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">2</span>
         <div class="body">
-          <h3>The page's prompts</h3>
-          <p class="gets">A prompt chosen beside the model before the first prompt, in New conversation and beside Split; a Prompts panel that shows every prompt, writes and deletes yours, and resets system-prompt to the stock template.</p>
-          <p class="how">The server's first write path: your folder only, each write an event. An emptied prompt is not sent. Tried in the browser.</p>
+          <h3>The markers in core</h3>
+          <p class="gets">The rule that places them, each conversation's lifetime, each request's record of what it asked to be cached.</p>
+          <p class="how">Proven with a protocol client.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">31a68a1</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">3</span>
         <div class="body">
-          <h3>Agents in core</h3>
-          <p class="gets">Agents in your folder and the project's, each naming a prompt, a provider and model; a conversation started with one.</p>
-          <p class="how">Definitions checked as strictly as the rules file; a broken one listed with its problems. Questions settled by me, in the run to Milestone 11.</p>
+          <h3>Token totals</h3>
+          <p class="gets">Read, written, sent at full price and generated, per conversation and per session.</p>
+          <p class="how">A fold; the terminal says them.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">5a12718</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">4</span>
         <div class="body">
-          <h3>Memory</h3>
-          <p class="gets">An agent's memory read into its conversations, and the tool that adds to it without asking.</p>
-          <p class="how">Your memory a part of the system prompt; remember offered only to an agent, run without asking, each note a tool run you can read.</p>
+          <h3>The preview</h3>
+          <p class="gets">What the next request will read and write, and what a change will cost, before it is made.</p>
+          <p class="how">An estimate from the last request, with nothing sent.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">03cd872</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">5</span>
         <div class="body">
-          <h3>The Agents panel</h3>
-          <p class="gets">Your agents listed, made, edited and deleted; the project's shown; memory shown and editable.</p>
-          <p class="how">Your agent edited as a form; New conversation as an agent; the memory saved whole. Briefed in words, tried in the browser.</p>
+          <h3>The page</h3>
+          <p class="gets">The lifetime beside the model, the markers on the desk, the totals in Conversations.</p>
+          <p class="how">Briefed with mockups first.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">2487c5a</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">6</span>
         <div class="body">
           <h3>A live check</h3>
-          <p class="gets">A prompt and AGENTS.md, an agent that adds to its memory, and a new conversation that reads it, on both providers.</p>
-          <p class="how">Anthropic only, about 4.4 cents; your endpoint refused this machine, so its part waits.</p>
+          <p class="gets">A long conversation read from the cache, a split, a change against its preview.</p>
+          <p class="how">On Anthropic.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
     </ol>
   </section>
@@ -466,6 +466,18 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">5</span><span>Try in the Rules panel: the calls that would come out otherwise, by session. <span class="c">feef05b</span></span></li>
         </ul>
       </details>
+      <details class="card">
+        <summary><span class="id">9</span><span class="title">System prompt</span><span class="count">7 steps</span><span class="sum">Every conversation told a prompt file you chose and the project's AGENTS.md; agents you keep, each with a memory only it adds to. Its close waits for you.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>A chosen prompt file is the system prompt, and an agent names one (ADR-0030). <span class="c">2df494d</span></span></li>
+          <li><span class="n">1</span><span>The system prompt in core: the stock template, placeholders, AGENTS.md, the desk's pile. <span class="c">d1010b8</span></span></li>
+          <li><span class="n">2</span><span>The prompt picker in three places and a Prompts panel; the server's first write path. <span class="c">31a68a1</span></span></li>
+          <li><span class="n">3</span><span>Agents as JSON files, yours and the project's; a conversation started as one. <span class="c">5a12718</span></span></li>
+          <li><span class="n">4</span><span>An agent's memory read into its conversations; remember, offered to it alone. <span class="c">03cd872</span></span></li>
+          <li><span class="n">5</span><span>The Agents panel: agents made and edited as a form, memories saved. <span class="c">2487c5a</span></span></li>
+          <li><span class="n">6</span><span>Live on Anthropic, about 4.4 cents; your endpoint out of reach from here. <span class="c">cfb99cc</span></span></li>
+        </ul>
+      </details>
     </div>
   </section>
 
@@ -473,7 +485,6 @@ footer { color: var(--muted); font-size: 0.8rem; }
     <h2 id="ahead">Ahead</h2>
     <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; nothing here is designed yet.</p>
     <ul class="ahead">
-      <li><span class="id">10</span><span class="name">Caching and cost</span><span class="what">See what a change to the context costs before it is sent.</span></li>
       <li><span class="id">11</span><span class="name">Compaction</span><span class="what">A summary of old turns that you can read and edit first.</span></li>
       <li><span class="id">12</span><span class="name">SDK swap</span><span class="what">Replace the hand-written client to prove the design holds.</span></li>
       <li><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Slash commands and skills, hooks, an MCP client, sub-agents.</span></li>
@@ -502,5 +513,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with Milestone 9's step 6, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with Milestone 10's design discussion, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>
