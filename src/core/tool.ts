@@ -72,7 +72,7 @@ export type Tool = ToolOffer & {
   ) =>
     | { readonly ok: true; readonly value: unknown }
     | { readonly ok: false; readonly problems: readonly string[] };
-  /** Whether it only reads (ADR-0004). Until there is a permission step, nothing else runs. */
+  /** Whether it only reads (ADR-0004): a tool that does not runs only after an ask or an allow rule (ADR-0025, ADR-0026). */
   readonly readOnly: boolean;
   /**
    * Runs it on the value its check gave. The signal is the turn's stop. A
@@ -117,7 +117,7 @@ export function listingOf(tools: readonly Tool[]): ToolListing[] {
   }));
 }
 
-/** Why a call failed: the first four before its tool ran, the last two from the run. */
+/** Why a call failed: the first four before its tool ran, the last two from its run or its preview. */
 export type ToolFailure =
   | "no_such_tool"
   | "not_json"

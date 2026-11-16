@@ -65,8 +65,9 @@ export type UsageReport = {
 export type EventBody =
   /**
    * The providers this run can ask, as its configuration set them up, the
-   * first answering a conversation that names none (ADR-0022). Appended once,
-   * before the first conversation. Each with the model it is asked for and
+   * first answering a conversation that names none (ADR-0022). Appended once
+   * by each run at its start, before its first conversation, so a session
+   * opened again holds it again and the newest holds (ADR-0027, decision 9). Each with the model it is asked for and
    * its rule for reasoning, so a reader can apply that rule before the
    * provider was ever called. Never a key.
    */
@@ -74,9 +75,9 @@ export type EventBody =
   /**
    * The tools every request of this run offers, each as the model reads it
    * (its name, its description and the JSON Schema of its input), and
-   * whether it only reads (ADR-0004, ADR-0023). Appended once, before the
-   * first conversation, so a reader can show what the next request will
-   * offer before one is sent.
+   * whether it only reads (ADR-0004, ADR-0023). Appended once by each run at
+   * its start, before its first conversation, so a reader can show what the
+   * next request will offer before one is sent; the newest holds.
    */
   | {
       readonly kind: "tools_available";
@@ -96,7 +97,8 @@ export type EventBody =
     }
   /**
    * The rules that decide calls before they wait, as the rules file held
-   * them when the run started (ADR-0026). Appended once, after the tools.
+   * them when the run started (ADR-0026). Appended once by each run, after the
+   * tools; the newest holds.
    * `file` is relative to the folder; `found` says whether it was there, and
    * without it there are no rules. Every rule is recorded whole, so the log
    * alone says what decided each call (the owner's choice).
@@ -284,8 +286,9 @@ export type EventBody =
     }
   /**
    * A call the reply asked for that was not run: the turn was stopped first,
-   * the prompt reached its limit of rounds, the user denied it, or nobody could
-   * be asked (ADR-0025, decision 1). Its parent is the model call whose reply
+   * the prompt reached its limit of rounds, the user denied it, nobody could
+   * be asked (ADR-0025, decision 1), or the program stopped before it ran
+   * (`program_stopped`, ADR-0028). Its parent is the model call whose reply
    * asked. `rounds` is how many model calls the prompt had made; `said` is
    * what the user wrote with a denial, or a deny rule's reason; `rule` names
    * the rule that denied it (ADR-0026).
@@ -314,11 +317,6 @@ export type EventBody =
       readonly capped?: true;
     }
   /**
-   * The loop waits for the user before running a call whose tool does not
-   * only read (ADR-0004, ADR-0025). Its parent is the model call whose reply
-   * asked; `item` is the call. Its id is what an `allow` or `deny` names.
-   */
-  /**
    * The system prompt of a conversation, its parent, put together when the
    * conversation started and fixed for it (ADR-0030, decision 9): the prompt
    * named, then the project's `AGENTS.md`, each part as it was sent.
@@ -345,6 +343,11 @@ export type EventBody =
       readonly name: string;
       readonly target: Target;
     }
+  /**
+   * The loop waits for the user before running a call whose tool does not
+   * only read (ADR-0004, ADR-0025). Its parent is the model call whose reply
+   * asked; `item` is the call. Its id is what an `allow` or `deny` names.
+   */
   | {
       readonly kind: "permission_asked";
       readonly item: EventId;
@@ -478,10 +481,10 @@ export type ProviderOffer = {
 
 export type PromptSource = "command_line" | "client";
 
-/** Who asked for a reply to be stopped: a protocol client, or an interrupt (Ctrl-C) in the terminal. */
 /**
  * Who asked for a stop: a client, Ctrl-C in the terminal, or the opening of a
- * session whose last run ended while a reply was arriving (ADR-0028).
+ * session whose last run ended while a reply was arriving or a tool ran
+ * (ADR-0028).
  */
 export type CancelSource = "client" | "interrupt" | "session_opened";
 

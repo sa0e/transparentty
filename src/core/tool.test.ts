@@ -106,7 +106,7 @@ describe("runToolCall", () => {
     expect(ran).toBe(false);
   });
 
-  test("runs no tool that is not read-only, since nothing can ask the user yet", async () => {
+  test("runs no tool that is not read-only, since nothing here can ask the user", async () => {
     let ran = false;
     const writer = fakeTool(
       "write",
