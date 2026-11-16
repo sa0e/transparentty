@@ -507,6 +507,28 @@ describe("GET /events", () => {
     expect((await without(request("/prompts"))).status).toBe(404);
   });
 
+  test("serves the agents at /agents behind the token, when it has them", async () => {
+    const listed = [
+      {
+        name: "notes",
+        from: "yours" as const,
+        file: "/a/notes.json",
+        problems: ["It is not JSON"],
+      },
+    ];
+    const handle = createProtocolHandler({
+      log: createEventLog(() => 0),
+      token: TOKEN,
+      port: PORT,
+      submit: () => ({ accepted: 1 }),
+      agents: () => listed,
+    });
+    expect(await (await handle(request("/agents"))).json()).toEqual(listed);
+    expect((await handle(request("/agents", { without: ["authorization"] }))).status).toBe(401);
+    const { handle: without } = setup();
+    expect((await without(request("/agents"))).status).toBe(404);
+  });
+
   test("tries proposed rules at /rules/try behind the token, and lists every problem with them", async () => {
     const given: unknown[] = [];
     const handle = createProtocolHandler({

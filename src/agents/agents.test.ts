@@ -1,0 +1,127 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { checkAgent, listAgents, readAgent } from "./agents.ts";
+
+let base: string;
+let user: string;
+let project: string;
+
+beforeEach(async () => {
+  base = await realpath(await mkdtemp(join(tmpdir(), "transparentty-agents-")));
+  user = join(base, "user", "agents");
+  project = join(base, "project");
+  await mkdir(user, { recursive: true });
+  await mkdir(join(project, ".transparentty", "agents"), { recursive: true });
+});
+
+afterEach(async () => {
+  await rm(base, { recursive: true, force: true });
+});
+
+const write = (folder: string, name: string, value: unknown) =>
+  writeFile(
+    join(folder, `${name}.json`),
+    typeof value === "string" ? value : JSON.stringify(value),
+  );
+
+describe("checkAgent", () => {
+  test("takes a definition that fits, the provider and model only when given", () => {
+    expect(
+      checkAgent("reviewer", "/a/reviewer.json", '{"description": "Reviews", "prompt": "review"}'),
+    ).toEqual({
+      ok: true,
+      agent: {
+        name: "reviewer",
+        file: "/a/reviewer.json",
+        description: "Reviews",
+        prompt: "review",
+      },
+    });
+    const named = checkAgent(
+      "local",
+      "/a/local.json",
+      JSON.stringify({
+        description: "Local",
+        prompt: "p",
+        provider: "openai-compatible",
+        model: "q",
+      }),
+    );
+    expect(named).toMatchObject({ ok: true, agent: { provider: "openai-compatible", model: "q" } });
+  });
+
+  test("gives every problem at once: its shape, then its meaning", () => {
+    expect(checkAgent("a", "/a/a.json", "{ not json")).toMatchObject({
+      ok: false,
+      problems: [expect.stringContaining("It is not JSON")],
+    });
+    const shape = checkAgent("a", "/a/a.json", JSON.stringify({ prompt: 3, colour: "red" }));
+    expect(shape.ok).toBe(false);
+    expect(shape.ok ? [] : shape.problems).toHaveLength(3);
+    // A field of the wrong shape beside one whose meaning is wrong: both said.
+    const both = checkAgent(
+      "a",
+      "/a/a.json",
+      JSON.stringify({ description: "D", prompt: "p", model: "m", colour: "red" }),
+    );
+    expect(both.ok ? [] : both.problems).toEqual([
+      '"colour" is not a field of this input',
+      '"model" needs a "provider": a model is named within one',
+    ]);
+    expect(
+      checkAgent(
+        "a",
+        "/a/a.json",
+        JSON.stringify({ description: " ", prompt: "../secret", model: "m" }),
+      ),
+    ).toEqual({
+      ok: false,
+      file: "/a/a.json",
+      problems: [
+        '"description" must say what the agent is for',
+        '"prompt" must be a prompt\'s name',
+        '"model" needs a "provider": a model is named within one',
+      ],
+    });
+  });
+});
+
+describe("readAgent and listAgents", () => {
+  test("read the project's agent before yours, and list both, yours hidden by the project's marked", async () => {
+    await write(join(project, ".transparentty", "agents"), "reviewer", {
+      description: "The project's reviewer",
+      prompt: "review",
+    });
+    await write(user, "reviewer", { description: "My reviewer", prompt: "review" });
+    await write(user, "notes", { description: "Takes notes", prompt: "notes" });
+    await write(user, "broken", { prompt: "notes" });
+    await writeFile(join(user, "README.md"), "not an agent");
+
+    expect(readAgent(user, project, "reviewer")).toMatchObject({
+      ok: true,
+      agent: { description: "The project's reviewer" },
+    });
+    expect(readAgent(user, project, "broken")).toMatchObject({ ok: false });
+    expect(readAgent(user, project, "missing")).toBeUndefined();
+    expect(readAgent(user, project, "../user/agents/notes")).toBeUndefined();
+    // Without a folder of yours, only the project's agents exist.
+    expect(readAgent(undefined, project, "notes")).toBeUndefined();
+
+    expect(
+      listAgents(user, project).map(({ name, from, hidden, problems }) => ({
+        name,
+        from,
+        ...(hidden === undefined ? {} : { hidden }),
+        ...(problems === undefined ? {} : { problems: problems.length }),
+      })),
+    ).toEqual([
+      { name: "reviewer", from: "project" },
+      { name: "broken", from: "yours", problems: 1 },
+      { name: "notes", from: "yours" },
+      { name: "reviewer", from: "yours", hidden: true },
+    ]);
+    expect(listAgents(undefined, join(base, "nowhere"))).toEqual([]);
+  });
+});

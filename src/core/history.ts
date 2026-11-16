@@ -29,6 +29,7 @@
 
 import { applyStreamEvent, EMPTY_DRAFT, type ReplyDraft } from "./accumulator.ts";
 import type {
+  Agent,
   AgentEvent,
   Answerer,
   ConversationOrigin,
@@ -163,6 +164,8 @@ export type History = {
   readonly systems: ReadonlyMap<EventId, SystemPrompt>;
   /** The system prompt each model call was sent with, by its id, as `systemKey` gives it. */
   readonly systemAt: ReadonlyMap<EventId, string>;
+  /** The agent each conversation is answered as, by its id, when it was started with one (ADR-0030). */
+  readonly agents: ReadonlyMap<EventId, Agent>;
 };
 
 /** A conversation's system prompt: the prompt it was started with, by name, and the parts sent. */
@@ -192,6 +195,7 @@ export const EMPTY_HISTORY: History = {
   toolsAt: new Map(),
   systems: new Map(),
   systemAt: new Map(),
+  agents: new Map(),
 };
 
 /**
@@ -255,6 +259,11 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       if (conversation === undefined) return history;
       const { prompt, parts } = event;
       return { ...history, systems: new Map(history.systems).set(conversation, { prompt, parts }) };
+    }
+    case "agent_set": {
+      const conversation = event.parent;
+      if (conversation === undefined) return history;
+      return { ...history, agents: new Map(history.agents).set(conversation, event.agent) };
     }
     case "tools_available": {
       // Every session's start lists the tools again; only a different list is news.

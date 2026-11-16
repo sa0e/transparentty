@@ -334,6 +334,12 @@ export type EventBody =
    */
   | { readonly kind: "prompt_file_written"; readonly file: string }
   /**
+   * A conversation, its parent, is answered as an agent (ADR-0030, decision 6):
+   * its definition as it was read when the conversation started, which
+   * chose the prompt, provider and model recorded beside it.
+   */
+  | { readonly kind: "agent_set"; readonly agent: Agent }
+  /**
    * One of the user's prompts written from the page, whole (ADR-0030,
    * decision 14): the only file the page writes. New conversations use it.
    */
@@ -476,6 +482,20 @@ export type SystemPart = {
   readonly file: string;
   /** Its text as sent, its placeholders filled. */
   readonly text: string;
+};
+
+/**
+ * An agent as its definition was read (ADR-0030, decision 13): its name is
+ * its file's, without `.json`; it names a prompt, and may name a provider
+ * and a model.
+ */
+export type Agent = {
+  readonly name: string;
+  readonly file: string;
+  readonly description: string;
+  readonly prompt: string;
+  readonly provider?: string;
+  readonly model?: string;
 };
 
 /** Who answers: a provider, as its adapter names itself, and the model it is asked for. */

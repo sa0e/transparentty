@@ -324,10 +324,14 @@ describe("createTerminalView and the protocol server", () => {
     );
   });
 
-  test("names a conversation's system prompt part by part, and says when it wrote system-prompt.md", () => {
+  test("names a conversation's agent and system prompt part by part, and says when it wrote system-prompt.md", () => {
     const { log, read } = setup(false);
 
     log.append({ kind: "prompt_file_written", file: "/p/system-prompt.md" });
+    log.append({
+      kind: "agent_set",
+      agent: { name: "reviewer", file: "/a/reviewer.json", description: "Reviews", prompt: "p" },
+    });
     log.append({
       kind: "system_prompt_set",
       prompt: "system-prompt",
@@ -339,6 +343,7 @@ describe("createTerminalView and the protocol server", () => {
 
     expect(read("notes")).toBe(
       "[wrote /p/system-prompt.md from the stock template; edit it to change what every new conversation is told]\n" +
+        "[agent reviewer from /a/reviewer.json: Reviews]\n" +
         "[system prompt: system-prompt from /p/system-prompt.md; AGENTS.md from /w/AGENTS.md]\n",
     );
   });

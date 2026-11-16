@@ -5,7 +5,7 @@
  * adapter's.
  */
 
-import type { SystemPart } from "./agent-event.ts";
+import type { Agent, SystemPart } from "./agent-event.ts";
 
 /** The prompt a conversation starts with when it names none. */
 export const DEFAULT_PROMPT = "system-prompt";
@@ -34,6 +34,20 @@ export type ListedPrompt = {
   readonly file: string;
   readonly text: string;
   /** One of the user's that a project's prompt of the same name hides. */
+  readonly hidden?: true;
+};
+
+/**
+ * An agent as `GET /agents` lists it (ADR-0030, decisions 7 and 13): its
+ * definition when it fits, else every problem with it; one of the user's
+ * that a project's agent of the same name hides is marked.
+ */
+export type ListedAgent = {
+  readonly name: string;
+  readonly from: "project" | "yours";
+  readonly file: string;
+  readonly agent?: Agent;
+  readonly problems?: readonly string[];
   readonly hidden?: true;
 };
 

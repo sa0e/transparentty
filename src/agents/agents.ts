@@ -1,0 +1,163 @@
+/**
+ * The agents folders (ADR-0030, decisions 7 and 13): the user's, for every
+ * project, and the project's `.transparentty/agents`, the project's winning
+ * on a shared name. An agent is `<name>.json`, checked as strictly as the
+ * rules file; one that does not fit is listed with its problems and cannot
+ * start a conversation, but stops nothing else.
+ *
+ *     { "description": "Reviews a change", "prompt": "review", "provider": "anthropic", "model": "claude-opus-5-5" }
+ */
+
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Agent } from "../core/agent-event.ts";
+import { type ListedAgent, PROMPT_NAME } from "../core/system-prompt.ts";
+import { s } from "../tools/schema.ts";
+
+/** The project's agents folder, relative to the project. */
+export const PROJECT_AGENTS = ".transparentty/agents";
+
+/** A definition's shape: the agent's name is its file's. */
+const DEFINITION = s.object({
+  description: s.string(),
+  prompt: s.string(),
+  provider: s.optional(s.string()),
+  model: s.optional(s.string()),
+});
+
+/** What reading an agent by name found: its definition, or why it cannot be used. */
+export type FoundAgent =
+  | { readonly ok: true; readonly agent: Agent }
+  | { readonly ok: false; readonly file: string; readonly problems: readonly string[] };
+
+/**
+ * An agent by name: the project's, else the user's; `undefined` when neither
+ * folder holds a file of that name. Without a folder of the user's, only the
+ * project's agents exist.
+ */
+export function readAgent(
+  userRoot: string | undefined,
+  projectRoot: string,
+  name: string,
+): FoundAgent | undefined {
+  if (!PROMPT_NAME.test(name)) return undefined;
+  for (const folder of foldersOf(userRoot, projectRoot)) {
+    const file = join(folder.path, `${name}.json`);
+    const text = readText(file);
+    if (text !== undefined) return checkAgent(name, file, text);
+  }
+  return undefined;
+}
+
+/** Every agent: the project's, then the user's, each in the order of their names. */
+export function listAgents(
+  userRoot: string | undefined,
+  projectRoot: string,
+): readonly ListedAgent[] {
+  const [project = [], yours = []] = foldersOf(userRoot, projectRoot).map(({ path, from }) =>
+    namesIn(path).map((name): ListedAgent => {
+      const file = join(path, `${name}.json`);
+      const text = readText(file);
+      const found: FoundAgent =
+        text === undefined
+          ? { ok: false, file, problems: ["It cannot be read"] }
+          : checkAgent(name, file, text);
+      return found.ok
+        ? { name, from, file, agent: found.agent }
+        : { name, from, file, problems: found.problems };
+    }),
+  );
+  const shadowing = new Set(project.map(({ name }) => name));
+  return [
+    ...project,
+    ...yours.map((agent) =>
+      shadowing.has(agent.name) ? { ...agent, hidden: true as const } : agent,
+    ),
+  ];
+}
+
+/** Checks a definition's text, its shape and then its meaning, and gives every problem at once. */
+export function checkAgent(name: string, file: string, text: string): FoundAgent {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    return { ok: false, file, problems: [`It is not JSON: ${why}`] };
+  }
+  const checked = DEFINITION.check(value);
+  // The fields that have their type are checked for their meaning too, so every problem is given at once.
+  const fields = checked.ok ? checked.value : textFieldsOf(value);
+  const { description, prompt, provider, model } = fields;
+  const problems = [
+    ...(checked.ok ? [] : checked.problems),
+    ...(description?.trim() === "" ? ['"description" must say what the agent is for'] : []),
+    ...(prompt === undefined || PROMPT_NAME.test(prompt)
+      ? []
+      : ['"prompt" must be a prompt\'s name']),
+    ...(provider === "" ? ['"provider", when given, must be its name'] : []),
+    ...(model === "" ? ['"model", when given, must be its name'] : []),
+    ...(model !== undefined && provider === undefined
+      ? ['"model" needs a "provider": a model is named within one']
+      : []),
+  ];
+  if (!checked.ok || problems.length > 0) return { ok: false, file, problems };
+  return {
+    ok: true,
+    agent: {
+      name,
+      file,
+      description: checked.value.description,
+      prompt: checked.value.prompt,
+      ...(provider === undefined ? {} : { provider }),
+      ...(model === undefined ? {} : { model }),
+    },
+  };
+}
+
+/** A definition's fields that hold text, from a value that does not have the whole shape. */
+function textFieldsOf(value: unknown): {
+  readonly description?: string;
+  readonly prompt?: string;
+  readonly provider?: string;
+  readonly model?: string;
+} {
+  if (typeof value !== "object" || value === null) return {};
+  return Object.fromEntries(
+    ["description", "prompt", "provider", "model"].flatMap((field) => {
+      const given: unknown = (value as Record<string, unknown>)[field];
+      return typeof given === "string" ? [[field, given]] : [];
+    }),
+  );
+}
+
+function foldersOf(
+  userRoot: string | undefined,
+  projectRoot: string,
+): ReadonlyArray<{ readonly path: string; readonly from: ListedAgent["from"] }> {
+  return [
+    { path: join(projectRoot, PROJECT_AGENTS), from: "project" },
+    ...(userRoot === undefined ? [] : [{ path: userRoot, from: "yours" as const }]),
+  ];
+}
+
+/** The names of a folder's agents, in order. */
+function namesIn(folder: string): readonly string[] {
+  try {
+    return readdirSync(folder)
+      .filter((entry) => entry.endsWith(".json") && PROMPT_NAME.test(entry.slice(0, -5)))
+      .map((entry) => entry.slice(0, -5))
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+/** A file's text, or `undefined` when it cannot be read. */
+function readText(file: string): string | undefined {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return undefined;
+  }
+}

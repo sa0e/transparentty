@@ -246,6 +246,26 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts an agent's name alone on a start and a split, and refuses it beside a prompt, provider or model", () => {
+    expect(parseCommand({ kind: "start", agent: "reviewer" })).toStrictEqual({
+      ok: true,
+      command: { kind: "start", agent: "reviewer" },
+    });
+    expect(parseCommand({ kind: "fork", after: 3, agent: "reviewer" })).toStrictEqual({
+      ok: true,
+      command: { kind: "fork", after: 3, agent: "reviewer" },
+    });
+    for (const agent of ["../secret", "", 4]) {
+      expect(parseCommand({ kind: "start", agent })).toMatchObject({ ok: false });
+    }
+    for (const beside of [{ prompt: "review" }, { provider: "anthropic" }, { model: "m" }]) {
+      expect(parseCommand({ kind: "start", agent: "reviewer", ...beside })).toMatchObject({
+        ok: false,
+        problem: expect.stringContaining("give none of them beside it"),
+      });
+    }
+  });
+
   test("accepts saving a prompt whole, empty included, and deleting one, each by a prompt's name", () => {
     expect(parseCommand({ kind: "save_prompt", name: "notes", text: "" })).toStrictEqual({
       ok: true,

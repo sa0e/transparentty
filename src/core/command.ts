@@ -47,6 +47,8 @@ export type Command =
       readonly model?: string;
       /** The prompt the split is started with; without it, its origin's (ADR-0030). */
       readonly prompt?: string;
+      /** An agent, whose prompt, provider and model it takes; given alone (ADR-0030, decision 6). */
+      readonly agent?: string;
     }
   /**
    * Start a conversation from nothing, answered by the provider named, or else
@@ -58,6 +60,8 @@ export type Command =
       readonly model?: string;
       /** The prompt it is started with, by name; without it, `system-prompt` (ADR-0030). */
       readonly prompt?: string;
+      /** An agent, whose prompt, provider and model it takes; given alone (ADR-0030, decision 6). */
+      readonly agent?: string;
     }
   /** Ask every provider again which models it offers (ADR-0029): the page's Refresh. */
   | { readonly kind: "list_models" }
@@ -127,6 +131,8 @@ export type CommandOutcome =
  * - `provider_not_set_up`: the conversation is answered by a provider this run has not set up; a split that names one goes on.
  * - `unknown_prompt`: neither prompts folder holds a prompt of that name that can be read, or, to delete, the user's holds none.
  * - `unwritable_prompt`: the user's prompts folder cannot be written.
+ * - `unknown_agent`: neither agents folder holds an agent of that name.
+ * - `unusable_agent`: that agent's definition does not fit; `GET /agents` lists why.
  */
 export type Refusal =
   | "busy"
@@ -149,6 +155,8 @@ export type Refusal =
   | "provider_not_set_up"
   | "unknown_prompt"
   | "unwritable_prompt"
+  | "unknown_agent"
+  | "unusable_agent"
   | NoRule;
 
 export type CommandHandler = (command: Command) => CommandOutcome;
@@ -158,20 +166,33 @@ export function parseCommand(value: unknown): ParsedCommand {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return { ok: false, problem: "A command must be a JSON object" };
   }
-  const { kind, text, item, after, conversation, provider, model, prompt, ask, command, session } =
-    value as {
-      readonly prompt?: unknown;
-      readonly model?: unknown;
-      readonly ask?: unknown;
-      readonly session?: unknown;
-      readonly command?: unknown;
-      readonly kind?: unknown;
-      readonly text?: unknown;
-      readonly item?: unknown;
-      readonly after?: unknown;
-      readonly conversation?: unknown;
-      readonly provider?: unknown;
-    };
+  const {
+    kind,
+    text,
+    item,
+    after,
+    conversation,
+    provider,
+    model,
+    prompt,
+    agent,
+    ask,
+    command,
+    session,
+  } = value as {
+    readonly prompt?: unknown;
+    readonly agent?: unknown;
+    readonly model?: unknown;
+    readonly ask?: unknown;
+    readonly session?: unknown;
+    readonly command?: unknown;
+    readonly kind?: unknown;
+    readonly text?: unknown;
+    readonly item?: unknown;
+    readonly after?: unknown;
+    readonly conversation?: unknown;
+    readonly provider?: unknown;
+  };
   if (conversation !== undefined && !isEventId(conversation)) {
     return {
       ok: false,
@@ -256,6 +277,7 @@ export function parseCommand(value: unknown): ParsedCommand {
     ...(typeof provider === "string" ? { provider } : {}),
     ...(typeof model === "string" ? { model } : {}),
     ...(typeof prompt === "string" ? { prompt } : {}),
+    ...(typeof agent === "string" ? { agent } : {}),
   };
   if (kind === "start" || kind === "fork") {
     for (const [field, given] of [
@@ -274,6 +296,22 @@ export function parseCommand(value: unknown): ParsedCommand {
       return {
         ok: false,
         problem: `A ${kind} command's "prompt", when given, must be a prompt's name`,
+      };
+    }
+    if (agent !== undefined && (typeof agent !== "string" || !PROMPT_NAME.test(agent))) {
+      return {
+        ok: false,
+        problem: `A ${kind} command's "agent", when given, must be an agent's name`,
+      };
+    }
+    // An agent names its own prompt, provider and model, so none is taken beside it.
+    if (
+      agent !== undefined &&
+      (prompt !== undefined || provider !== undefined || model !== undefined)
+    ) {
+      return {
+        ok: false,
+        problem: `A ${kind} command's "agent" names its prompt, provider and model; give none of them beside it`,
       };
     }
   }

@@ -29,6 +29,13 @@ describe("loadConfig", () => {
       "/h/.local/share/transparentty/prompts",
     );
     expect(loadConfig(key).promptsRoot).toBeUndefined();
+    expect(loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_AGENTS_DIR: "/a" }).agentsRoot).toBe(
+      "/a",
+    );
+    expect(loadConfig({ ...key, HOME: "/h" }).agentsRoot).toBe(
+      "/h/.local/share/transparentty/agents",
+    );
+    expect(loadConfig(key).agentsRoot).toBeUndefined();
   });
 
   test("needs only Anthropic's key, and fills in Anthropic's defaults", () => {

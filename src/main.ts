@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { listAgents, readAgent } from "./agents/agents.ts";
 import {
   type Config,
   ConfigError,
@@ -249,6 +250,10 @@ async function main(argv: string[], env: Environment): Promise<number> {
       // Offered every call before it waits; a deny rule first, then an allow rule, then the user.
       rules,
       systemPrompt: systemPromptOf(log),
+      agent: (name) => {
+        const found = readAgent(config.agentsRoot, folder.root, name);
+        return found === undefined ? undefined : found.ok ? found.agent : "unusable_agent";
+      },
       ...(config.maxRounds === undefined ? {} : { maxRounds: config.maxRounds }),
     });
 
@@ -414,6 +419,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       sessions: () =>
         listSessions(root, folder.root, open.file === undefined ? undefined : open.session),
       prompts: () => listPrompts(promptsRoot, folder.root),
+      agents: () => listAgents(config.agentsRoot, folder.root),
       // Proposed rules are checked as the rules file is, then tried against every saved call (ADR-0027).
       tryRules(value) {
         const checked = checkRules(value, tools);
@@ -435,10 +441,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
               command.provider,
               command.model,
               command.prompt,
+              command.agent,
             );
           case "start":
             beginSession();
-            return open.turns.start(command.provider, command.model, command.prompt);
+            return open.turns.start(command.provider, command.model, command.prompt, command.agent);
           case "list_models":
             return { accepted: askModels(open.log, "refresh") };
           case "save_prompt":

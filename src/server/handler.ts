@@ -14,7 +14,7 @@ import type { RefusalReason } from "../core/agent-event.ts";
 import { type CommandHandler, parseCommand, type Refusal } from "../core/command.ts";
 import type { EventLog } from "../core/event-log.ts";
 import type { SessionSummary } from "../core/session.ts";
-import type { ListedPrompt } from "../core/system-prompt.ts";
+import type { ListedAgent, ListedPrompt } from "../core/system-prompt.ts";
 import type { Pages } from "./pages.ts";
 
 export type ProtocolHandlerOptions = {
@@ -43,6 +43,8 @@ export type ProtocolHandlerOptions = {
   sessions?: () => readonly SessionSummary[];
   /** The project's prompts and the user's, for `GET /prompts` (ADR-0030). Without it, nothing is served there. */
   prompts?: () => readonly ListedPrompt[];
+  /** The project's agents and the user's, each with its problems, for `GET /agents` (ADR-0030). */
+  agents?: () => readonly ListedAgent[];
   /**
    * Tries proposed rules against this folder's saved sessions, for
    * `POST /rules/try` (ADR-0027, decision 4): the body's value in, what was
@@ -80,7 +82,7 @@ const PAGE_HEADERS = {
 };
 
 export function createProtocolHandler(options: ProtocolHandlerOptions): ProtocolHandler {
-  const { port, submit, pages, session, sessions, prompts, tryRules } = options;
+  const { port, submit, pages, session, sessions, prompts, agents, tryRules } = options;
   const { log: given } = options;
   const logNow = typeof given === "function" ? given : () => given;
   const hosts = [`${LOOPBACK}:${port}`, `localhost:${port}`];
@@ -133,6 +135,7 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
       pathname === "/commands" ||
       pathname === "/sessions" ||
       pathname === "/prompts" ||
+      pathname === "/agents" ||
       pathname === "/rules/try";
     // A page is this program's own code and holds no secret. It is served
     // without the token, because a browser cannot send one when an address is opened.
@@ -147,6 +150,9 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
     }
     if (request.method === "GET" && pathname === "/prompts" && prompts !== undefined) {
       return json(200, prompts());
+    }
+    if (request.method === "GET" && pathname === "/agents" && agents !== undefined) {
+      return json(200, agents());
     }
     if (request.method === "POST" && pathname === "/commands") {
       return receiveCommand(request, submit);
@@ -314,6 +320,8 @@ const REFUSALS: Record<Refusal, string> = {
   already_new: "The open session is new: it holds no conversation yet",
   unknown_prompt: "No prompt of that name can be read, in the project's prompts or yours",
   unwritable_prompt: "Your prompts folder cannot be written",
+  unknown_agent: "No agent of that name, in the project's agents or yours",
+  unusable_agent: "That agent's definition does not fit; the list of agents says why",
   provider_not_set_up:
     "That conversation is answered by a provider this run has not set up; split it to go on with another",
   unknown_model:

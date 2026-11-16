@@ -19,6 +19,7 @@ import {
   formatUsage,
 } from "./reply-notes.ts";
 import {
+  formatAgentSet,
   formatClientPrompt,
   formatContextEdit,
   formatModelsListed,
@@ -366,6 +367,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "session_write_failed":
           notes(formatSessionWriteFailed(event.code, event.after));
+          return;
+        case "agent_set":
+          notes(formatAgentSet(event.agent.name, event.agent.file, event.agent.description));
           return;
         case "system_prompt_set":
           if (event.parts.length > 0) notes(formatSystemPrompt(event.parts));

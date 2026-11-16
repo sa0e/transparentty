@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fakeClock, settled } from "../../test/fixtures/fake-clock.ts";
-import type { AgentEvent } from "./agent-event.ts";
+import type { Agent, AgentEvent } from "./agent-event.ts";
 import { ApiError, NetworkError, SilenceError } from "./errors.ts";
 import { createEventLog } from "./event-log.ts";
 import { maskable, type Secret } from "./mask.ts";
@@ -1428,6 +1428,25 @@ describe("createTurns, with a system prompt", () => {
     review: "Review the code.",
     blank: "  \n",
   };
+  const AGENTS: Record<string, Agent | "unusable_agent"> = {
+    reviewer: {
+      name: "reviewer",
+      file: "/a/reviewer.json",
+      description: "Reviews a change",
+      prompt: "review",
+      provider: "test",
+      model: SETTINGS.model,
+    },
+    elsewhere: {
+      name: "elsewhere",
+      file: "/a/e.json",
+      description: "E",
+      prompt: "review",
+      provider: "other",
+    },
+    lost: { name: "lost", file: "/a/lost.json", description: "Lost", prompt: "missing" },
+    broken: "unusable_agent",
+  };
   function prompted() {
     const log = createEventLog(() => 0);
     const answers = standIn([THOUGHTFUL, THOUGHTFUL, THOUGHTFUL, THOUGHTFUL]);
@@ -1447,6 +1466,7 @@ describe("createTurns, with a system prompt", () => {
           ],
         };
       },
+      agent: (name) => AGENTS[name],
     });
     return { log, turns, asked: answers.asked };
   }
@@ -1503,6 +1523,52 @@ describe("createTurns, with a system prompt", () => {
     });
     expect(turns.fork(text, undefined, undefined, undefined, "missing")).toEqual({
       refused: "unknown_prompt",
+    });
+  });
+
+  test("starts a conversation as an agent: its definition recorded first, then its prompt, provider and model used", async () => {
+    const { log, turns, asked } = prompted();
+    const started = turns.start(undefined, undefined, undefined, "reviewer");
+    if (!("accepted" in started)) throw new Error("expected the start to be taken");
+    await accepted(turns.submit("hi", "client", started.accepted)).finished;
+
+    const under = log.since().filter(({ parent }) => parent === started.accepted);
+    expect(under.slice(0, 2).map(({ kind }) => kind)).toEqual(["agent_set", "system_prompt_set"]);
+    expect(under[0]).toMatchObject({ agent: { name: "reviewer", file: "/a/reviewer.json" } });
+    expect(log.since().find(({ id }) => id === started.accepted)).toMatchObject({
+      provider: "test",
+      model: SETTINGS.model,
+    });
+    expect(asked[0]?.request.system).toEqual(["Review the code.", "Run the tests."]);
+
+    const as = (agent: string) => turns.start(undefined, undefined, undefined, agent);
+    expect(as("nobody")).toEqual({ refused: "unknown_agent" });
+    expect(as("broken")).toEqual({ refused: "unusable_agent" });
+    expect(as("elsewhere")).toEqual({ refused: "unknown_provider" });
+    expect(as("lost")).toEqual({ refused: "unknown_prompt" });
+  });
+
+  test("keeps the origin's agent for a split that keeps its system prompt, and none for one that names a prompt", async () => {
+    const { log, turns } = prompted();
+    const started = turns.start(undefined, undefined, undefined, "reviewer");
+    if (!("accepted" in started)) throw new Error("expected the start to be taken");
+    await accepted(turns.submit("one", "client", started.accepted)).finished;
+    const text = newestReplyBlock(log);
+
+    const splits = [
+      turns.fork(text),
+      turns.fork(text, undefined, undefined, undefined, "system-prompt"),
+      turns.fork(text, undefined, undefined, undefined, undefined, "reviewer"),
+    ];
+    const agentOf = (conversation: number) =>
+      log.since().find((event) => event.kind === "agent_set" && event.parent === conversation);
+    expect(
+      splits.map((split) =>
+        "accepted" in split ? agentOf(split.accepted) !== undefined : "refused",
+      ),
+    ).toEqual([true, false, true]);
+    expect(turns.fork(text, undefined, undefined, undefined, undefined, "broken")).toEqual({
+      refused: "unusable_agent",
     });
   });
 });

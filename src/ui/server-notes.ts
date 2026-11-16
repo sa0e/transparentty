@@ -40,6 +40,11 @@ export function formatSystemPrompt(parts: readonly { name: string; file: string 
   return `[system prompt: ${parts.map(({ name, file }) => `${name} from ${file}`).join("; ")}]\n`;
 }
 
+/** Says which agent a conversation is answered as, from which file, and what it is for (ADR-0030). */
+export function formatAgentSet(name: string, file: string, description: string): string {
+  return `[agent ${name} from ${file}: ${description}]\n`;
+}
+
 /** Says that the program wrote the user's system-prompt.md from its stock template. */
 export function formatPromptFileWritten(file: string): string {
   return `[wrote ${file} from the stock template; edit it to change what every new conversation is told]\n`;

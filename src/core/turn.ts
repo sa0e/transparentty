@@ -39,6 +39,7 @@
 
 import { applyStreamEvent, completeReply, EMPTY_DRAFT, parseInput } from "./accumulator.ts";
 import {
+  type Agent,
   type Answerer,
   type CancelSource,
   describeError,
@@ -167,7 +168,8 @@ export type Fork =
         | "unknown_provider"
         | "unknown_model"
         | "provider_not_set_up"
-        | "unknown_prompt";
+        | "unknown_prompt"
+        | AgentRefusal;
     };
 
 export type Turns = {
@@ -196,12 +198,15 @@ export type Turns = {
     provider?: string,
     model?: string,
     prompt?: string,
+    /** An agent, whose prompt, provider and model are taken in place of the three before. */
+    agent?: string,
   ): Fork;
   /**
    * Starts a conversation from nothing, answered by the provider named, or
-   * else by the first, with the model named, or else the one set up for it.
+   * else by the first, with the model named, or else the one set up for it;
+   * or as the agent named, by its prompt, provider and model.
    */
-  start(provider?: string, model?: string, prompt?: string): Start;
+  start(provider?: string, model?: string, prompt?: string, agent?: string): Start;
   /**
    * Takes an item out of what the conversation named, or else the first,
    * sends, or puts it back, and records that. It shapes that conversation's
@@ -253,7 +258,13 @@ export type Start =
   /** The id of the `conversation_started` event: the new conversation. */
   | { readonly accepted: EventId }
   /** `unknown_provider` and `unknown_model` as for a split. */
-  | { readonly refused: "unknown_provider" | "unknown_model" | "unknown_prompt" };
+  | { readonly refused: "unknown_provider" | "unknown_model" | "unknown_prompt" | AgentRefusal };
+
+/**
+ * `unknown_agent`: neither agents folder holds one of that name.
+ * `unusable_agent`: its definition does not fit (ADR-0030, decision 13).
+ */
+export type AgentRefusal = "unknown_agent" | "unusable_agent";
 
 /** What became of a request to remove, restore, edit or revert an item. */
 export type ContextEdit =
@@ -333,6 +344,12 @@ export type TurnsOptions = {
    * conversation has no system prompt, and naming one is refused.
    */
   readonly systemPrompt?: (prompt: string | undefined) => SystemPrompt | undefined;
+  /**
+   * An agent by name, as its definition is read now (ADR-0030, decision 6):
+   * `unusable_agent` when it does not fit, `undefined` when there is none.
+   * Without it, naming an agent is refused as `unknown_agent`.
+   */
+  readonly agent?: (name: string) => Agent | "unusable_agent" | undefined;
 };
 
 export function createTurns(options: TurnsOptions): Turns {
@@ -418,10 +435,17 @@ export function createTurns(options: TurnsOptions): Turns {
   function begin(
     started: Extract<EventBody, { kind: "conversation_started" }>,
     system: SystemPrompt | undefined,
+    agent?: Agent,
   ): EventId {
     const { id } = log.append(started);
+    if (agent !== undefined) log.append({ kind: "agent_set", agent }, id);
     if (system !== undefined) log.append({ kind: "system_prompt_set", ...system }, id);
     return id;
+  }
+
+  /** An agent named for a conversation about to start, or why it cannot be. */
+  function agentFor(name: string): Agent | AgentRefusal {
+    return options.agent?.(name) ?? "unknown_agent";
   }
 
   /**
@@ -822,9 +846,14 @@ export function createTurns(options: TurnsOptions): Turns {
       for (const turn of toStop) turn.controller.abort();
       return { accepted };
     },
-    fork(after, named, wanted, model, prompt) {
+    fork(after, named, wanted, model, prompt, agentName) {
       if (named !== undefined && !history.conversations.has(named)) {
         return { refused: "unknown_conversation" };
+      }
+      const agent = agentName === undefined ? undefined : agentFor(agentName);
+      if (typeof agent === "string") return { refused: agent };
+      if (agent !== undefined) {
+        ({ provider: wanted, model, prompt } = agent);
       }
       const conversation = named ?? holderOf(history.messages, after)?.conversation;
       if (conversation === undefined) return { refused: "unknown_item" };
@@ -844,9 +873,11 @@ export function createTurns(options: TurnsOptions): Turns {
       if (message.role === "assistant" && message.outcome.status === "arriving") {
         return { refused: "arriving" };
       }
-      // A split keeps its origin's system prompt, unless it names another (ADR-0030, decision 11).
+      // A split keeps its origin's system prompt, and with it its agent, unless it names another (ADR-0030, decision 11).
       const system = prompt === undefined ? history.systems.get(conversation) : systemFor(prompt);
       if (system === "unknown_prompt") return { refused: "unknown_prompt" };
+      const answeredAs =
+        agent ?? (prompt === undefined ? history.agents.get(conversation) : undefined);
       // What the split takes over, and of that what was thrown away in its origin, in the order sent.
       const taken = line.slice(0, line.indexOf(message) + 1).flatMap(({ blocks }) => blocks);
       const there = editsIn(edits, conversation);
@@ -861,9 +892,14 @@ export function createTurns(options: TurnsOptions): Turns {
         ...(edited.length === 0 ? {} : { edited }),
         ...answererOf(answerer),
       } as const;
-      return { accepted: begin(started, system) };
+      return { accepted: begin(started, system, answeredAs) };
     },
-    start(wanted, model, prompt) {
+    start(wanted, model, prompt, agentName) {
+      const agent = agentName === undefined ? undefined : agentFor(agentName);
+      if (typeof agent === "string") return { refused: agent };
+      if (agent !== undefined) {
+        ({ provider: wanted, model, prompt } = agent);
+      }
       const choice =
         wanted === undefined
           ? providers[0]
@@ -873,7 +909,8 @@ export function createTurns(options: TurnsOptions): Turns {
       if (answerer === undefined) return { refused: "unknown_model" };
       const system = systemFor(prompt);
       if (system === "unknown_prompt") return { refused: "unknown_prompt" };
-      return { accepted: begin({ kind: "conversation_started", ...answererOf(answerer) }, system) };
+      const started = { kind: "conversation_started", ...answererOf(answerer) } as const;
+      return { accepted: begin(started, system, agent) };
     },
     remove(item, conversation = first()) {
       const refused = cannotEdit(item, conversation);

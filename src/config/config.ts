@@ -103,6 +103,12 @@ export type Config = {
    * when none of the three can be named.
    */
   promptsRoot?: string;
+  /**
+   * The user's agents folder, for every project (ADR-0030, decision 7):
+   * `TRANSPARENTTY_AGENTS_DIR`, else beside the prompts. Absent when none
+   * can be named; then only the project's agents exist.
+   */
+  agentsRoot?: string;
 };
 
 /** About 7,500 tokens: one result costs that much on every later request until it is trimmed. */
@@ -151,6 +157,7 @@ export function loadConfig(env: Environment): Config {
   const maxRounds = readMaxRounds(env);
   const sessionsRoot = readDataFolder(env, "TRANSPARENTTY_SESSIONS_DIR", "sessions");
   const promptsRoot = readDataFolder(env, "TRANSPARENTTY_PROMPTS_DIR", "prompts");
+  const agentsRoot = readDataFolder(env, "TRANSPARENTTY_AGENTS_DIR", "agents");
   return {
     providers: [first, ...others],
     maxTokens: DEFAULT_MAX_TOKENS,
@@ -162,6 +169,7 @@ export function loadConfig(env: Environment): Config {
     ...(maxRounds === undefined ? {} : { maxRounds }),
     ...(sessionsRoot === undefined ? {} : { sessionsRoot }),
     ...(promptsRoot === undefined ? {} : { promptsRoot }),
+    ...(agentsRoot === undefined ? {} : { agentsRoot }),
   };
 }
 
