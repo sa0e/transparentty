@@ -838,6 +838,34 @@ export function editedText(item: Pick<DeskItem, "version" | "rationedBy">): stri
   return item.rationedBy === undefined ? " · edited" : ` · rationed by ${item.rationedBy}`;
 }
 
+/** The words of the desk's summaries (ADR-0032, decision 9). */
+export const SUMMARIES_HEADING = "Summaries";
+export const SUMMARY_FROM_LABEL = "turns from";
+export const SUMMARY_TO_LABEL = "through";
+export const ASK_SUMMARY_TEXT = "Ask for a summary";
+export const ACCEPT_SUMMARY_TEXT = "Accept this summary";
+export const UNDO_SUMMARY_TEXT = "Undo";
+export const PIN_TEXT = "Pin";
+export const UNPIN_TEXT = "Let it go";
+
+/** A prompt as a choice of where a run of turns begins or ends: its id and the start of its text. */
+export function promptChoiceText(id: number, text: string): string {
+  const short = text.length > 40 ? `${text.slice(0, 40)}…` : text;
+  return short === "" ? `item ${id}` : `${id} · ${short}`;
+}
+
+/** A summary being written. */
+export function summaryWritingText(from: number, to: number): string {
+  return from === to
+    ? `A summary of the turn of item ${from} is being written.`
+    : `A summary of the turns from item ${from} through item ${to}'s is being written.`;
+}
+
+/** A summary that could not be written. */
+export function summaryFailedText(why: string): string {
+  return `A summary could not be written: ${why}`;
+}
+
 /** The label of a conversation's rationing on the desk (ADR-0032). */
 export const RATIONING_LABEL = "ration tool results";
 export const RATIONING_OFF_TEXT = "no";

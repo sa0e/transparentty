@@ -38,6 +38,7 @@ import {
   offText,
   ownLifetimeText,
   pileText,
+  promptChoiceText,
   readableBody,
   reasoningLabel,
   requestText,
@@ -47,6 +48,7 @@ import {
   rulesSummaryText,
   sizeText,
   startedText,
+  summaryWritingText,
   tabNote,
   tabTitle,
   tallyText,
@@ -851,6 +853,18 @@ describe("the cache's words on the page", () => {
     );
     expect(totalsText({ requests: 2, sent: 8, read: 2348, written: 2371, generated: 20 })).toBe(
       "2 requests · 2348 read · 2371 written · 8 at full price · 20 out",
+    );
+  });
+});
+
+describe("the summaries' words", () => {
+  test("name a prompt by its id and the start of its text, and a summary being written", () => {
+    expect(promptChoiceText(15, "Read big.txt")).toBe("15 · Read big.txt");
+    expect(promptChoiceText(15, "x".repeat(50))).toBe(`15 · ${"x".repeat(40)}…`);
+    expect(promptChoiceText(15, "")).toBe("item 15");
+    expect(summaryWritingText(15, 15)).toBe("A summary of the turn of item 15 is being written.");
+    expect(summaryWritingText(15, 31)).toBe(
+      "A summary of the turns from item 15 through item 31's is being written.",
     );
   });
 });

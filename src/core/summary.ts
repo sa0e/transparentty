@@ -20,6 +20,8 @@ export type Summary = {
 
 /** A summary written and waiting to be accepted, by its `summary_proposed` id. */
 export type Proposal = {
+  /** The `summary_started` event of the call that wrote it. */
+  readonly started: EventId;
   readonly conversation: EventId;
   readonly from: EventId;
   readonly to: EventId;
@@ -28,12 +30,16 @@ export type Proposal = {
 
 export type SummaryState = {
   /** Each summarizing call's conversation and turns, by its `summary_started` id. */
-  readonly started: ReadonlyMap<EventId, Omit<Proposal, "text">>;
+  readonly started: ReadonlyMap<EventId, Omit<Proposal, "text" | "started">>;
   readonly proposals: ReadonlyMap<EventId, Proposal>;
   /** Each conversation's summaries in force, oldest first. */
   readonly accepted: ReadonlyMap<EventId, readonly Summary[]>;
   /** Each conversation's pinned items. */
   readonly pinned: ReadonlyMap<EventId, ReadonlySet<EventId>>;
+  /** Why a summarizing call failed, by its `summary_started` id. */
+  readonly failed: ReadonlyMap<EventId, string>;
+  /** The proposals already accepted, which wait no more. */
+  readonly taken: ReadonlySet<EventId>;
 };
 
 export const NO_SUMMARIES: SummaryState = {
@@ -41,6 +47,8 @@ export const NO_SUMMARIES: SummaryState = {
   proposals: new Map(),
   accepted: new Map(),
   pinned: new Map(),
+  failed: new Map(),
+  taken: new Set(),
 };
 
 export function applySummaryEvent(state: SummaryState, event: AgentEvent): SummaryState {
@@ -58,19 +66,29 @@ export function applySummaryEvent(state: SummaryState, event: AgentEvent): Summa
     case "summary_proposed": {
       const begun = event.parent === undefined ? undefined : state.started.get(event.parent);
       if (begun === undefined) return state;
-      const proposals = new Map(state.proposals).set(event.id, { ...begun, text: event.text });
+      const started = event.parent ?? 0;
+      const proposals = new Map(state.proposals).set(event.id, {
+        ...begun,
+        started,
+        text: event.text,
+      });
       return { ...state, proposals };
+    }
+    case "summary_failed": {
+      if (event.parent === undefined) return state;
+      return { ...state, failed: new Map(state.failed).set(event.parent, event.error.message) };
     }
     case "summary_accepted": {
       const proposal = state.proposals.get(event.proposal);
       if (proposal === undefined) return state;
+      const taken = new Set(state.taken).add(event.proposal);
       const { conversation, from, to } = proposal;
       const summary: Summary = { id: event.id, from, to, text: event.text };
       const accepted = new Map(state.accepted).set(conversation, [
         ...(state.accepted.get(conversation) ?? []),
         summary,
       ]);
-      return { ...state, accepted };
+      return { ...state, accepted, taken };
     }
     case "summary_undone": {
       const conversation = event.parent;
@@ -144,4 +162,34 @@ export function transcriptOf(
     }),
   );
   return lines.join("\n\n");
+}
+
+/** A summarizing call of a conversation, as the page lists it: still writing, failed, or proposed and waiting. */
+export type SummaryAsk =
+  | {
+      readonly state: "writing";
+      readonly id: EventId;
+      readonly from: EventId;
+      readonly to: EventId;
+    }
+  | { readonly state: "failed"; readonly id: EventId; readonly why: string }
+  | {
+      readonly state: "proposed";
+      readonly id: EventId;
+      readonly proposal: EventId;
+      readonly text: string;
+    };
+
+/** A conversation's summarizing calls that are not yet accepted, oldest first. */
+export function asksIn(state: SummaryState, conversation: EventId): readonly SummaryAsk[] {
+  return [...state.started].flatMap(([id, started]): SummaryAsk[] => {
+    if (started.conversation !== conversation) return [];
+    const why = state.failed.get(id);
+    if (why !== undefined) return [{ state: "failed", id, why }];
+    const proposed = [...state.proposals].find(([, proposal]) => proposal.started === id);
+    if (proposed === undefined)
+      return [{ state: "writing", id, from: started.from, to: started.to }];
+    const [proposal, { text }] = proposed;
+    return state.taken.has(proposal) ? [] : [{ state: "proposed", id, proposal, text }];
+  });
 }

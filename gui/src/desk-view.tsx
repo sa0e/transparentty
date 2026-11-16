@@ -7,7 +7,8 @@ import type {
   UsageReport,
 } from "../../src/core/agent-event.ts";
 import type { CacheLifetime } from "../../src/core/cache.ts";
-import { firstConversation, lifetimeOf, rationingOf } from "../../src/core/history.ts";
+import { firstConversation, lifetimeOf, lineOf, rationingOf } from "../../src/core/history.ts";
+import { applySummaryEvent, NO_SUMMARIES, pinsIn } from "../../src/core/summary.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
 import { inConversation, shownConversation } from "./conversations.ts";
@@ -36,6 +37,7 @@ import { LifetimePicker } from "./lifetime-picker.tsx";
 import { ModelPicker } from "./model-picker.tsx";
 import { PromptPicker } from "./prompt-picker.tsx";
 import { useSession } from "./session.ts";
+import { SummariesView } from "./summaries-view.tsx";
 import {
   blockText,
   cacheChangeText,
@@ -54,6 +56,7 @@ import {
   offText,
   ownLifetimeText,
   ownPromptText,
+  PIN_TEXT,
   pileText,
   RATIONED_BY_LABEL,
   RATIONING_LABEL,
@@ -62,6 +65,7 @@ import {
   sizeText,
   tileText,
   toldText,
+  UNPIN_TEXT,
   whoText,
 } from "./text.ts";
 import { useFold } from "./use-fold.ts";
@@ -89,6 +93,13 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
   const desk = deskOf(view, conversation);
   // How long the provider keeps this conversation's start, which a change here holds from its next request (ADR-0031).
   const lifetime = lifetimeOf(view.history, conversation ?? firstConversation(view.history));
+  // The items no summary may stand for (ADR-0032).
+  const summaryState = useFold(store, applySummaryEvent, NO_SUMMARIES);
+  const shownConversationId = conversation ?? firstConversation(view.history);
+  const pins =
+    shownConversationId === undefined
+      ? new Set<EventId>()
+      : pinsIn(summaryState, shownConversationId);
   // Whether this conversation's tool results are rationed, and by whom (ADR-0032).
   const rationing = rationingOf(view.history, conversation ?? firstConversation(view.history));
   // The agent takes an edit only between turns, so the desk offers one only then.
@@ -166,6 +177,13 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
     if (change.kind === "edit") setEditing(undefined);
   }
 
+  /** Pins an item, or lets it go (ADR-0032). */
+  async function pinIt(item: EventId, on: boolean): Promise<void> {
+    const where = conversation === undefined ? {} : { conversation };
+    const result = await sendCommand(token, { kind: on ? "pin" : "unpin", item, ...where });
+    setProblem(result.ok ? undefined : result.problem);
+  }
+
   /** Switches this conversation's rationing on or off, by the model chosen or its own (ADR-0032). */
   async function ration(on: boolean, by?: Answerer): Promise<void> {
     const where = conversation === undefined ? {} : { conversation };
@@ -235,6 +253,11 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
       </div>
       <p className="note pad">{deskLine(desk, lastUsage)}</p>
       {desk.cache !== undefined && <p className="note pad">{cacheText(desk.cache)}</p>}
+      <SummariesView
+        line={lineOf(view.history, conversation ?? firstConversation(view.history))}
+        conversation={conversation ?? firstConversation(view.history)}
+        answering={answering}
+      />
       {desk.markers !== undefined && (
         <p className="note pad">{markersText(desk.markers.after, desk.markers.lifetime)}</p>
       )}
@@ -305,6 +328,8 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
             ownPrompt={ownPromptOf(view, conversation)}
             ownLifetime={lifetime}
             split={(answerer, prompt, cache) => void split(chain.item.id, answerer, prompt, cache)}
+            pinned={pins.has(chain.item.id)}
+            pin={(on) => void pinIt(chain.item.id, on)}
           />
         </ChainView>
       )}
@@ -506,6 +531,9 @@ function Actions(props: {
   ownPrompt: string | undefined;
   /** How long the conversation shown keeps its start: what a split keeps unless another is chosen. */
   ownLifetime: CacheLifetime;
+  /** Whether the item is pinned, so no summary may stand for it (ADR-0032), and how to pin it or let it go. */
+  pinned: boolean;
+  pin: (on: boolean) => void;
   split: (
     answerer: Answerer | undefined,
     prompt: string | undefined,
@@ -513,6 +541,7 @@ function Actions(props: {
   ) => void;
 }) {
   const { chain, turn, ask, answering, onEdit, answerer, ownPrompt, ownLifetime, split } = props;
+  const { pinned, pin } = props;
   const [prompt, setPrompt] = useState<string>();
   const [cache, setCache] = useState<CacheLifetime>();
   const { id, off, version } = chain.item;
@@ -548,6 +577,9 @@ function Actions(props: {
           Throw away this turn
         </button>
       )}
+      <button type="button" onClick={() => pin(!pinned)}>
+        {pinned ? UNPIN_TEXT : PIN_TEXT}
+      </button>
       {canSplitAfter(chain.item) && (
         <button type="button" onClick={() => split(by, prompt, cache)}>
           Split after this

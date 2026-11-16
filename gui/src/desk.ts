@@ -57,6 +57,13 @@ import {
   selectContext,
   type Version,
 } from "../../src/core/selection.ts";
+import {
+  applySummaryEvent,
+  NO_SUMMARIES,
+  type Summary,
+  type SummaryState,
+  summariesIn,
+} from "../../src/core/summary.ts";
 import { sizeOfTool } from "./tools.ts";
 
 export type DeskView = {
@@ -82,6 +89,8 @@ export type DeskView = {
   /** Each rationing call's model, by its `ration_started` id, and each edit a rationing made, by the edit's id (ADR-0032). */
   readonly rationers: ReadonlyMap<EventId, string>;
   readonly rationed: ReadonlyMap<EventId, string>;
+  /** The summaries in force and the pins, so the desk sends what the agent will (ADR-0032). */
+  readonly summaries: SummaryState;
 };
 
 export const EMPTY_DESK_VIEW: DeskView = {
@@ -95,12 +104,15 @@ export const EMPTY_DESK_VIEW: DeskView = {
   cache: NO_CACHE_REQUESTS,
   rationers: new Map(),
   rationed: new Map(),
+  summaries: NO_SUMMARIES,
 };
 
 /** The view after one more event. An event that says nothing new returns the view it was given. */
 export function applyDeskEvent(view: DeskView, event: AgentEvent): DeskView {
   const cache = applyCacheEvent(view.cache, event);
-  const viewed = cache === view.cache ? view : { ...view, cache };
+  const summaries = applySummaryEvent(view.summaries, event);
+  const viewed =
+    cache === view.cache && summaries === view.summaries ? view : { ...view, cache, summaries };
   return applyOwnEvent(viewed, event);
 }
 
@@ -214,8 +226,13 @@ function shownLine(view: DeskView, conversation?: EventId): History {
 }
 
 /** What was thrown away in that conversation, and what each call sent. */
-function shownEdits(view: DeskView, conversation?: EventId): ContextEdits {
-  return editsIn(view.edits, conversation ?? firstConversation(view.history));
+function shownEdits(
+  view: DeskView,
+  conversation?: EventId,
+): ContextEdits & { readonly summaries: readonly Summary[] } {
+  const shown = conversation ?? firstConversation(view.history);
+  const summaries = shown === undefined ? [] : summariesIn(view.summaries, shown);
+  return { ...editsIn(view.edits, shown), summaries };
 }
 
 /** The provider that answers that conversation, as the run offered it, or else the first offered. */

@@ -1,0 +1,155 @@
+import { useState } from "react";
+import type { EventId } from "../../src/core/agent-event.ts";
+import type { Command } from "../../src/core/command.ts";
+import type { History } from "../../src/core/history.ts";
+import { applySummaryEvent, asksIn, NO_SUMMARIES, summariesIn } from "../../src/core/summary.ts";
+import { sendCommand } from "./connection.ts";
+import { useSession } from "./session.ts";
+import {
+  ACCEPT_SUMMARY_TEXT,
+  ASK_SUMMARY_TEXT,
+  promptChoiceText,
+  SUMMARIES_HEADING,
+  SUMMARY_FROM_LABEL,
+  SUMMARY_TO_LABEL,
+  summaryFailedText,
+  summaryWritingText,
+  UNDO_SUMMARY_TEXT,
+} from "./text.ts";
+import { useFold } from "./use-fold.ts";
+
+/**
+ * The summaries of a conversation (ADR-0032, decision 9), under its desk:
+ * ask for a summary of a run of whole turns, chosen by their first and last
+ * prompts; read and edit a proposal, then accept it; undo a summary in force.
+ * Each is a command the log records.
+ */
+export function SummariesView({
+  line,
+  conversation,
+  answering,
+}: {
+  /** The conversation's line, whose prompts can begin and end a run of turns. */
+  line: History;
+  conversation: EventId | undefined;
+  answering: boolean;
+}) {
+  const { store, token } = useSession();
+  const state = useFold(store, applySummaryEvent, NO_SUMMARIES);
+  const prompts = line.messages.flatMap((message) =>
+    message.role === "user"
+      ? [
+          {
+            id: message.id,
+            text: message.blocks
+              .flatMap((block) => (block.type === "text" ? [block.text] : []))
+              .join(" "),
+          },
+        ]
+      : [],
+  );
+  const [from, setFrom] = useState<EventId>();
+  const [to, setTo] = useState<EventId>();
+  const [drafts, setDrafts] = useState<ReadonlyMap<EventId, string>>(new Map());
+  const [problem, setProblem] = useState<string>();
+  if (conversation === undefined || prompts.length === 0) return null;
+  const first = from ?? prompts[0]?.id;
+  const last = to ?? first;
+  const asks = asksIn(state, conversation);
+  const inForce = summariesIn(state, conversation);
+  const where = { conversation };
+
+  async function send(command: Command): Promise<void> {
+    const result = await sendCommand(token, command);
+    setProblem(result.ok ? undefined : result.problem);
+  }
+
+  return (
+    <section className="pad summaries" aria-label={SUMMARIES_HEADING}>
+      <p className="heading">{SUMMARIES_HEADING}</p>
+      <div className="row">
+        <label className="row">
+          {SUMMARY_FROM_LABEL}
+          <select value={first} onChange={(event) => setFrom(Number(event.target.value))}>
+            {prompts.map(({ id, text }) => (
+              <option key={id} value={id}>
+                {promptChoiceText(id, text)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="row">
+          {SUMMARY_TO_LABEL}
+          <select value={last} onChange={(event) => setTo(Number(event.target.value))}>
+            {prompts.map(({ id, text }) => (
+              <option key={id} value={id}>
+                {promptChoiceText(id, text)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          disabled={answering || first === undefined || last === undefined}
+          onClick={() =>
+            first !== undefined &&
+            last !== undefined &&
+            void send({ kind: "summarize", from: first, to: last, ...where })
+          }
+        >
+          {ASK_SUMMARY_TEXT}
+        </button>
+      </div>
+      {asks.map((ask) =>
+        ask.state === "writing" ? (
+          <p className="note" key={ask.id}>
+            {summaryWritingText(ask.from, ask.to)}
+          </p>
+        ) : ask.state === "failed" ? (
+          <p className="problem" key={ask.id}>
+            {summaryFailedText(ask.why)}
+          </p>
+        ) : (
+          <div className="proposal" key={ask.id}>
+            <textarea
+              aria-label="The proposed summary"
+              rows={Math.min(10, (drafts.get(ask.proposal) ?? ask.text).split("\n").length + 1)}
+              value={drafts.get(ask.proposal) ?? ask.text}
+              onChange={(event) => setDrafts(new Map(drafts).set(ask.proposal, event.target.value))}
+            />
+            <button
+              type="button"
+              disabled={answering}
+              onClick={() => {
+                const text = drafts.get(ask.proposal);
+                void send({
+                  kind: "accept_summary",
+                  proposal: ask.proposal,
+                  ...(text === undefined || text === ask.text ? {} : { text }),
+                });
+              }}
+            >
+              {ACCEPT_SUMMARY_TEXT}
+            </button>
+          </div>
+        ),
+      )}
+      {inForce.map((summary) => (
+        <div className="summary" key={summary.id}>
+          <p className="note">
+            {summary.id} · {promptChoiceText(summary.from, "")} – {promptChoiceText(summary.to, "")}
+          </p>
+          <p>{summary.text}</p>
+          <button
+            type="button"
+            disabled={answering}
+            onClick={() => void send({ kind: "undo_summary", summary: summary.id, ...where })}
+          >
+            {UNDO_SUMMARY_TEXT}
+          </button>
+        </div>
+      ))}
+      {problem !== undefined && <p className="problem">{problem}</p>}
+    </section>
+  );
+}
