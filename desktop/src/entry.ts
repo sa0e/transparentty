@@ -47,16 +47,20 @@ export function entryText(where: { readonly repo: string; readonly bun: string }
   ].join("\n");
 }
 
-/** Writes the entry and copies the icon, making their folders when missing. */
+/**
+ * Copies the icon, then writes the entry, making their folders when missing.
+ * The icon goes first: the desktop reads a new entry the moment it appears,
+ * and one that named an icon not there yet was seen to keep showing none.
+ */
 export function installEntry(
   dataHome: string,
   where: { readonly repo: string; readonly bun: string; readonly iconSource: string },
 ): { readonly entry: string; readonly icon: string } {
   const files = entryFiles(dataHome);
-  mkdirSync(join(files.entry, ".."), { recursive: true });
   mkdirSync(join(files.icon, ".."), { recursive: true });
-  writeFileSync(files.entry, entryText(where));
   copyFileSync(where.iconSource, files.icon);
+  mkdirSync(join(files.entry, ".."), { recursive: true });
+  writeFileSync(files.entry, entryText(where));
   return files;
 }
 

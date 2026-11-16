@@ -48,7 +48,7 @@ Not decided, each settled in its increment's brief:
 - **Which folder the window's agent works in.** Today it is the folder the agent starts in, and an app menu has none. The choices: the repository; a folder chosen on the page and remembered; one window per project. This one is the owner's. _Decided by the owner in increment 3 (2026-11-16): chosen once with the system's folder dialog and remembered; "Open folder…" in the window's menu changes it and starts the agent again there._
 - How the shell picks or learns the port, and what the window shows when the agent fails to start. _Increment 3: a port the system says is free, remembered while it stays free; the window shows how the agent ended and its last 200 lines._
 - Whether the shell is TypeScript built to JavaScript, or JavaScript checked by `tsc`, and whether `desktop/` joins the root's workspaces, so one `bun install` fetches Electron. _Increment 3: TypeScript built by `bun build`, and `desktop/` joins the workspaces; Electron 45 fetches its binary on first use. The agent is started with `--env-file=<repository>/.env`, so the folder it works in lends it no `.env` of its own._
-- How the desktop entry is installed the first time without a command line. _Decided by the owner in increment 4 (2026-11-16), against my recommendation of a menu item in the window: a one-time command, `bun run desktop:install`, which writes `io.github.sa0e.transparentty.desktop` and its icon to the user's data folder and names both; the window takes that ID with `app.setDesktopName`._
+- How the desktop entry is installed the first time without a command line. _Decided by the owner in increment 4 (2026-11-16), against my recommendation of a menu item in the window: a one-time command, `bun run desktop:install`, which writes `io.github.sa0e.transparentty.desktop` and its icon to the user's data folder and names both; the window takes that ID with `app.setDesktopName`. The icon is copied before the entry is written: on the owner's install the entry came first, and the running Plasma shell kept showing it without an icon._
 
 ## Options considered
 
@@ -92,7 +92,7 @@ Letting the agent, not the shell, show a file costs a menu we draw ourselves and
 
 ## Consequences
 
-- The repository gains `desktop/`, with Electron as its one dependency, recorded here.
+- The repository gains `desktop/`, with Electron as its one dependency, recorded here. _It brought a second copy of Node's type definitions, `@types/node` 24.19.2 beside the 26.6.6 Bun's types use; a reference to `node` inside Bun's types found Electron's copy, and with both loaded `main` failed its typecheck from increment 3 on, which a parent folder's older `node_modules` hid in the session's worktree until the owner's `bun install` on 2026-11-16. So the root's dev dependencies pin `@types/node` to 26.6.6, the version Bun's types use: TypeScript then takes that one copy for every reference. Move it with `@types/bun`._
 - The agent gains a command and its events, and its first child process that no tool asked for: the file manager's call. It runs only when the user asks, and the log records it.
 - The page gains its first context menu, a component later panels can reuse.
 - **Not covered:** packages, updates, a tray icon, the system's notifications, more than one window, signing.

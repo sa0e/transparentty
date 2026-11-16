@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -58,5 +59,11 @@ describe("installEntry", () => {
     const files = installEntry(base, { repo: "/r", bun: "/usr/bin/bun", iconSource });
     expect(await readFile(files.entry, "utf8")).toContain("Path=/r\n");
     expect(await readFile(files.icon, "utf8")).toBe(await readFile(iconSource, "utf8"));
+  });
+
+  test("copies the icon first, so no entry appears naming an icon that is not there", () => {
+    const iconSource = join(base, "missing.svg");
+    expect(() => installEntry(base, { repo: "/r", bun: "/usr/bin/bun", iconSource })).toThrow();
+    expect(existsSync(entryFiles(base).entry)).toBe(false);
   });
 });
