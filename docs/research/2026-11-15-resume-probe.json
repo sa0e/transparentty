@@ -1,0 +1,990 @@
+{
+  "model": "claude-opus-5-5",
+  "version": "2026-10-21",
+  "sentTo": "Anthropic",
+  "commandSeconds": {
+    "usual": 120,
+    "changed": 300
+  },
+  "tokens": {
+    "input": 8683,
+    "output": 84
+  },
+  "turns": [
+    {
+      "turn": "turn 1",
+      "stop": "end",
+      "blocks": [
+        {
+          "type": "thinking",
+          "text": "I'm checking whether 391 is prime, and it factors as 17 × 23, so it isn't.\n\n",
+          "providerMetadata": {
+            "signature": "<signature, 832 characters>"
+          }
+        },
+        {
+          "type": "text",
+          "text": "No, 391 isn't a prime number, because it equals 17 × 23."
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "probe": "R1",
+      "sends": "the reasoning kept, the same tools",
+      "asks": "Is nothing dropped when nothing changed? (The control.)",
+      "tools": "same",
+      "check": "drop_block",
+      "expects": {
+        "dropped": []
+      },
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, as ISO 8601 with its offset from UTC, with the weekday and the time zone. Give a time zone for the time there; leave it out for this machine's own zone.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "timer",
+            "description": "Waits the given number of seconds, then answers. Use it when asked to wait or pause.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60,
+                  "description": "How long to wait, in seconds"
+                }
+              },
+              "required": ["seconds"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "read_file",
+            "description": "Reads a text file in the project folder and gives its lines numbered from 1. Paths are relative to the folder. A long file comes in pieces, and the result says how to read on with offset. Lines longer than 2000 characters are cut. .env files and files that are not UTF-8 text cannot be read.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file, relative to the project folder"
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "The line to start at; the first is 1"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2000,
+                  "description": "How many lines, at most 2000"
+                }
+              },
+              "required": ["path"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "list_files",
+            "description": "Lists the paths in the project folder that a glob matches, sorted, relative to the folder. * matches within one folder, ** across folders, ? one character, {a,b} either. A folder ends in /. .git and node_modules are not listed, and links are not entered. Use \"*\" for the top of the folder and \"**/*.ts\" for every TypeScript file.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "A glob, matched against each path below path"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The folder to list in; the project folder if left out"
+                }
+              },
+              "required": ["pattern"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "search",
+            "description": "Finds the lines in the project folder's text files that a JavaScript regular expression matches, and gives each as path:line: text. Give path to search one folder or file, and glob to pick files by name. .env files, links, and files that are not text or over 10 MiB are not searched. A search is ended after 10 seconds.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "A JavaScript regular expression, without slashes"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "A folder or a file to search; the project folder if left out"
+                },
+                "glob": {
+                  "type": "string",
+                  "description": "Only files whose path below path matches this glob, such as \"**/*.ts\""
+                },
+                "ignore_case": {
+                  "type": "boolean",
+                  "description": "Whether case is ignored"
+                }
+              },
+              "required": ["pattern"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "edit_file",
+            "description": "Replaces text in a file in the project folder. old_text must appear in the file exactly once, unless replace_all is set: give enough of the text around it to make it unique, and leave out the line numbers read_file shows. The file must have been read with read_file in this conversation, and be unchanged since. Asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file, relative to the project folder"
+                },
+                "old_text": {
+                  "type": "string",
+                  "description": "The text to replace, exactly as it is in the file"
+                },
+                "new_text": {
+                  "type": "string",
+                  "description": "The text to put in its place"
+                },
+                "replace_all": {
+                  "type": "boolean",
+                  "description": "Replace every place old_text appears"
+                }
+              },
+              "required": ["path", "old_text", "new_text"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "write_file",
+            "description": "Writes a whole file in the project folder, making it and its folders if they are not there. A file that is there must have been read with read_file in this conversation, and be unchanged since. Nothing under .git or .transparentty, and no .env file, can be written. Asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file, relative to the project folder"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The whole text of the file"
+                }
+              },
+              "required": ["path", "text"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "run_command",
+            "description": "Runs a shell command with bash in the project folder, and gives its exit code and output, stdout and stderr together. Each call is a fresh shell: cd and variables do not carry over, and nothing is read from stdin. It is ended, with everything it started, after 120 seconds unless timeout_seconds asks for more, up to 600. A long output keeps its start and its end. Asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "description": "The command, as bash -c would take it"
+                },
+                "timeout_seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 600,
+                  "description": "How long it may run, in seconds"
+                }
+              },
+              "required": ["command"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is 391 a prime number? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I'm checking whether 391 is prime, and it factors as 17 × 23, so it isn't.\n\n",
+                "signature": "<signature, 832 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, 391 isn't a prime number, because it equals 17 × 23."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ],
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        }
+      },
+      "outcome": {
+        "status": 200,
+        "transformations": {
+          "in": "message_start.message",
+          "entries": []
+        },
+        "inputTokens": 2189,
+        "outputTokens": 13,
+        "stopReason": "end_turn",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 5,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      },
+      "verdict": {
+        "asPredicted": true,
+        "said": "accepted, nothing dropped"
+      }
+    },
+    {
+      "probe": "R2",
+      "sends": "the reasoning kept, the same tools in reverse order",
+      "asks": "Does the order of the tools count? Increment 2c compares them sorted by name.",
+      "tools": "reordered",
+      "check": "drop_block",
+      "expects": {
+        "dropped": []
+      },
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "tools": [
+          {
+            "name": "run_command",
+            "description": "Runs a shell command with bash in the project folder, and gives its exit code and output, stdout and stderr together. Each call is a fresh shell: cd and variables do not carry over, and nothing is read from stdin. It is ended, with everything it started, after 120 seconds unless timeout_seconds asks for more, up to 600. A long output keeps its start and its end. Asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "description": "The command, as bash -c would take it"
+                },
+                "timeout_seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 600,
+                  "description": "How long it may run, in seconds"
+                }
+              },
+              "required": ["command"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "write_file",
+            "description": "Writes a whole file in the project folder, making it and its folders if they are not there. A file that is there must have been read with read_file in this conversation, and be unchanged since. Nothing under .git or .transparentty, and no .env file, can be written. Asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file, relative to the project folder"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The whole text of the file"
+                }
+              },
+              "required": ["path", "text"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "edit_file",
+            "description": "Replaces text in a file in the project folder. old_text must appear in the file exactly once, unless replace_all is set: give enough of the text around it to make it unique, and leave out the line numbers read_file shows. The file must have been read with read_file in this conversation, and be unchanged since. Asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file, relative to the project folder"
+                },
+                "old_text": {
+                  "type": "string",
+                  "description": "The text to replace, exactly as it is in the file"
+                },
+                "new_text": {
+                  "type": "string",
+                  "description": "The text to put in its place"
+                },
+                "replace_all": {
+                  "type": "boolean",
+                  "description": "Replace every place old_text appears"
+                }
+              },
+              "required": ["path", "old_text", "new_text"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "search",
+            "description": "Finds the lines in the project folder's text files that a JavaScript regular expression matches, and gives each as path:line: text. Give path to search one folder or file, and glob to pick files by name. .env files, links, and files that are not text or over 10 MiB are not searched. A search is ended after 10 seconds.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "A JavaScript regular expression, without slashes"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "A folder or a file to search; the project folder if left out"
+                },
+                "glob": {
+                  "type": "string",
+                  "description": "Only files whose path below path matches this glob, such as \"**/*.ts\""
+                },
+                "ignore_case": {
+                  "type": "boolean",
+                  "description": "Whether case is ignored"
+                }
+              },
+              "required": ["pattern"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "list_files",
+            "description": "Lists the paths in the project folder that a glob matches, sorted, relative to the folder. * matches within one folder, ** across folders, ? one character, {a,b} either. A folder ends in /. .git and node_modules are not listed, and links are not entered. Use \"*\" for the top of the folder and \"**/*.ts\" for every TypeScript file.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "A glob, matched against each path below path"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The folder to list in; the project folder if left out"
+                }
+              },
+              "required": ["pattern"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "read_file",
+            "description": "Reads a text file in the project folder and gives its lines numbered from 1. Paths are relative to the folder. A long file comes in pieces, and the result says how to read on with offset. Lines longer than 2000 characters are cut. .env files and files that are not UTF-8 text cannot be read.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file, relative to the project folder"
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "The line to start at; the first is 1"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2000,
+                  "description": "How many lines, at most 2000"
+                }
+              },
+              "required": ["path"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "timer",
+            "description": "Waits the given number of seconds, then answers. Use it when asked to wait or pause.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60,
+                  "description": "How long to wait, in seconds"
+                }
+              },
+              "required": ["seconds"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "clock",
+            "description": "The current date and time, as ISO 8601 with its offset from UTC, with the weekday and the time zone. Give a time zone for the time there; leave it out for this machine's own zone.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is 391 a prime number? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I'm checking whether 391 is prime, and it factors as 17 × 23, so it isn't.\n\n",
+                "signature": "<signature, 832 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, 391 isn't a prime number, because it equals 17 × 23."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ],
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        }
+      },
+      "outcome": {
+        "status": 200,
+        "transformations": {
+          "in": "message_start.message",
+          "entries": []
+        },
+        "inputTokens": 2189,
+        "outputTokens": 14,
+        "stopReason": "end_turn",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 3,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      },
+      "verdict": {
+        "asPredicted": true,
+        "said": "accepted, nothing dropped"
+      }
+    },
+    {
+      "probe": "R3",
+      "sends": "the reasoning kept, run_command's time limit changed",
+      "asks": "Does one tool's changed description drop the reasoning written before it?",
+      "tools": "changed",
+      "check": "drop_block",
+      "expects": {
+        "dropped": ["messages.1.content.0"]
+      },
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, as ISO 8601 with its offset from UTC, with the weekday and the time zone. Give a time zone for the time there; leave it out for this machine's own zone.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "timer",
+            "description": "Waits the given number of seconds, then answers. Use it when asked to wait or pause.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60,
+                  "description": "How long to wait, in seconds"
+                }
+              },
+              "required": ["seconds"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "read_file",
+            "description": "Reads a text file in the project folder and gives its lines numbered from 1. Paths are relative to the folder. A long file comes in pieces, and the result says how to read on with offset. Lines longer than 2000 characters are cut. .env files and files that are not UTF-8 text cannot be read.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file, relative to the project folder"
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "The line to start at; the first is 1"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2000,
+                  "description": "How many lines, at most 2000"
+                }
+              },
+              "required": ["path"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "list_files",
+            "description": "Lists the paths in the project folder that a glob matches, sorted, relative to the folder. * matches within one folder, ** across folders, ? one character, {a,b} either. A folder ends in /. .git and node_modules are not listed, and links are not entered. Use \"*\" for the top of the folder and \"**/*.ts\" for every TypeScript file.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "A glob, matched against each path below path"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The folder to list in; the project folder if left out"
+                }
+              },
+              "required": ["pattern"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "search",
+            "description": "Finds the lines in the project folder's text files that a JavaScript regular expression matches, and gives each as path:line: text. Give path to search one folder or file, and glob to pick files by name. .env files, links, and files that are not text or over 10 MiB are not searched. A search is ended after 10 seconds.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "A JavaScript regular expression, without slashes"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "A folder or a file to search; the project folder if left out"
+                },
+                "glob": {
+                  "type": "string",
+                  "description": "Only files whose path below path matches this glob, such as \"**/*.ts\""
+                },
+                "ignore_case": {
+                  "type": "boolean",
+                  "description": "Whether case is ignored"
+                }
+              },
+              "required": ["pattern"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "edit_file",
+            "description": "Replaces text in a file in the project folder. old_text must appear in the file exactly once, unless replace_all is set: give enough of the text around it to make it unique, and leave out the line numbers read_file shows. The file must have been read with read_file in this conversation, and be unchanged since. Asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file, relative to the project folder"
+                },
+                "old_text": {
+                  "type": "string",
+                  "description": "The text to replace, exactly as it is in the file"
+                },
+                "new_text": {
+                  "type": "string",
+                  "description": "The text to put in its place"
+                },
+                "replace_all": {
+                  "type": "boolean",
+                  "description": "Replace every place old_text appears"
+                }
+              },
+              "required": ["path", "old_text", "new_text"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "write_file",
+            "description": "Writes a whole file in the project folder, making it and its folders if they are not there. A file that is there must have been read with read_file in this conversation, and be unchanged since. Nothing under .git or .transparentty, and no .env file, can be written. Asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file, relative to the project folder"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The whole text of the file"
+                }
+              },
+              "required": ["path", "text"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "run_command",
+            "description": "Runs a shell command with bash in the project folder, and gives its exit code and output, stdout and stderr together. Each call is a fresh shell: cd and variables do not carry over, and nothing is read from stdin. It is ended, with everything it started, after 300 seconds unless timeout_seconds asks for more, up to 600. A long output keeps its start and its end. Asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "description": "The command, as bash -c would take it"
+                },
+                "timeout_seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 600,
+                  "description": "How long it may run, in seconds"
+                }
+              },
+              "required": ["command"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is 391 a prime number? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I'm checking whether 391 is prime, and it factors as 17 × 23, so it isn't.\n\n",
+                "signature": "<signature, 832 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, 391 isn't a prime number, because it equals 17 × 23."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ],
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        }
+      },
+      "outcome": {
+        "status": 200,
+        "transformations": {
+          "in": "message_start.message",
+          "entries": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        },
+        "inputTokens": 2170,
+        "outputTokens": 14,
+        "stopReason": "end_turn",
+        "events": {
+          "message_start": 1,
+          "content_block_start": 1,
+          "ping": 1,
+          "content_block_delta": 5,
+          "content_block_stop": 1,
+          "message_delta": 1,
+          "message_stop": 1
+        }
+      },
+      "verdict": {
+        "asPredicted": true,
+        "said": "accepted, listed messages.1.content.0 (thinking_dropped, prefix_binding_mismatch)"
+      }
+    },
+    {
+      "probe": "R4",
+      "sends": "as R3, with nothing set",
+      "asks": "Is it refused, as the rule assumes of an account that enforces the check?",
+      "tools": "changed",
+      "check": "unset",
+      "expects": {
+        "dropped": [],
+        "refused": true
+      },
+      "request": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 64,
+        "tools": [
+          {
+            "name": "clock",
+            "description": "The current date and time, as ISO 8601 with its offset from UTC, with the weekday and the time zone. Give a time zone for the time there; leave it out for this machine's own zone.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "description": "An IANA time zone, such as Europe/Oslo"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "timer",
+            "description": "Waits the given number of seconds, then answers. Use it when asked to wait or pause.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60,
+                  "description": "How long to wait, in seconds"
+                }
+              },
+              "required": ["seconds"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "read_file",
+            "description": "Reads a text file in the project folder and gives its lines numbered from 1. Paths are relative to the folder. A long file comes in pieces, and the result says how to read on with offset. Lines longer than 2000 characters are cut. .env files and files that are not UTF-8 text cannot be read.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file, relative to the project folder"
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "The line to start at; the first is 1"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2000,
+                  "description": "How many lines, at most 2000"
+                }
+              },
+              "required": ["path"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "list_files",
+            "description": "Lists the paths in the project folder that a glob matches, sorted, relative to the folder. * matches within one folder, ** across folders, ? one character, {a,b} either. A folder ends in /. .git and node_modules are not listed, and links are not entered. Use \"*\" for the top of the folder and \"**/*.ts\" for every TypeScript file.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "A glob, matched against each path below path"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The folder to list in; the project folder if left out"
+                }
+              },
+              "required": ["pattern"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "search",
+            "description": "Finds the lines in the project folder's text files that a JavaScript regular expression matches, and gives each as path:line: text. Give path to search one folder or file, and glob to pick files by name. .env files, links, and files that are not text or over 10 MiB are not searched. A search is ended after 10 seconds.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "A JavaScript regular expression, without slashes"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "A folder or a file to search; the project folder if left out"
+                },
+                "glob": {
+                  "type": "string",
+                  "description": "Only files whose path below path matches this glob, such as \"**/*.ts\""
+                },
+                "ignore_case": {
+                  "type": "boolean",
+                  "description": "Whether case is ignored"
+                }
+              },
+              "required": ["pattern"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "edit_file",
+            "description": "Replaces text in a file in the project folder. old_text must appear in the file exactly once, unless replace_all is set: give enough of the text around it to make it unique, and leave out the line numbers read_file shows. The file must have been read with read_file in this conversation, and be unchanged since. Asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file, relative to the project folder"
+                },
+                "old_text": {
+                  "type": "string",
+                  "description": "The text to replace, exactly as it is in the file"
+                },
+                "new_text": {
+                  "type": "string",
+                  "description": "The text to put in its place"
+                },
+                "replace_all": {
+                  "type": "boolean",
+                  "description": "Replace every place old_text appears"
+                }
+              },
+              "required": ["path", "old_text", "new_text"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "write_file",
+            "description": "Writes a whole file in the project folder, making it and its folders if they are not there. A file that is there must have been read with read_file in this conversation, and be unchanged since. Nothing under .git or .transparentty, and no .env file, can be written. Asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file, relative to the project folder"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The whole text of the file"
+                }
+              },
+              "required": ["path", "text"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "run_command",
+            "description": "Runs a shell command with bash in the project folder, and gives its exit code and output, stdout and stderr together. Each call is a fresh shell: cd and variables do not carry over, and nothing is read from stdin. It is ended, with everything it started, after 300 seconds unless timeout_seconds asks for more, up to 600. A long output keeps its start and its end. Asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "description": "The command, as bash -c would take it"
+                },
+                "timeout_seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 600,
+                  "description": "How long it may run, in seconds"
+                }
+              },
+              "required": ["command"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is 391 a prime number? Answer in one sentence."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I'm checking whether 391 is prime, and it factors as 17 × 23, so it isn't.\n\n",
+                "signature": "<signature, 832 characters>"
+              },
+              {
+                "type": "text",
+                "text": "No, 391 isn't a prime number, because it equals 17 × 23."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Say that in five words."
+          }
+        ],
+        "stream": true,
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized"
+        }
+      },
+      "outcome": {
+        "status": 400,
+        "error": {
+          "type": "invalid_request_error",
+          "message": "messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to \"drop_block\". That setting requires the `thinking-binding-controls-2026-08-01` value in the `anthropic-beta` header. The `tools` list differs from the one this block was created with."
+        }
+      },
+      "verdict": {
+        "asPredicted": true,
+        "said": "refused, 400 invalid_request_error: messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to \"drop_block\". That setting requires the `thinking-binding-controls-2026-08-01` value in the `anthropic-beta` header. The `tools` list differs from the one this block was created with."
+      }
+    }
+  ]
+}

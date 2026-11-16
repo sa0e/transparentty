@@ -22,7 +22,7 @@ Decided by the owner, in 2d's brief:
 
 1. **Any model a provider lists can answer a conversation,** chosen in the page wherever a provider is chosen: before a session's first prompt, for a new conversation, and for a split.
 2. **The lists are asked for when a session starts, and again by a Refresh button beside the picker.** A session starts when the app starts with a page to serve, from New session, and when a saved session is opened.
-3. **A model whose list says it does not take adaptive thinking is asked for no reasoning.** The picker says so beside it ("no reasoning asked for"), and the request shows it: it has no `thinking` field.
+3. **A model whose list says it does not take adaptive thinking is asked for no reasoning.** The picker says so beside it ("no reasoning asked for"), and the request shows it: it has no `thinking` field. _Tried live on 2026-11-15 (Milestone 8 increment 3): Claude Haiku 4.5, sent no `thinking` field, answered; and the program's own asking for both lists worked at every start._
 4. **The model set in `.env` is chosen first,** and is always offered, listed or not.
 5. **One increment,** not 2d1 (the agent) and 2d2 (the page).
 6. **Both lists were asked for live before the parsers were written.** Anthropic's answer is a fixture as it came (`test/fixtures/anthropic/models.json`); the local server's is not committed, and its fixture is written by hand in its shape with made-up names.

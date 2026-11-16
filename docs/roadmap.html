@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Resume is built, all four parts.</strong> Your earlier sessions are tabs; any model a provider lists can answer; a session opened by a run with other tools sends none of its earlier reasoning, and a conversation whose provider is not set up points you to Split. Next, a live check of resume on Anthropic, briefed and approved before anything is sent.</p>
+      <p><strong>Resume is built and checked live.</strong> On Anthropic the tools rule held on both sides, the same tools in another order counted as none, and Haiku 4.5 answered with no reasoning asked, for about 7 cents; reasoning sent back after a restart stayed untried, since the model chose not to reason. Next, trying a proposed rule against this folder's saved calls.</p>
     </div>
-    <p class="next">next: Milestone 8<br>step 3, the live check</p>
+    <p class="next">next: Milestone 8<br>step 4, trying a rule</p>
   </div>
 
   <section aria-labelledby="map">
@@ -278,7 +278,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Reasoning written under other tools is left out, and says so on the desk; a conversation whose provider is not set up is refused, pointing to Split.</p>
           <p class="how">Each answer the recommended one.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">a9602ac</span></div>
       </li>
       <li class="step">
         <span class="num">2d</span>
@@ -289,23 +289,23 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">0a8c0e0</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">3</span>
         <div class="body">
           <h3>A live check of resume</h3>
-          <p class="gets">A conversation with reasoning, the program stopped and started again, the session opened from the page, and one more prompt on Anthropic; and a probe with one tool changed.</p>
-          <p class="how">Once you approve it.</p>
+          <p class="gets">The tools rule confirmed: a changed tool drops earlier reasoning, another order does not; a session opened from its tab after a restart; Haiku 4.5 answered with no reasoning asked.</p>
+          <p class="how">About 7 cents. Reasoning after a restart untried: the model did not reason.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">4</span>
         <div class="body">
           <h3>Trying a rule in core</h3>
           <p class="gets">Every call records its main argument; a proposed rule decides each saved call again, and what differs is listed.</p>
           <p class="how">Against this folder's saved sessions.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">5</span>
@@ -507,5 +507,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 8's step 2c, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-15, with Milestone 8's step 3, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>
