@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { STOCK_TEMPLATE } from "../core/system-prompt.ts";
+import { RATION_TEMPLATE, STOCK_TEMPLATE } from "../core/system-prompt.ts";
 import {
   deletePrompt,
+  ensureRationPrompt,
   ensureSystemPrompt,
   listPrompts,
   readAgentsFile,
@@ -109,5 +110,17 @@ describe("listPrompts, savePrompt and deletePrompt", () => {
     expect(() => savePrompt(user, "../escape", "x")).toThrow(RangeError);
     expect(() => deletePrompt(user, "../escape")).toThrow(RangeError);
     expect(listPrompts(join(base, "nowhere"), join(base, "nothing"))).toEqual([]);
+  });
+});
+
+describe("ensureRationPrompt", () => {
+  test("writes ration.md from its template when it is missing, and never over an edit (ADR-0032)", async () => {
+    const file = join(user, "ration.md");
+    expect(ensureRationPrompt(user)).toBe(file);
+    expect(await readFile(file, "utf8")).toBe(RATION_TEMPLATE);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    await writeFile(file, "Keep the paths.");
+    expect(ensureRationPrompt(user)).toBeUndefined();
+    expect(await readFile(file, "utf8")).toBe("Keep the paths.");
   });
 });

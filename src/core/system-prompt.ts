@@ -10,6 +10,23 @@ import type { Agent, SystemPart } from "./agent-event.ts";
 /** The prompt a conversation starts with when it names none. */
 export const DEFAULT_PROMPT = "system-prompt";
 
+/** The prompt a rationing call is told (ADR-0032, decision 6), a file in the user's prompts folder. */
+export const RATION_PROMPT = "ration";
+
+/** A tool result shorter than this, in characters, is not rationed: the call would cost more than it saves. */
+export const RATION_FLOOR = 1_000;
+
+/** The text of the user's `ration.md` when the program writes it. A draft, as the stock template is. */
+export const RATION_TEMPLATE = `You ration the result of one tool call made by a coding agent, so that the agent's later requests carry only what its work still needs.
+
+You are given the task the user set, the call the agent made, and the call's result. Answer with the result cut down to what the task, and the work likely to follow from it, still needs. Keep exact names, paths, numbers, error messages and lines of code that may be used again, as they are written. Drop everything else. Add nothing that is not in the result, do not explain what you dropped, and do not do the task. If all of it is needed, give the result back whole.
+`;
+
+/** What a rationing call is asked about: the task, the call and its result (ADR-0032, decision 6). */
+export function rationInput(task: string, tool: string, input: string, result: string): string {
+  return `The task:\n${task}\n\nThe call: ${tool} ${input}\n\nIts result:\n${result}`;
+}
+
 /** What a prompt's name may be: a file's name without `.md`, nothing that could lead elsewhere. */
 export const PROMPT_NAME = /^[0-9A-Za-z][0-9A-Za-z._-]{0,99}$/;
 

@@ -266,6 +266,34 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts switching rationing on or off, by a provider and model named or not (ADR-0032)", () => {
+    expect(parseCommand({ kind: "set_rationing", on: true })).toStrictEqual({
+      ok: true,
+      command: { kind: "set_rationing", on: true },
+    });
+    expect(
+      parseCommand({
+        kind: "set_rationing",
+        on: true,
+        conversation: 3,
+        provider: "anthropic",
+        model: "m",
+      }),
+    ).toStrictEqual({
+      ok: true,
+      command: {
+        kind: "set_rationing",
+        on: true,
+        conversation: 3,
+        provider: "anthropic",
+        model: "m",
+      },
+    });
+    for (const bad of [{}, { on: "yes" }, { on: true, provider: "" }, { on: false, model: 3 }]) {
+      expect(parseCommand({ kind: "set_rationing", ...bad })).toMatchObject({ ok: false });
+    }
+  });
+
   test("accepts a cache lifetime on a start and a split, and a command that sets one (ADR-0031)", () => {
     expect(parseCommand({ kind: "start", cache: "1h" })).toStrictEqual({
       ok: true,

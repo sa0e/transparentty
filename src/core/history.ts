@@ -171,7 +171,12 @@ export type History = {
   readonly agents: ReadonlyMap<EventId, Agent>;
   /** The cache lifetime each conversation was given, by its id, where one was (ADR-0031); see `lifetimeOf`. */
   readonly lifetimes: ReadonlyMap<EventId, CacheLifetime>;
+  /** Each conversation's rationing, by its id, where it was set (ADR-0032); see `rationingOf`. */
+  readonly rationing: ReadonlyMap<EventId, Rationing>;
 };
+
+/** Whether a conversation's tool results are rationed, and by whom (ADR-0032). */
+export type Rationing = { readonly on: boolean; readonly provider: string; readonly model: string };
 
 /** A conversation's system prompt: the prompt it was started with, by name, and the parts sent. */
 export type SystemPrompt = { readonly prompt: string; readonly parts: readonly SystemPart[] };
@@ -203,6 +208,7 @@ export const EMPTY_HISTORY: History = {
   systemAt: new Map(),
   agents: new Map(),
   lifetimes: new Map(),
+  rationing: new Map(),
 };
 
 /**
@@ -241,6 +247,21 @@ export function lifetimeOf(history: History, conversation: EventId | undefined):
     at = history.conversations.get(at)?.conversation;
   }
   return DEFAULT_LIFETIME;
+}
+
+/** A conversation's rationing (ADR-0032, decision 5): its own, else its origin's, else none. */
+export function rationingOf(
+  history: History,
+  conversation: EventId | undefined,
+): Rationing | undefined {
+  const seen = new Set<EventId>();
+  for (let at = conversation; at !== undefined && !seen.has(at); ) {
+    seen.add(at);
+    const own = history.rationing.get(at);
+    if (own !== undefined) return own;
+    at = history.conversations.get(at)?.conversation;
+  }
+  return undefined;
 }
 
 /**
@@ -299,6 +320,15 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       if (conversation === undefined) return history;
       const { prompt, parts } = event;
       return { ...history, systems: new Map(history.systems).set(conversation, { prompt, parts }) };
+    }
+    case "rationing_set": {
+      const conversation = event.parent;
+      if (conversation === undefined) return history;
+      const { on, provider, model } = event;
+      return {
+        ...history,
+        rationing: new Map(history.rationing).set(conversation, { on, provider, model }),
+      };
     }
     case "cache_lifetime_set": {
       const conversation = event.parent;

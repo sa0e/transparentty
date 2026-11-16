@@ -66,9 +66,37 @@ export function formatCacheLifetime(conversation: number | undefined, lifetime: 
   return `[conversation ${conversation ?? "?"}: the provider is asked to keep its start for ${how}, from its next request]\n`;
 }
 
+/** Says whether a conversation's tool results are now rationed, and by whom (ADR-0032). */
+export function formatRationingSet(
+  conversation: number | undefined,
+  on: boolean,
+  provider: string,
+  model: string,
+): string {
+  return on
+    ? `[conversation ${conversation ?? "?"}: each tool result is rationed by ${provider} · ${model} when its turn ends]\n`
+    : `[conversation ${conversation ?? "?"}: tool results are no longer rationed]\n`;
+}
+
+/** Says that a tool result was rationed, from how many characters to how many, or that it was left whole. */
+export function formatRationed(
+  item: number,
+  before: number | undefined,
+  text: string,
+  applied: boolean,
+): string {
+  return applied
+    ? `[rationed item ${item}: ${before ?? "?"} characters to ${text.length}]\n`
+    : `[item ${item} left whole: the rationing gave nothing shorter]\n`;
+}
+
 /** Says that the program wrote the user's system-prompt.md from its stock template. */
 export function formatPromptFileWritten(file: string): string {
-  return `[wrote ${file} from the stock template; edit it to change what every new conversation is told]\n`;
+  // The rationing prompt is the other file the program writes when missing (ADR-0032).
+  const told = file.endsWith("/ration.md")
+    ? "what each rationing of a tool result is told"
+    : "what every new conversation is told";
+  return `[wrote ${file} from the stock template; edit it to change ${told}]\n`;
 }
 
 /** Says that one of the user's prompts was saved from the page, and where (ADR-0030). */

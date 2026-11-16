@@ -11,6 +11,8 @@ import {
   DEFAULT_PROMPT,
   type ListedPrompt,
   PROMPT_NAME,
+  RATION_PROMPT,
+  RATION_TEMPLATE,
   STOCK_TEMPLATE,
 } from "../core/system-prompt.ts";
 
@@ -33,6 +35,23 @@ export function ensureSystemPrompt(userRoot: string): string | undefined {
   mkdirSync(userRoot, { recursive: true, mode: 0o700 });
   try {
     writeFileSync(file, STOCK_TEMPLATE, { flag: "wx", mode: 0o600 });
+    return file;
+  } catch (error) {
+    if (codeOf(error) === "EEXIST") return undefined;
+    throw error;
+  }
+}
+
+/**
+ * Writes the user's `ration.md` from its stock template when it is missing
+ * (ADR-0032, decision 6), and returns the file it wrote; never over one that
+ * is there.
+ */
+export function ensureRationPrompt(userRoot: string): string | undefined {
+  const file = join(userRoot, `${RATION_PROMPT}.md`);
+  mkdirSync(userRoot, { recursive: true, mode: 0o700 });
+  try {
+    writeFileSync(file, RATION_TEMPLATE, { flag: "wx", mode: 0o600 });
     return file;
   } catch (error) {
     if (codeOf(error) === "EEXIST") return undefined;

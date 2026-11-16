@@ -1696,6 +1696,114 @@ describe("createTurns, with tools", () => {
       .filter(({ kind }) => kind !== "reply")
       .map(({ id, kind, parent }) => [id, kind, parent]);
 
+  /** A reply of text alone, as a rationing model gives it. */
+  const saying = (text: string): readonly StreamEvent[] => [
+    { type: "message_start", id: "msg_r", model: "m", usage: { inputTokens: 50 } },
+    { type: "block_start", index: 0, block: { type: "text", text: "" } },
+    { type: "text_delta", index: 0, text },
+    { type: "block_stop", index: 0 },
+    { type: "message_delta", stop: "end", stopReason: "end_turn", usage: { outputTokens: 3 } },
+    { type: "message_end" },
+  ];
+
+  function rationed(
+    results: readonly string[],
+    scripts: ReadonlyArray<readonly (StreamEvent | Error)[]>,
+  ) {
+    const log = createEventLog(() => 0);
+    let read = 0;
+    const reader = fakeTool("read_file", async () => ({
+      text: results[read++] ?? "",
+      failed: false,
+    }));
+    const { provider, asked } = standIn(scripts);
+    const turns = createTurns({
+      log,
+      providers: only(provider),
+      settings: SETTINGS,
+      tools: [reader],
+      rationPrompt: () => "Ration it.",
+    });
+    const started = turns.start();
+    if (!("accepted" in started)) throw new Error("expected the start");
+    return { log, turns, asked, conversation: started.accepted };
+  }
+
+  test("rations each long result of a turn that ended, by the model chosen, and sends the shorter text next (ADR-0032)", async () => {
+    const long = "x".repeat(1500);
+    const { log, turns, asked, conversation } = rationed(
+      [long, "short"],
+      [
+        asking(["read_file", '{"path": "a"}'], ["read_file", '{"path": "b"}']),
+        REPLY,
+        saying("the gist"),
+        REPLY,
+      ],
+    );
+    expect(turns.setRationing(true, conversation)).toMatchObject({ accepted: expect.any(Number) });
+    await accepted(turns.submit("Read a and b", "client", conversation)).finished;
+
+    // One rationing call, for the long result alone, told the prompt file and the task, the call and the result.
+    expect(asked).toHaveLength(3);
+    expect(asked[2]?.request.system).toEqual(["Ration it."]);
+    const told = (said(asked[2]?.request) ?? []).flat().join("");
+    expect(told).toContain("The task:\nRead a and b");
+    expect(told).toContain('The call: read_file {"path": "a"}');
+    expect(told).toContain(`Its result:\n${long}`);
+    const started = log.since().find((event) => event.kind === "ration_started");
+    const edit = log.since().find((event) => event.kind === "context_item_edited");
+    expect(log.since().find((event) => event.kind === "ration_finished")).toMatchObject({
+      text: "the gist",
+      applied: true,
+      parent: started?.id,
+    });
+    expect(edit).toMatchObject({ text: "the gist", ration: started?.id, parent: conversation });
+
+    await accepted(turns.submit("Go on", "client", conversation)).finished;
+    const next = (said(asked[3]?.request) ?? []).flat();
+    expect(next).toContain("the gist");
+    expect(next).not.toContain(long);
+  });
+
+  test("rations nothing while the option is off, and refuses a provider or model it does not know", async () => {
+    const { log, turns, asked, conversation } = rationed(
+      ["x".repeat(1500)],
+      [asking(["read_file", "{}"]), REPLY],
+    );
+    await accepted(turns.submit("Read", "client", conversation)).finished;
+    expect(asked).toHaveLength(2);
+    expect(log.since().some((event) => event.kind === "ration_started")).toBe(false);
+    expect(turns.setRationing(true, conversation, "nope")).toEqual({ refused: "unknown_provider" });
+    expect(turns.setRationing(true, conversation, "test", "nope")).toEqual({
+      refused: "unknown_model",
+    });
+    expect(turns.setRationing(true, 999)).toEqual({ refused: "unknown_conversation" });
+  });
+
+  test("leaves a result whole when the rationing gives nothing shorter, or fails", async () => {
+    const long = "y".repeat(1200);
+    const { log, turns, conversation } = rationed(
+      [long],
+      [asking(["read_file", "{}"]), REPLY, saying(`${long} and more`)],
+    );
+    turns.setRationing(true, conversation);
+    await accepted(turns.submit("Read", "client", conversation)).finished;
+    expect(log.since().find((event) => event.kind === "ration_finished")).toMatchObject({
+      applied: false,
+    });
+    expect(log.since().some((event) => event.kind === "context_item_edited")).toBe(false);
+
+    const failing = rationed(
+      [long],
+      [asking(["read_file", "{}"]), REPLY, [new NetworkError("refused", undefined)]],
+    );
+    failing.turns.setRationing(true, failing.conversation);
+    await accepted(failing.turns.submit("Read", "client", failing.conversation)).finished;
+    expect(failing.log.since().find((event) => event.kind === "ration_failed")).toMatchObject({
+      error: { name: "NetworkError" },
+    });
+  });
+
   test("offers an agent's memory tool only where there is a memory, and runs it there without asking, handed that memory's file", async () => {
     const log = createEventLog(() => 0);
     const handed: (string | undefined)[] = [];

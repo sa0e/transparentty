@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9 and 10 are built</strong>: prompts and agents you keep; the cache asked for and counted in tokens, with what a change will cost shown first. <strong>Milestone 11 is designed</strong>: your rationing of tool results, as edits you can put back, then summaries of old turns. Next, rationing in core.</p>
+      <p><strong>Milestones 9 and 10 are built</strong>: prompts and agents you keep; the cache asked for and counted in tokens, with what a change will cost shown first. <strong>Milestone 11 is designed</strong>: your rationing of tool results, as edits you can put back, then summaries of old turns. Rationing works in core: a long result goes out once, then as the model's short version. Next, rationing on the page.</p>
     </div>
-    <p class="next">next: Milestone 11<br>step 1, rationing in core</p>
+    <p class="next">next: Milestone 11<br>step 2, rationing on the page</p>
   </div>
 
   <section aria-labelledby="map">
@@ -242,25 +242,25 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Your rationing first, then summaries; a rationed result an edit at once, undoable; when a turn ends; by a model you choose.</p>
           <p class="how">ADR-0032 and five steps in <code>architecture.md</code>, no code.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">028b9d0</span></div>
       </li>
-      <li class="step next-up">
+      <li class="step">
         <span class="num">1</span>
         <div class="body">
           <h3>Rationing in core</h3>
           <p class="gets">The option and its model; ration.md; each result rationed when its turn ends, as an edit.</p>
-          <p class="how">Proven with a protocol client.</p>
+          <p class="how">Offline: a 2,877-character result went out as 66.</p>
         </div>
-        <div class="meta"><span class="pill plan">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
-      <li class="step">
+      <li class="step next-up">
         <span class="num">2</span>
         <div class="body">
           <h3>Rationing on the page</h3>
           <p class="gets">The option on the desk beside the lifetime; a rationed tile marked.</p>
           <p class="how">Tried in the browser.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill plan">next</span></div>
       </li>
       <li class="step">
         <span class="num">3</span>
@@ -515,5 +515,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with Milestone 11's design discussion, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with Milestone 11's step 1, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

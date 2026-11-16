@@ -75,6 +75,21 @@ export function applyTotalsEvent(state: TotalsState, event: AgentEvent): TotalsS
         counts: new Map(state.counts).set(call, mergeUsage(earlier, arrived.usage)),
       };
     }
+    case "ration_started": {
+      // A rationing call counts with the conversation of the turn it rationed (ADR-0032).
+      const conversation =
+        event.parent === undefined ? undefined : state.promptIn.get(event.parent);
+      return {
+        ...state,
+        callIn: new Map(state.callIn).set(event.id, conversation),
+        counts: new Map(state.counts).set(event.id, {}),
+      };
+    }
+    case "ration_finished": {
+      const call = event.parent;
+      if (call === undefined) return state;
+      return { ...state, counts: new Map(state.counts).set(call, { ...event.usage }) };
+    }
     case "reply_completed": {
       // A completed reply's own counts are its last word on them.
       const call = event.parent;

@@ -60,6 +60,7 @@ import {
   lifetimeOf,
   lineOf,
   type Message,
+  rationingOf,
   type SystemPrompt,
   systemKey,
   toolsOfferedIn,
@@ -86,6 +87,7 @@ import {
   textInForce,
 } from "./selection.ts";
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
+import { RATION_FLOOR, rationInput } from "./system-prompt.ts";
 import {
   offersOf,
   type PreparedCall,
@@ -226,6 +228,18 @@ export type Turns = {
     lifetime: CacheLifetime,
     conversation?: EventId,
   ): { readonly accepted: EventId } | { readonly refused: "unknown_conversation" | "no_change" };
+  /**
+   * Switches a conversation's rationing on or off, the first one when none is
+   * named (ADR-0032), by the provider and model named, or else its own.
+   */
+  setRationing(
+    on: boolean,
+    conversation?: EventId,
+    provider?: string,
+    model?: string,
+  ):
+    | { readonly accepted: EventId }
+    | { readonly refused: "unknown_conversation" | "unknown_provider" | "unknown_model" };
   restore(item: EventId, conversation?: EventId): ContextEdit;
   /**
    * Changes the text of an item in what the conversation named, or else the
@@ -362,6 +376,11 @@ export type TurnsOptions = {
    * Without it, naming an agent is refused as `unknown_agent`.
    */
   readonly agent?: (name: string) => Agent | "unusable_agent" | undefined;
+  /**
+   * What a rationing call is told (ADR-0032, decision 6), read when it is
+   * made; without it, or when it gives none, nothing is rationed.
+   */
+  readonly rationPrompt?: () => string | undefined;
 };
 
 export function createTurns(options: TurnsOptions): Turns {
@@ -502,10 +521,16 @@ export function createTurns(options: TurnsOptions): Turns {
    * stopped, or the prompt has made `maxRounds` model calls.
    */
   async function answer(turn: RunningTurn): Promise<TurnEnd> {
+    // The calls the turn's replies asked for, whose results are rationed when it ends (ADR-0032).
+    const asked: Extract<HistoryBlock, { type: "tool_call" }>[] = [];
     for (let round = 1; ; round += 1) {
       const { end, call } = await ask(turn);
       const calls = end.completed ? callsAskedIn(call) : [];
-      if (calls.length === 0) return end;
+      if (calls.length === 0) {
+        if (end.completed && turn.stop === undefined) await ration(turn, asked);
+        return end;
+      }
+      asked.push(...calls);
       if (round >= maxRounds) {
         // The calls of a reply the prompt cannot answer any more are not run, and each says so.
         for (const { id, name } of calls) {
@@ -709,6 +734,92 @@ export function createTurns(options: TurnsOptions): Turns {
   }
 
   /** The calls of a reply that completed asking for tools; none for any other reply. */
+  /**
+   * Rations the results of a turn that ended (ADR-0032): each long enough,
+   * not failed and not edited is passed to the conversation's rationing model
+   * with the task and the call, one after another, and a shorter answer
+   * becomes an edit of the result at once. A stop ends what is left.
+   */
+  async function ration(
+    turn: RunningTurn,
+    calls: readonly Extract<HistoryBlock, { type: "tool_call" }>[],
+  ): Promise<void> {
+    const setting = rationingOf(history, turn.conversation);
+    if (setting?.on !== true || calls.length === 0) return;
+    const prompt = options.rationPrompt?.();
+    const choice = providers.find(({ provider }) => provider.name === setting.provider);
+    if (prompt === undefined || choice === undefined) return;
+    const task = history.messages.find((message) => message.id === turn.prompt);
+    const taskText = task?.blocks.flatMap((block) => (block.type === "text" ? [block.text] : []));
+    const byCall = new Map(calls.map((call) => [call.id, call]));
+    const results = history.messages.flatMap(({ role, blocks }) =>
+      role === "tool"
+        ? blocks.flatMap((block) =>
+            block.type === "tool_result" && byCall.has(block.answers) ? [block] : [],
+          )
+        : [],
+    );
+    const edited = editsIn(edits, turn.conversation).edited;
+    for (const result of results) {
+      if (turn.stop !== undefined) return;
+      if (result.failed || result.text.length < RATION_FLOOR || edited?.has(result.id) === true)
+        continue;
+      const call = byCall.get(result.answers);
+      const item = result.id;
+      const { provider } = choice;
+      const by = { provider: provider.name, model: setting.model };
+      const started = log.append({ kind: "ration_started", item, ...by }, turn.prompt);
+      const request: ModelRequest = {
+        ...settings,
+        model: setting.model,
+        system: [prompt],
+        messages: [
+          {
+            role: "user",
+            blocks: [
+              {
+                type: "text",
+                text: rationInput(
+                  (taskText ?? []).join("\n"),
+                  result.name,
+                  call?.input ?? "",
+                  result.text,
+                ),
+              },
+            ],
+          },
+        ],
+      };
+      const observer = options.observe?.(started.id, provider.name);
+      try {
+        let draft = EMPTY_DRAFT;
+        const during = {
+          signal: turn.controller.signal,
+          ...(observer === undefined ? {} : { observer }),
+        };
+        for await (const event of provider.stream(request, during)) {
+          draft = applyStreamEvent(draft, event);
+        }
+        const reply = completeReply(draft);
+        const text = reply.blocks
+          .flatMap((block) => (block.type === "text" ? [block.text] : []))
+          .join("")
+          .trim();
+        const applied = text !== "" && text.length < result.text.length;
+        const { usage } = replyCompleted(reply) as Extract<EventBody, { kind: "reply_completed" }>;
+        log.append({ kind: "ration_finished", item, text, usage, applied }, started.id);
+        if (applied) {
+          log.append(
+            { kind: "context_item_edited", item, text, ration: started.id },
+            turn.conversation,
+          );
+        }
+      } catch (thrown) {
+        log.append({ kind: "ration_failed", item, error: describeError(thrown) }, started.id);
+      }
+    }
+  }
+
   function callsAskedIn(call: EventId): Extract<HistoryBlock, { type: "tool_call" }>[] {
     const reply = history.messages.findLast(
       (message) => message.role === "assistant" && message.call === call,
@@ -949,6 +1060,20 @@ export function createTurns(options: TurnsOptions): Turns {
       if (system === "unknown_prompt") return { refused: "unknown_prompt" };
       const started = { kind: "conversation_started", ...answererOf(answerer) } as const;
       return { accepted: begin(started, system, agent) };
+    },
+    setRationing(on, conversation = first(), wanted, model) {
+      if (conversation === undefined || !history.conversations.has(conversation)) {
+        return { refused: "unknown_conversation" };
+      }
+      const choice =
+        wanted === undefined
+          ? choiceFor(conversation)
+          : providers.find(({ provider }) => provider.name === wanted);
+      if (choice === undefined) return { refused: "unknown_provider" };
+      const answerer = withModel(choice, model);
+      if (answerer === undefined) return { refused: "unknown_model" };
+      const by = { provider: answerer.provider.name, model: answerer.model };
+      return { accepted: log.append({ kind: "rationing_set", on, ...by }, conversation).id };
     },
     setCache(lifetime, conversation = first()) {
       if (conversation === undefined || !history.conversations.has(conversation)) {

@@ -38,6 +38,8 @@ import {
   formatPromptDeleted,
   formatPromptFileWritten,
   formatPromptSaved,
+  formatRationed,
+  formatRationingSet,
   formatRefusal,
   formatServerStarted,
   formatSessionClosed,
@@ -391,6 +393,24 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "agent_set":
           notes(formatAgentSet(event.agent.name, event.agent.file, event.agent.description));
+          return;
+        case "rationing_set":
+          notes(formatRationingSet(event.parent, event.on, event.provider, event.model));
+          return;
+        case "ration_started":
+          return;
+        case "ration_finished": {
+          const result = history.messages
+            .flatMap(({ blocks }) => blocks)
+            .find((block) => block.id === event.item);
+          const before = result?.type === "tool_result" ? result.text.length : undefined;
+          notes(formatRationed(event.item, before, event.text, event.applied));
+          return;
+        }
+        case "ration_failed":
+          notes(
+            `[rationing item ${event.item} failed, so it stays whole: ${event.error.message}]\n`,
+          );
           return;
         case "cache_lifetime_set":
           notes(formatCacheLifetime(event.parent, event.lifetime));

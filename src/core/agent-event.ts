@@ -348,6 +348,39 @@ export type EventBody =
    * with none takes its origin's, or 5 minutes.
    */
   | { readonly kind: "cache_lifetime_set"; readonly lifetime: CacheLifetime }
+  /**
+   * Whether a conversation's tool results are rationed when each turn ends,
+   * and by which provider and model (ADR-0032). Its parent is the
+   * conversation; a split takes its origin's.
+   */
+  | {
+      readonly kind: "rationing_set";
+      readonly on: boolean;
+      readonly provider: string;
+      readonly model: string;
+    }
+  /**
+   * A tool result, `item`, is passed to a model to be cut down to what the
+   * turn's task still needs (ADR-0032). Its parent is the turn's prompt; the
+   * request's wire hangs under it.
+   */
+  | {
+      readonly kind: "ration_started";
+      readonly item: EventId;
+      readonly provider: string;
+      readonly model: string;
+    }
+  /** What the rationing model answered, and what it was counted for. Its parent is `ration_started`. */
+  | {
+      readonly kind: "ration_finished";
+      readonly item: EventId;
+      readonly text: string;
+      readonly usage: UsageReport;
+      /** Whether the answer became an edit of the result: not when it is empty or no shorter. */
+      readonly applied: boolean;
+    }
+  /** The rationing call failed; the result stays whole. Its parent is `ration_started`. */
+  | { readonly kind: "ration_failed"; readonly item: EventId; readonly error: ErrorDescription }
   /** One of the user's agents was written from the page, whole (ADR-0030, decision 14). */
   | { readonly kind: "agent_saved"; readonly agent: Agent }
   /** One of the user's agents was deleted from the page; its memory is kept. */
@@ -463,7 +496,13 @@ export type EventBody =
    * carries the newest version in the item's place. Done only between turns.
    * Like a removal, the parent is the conversation it was done in.
    */
-  | { readonly kind: "context_item_edited"; readonly item: EventId; readonly text: string }
+  | {
+      readonly kind: "context_item_edited";
+      readonly item: EventId;
+      readonly text: string;
+      /** The rationing call that wrote this text, when no client did (ADR-0032). */
+      readonly ration?: EventId;
+    }
   | { readonly kind: "context_item_reverted"; readonly item: EventId }
   /** The local protocol server began listening. Its token is never recorded. */
   | { readonly kind: "server_started"; readonly host: string; readonly port: number }

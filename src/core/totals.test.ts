@@ -83,3 +83,26 @@ describe("totalsOf", () => {
     expect(totalsOf(state)).toMatchObject({ requests: 3, uncounted: 1, written: 2371 });
   });
 });
+
+describe("totalsOf, with rationing", () => {
+  test("counts a rationing call with the conversation of the turn it rationed (ADR-0032)", () => {
+    const log = createEventLog(() => 0);
+    const add = (body: EventBody, parent?: EventId) => log.append(body, parent).id;
+    const conversation = add({ kind: "conversation_started" });
+    const prompt = add({ kind: "prompt_submitted", text: "p", source: "client" }, conversation);
+    const started = add({ kind: "ration_started", item: 9, provider: "p", model: "m" }, prompt);
+    add(
+      {
+        kind: "ration_finished",
+        item: 9,
+        text: "gist",
+        applied: true,
+        usage: { inputTokens: 1600, outputTokens: 40 },
+      },
+      started,
+    );
+
+    const state = log.since().reduce(applyTotalsEvent, EMPTY_TOTALS_STATE);
+    expect(totalsOf(state, conversation)).toMatchObject({ requests: 1, sent: 1600, generated: 40 });
+  });
+});

@@ -40,13 +40,14 @@ import { maskable, type Secret } from "./core/mask.ts";
 import type { Provider } from "./core/provider.ts";
 import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
 import { closeUnfinished } from "./core/session.ts";
-import { DEFAULT_PROMPT, dateText, fillPlaceholders } from "./core/system-prompt.ts";
+import { DEFAULT_PROMPT, dateText, fillPlaceholders, RATION_PROMPT } from "./core/system-prompt.ts";
 import { listingOf } from "./core/tool.ts";
 import { createTurns, providersAvailable, type TurnEnd, type Turns } from "./core/turn.ts";
 import { createWireRecorder } from "./core/wire-recorder.ts";
 import {
   AGENTS_FILE,
   deletePrompt,
+  ensureRationPrompt,
   ensureSystemPrompt,
   listPrompts,
   readAgentsFile,
@@ -275,6 +276,16 @@ async function main(argv: string[], env: Environment): Promise<number> {
       // Offered every call before it waits; a deny rule first, then an allow rule, then the user.
       rules,
       systemPrompt: systemPromptOf(log),
+      // What a rationing call is told: the user's ration.md, written from its template when missing (ADR-0032).
+      rationPrompt: () => {
+        try {
+          const written = ensureRationPrompt(promptsRoot);
+          if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
+        } catch {
+          // A folder that cannot be written leaves the prompt to be found, or not, as it is.
+        }
+        return readPrompt(promptsRoot, folder.root, RATION_PROMPT)?.text;
+      },
       agent: (name) => {
         const found = readAgent(config.agentsRoot, folder.root, name);
         return found === undefined ? undefined : found.ok ? found.agent : "unusable_agent";
@@ -534,6 +545,13 @@ async function main(argv: string[], env: Environment): Promise<number> {
             );
           case "set_cache":
             return turns.setCache(command.lifetime, command.conversation);
+          case "set_rationing":
+            return turns.setRationing(
+              command.on,
+              command.conversation,
+              command.provider,
+              command.model,
+            );
           case "list_models":
             return { accepted: askModels(open.log, "refresh") };
           case "save_agent":

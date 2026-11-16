@@ -74,6 +74,14 @@ export type Command =
       readonly lifetime: CacheLifetime;
       readonly conversation?: EventId;
     }
+  /** Switch a conversation's rationing on or off, by the provider and model named, or its own (ADR-0032). */
+  | {
+      readonly kind: "set_rationing";
+      readonly on: boolean;
+      readonly conversation?: EventId;
+      readonly provider?: string;
+      readonly model?: string;
+    }
   /** Ask every provider again which models it offers (ADR-0029): the page's Refresh. */
   | { readonly kind: "list_models" }
   /** Write one of the user's prompts, whole (ADR-0030, decision 14). */
@@ -237,6 +245,29 @@ export function parseCommand(value: unknown): ParsedCommand {
   const where = conversation === undefined ? {} : { conversation };
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
   if (kind === "new_session" || kind === "list_models") return { ok: true, command: { kind } };
+  if (kind === "set_rationing") {
+    const { on } = value as { readonly on?: unknown };
+    const named = [provider, model].every(
+      (field) => field === undefined || (typeof field === "string" && field !== ""),
+    );
+    if (typeof on !== "boolean" || !named) {
+      return {
+        ok: false,
+        problem:
+          'A set_rationing command needs "on", true or false, and a "provider" and "model" only as names',
+      };
+    }
+    return {
+      ok: true,
+      command: {
+        kind,
+        on,
+        ...where,
+        ...(typeof provider === "string" ? { provider } : {}),
+        ...(typeof model === "string" ? { model } : {}),
+      },
+    };
+  }
   if (kind === "set_cache") {
     if (!isLifetime(lifetime)) {
       return { ok: false, problem: 'A set_cache command needs a "lifetime": "5m" or "1h"' };
