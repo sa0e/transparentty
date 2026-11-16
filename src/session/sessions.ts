@@ -43,15 +43,22 @@ export function listSessions(
     .flatMap((name): SessionSummary[] => {
       const session = name.slice(0, -SUFFIX.length);
       const loaded = loadSession(sessionsRoot, projectRoot, session);
-      const stat = statSync(join(folder, name));
+      // A link that leads nowhere, or a file removed since the folder was read, has no size or time.
+      const stat = statQuietly(join(folder, name));
       const common = { session, bytes: stat.size, open: session === open };
       // A file that cannot be read back is listed as such, not hidden.
-      if (typeof loaded === "string") {
+      const unreadable = (): SessionSummary[] => {
         const at = stat.mtimeMs;
         const blank = { title: "", conversations: 0, prompts: 0, started: at, lastUsed: at };
         return [{ ...common, ...blank, unreadable: true }];
+      };
+      if (typeof loaded === "string") return unreadable();
+      try {
+        return [{ ...common, ...summaryOf(loaded.events) }];
+      } catch {
+        // Lines that look like events but lack what a summary reads, as a hand-edited file may.
+        return unreadable();
       }
-      return [{ ...common, ...summaryOf(loaded.events) }];
     })
     .sort((a, b) => b.lastUsed - a.lastUsed);
 }
@@ -145,6 +152,14 @@ function parsed(line: string): AgentEvent | undefined {
     return value as AgentEvent;
   } catch {
     return undefined;
+  }
+}
+
+function statQuietly(file: string): { readonly size: number; readonly mtimeMs: number } {
+  try {
+    return statSync(file);
+  } catch {
+    return { size: 0, mtimeMs: 0 };
   }
 }
 

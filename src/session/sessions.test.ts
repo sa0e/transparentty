@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { appendFile, mkdtemp, readFile, realpath, rm, utimes, writeFile } from "node:fs/promises";
+import {
+  appendFile,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentEvent } from "../core/agent-event.ts";
@@ -106,6 +115,23 @@ describe("listSessions", () => {
     expect(listed[2]).toMatchObject({ unreadable: true });
     expect(listed[0]?.bytes).toBeGreaterThan(0);
     expect(listSessions(base, "/no/sessions/yet", undefined)).toEqual([]);
+  });
+
+  test("lists a link that leads nowhere, and lines that lack what a summary reads, as unreadable", async () => {
+    save("good", [conversation(1), prompt(2, "Kept")]);
+    const folder = sessionsFolderOf(base, PROJECT);
+    await symlink(join(base, "moved-away.jsonl"), join(folder, "gone.jsonl"));
+    await writeFile(
+      join(folder, "edited.jsonl"),
+      '{"id":1,"time":0,"kind":"prompt_submitted","source":"client"}\n',
+    );
+
+    const listed = listSessions(base, PROJECT, undefined);
+    expect(listed.map(({ session, unreadable }) => [session, unreadable === true]).sort()).toEqual([
+      ["edited", true],
+      ["gone", true],
+      ["good", false],
+    ]);
   });
 });
 
