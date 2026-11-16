@@ -25,6 +25,8 @@ import type {
 } from "../../src/core/agent-event.ts";
 import {
   applyCacheEvent,
+  type CacheLifetime,
+  type CacheMarker,
   type CachePreview,
   type CacheRequests,
   itemKey,
@@ -183,6 +185,8 @@ export type Desk = {
   readonly told: readonly SystemPart[];
   /** What the next request will likely read from the cache and write to it (ADR-0031); absent with nothing to go by. */
   readonly cache?: CachePreview;
+  /** Where the conversation's last request asked the cache to keep its start, and for how long. */
+  readonly markers?: { readonly after: readonly CacheMarker[]; readonly lifetime: CacheLifetime };
 };
 
 /**
@@ -303,6 +307,7 @@ export function deskOf(
   const told =
     view.history.systems.get(conversation ?? firstConversation(view.history) ?? 0)?.parts ?? [];
   const cache = cacheOf(view, selection, conversation, now);
+  const markers = markersOf(view, conversation ?? firstConversation(view.history));
   return {
     piles,
     off,
@@ -311,7 +316,18 @@ export function deskOf(
     offered,
     told,
     ...(cache === undefined ? {} : { cache }),
+    ...(markers === undefined ? {} : { markers }),
   };
+}
+
+/** Where the conversation's last request that asked for the cache put its markers. */
+function markersOf(view: DeskView, conversation: EventId | undefined): Desk["markers"] | undefined {
+  const last = [...view.cache.asked].findLast(
+    ([call]) => view.history.callsIn.get(call) === conversation,
+  );
+  if (last === undefined) return undefined;
+  const [, { after, lifetime }] = last;
+  return { after, lifetime };
 }
 
 /**

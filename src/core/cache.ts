@@ -55,7 +55,11 @@ export type CacheRequests = {
   readonly models: ReadonlyMap<EventId, string>;
   readonly asked: ReadonlyMap<
     EventId,
-    { readonly sent: readonly string[]; readonly lifetime: CacheLifetime }
+    {
+      readonly sent: readonly string[];
+      readonly lifetime: CacheLifetime;
+      readonly after: readonly CacheMarker[];
+    }
   >;
   readonly answered: readonly CachedRequest[];
 };
@@ -78,7 +82,8 @@ export function applyCacheEvent(state: CacheRequests, event: AgentEvent): CacheR
   ) {
     const versions = new Map((event.edited ?? []).map(({ item, version }) => [item, version]));
     const sent = event.sent.map((id) => itemKey(id, versions.get(id)));
-    const asked = new Map(state.asked).set(event.parent, { sent, lifetime: event.cache.lifetime });
+    const { lifetime, after } = event.cache;
+    const asked = new Map(state.asked).set(event.parent, { sent, lifetime, after });
     return { ...state, asked };
   }
   if (event.kind === "reply_completed" && event.parent !== undefined) {
@@ -86,10 +91,12 @@ export function applyCacheEvent(state: CacheRequests, event: AgentEvent): CacheR
     const model = state.models.get(event.parent);
     const { inputTokens, cacheReadTokens = 0, cacheWriteTokens = 0 } = event.usage;
     if (asked === undefined || model === undefined || inputTokens === undefined) return state;
+    const { sent, lifetime } = asked;
     const request: CachedRequest = {
       call: event.parent,
       model,
-      ...asked,
+      sent,
+      lifetime,
       at: event.time,
       total: inputTokens + cacheReadTokens + cacheWriteTokens,
       tail: inputTokens,

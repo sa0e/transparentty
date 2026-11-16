@@ -6,6 +6,8 @@ import type {
   SystemPart,
   UsageReport,
 } from "../../src/core/agent-event.ts";
+import type { CacheLifetime } from "../../src/core/cache.ts";
+import { firstConversation, lifetimeOf } from "../../src/core/history.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
 import { inConversation, shownConversation } from "./conversations.ts";
@@ -30,6 +32,7 @@ import {
   tileShape,
   turnOf,
 } from "./desk.ts";
+import { LifetimePicker } from "./lifetime-picker.tsx";
 import { ModelPicker } from "./model-picker.tsx";
 import { PromptPicker } from "./prompt-picker.tsx";
 import { useSession } from "./session.ts";
@@ -44,10 +47,12 @@ import {
   editedText,
   editSizeText,
   fateText,
+  markersText,
   moreText,
   nodeText,
   offeredText,
   offText,
+  ownLifetimeText,
   ownPromptText,
   pileText,
   sizeText,
@@ -78,6 +83,8 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
   const conversation = shownConversation(view.history, chosenConversation);
   const desk = deskOf(view, conversation);
+  // How long the provider keeps this conversation's start, which a change here holds from its next request (ADR-0031).
+  const lifetime = lifetimeOf(view.history, conversation ?? firstConversation(view.history));
   // The agent takes an edit only between turns, so the desk offers one only then.
   const answering =
     statusOf(activityOf(activity, inConversation(view.history, conversation))) !== "idle";
@@ -110,12 +117,21 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
     after: EventId,
     answerer: Answerer | undefined,
     prompt: string | undefined,
+    cache: CacheLifetime | undefined,
   ): Promise<void> {
     setHeld(undefined);
     const where = conversation === undefined ? {} : { conversation };
     const by = answerer ?? {};
     const told = prompt === undefined ? {} : { prompt };
-    const result = await sendCommand(token, { kind: "fork", after, ...where, ...by, ...told });
+    const kept = cache === undefined ? {} : { cache };
+    const result = await sendCommand(token, {
+      kind: "fork",
+      after,
+      ...where,
+      ...by,
+      ...told,
+      ...kept,
+    });
     if (!result.ok) {
       setProblem(result.problem);
       return;
@@ -142,6 +158,14 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
     }
     setProblem(undefined);
     if (change.kind === "edit") setEditing(undefined);
+  }
+
+  /** Asks the provider to keep this conversation's start for another lifetime, from its next request. */
+  async function keep(chosen: CacheLifetime | undefined): Promise<void> {
+    if (chosen === undefined || chosen === lifetime) return;
+    const where = conversation === undefined ? {} : { conversation };
+    const result = await sendCommand(token, { kind: "set_cache", lifetime: chosen, ...where });
+    setProblem(result.ok ? undefined : result.problem);
   }
 
   /** Makes a change at once when it costs nothing else, and holds it for a yes when it does. */
@@ -198,6 +222,12 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
       </div>
       <p className="note pad">{deskLine(desk, lastUsage)}</p>
       {desk.cache !== undefined && <p className="note pad">{cacheText(desk.cache)}</p>}
+      {desk.markers !== undefined && (
+        <p className="note pad">{markersText(desk.markers.after, desk.markers.lifetime)}</p>
+      )}
+      <div className="pad starts">
+        <LifetimePicker value={lifetime} onChange={(chosen) => void keep(chosen)} />
+      </div>
       {desk.off.length > 0 && (
         <ul className="off">
           <li className="caption">Off the desk</li>
@@ -243,7 +273,8 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
             onEdit={() => setEditing(chain.item.id)}
             answerer={answererOf(view, conversation)}
             ownPrompt={ownPromptOf(view, conversation)}
-            split={(answerer, prompt) => void split(chain.item.id, answerer, prompt)}
+            ownLifetime={lifetime}
+            split={(answerer, prompt, cache) => void split(chain.item.id, answerer, prompt, cache)}
           />
         </ChainView>
       )}
@@ -443,10 +474,17 @@ function Actions(props: {
   answerer: ProviderOffer | undefined;
   /** The prompt the conversation shown started with: what a split keeps unless another is chosen. */
   ownPrompt: string | undefined;
-  split: (answerer: Answerer | undefined, prompt: string | undefined) => void;
+  /** How long the conversation shown keeps its start: what a split keeps unless another is chosen. */
+  ownLifetime: CacheLifetime;
+  split: (
+    answerer: Answerer | undefined,
+    prompt: string | undefined,
+    cache: CacheLifetime | undefined,
+  ) => void;
 }) {
-  const { chain, turn, ask, answering, onEdit, answerer, ownPrompt, split } = props;
+  const { chain, turn, ask, answering, onEdit, answerer, ownPrompt, ownLifetime, split } = props;
   const [prompt, setPrompt] = useState<string>();
+  const [cache, setCache] = useState<CacheLifetime>();
   const { id, off, version } = chain.item;
   // What the conversation shown is answered by, until another model is chosen.
   const [by, setBy] = useState<Answerer | undefined>(
@@ -481,7 +519,7 @@ function Actions(props: {
         </button>
       )}
       {canSplitAfter(chain.item) && (
-        <button type="button" onClick={() => split(by, prompt)}>
+        <button type="button" onClick={() => split(by, prompt, cache)}>
           Split after this
         </button>
       )}
@@ -489,6 +527,9 @@ function Actions(props: {
         <PromptPicker value={prompt} onChange={setPrompt} unnamed={ownPromptText(ownPrompt)} />
       )}
       {canSplitAfter(chain.item) && <ModelPicker label="answered by" value={by} onChange={setBy} />}
+      {canSplitAfter(chain.item) && (
+        <LifetimePicker value={cache} onChange={setCache} unnamed={ownLifetimeText(ownLifetime)} />
+      )}
       {(canEdit(chain.item) || version !== undefined) && answering && (
         <span className="more">edits wait until the reply has ended</span>
       )}

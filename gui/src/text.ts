@@ -768,6 +768,42 @@ export function deskLine(
     : `${held} The provider counted ${counted} for the last request it answered.`;
 }
 
+/** What heads the session's totals in the Conversations panel. */
+export const SESSION_TOTALS_TEXT = "This session:";
+
+/** The label of the cache's lifetime, beside the model (ADR-0031). */
+export const LIFETIME_LABEL = "kept in the cache";
+
+/** A cache lifetime in words. */
+export function lifetimeText(lifetime: "5m" | "1h"): string {
+  return lifetime === "1h" ? "an hour" : "5 minutes";
+}
+
+/** A split's first choice of lifetime: the conversation's own, which it keeps unless another is chosen. */
+export function ownLifetimeText(lifetime: "5m" | "1h"): string {
+  return `${lifetimeText(lifetime)} (this conversation's)`;
+}
+
+/** Where the last request's markers stood, and for how long it asked (ADR-0031). */
+export function markersText(after: readonly (number | "system")[], lifetime: "5m" | "1h"): string {
+  if (after.length === 0) return "The last request asked the cache to keep nothing.";
+  const places = after.map((place) => (place === "system" ? "the system prompt" : `item ${place}`));
+  const joined =
+    places.length === 1 ? places[0] : `${places.slice(0, -1).join(", ")} and ${places.at(-1)}`;
+  return `The last request asked the cache to keep its start up to ${joined}, for ${lifetimeText(lifetime)}.`;
+}
+
+/** A conversation's or the session's token totals, short (ADR-0031): what the cache read and wrote, and what went at the full price. */
+export function totalsText(totals: {
+  readonly requests: number;
+  readonly sent: number;
+  readonly read: number;
+  readonly written: number;
+  readonly generated: number;
+}): string {
+  return `${countOf(totals.requests, "request")} · ${totals.read} read · ${totals.written} written · ${totals.sent} at full price · ${totals.generated} out`;
+}
+
 /** What the next request would likely read from the cache and write to it (ADR-0031), in tokens: an estimate. */
 export function cacheText(preview: CachePreview): string {
   if (preview.expired) {

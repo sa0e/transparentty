@@ -27,6 +27,8 @@ import {
   itemLabel,
   itemsText,
   labelOf,
+  lifetimeText,
+  markersText,
   marksLine,
   markText,
   messageLine,
@@ -34,6 +36,7 @@ import {
   nodeText,
   offeredText,
   offText,
+  ownLifetimeText,
   pileText,
   readableBody,
   reasoningLabel,
@@ -51,6 +54,7 @@ import {
   toolStateText,
   toolsSummaryText,
   toolUseText,
+  totalsText,
   whoText,
 } from "./text.ts";
 
@@ -832,5 +836,21 @@ describe("cacheText and cacheChangeText", () => {
       " The next request would also write about 79 tokens more to the cache.",
     );
     expect(cacheChangeText({ before, after: before })).toBe("");
+  });
+});
+
+describe("the cache's words on the page", () => {
+  test("name a lifetime, a split's own, where the markers stood, and a conversation's totals", () => {
+    expect([lifetimeText("5m"), lifetimeText("1h")]).toEqual(["5 minutes", "an hour"]);
+    expect(ownLifetimeText("1h")).toBe("an hour (this conversation's)");
+    expect(markersText(["system", 35], "5m")).toBe(
+      "The last request asked the cache to keep its start up to the system prompt and item 35, for 5 minutes.",
+    );
+    expect(markersText([35], "1h")).toBe(
+      "The last request asked the cache to keep its start up to item 35, for an hour.",
+    );
+    expect(totalsText({ requests: 2, sent: 8, read: 2348, written: 2371, generated: 20 })).toBe(
+      "2 requests · 2348 read · 2371 written · 8 at full price · 20 out",
+    );
   });
 });

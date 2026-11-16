@@ -1,7 +1,9 @@
 import { type FormEvent, useState } from "react";
 import type { Answerer, EventId, ProviderOffer } from "../../src/core/agent-event.ts";
+import { type CacheLifetime, DEFAULT_LIFETIME } from "../../src/core/cache.ts";
 import type { ActivityStatus } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
+import { LifetimePicker } from "./lifetime-picker.tsx";
 import { firstChoice } from "./model-choice.ts";
 import { ModelPicker } from "./model-picker.tsx";
 import { PromptPicker } from "./prompt-picker.tsx";
@@ -39,6 +41,7 @@ export function PromptBox({
   const choosing = conversation === undefined && providers.length > 0;
   const [by, setBy] = useState<Answerer>();
   const [prompt, setPrompt] = useState<string>();
+  const [cache, setCache] = useState<CacheLifetime>();
   const chosen = by ?? firstChoice(providers);
 
   async function submit(event: FormEvent): Promise<void> {
@@ -50,6 +53,7 @@ export function PromptBox({
         kind: "start",
         ...chosen,
         ...(prompt === undefined ? {} : { prompt }),
+        ...(cache === undefined ? {} : { cache }),
       });
       if (!started.ok) {
         setProblem(started.problem);
@@ -74,6 +78,7 @@ export function PromptBox({
         <div className="starts">
           <PromptPicker value={prompt} onChange={setPrompt} unnamed={DEFAULT_PROMPT_TEXT} />
           <ModelPicker label={ANSWERED_BY_TEXT} value={by} onChange={setBy} />
+          <LifetimePicker value={cache ?? DEFAULT_LIFETIME} onChange={setCache} />
         </div>
       )}
       <div className="row">
