@@ -14,7 +14,13 @@ import { firstChoice } from "./model-choice.ts";
 import { ModelPicker } from "./model-picker.tsx";
 import { PromptPicker } from "./prompt-picker.tsx";
 import { useSession } from "./session.ts";
-import { answererText, conversationLabel, countOf, DEFAULT_PROMPT_TEXT } from "./text.ts";
+import {
+  answererText,
+  asAgentText,
+  conversationLabel,
+  countOf,
+  DEFAULT_PROMPT_TEXT,
+} from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
@@ -106,7 +112,10 @@ function Row({
         <span className="note">{countOf(row.prompts, "prompt")}</span>
         {row.arriving && <span className="arriving" title="A reply is arriving" />}
         {row.answerer !== undefined && (
-          <span className="answerer">{answererText(row.answerer)}</span>
+          <span className="answerer">
+            {row.agent === undefined ? "" : `${asAgentText(row.agent)} · `}
+            {answererText(row.answerer)}
+          </span>
         )}
       </button>
     </li>

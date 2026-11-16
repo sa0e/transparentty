@@ -632,6 +632,55 @@ export const DEFAULT_PROMPT_NOTE =
   "Used by every new conversation that names no prompt. Reset puts the stock template back.";
 export const HIDDEN_PROMPT_NOTE =
   "The project has a prompt of this name, which wins: no conversation can start with this one while the project's is there.";
+export const AGENTS_NOTE =
+  "An agent is a prompt, a model and a memory. A conversation keeps what its agent was when it started; what you save here reaches new ones.";
+export const HIDDEN_AGENT_NOTE =
+  "The project has an agent of this name, which wins: no conversation can start as this one while the project's is there.";
+export const MEMORY_NOTE =
+  "What the agent noted with its remember tool, kept in your data folder; its next conversations read it whole.";
+export const NEW_AGENT_PLACEHOLDER = "A new agent's name, such as reviewer";
+export const BAD_AGENT_NAME_TEXT =
+  "An agent's name is letters, digits, dots, dashes and underscores, and starts with a letter or digit.";
+export const NOT_SAVED_NOTE = "not saved yet";
+
+/** Says which agent a conversation is answered as. */
+export function asAgentText(name: string): string {
+  return `as ${name}`;
+}
+
+/** What an agent names, as the panel shows a project's agent: its prompt, and who answers it. */
+export function agentNamesText(
+  prompt: string,
+  answerer: { readonly provider: string; readonly model: string } | undefined,
+): string {
+  const by = answerer === undefined ? "the first provider" : answererText(answerer);
+  return `Prompt ${prompt} · answered by ${by}`;
+}
+
+/** The button that starts a conversation as an agent. */
+export function agentStartText(name: string): string {
+  return `New conversation as ${name}`;
+}
+
+/** What the list says beside an agent: whether the project's hides it, or it does not fit. */
+export function agentStateText(agent: {
+  readonly hidden?: true;
+  readonly problems?: readonly string[];
+}): string {
+  if (agent.hidden === true) return "hidden";
+  return agent.problems === undefined ? "" : "does not fit";
+}
+
+/** Asks before an agent of the user's is deleted; its memory stays. */
+export function deleteAgentConfirmText(name: string): string {
+  return `Delete ${name} for good? Its memory is kept.`;
+}
+
+/** Says where a project's agent is changed: in its file, not here. */
+export function projectAgentNote(file: string): string {
+  return `The project's agents are edited as files: ${file}`;
+}
+
 export const RESET_CONFIRM_TEXT = "Put the stock template back, losing your edits?";
 export const NEW_PROMPT_PLACEHOLDER = "A new prompt's name, such as code-review";
 export const BAD_PROMPT_NAME_TEXT =

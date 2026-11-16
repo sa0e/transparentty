@@ -31,14 +31,21 @@ export type ConversationRow = {
   readonly arriving: boolean;
   /** Who answers it, when its `conversation_started` event says. */
   readonly answerer: Answerer | undefined;
+  /** The agent it is answered as, when it was started as one (ADR-0030). */
+  readonly agent?: string;
 };
+
+/** The agent a row names, when its conversation has one. */
+function agentOf(agent: { readonly name: string } | undefined): { readonly agent?: string } {
+  return agent === undefined ? {} : { agent: agent.name };
+}
 
 /**
  * The conversations as a tree laid out in rows: each one, then the splits of
  * it under it, oldest first. `open` are the model calls without an outcome.
  */
 export function rowsOf(history: History, open: ReadonlySet<EventId>): readonly ConversationRow[] {
-  const { conversations, callsIn, messages, answeredBy } = history;
+  const { conversations, callsIn, messages, answeredBy, agents } = history;
   const busy = new Set([...open].flatMap((call) => callsIn.get(call) ?? []));
   const rows: ConversationRow[] = [];
   const add = (id: EventId, from: ConversationOrigin | undefined, depth: number): void => {
@@ -52,6 +59,7 @@ export function rowsOf(history: History, open: ReadonlySet<EventId>): readonly C
       prompts: prompts.length,
       arriving: busy.has(id),
       answerer: answeredBy.get(id),
+      ...agentOf(agents.get(id)),
     });
     for (const [split, origin] of conversations) {
       if (origin?.conversation === id && split > id) add(split, origin, depth + 1);

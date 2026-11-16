@@ -5,7 +5,15 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { listAgents, memoryFileOf, readAgent, readMemory } from "./agents/agents.ts";
+import {
+  deleteAgent,
+  listAgents,
+  memoryFileOf,
+  readAgent,
+  readMemory,
+  saveAgent,
+  saveMemory,
+} from "./agents/agents.ts";
 import {
   type Config,
   ConfigError,
@@ -404,6 +412,42 @@ async function main(argv: string[], env: Environment): Promise<number> {
     }
   }
 
+  /**
+   * Writes one of the user's agents or an agent's memory, from the page
+   * (ADR-0030, decision 14), and records the write whole. A definition that
+   * does not fit is not written. Without a folder for them, nothing is.
+   */
+  function writeAgent(
+    command: Extract<Command, { kind: "save_agent" | "delete_agent" | "save_memory" }>,
+  ): CommandOutcome {
+    const { agentsRoot, memoryRoot } = config;
+    const { name } = command;
+    try {
+      if (command.kind === "save_memory") {
+        if (memoryRoot === undefined) return { refused: "unwritable_agent" };
+        if (readAgent(agentsRoot, folder.root, name) === undefined)
+          return { refused: "unknown_agent" };
+        const file = memoryFileOf(memoryRoot, projectFolderName(folder.root), command);
+        saveMemory(file, command.text);
+        return {
+          accepted: open.log.append({ kind: "memory_saved", name, file, text: command.text }).id,
+        };
+      }
+      if (agentsRoot === undefined) return { refused: "unwritable_agent" };
+      if (command.kind === "delete_agent") {
+        const file = deleteAgent(agentsRoot, name);
+        if (file === undefined) return { refused: "unknown_agent" };
+        return { accepted: open.log.append({ kind: "agent_deleted", name, file }).id };
+      }
+      const { kind: _, name: __, ...fields } = command;
+      const saved = saveAgent(agentsRoot, name, fields);
+      if (!saved.ok) return { refused: "unusable_agent" };
+      return { accepted: open.log.append({ kind: "agent_saved", agent: saved.agent }).id };
+    } catch {
+      return { refused: "unwritable_agent" };
+    }
+  }
+
   // Ctrl-C asks the turn to stop, so the stop is on the record like any other.
   // With nothing to stop, or a stop already asked for, it ends the program.
   process.on("SIGINT", () => {
@@ -435,7 +479,14 @@ async function main(argv: string[], env: Environment): Promise<number> {
       sessions: () =>
         listSessions(root, folder.root, open.file === undefined ? undefined : open.session),
       prompts: () => listPrompts(promptsRoot, folder.root),
-      agents: () => listAgents(config.agentsRoot, folder.root),
+      agents: () =>
+        listAgents(
+          config.agentsRoot,
+          folder.root,
+          config.memoryRoot === undefined
+            ? undefined
+            : { root: config.memoryRoot, projectFolder: projectFolderName(folder.root) },
+        ),
       // Proposed rules are checked as the rules file is, then tried against every saved call (ADR-0027).
       tryRules(value) {
         const checked = checkRules(value, tools);
@@ -464,6 +515,10 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return open.turns.start(command.provider, command.model, command.prompt, command.agent);
           case "list_models":
             return { accepted: askModels(open.log, "refresh") };
+          case "save_agent":
+          case "delete_agent":
+          case "save_memory":
+            return writeAgent(command);
           case "save_prompt":
           case "delete_prompt":
             return writePrompt(command);

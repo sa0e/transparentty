@@ -339,6 +339,17 @@ export type EventBody =
    * chose the prompt, provider and model recorded beside it.
    */
   | { readonly kind: "agent_set"; readonly agent: Agent }
+  /** One of the user's agents was written from the page, whole (ADR-0030, decision 14). */
+  | { readonly kind: "agent_saved"; readonly agent: Agent }
+  /** One of the user's agents was deleted from the page; its memory is kept. */
+  | { readonly kind: "agent_deleted"; readonly name: string; readonly file: string }
+  /** An agent's memory was written from the page, whole. */
+  | {
+      readonly kind: "memory_saved";
+      readonly name: string;
+      readonly file: string;
+      readonly text: string;
+    }
   /**
    * One of the user's prompts written from the page, whole (ADR-0030,
    * decision 14): the only file the page writes. New conversations use it.

@@ -6,6 +6,7 @@ import {
   themeLight,
 } from "dockview-react";
 import { type FunctionComponent, type ReactNode, useState } from "react";
+import { AgentsPanel } from "./agents-panel.tsx";
 import { ContextPanel } from "./context-panel.tsx";
 import { ConversationPanel } from "./conversation-panel.tsx";
 import { ConversationsPanel } from "./conversations-panel.tsx";
@@ -36,6 +37,7 @@ const COMPONENTS: Record<PanelId, FunctionComponent> = {
   tools: ToolsPanel,
   rules: RulesPanel,
   prompts: PromptsPanel,
+  agents: AgentsPanel,
 };
 
 /**

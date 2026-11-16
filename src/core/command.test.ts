@@ -266,6 +266,44 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts saving an agent from its fields, deleting one, and saving a memory whole, each by an agent's name", () => {
+    expect(
+      parseCommand({ kind: "save_agent", name: "reviewer", description: "R", prompt: "review" }),
+    ).toStrictEqual({
+      ok: true,
+      command: { kind: "save_agent", name: "reviewer", description: "R", prompt: "review" },
+    });
+    expect(
+      parseCommand({
+        kind: "save_agent",
+        name: "local",
+        description: "L",
+        prompt: "p",
+        provider: "openai-compatible",
+        model: "q",
+      }),
+    ).toMatchObject({ ok: true, command: { provider: "openai-compatible", model: "q" } });
+    expect(parseCommand({ kind: "delete_agent", name: "reviewer" })).toStrictEqual({
+      ok: true,
+      command: { kind: "delete_agent", name: "reviewer" },
+    });
+    expect(
+      parseCommand({ kind: "save_memory", name: "reviewer", from: "project", text: "" }),
+    ).toStrictEqual({
+      ok: true,
+      command: { kind: "save_memory", name: "reviewer", from: "project", text: "" },
+    });
+    for (const bad of [
+      { kind: "delete_agent", name: "../x" },
+      { kind: "save_agent", name: "a", prompt: "p" },
+      { kind: "save_agent", name: "a", description: "d", prompt: "p", model: 3 },
+      { kind: "save_memory", name: "a", from: "elsewhere", text: "" },
+      { kind: "save_memory", name: "a", from: "yours" },
+    ]) {
+      expect(parseCommand(bad)).toMatchObject({ ok: false });
+    }
+  });
+
   test("accepts saving a prompt whole, empty included, and deleting one, each by a prompt's name", () => {
     expect(parseCommand({ kind: "save_prompt", name: "notes", text: "" })).toStrictEqual({
       ok: true,

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "../../src/core/agent-event.ts";
 import {
   type ConnectionStatus,
+  fetchAgents,
   fetchPrompts,
   fetchSessions,
   followEvents,
@@ -318,6 +319,35 @@ describe("fetchPrompts", () => {
     expect(await fetchPrompts("t", answer(new Response(null, { status: 401 })))).toEqual({
       ok: false,
       problem: "The agent refused the token",
+    });
+  });
+});
+
+describe("fetchAgents", () => {
+  test("asks for the agents with the token, each with its memory, and says why there are none", async () => {
+    const listed = [
+      {
+        name: "reviewer",
+        from: "project" as const,
+        file: "/w/.transparentty/agents/reviewer.json",
+        memory: { file: "/m/projects/w-1/reviewer.md", text: "" },
+      },
+    ];
+    const asked: string[] = [];
+    const answer = (response: Response) =>
+      (async (url: string) => {
+        asked.push(url);
+        return response;
+      }) as unknown as typeof fetch;
+
+    expect(await fetchAgents("t", answer(Response.json(listed)))).toEqual({
+      ok: true,
+      agents: listed,
+    });
+    expect(asked).toEqual(["/agents"]);
+    expect(await fetchAgents("t", answer(Response.json({ not: "a list" })))).toEqual({
+      ok: false,
+      problem: "HTTP 200",
     });
   });
 });

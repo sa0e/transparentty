@@ -49,6 +49,8 @@ export type ListedAgent = {
   readonly agent?: Agent;
   readonly problems?: readonly string[];
   readonly hidden?: true;
+  /** Its memory, where agents' memories are kept: the file, and its text, empty before the first note. */
+  readonly memory?: { readonly file: string; readonly text: string };
 };
 
 /** What the placeholders stand for, worked out when a conversation starts. */

@@ -8,8 +8,8 @@
  *     { "description": "Reviews a change", "prompt": "review", "provider": "anthropic", "model": "claude-opus-5-5" }
  */
 
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { Agent } from "../core/agent-event.ts";
 import { type ListedAgent, PROMPT_NAME } from "../core/system-prompt.ts";
 import { s } from "../tools/schema.ts";
@@ -53,6 +53,7 @@ export function readAgent(
 export function listAgents(
   userRoot: string | undefined,
   projectRoot: string,
+  memories?: Memories,
 ): readonly ListedAgent[] {
   const [project = [], yours = []] = foldersOf(userRoot, projectRoot).map(({ path, from }) =>
     namesIn(path).map((name): ListedAgent => {
@@ -62,9 +63,15 @@ export function listAgents(
         text === undefined
           ? { ok: false, file, problems: ["It cannot be read"] }
           : checkAgent({ name, from, file }, text);
+      const memory =
+        memories === undefined
+          ? {}
+          : {
+              memory: memoryOf(memoryFileOf(memories.root, memories.projectFolder, { name, from })),
+            };
       return found.ok
-        ? { name, from, file, agent: found.agent }
-        : { name, from, file, problems: found.problems };
+        ? { name, from, file, agent: found.agent, ...memory }
+        : { name, from, file, problems: found.problems, ...memory };
     }),
   );
   const shadowing = new Set(project.map(({ name }) => name));
@@ -74,6 +81,53 @@ export function listAgents(
       shadowing.has(agent.name) ? { ...agent, hidden: true as const } : agent,
     ),
   ];
+}
+
+/** Where agents' memories are kept, and the folder name of this project there. */
+export type Memories = { readonly root: string; readonly projectFolder: string };
+
+/**
+ * Writes one of the user's agents from its fields, the page's write
+ * (ADR-0030, decision 14), checked first as a file of it would be; nothing
+ * is written when it does not fit. Mode 600, in a folder of mode 700.
+ *
+ * @throws {RangeError} for a name that could lead outside the folder.
+ */
+export function saveAgent(
+  userRoot: string,
+  name: string,
+  fields: Pick<Agent, "description" | "prompt" | "provider" | "model">,
+): FoundAgent {
+  const file = userFile(userRoot, name);
+  const text = `${JSON.stringify(fields, null, 2)}\n`;
+  const found = checkAgent({ name, from: "yours", file }, text);
+  if (!found.ok) return found;
+  mkdirSync(userRoot, { recursive: true, mode: 0o700 });
+  writeFileSync(file, text, { mode: 0o600 });
+  return found;
+}
+
+/**
+ * Deletes one of the user's agents, and returns its file; `undefined` when
+ * there is none of that name. Its memory is kept.
+ *
+ * @throws {RangeError} for a name that could lead outside the folder.
+ */
+export function deleteAgent(userRoot: string, name: string): string | undefined {
+  const file = userFile(userRoot, name);
+  try {
+    unlinkSync(file);
+    return file;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+/** Writes an agent's memory whole, the user's alone: mode 600, its folders 700. */
+export function saveMemory(file: string, text: string): void {
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  writeFileSync(file, text, { mode: 0o600 });
 }
 
 /** Checks a definition's text, its shape and then its meaning, and gives every problem at once. */
@@ -144,6 +198,15 @@ export function memoryFileOf(
   return agent.from === "project"
     ? join(memoryRoot, "projects", projectFolder, `${agent.name}.md`)
     : join(memoryRoot, `${agent.name}.md`);
+}
+
+function memoryOf(file: string): { readonly file: string; readonly text: string } {
+  return { file, text: readMemory(file) };
+}
+
+function userFile(userRoot: string, name: string): string {
+  if (!PROMPT_NAME.test(name)) throw new RangeError(`Not an agent's name: ${name}`);
+  return join(userRoot, `${name}.json`);
 }
 
 /** A memory's text as written, or nothing when there is none yet or it cannot be read. */

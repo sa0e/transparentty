@@ -328,6 +328,8 @@ describe("createTerminalView and the protocol server", () => {
     const { log, read } = setup(false);
 
     log.append({ kind: "prompt_file_written", file: "/p/system-prompt.md" });
+    log.append({ kind: "agent_deleted", name: "old", file: "/a/old.json" });
+    log.append({ kind: "memory_saved", name: "reviewer", file: "/m/reviewer.md", text: "" });
     log.append({
       kind: "agent_set",
       agent: {
@@ -349,6 +351,8 @@ describe("createTerminalView and the protocol server", () => {
 
     expect(read("notes")).toBe(
       "[wrote /p/system-prompt.md from the stock template; edit it to change what every new conversation is told]\n" +
+        "[deleted your agent old, /a/old.json; its memory is kept]\n" +
+        "[saved the memory of reviewer in /m/reviewer.md; its next conversations read it]\n" +
         "[agent reviewer from /a/reviewer.json: Reviews]\n" +
         "[system prompt: system-prompt from /p/system-prompt.md; AGENTS.md from /w/AGENTS.md]\n",
     );

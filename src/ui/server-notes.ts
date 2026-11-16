@@ -45,6 +45,21 @@ export function formatAgentSet(name: string, file: string, description: string):
   return `[agent ${name} from ${file}: ${description}]\n`;
 }
 
+/** Says that one of the user's agents was saved from the page, and where (ADR-0030). */
+export function formatAgentSaved(name: string, file: string): string {
+  return `[saved your agent ${name} in ${file}; new conversations as it use it]\n`;
+}
+
+/** Says that one of the user's agents was deleted from the page; its memory stays. */
+export function formatAgentDeleted(name: string, file: string): string {
+  return `[deleted your agent ${name}, ${file}; its memory is kept]\n`;
+}
+
+/** Says that an agent's memory was written from the page. */
+export function formatMemorySaved(name: string, file: string): string {
+  return `[saved the memory of ${name} in ${file}; its next conversations read it]\n`;
+}
+
 /** Says that the program wrote the user's system-prompt.md from its stock template. */
 export function formatPromptFileWritten(file: string): string {
   return `[wrote ${file} from the stock template; edit it to change what every new conversation is told]\n`;

@@ -69,6 +69,24 @@ export type Command =
   | { readonly kind: "save_prompt"; readonly name: string; readonly text: string }
   /** Delete one of the user's prompts; `system-prompt` comes back from the stock template. */
   | { readonly kind: "delete_prompt"; readonly name: string }
+  /** Write one of the user's agents, whole, from its fields (ADR-0030, decision 14). */
+  | {
+      readonly kind: "save_agent";
+      readonly name: string;
+      readonly description: string;
+      readonly prompt: string;
+      readonly provider?: string;
+      readonly model?: string;
+    }
+  /** Delete one of the user's agents; its memory is kept. */
+  | { readonly kind: "delete_agent"; readonly name: string }
+  /** Write an agent's memory, whole: yours or a project's, both kept in the user's data folder. */
+  | {
+      readonly kind: "save_memory";
+      readonly name: string;
+      readonly from: "project" | "yours";
+      readonly text: string;
+    }
   /**
    * Answer a wait for permission, named by its `permission_asked` event:
    * run the call once, or do not, with words for the model if given.
@@ -133,6 +151,7 @@ export type CommandOutcome =
  * - `unwritable_prompt`: the user's prompts folder cannot be written.
  * - `unknown_agent`: neither agents folder holds an agent of that name.
  * - `unusable_agent`: that agent's definition does not fit; `GET /agents` lists why.
+ * - `unwritable_agent`: the user's agents folder, or the memories' folder, cannot be written, or there is none.
  */
 export type Refusal =
   | "busy"
@@ -157,6 +176,7 @@ export type Refusal =
   | "unwritable_prompt"
   | "unknown_agent"
   | "unusable_agent"
+  | "unwritable_agent"
   | NoRule;
 
 export type CommandHandler = (command: Command) => CommandOutcome;
@@ -213,6 +233,9 @@ export function parseCommand(value: unknown): ParsedCommand {
       return { ok: false, problem: 'A save_prompt command needs a "text": the whole prompt' };
     }
     return { ok: true, command: { kind, name, text } };
+  }
+  if (kind === "save_agent" || kind === "delete_agent" || kind === "save_memory") {
+    return agentCommand(kind, value);
   }
   if (kind === "open_session") {
     // A session's name is a file's name in the sessions folder, so nothing that could lead elsewhere is taken.
@@ -332,6 +355,57 @@ export function parseCommand(value: unknown): ParsedCommand {
     return { ok: false, problem: 'A prompt command needs a non-empty "text" string' };
   }
   return { ok: true, command: { kind, text, ...where } };
+}
+
+/** Checks the commands that write an agent or its memory: names that lead nowhere else, fields of text. */
+function agentCommand(
+  kind: "save_agent" | "delete_agent" | "save_memory",
+  value: object,
+): ParsedCommand {
+  const { name, description, prompt, provider, model, from, text } = value as {
+    readonly name?: unknown;
+    readonly description?: unknown;
+    readonly prompt?: unknown;
+    readonly provider?: unknown;
+    readonly model?: unknown;
+    readonly from?: unknown;
+    readonly text?: unknown;
+  };
+  if (typeof name !== "string" || !PROMPT_NAME.test(name)) {
+    return { ok: false, problem: `A ${kind} command needs a "name": an agent's name` };
+  }
+  if (kind === "delete_agent") return { ok: true, command: { kind, name } };
+  if (kind === "save_memory") {
+    if ((from !== "project" && from !== "yours") || typeof text !== "string") {
+      return {
+        ok: false,
+        problem:
+          'A save_memory command needs "from", "project" or "yours", and a "text": the whole memory',
+      };
+    }
+    return { ok: true, command: { kind, name, from, text } };
+  }
+  const named = [provider, model].every(
+    (field) => field === undefined || typeof field === "string",
+  );
+  if (typeof description !== "string" || typeof prompt !== "string" || !named) {
+    return {
+      ok: false,
+      problem:
+        'A save_agent command needs a "description" and a "prompt", and a "provider" and "model" only as text',
+    };
+  }
+  return {
+    ok: true,
+    command: {
+      kind,
+      name,
+      description,
+      prompt,
+      ...(typeof provider === "string" ? { provider } : {}),
+      ...(typeof model === "string" ? { model } : {}),
+    },
+  };
 }
 
 /** An event is named by its id, a whole number from 1. */

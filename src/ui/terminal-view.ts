@@ -19,9 +19,12 @@ import {
   formatUsage,
 } from "./reply-notes.ts";
 import {
+  formatAgentDeleted,
+  formatAgentSaved,
   formatAgentSet,
   formatClientPrompt,
   formatContextEdit,
+  formatMemorySaved,
   formatModelsListed,
   formatModelsUnlisted,
   formatPromptDeleted,
@@ -370,6 +373,15 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "agent_set":
           notes(formatAgentSet(event.agent.name, event.agent.file, event.agent.description));
+          return;
+        case "agent_saved":
+          notes(formatAgentSaved(event.agent.name, event.agent.file));
+          return;
+        case "agent_deleted":
+          notes(formatAgentDeleted(event.name, event.file));
+          return;
+        case "memory_saved":
+          notes(formatMemorySaved(event.name, event.file));
           return;
         case "system_prompt_set":
           if (event.parts.length > 0) notes(formatSystemPrompt(event.parts));

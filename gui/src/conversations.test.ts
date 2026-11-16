@@ -61,6 +61,17 @@ describe("rowsOf", () => {
     ]);
   });
 
+  test("names the agent a conversation is answered as, when it was started as one", () => {
+    const agent: EventBody = {
+      kind: "agent_set",
+      agent: { name: "notes", from: "yours", file: "/a/notes.json", description: "N", prompt: "p" },
+    };
+
+    const rows = rowsOf(historyOf(log([started], [started], [agent, 2])), new Set());
+
+    expect(rows.map((row) => row.agent)).toEqual([undefined, "notes"]);
+  });
+
   test("lays the conversations out as a tree, a split under its origin, oldest first", () => {
     const rows = rowsOf(historyOf(TREE), new Set());
 

@@ -8,7 +8,7 @@ import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
 import type { Command } from "../../src/core/command.ts";
 import type { SessionSummary } from "../../src/core/session.ts";
 import { createSseParser } from "../../src/core/sse.ts";
-import type { ListedPrompt } from "../../src/core/system-prompt.ts";
+import type { ListedAgent, ListedPrompt } from "../../src/core/system-prompt.ts";
 import type { TriedSessions } from "../../src/core/try-rules.ts";
 
 export type ConnectionStatus =
@@ -219,9 +219,34 @@ export async function fetchPrompts(
   token: string,
   fetcher: typeof fetch = fetch,
 ): Promise<PromptsResult> {
+  const listed = await fetchList("/prompts", token, fetcher);
+  return listed.ok ? { ok: true, prompts: listed.items as ListedPrompt[] } : listed;
+}
+
+/** Reads the project's agents and the user's, each with its memory, with `GET /agents` (ADR-0030). */
+export async function fetchAgents(
+  token: string,
+  fetcher: typeof fetch = fetch,
+): Promise<
+  | { readonly ok: true; readonly agents: readonly ListedAgent[] }
+  | { readonly ok: false; readonly problem: string }
+> {
+  const listed = await fetchList("/agents", token, fetcher);
+  return listed.ok ? { ok: true, agents: listed.items as ListedAgent[] } : listed;
+}
+
+/** A list the agent serves behind the token, or why it could not be read. */
+async function fetchList(
+  path: string,
+  token: string,
+  fetcher: typeof fetch,
+): Promise<
+  | { readonly ok: true; readonly items: readonly unknown[] }
+  | { readonly ok: false; readonly problem: string }
+> {
   let response: Response;
   try {
-    response = await fetcher("/prompts", { headers: { authorization: `Bearer ${token}` } });
+    response = await fetcher(path, { headers: { authorization: `Bearer ${token}` } });
   } catch {
     return { ok: false, problem: "The agent could not be reached" };
   }
@@ -229,5 +254,5 @@ export async function fetchPrompts(
   const answer: unknown = await response.json().catch(() => undefined);
   if (!response.ok || !Array.isArray(answer))
     return { ok: false, problem: `HTTP ${response.status}` };
-  return { ok: true, prompts: answer as ListedPrompt[] };
+  return { ok: true, items: answer };
 }

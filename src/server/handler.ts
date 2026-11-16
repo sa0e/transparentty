@@ -322,6 +322,7 @@ const REFUSALS: Record<Refusal, string> = {
   unwritable_prompt: "Your prompts folder cannot be written",
   unknown_agent: "No agent of that name, in the project's agents or yours",
   unusable_agent: "That agent's definition does not fit; the list of agents says why",
+  unwritable_agent: "Your agents folder, or the folder of memories, cannot be written",
   provider_not_set_up:
     "That conversation is answered by a provider this run has not set up; split it to go on with another",
   unknown_model:

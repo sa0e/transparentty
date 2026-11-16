@@ -1,8 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkAgent, listAgents, memoryFileOf, readAgent, readMemory } from "./agents.ts";
+import {
+  checkAgent,
+  deleteAgent,
+  listAgents,
+  memoryFileOf,
+  readAgent,
+  readMemory,
+  saveAgent,
+  saveMemory,
+} from "./agents.ts";
 
 let base: string;
 let user: string;
@@ -130,5 +139,48 @@ describe("memoryFileOf and readMemory", () => {
     expect(readMemory(join(base, "missing.md"))).toBe("");
     await writeFile(join(base, "kept.md"), "A note.\n\n");
     expect(readMemory(join(base, "kept.md"))).toBe("A note.\n\n");
+  });
+});
+
+describe("saveAgent, deleteAgent and saveMemory", () => {
+  test("write an agent of yours from its fields, the user's alone, only when it fits, and delete it", async () => {
+    const saved = saveAgent(user, "notes", { description: "Takes notes", prompt: "notes" });
+    const file = join(user, "notes.json");
+    expect(saved).toEqual({
+      ok: true,
+      agent: { name: "notes", from: "yours", file, description: "Takes notes", prompt: "notes" },
+    });
+    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
+      description: "Takes notes",
+      prompt: "notes",
+    });
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+
+    expect(saveAgent(user, "bad", { description: "", prompt: "notes" })).toMatchObject({
+      ok: false,
+    });
+    expect(await stat(join(user, "bad.json")).catch(() => "none")).toBe("none");
+    expect(() => saveAgent(user, "../escape", { description: "d", prompt: "p" })).toThrow(
+      RangeError,
+    );
+
+    expect(deleteAgent(user, "notes")).toBe(file);
+    expect(deleteAgent(user, "notes")).toBeUndefined();
+  });
+
+  test("write a memory whole, and list each agent with its memory when there is a folder for them", async () => {
+    await write(user, "notes", { description: "Takes notes", prompt: "notes" });
+    const memories = { root: join(base, "memory"), projectFolder: "project-1" };
+    const file = memoryFileOf(memories.root, memories.projectFolder, {
+      name: "notes",
+      from: "yours",
+    });
+    saveMemory(file, "A note.\n\n");
+
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    expect(listAgents(user, project, memories)).toMatchObject([
+      { name: "notes", memory: { file, text: "A note.\n\n" } },
+    ]);
+    expect(listAgents(user, project)[0]?.memory).toBeUndefined();
   });
 });
