@@ -37,6 +37,8 @@ Mine, following from those:
    - **Windows:** `explorer /select,`.
 
    Each is a child process run through `node:child_process`, in an adapter behind a port that `main.ts` injects, so core stays pure. The event records the file, the way used, and a failure as a failure.
+
+   _Built in increment 1 (2026-11-16): the command `show_in_file_manager {session}`; `file_show_asked` at once, then under it `file_shown {selected, tries}` or `file_not_shown {tries}`, each try the program, its arguments, its exit code and what it wrote to its error output; `src/system/file-manager.ts`, whose runner `main.ts` hands to `showFile` with the agent's keys withheld from its environment; a limit of 10 seconds a try. Explorer's exit code is not trusted._
 7. **The shell hands the agent its token in the environment,** `TRANSPARENTTY_SERVER_TOKEN`, never on the command line, which every user of the machine can read. The window opens `http://127.0.0.1:<port>/#token=…`. This answers ADR-0009's and ADR-0010's question. The port stays the same from run to run, so the layout the page keeps by origin survives.
 8. **The shell reads no key and no `.env`.** The agent loads its own settings, as it does today.
 9. **The browser stays supported.** The same page, the same agent and the same commands work in a tab, and a tab and the window can be open on one agent at once.
@@ -94,6 +96,10 @@ Letting the agent, not the shell, show a file costs a menu we draw ourselves and
 - The agent gains a command and its events, and its first child process that no tool asked for: the file manager's call. It runs only when the user asks, and the log records it.
 - The page gains its first context menu, a component later panels can reuse.
 - **Not covered:** packages, updates, a tray icon, the system's notifications, more than one window, signing.
+
+## Seen live
+
+On 2026-11-16 (increment 1), on KDE Plasma under Wayland: the agent's `gdbus` call to `ShowItems` ended in 262 ms, and Dolphin showed the session's file selected, in front of every other window by the owner's word, though the agent passes no activation token. Only this desktop has been tried.
 
 ## Revisit when
 

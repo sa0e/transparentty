@@ -13,6 +13,7 @@ import {
   loadSession,
   lockedElsewhere,
   lockSession,
+  sessionFileOf,
   trySessions,
   unarchiveSession,
 } from "./sessions.ts";
@@ -246,5 +247,20 @@ describe("closing, reopening and deleting a session", () => {
     expect(lockedElsewhere(base, PROJECT, "s1", 100, () => true)).toBe(true);
     expect(lockedElsewhere(base, PROJECT, "s1", 100, () => false)).toBe(false);
     expect(lockedElsewhere(base, PROJECT, "s1", 200, () => true)).toBe(false);
+  });
+});
+
+describe("sessionFileOf", () => {
+  test("finds a session's file on the strip, then in the archived folder once it is closed", () => {
+    const file = save("s1", [conversation(1)]);
+    expect(sessionFileOf(base, PROJECT, "s1")).toBe(file);
+    const archived = archiveSession(base, PROJECT, "s1");
+    expect(sessionFileOf(base, PROJECT, "s1")).toBe(archived);
+  });
+
+  test("finds nothing for a session the project does not have", () => {
+    save("s1", [conversation(1)]);
+    expect(sessionFileOf(base, PROJECT, "s2")).toBeUndefined();
+    expect(sessionFileOf(base, "/p/other", "s1")).toBeUndefined();
   });
 });

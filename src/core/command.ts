@@ -147,6 +147,11 @@ export type Command =
       readonly session: string;
     }
   /**
+   * Show a session's file in the system's file manager, selected (ADR-0033):
+   * on the strip or closed. A command names what to show, never a path.
+   */
+  | { readonly kind: "show_in_file_manager"; readonly session: string }
+  /**
    * Close the session open in this run and start a new one, which has no file
    * until its first conversation is started (ADR-0028). Refused while a reply
    * is being written or an ask waits, and when the open session is new itself.
@@ -358,7 +363,8 @@ export function parseCommand(value: unknown): ParsedCommand {
     kind === "open_session" ||
     kind === "close_session" ||
     kind === "reopen_session" ||
-    kind === "delete_session"
+    kind === "delete_session" ||
+    kind === "show_in_file_manager"
   ) {
     // A session's name is a file's name in the sessions folder, so nothing that could lead elsewhere is taken.
     if (typeof session !== "string" || !/^[0-9A-Za-z][0-9A-Za-z._-]{0,99}$/.test(session)) {

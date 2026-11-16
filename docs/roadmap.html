@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is designed</strong>: Electron around the agent as it is, with the agent showing a file in your file manager as a recorded command and the page drawing its own right-click menu; Linux first, started from your app menu. Next, its first step: a session's file shown from the agent.</p>
+      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is under way</strong>: Electron around the agent as it is, with the agent showing a file in your file manager as a recorded command and the page drawing its own right-click menu; Linux first, started from your app menu. Its first step works: asked for a session, the agent had Dolphin show its file, selected and in front. Next, the right-click menu on a session tab.</p>
     </div>
-    <p class="next">next: G2 step 1,<br>a file shown from the agent</p>
+    <p class="next">next: G2 step 2,<br>the right-click menu</p>
   </div>
 
   <section aria-labelledby="map">
@@ -243,16 +243,16 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Electron; the agent makes the system's calls and the page draws its menus; the shell starts the agent as it is; Linux first, from the app menu.</p>
           <p class="how">ADR-0033 and four steps in <code>architecture.md</code>, no code.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">ef494e0</span></div>
       </li>
       <li class="step">
         <span class="num">1</span>
         <div class="body">
           <h3>Showing a file, from the agent</h3>
           <p class="gets">A command that names a session, never a path; the file shown in Dolphin with it selected, else its folder opened.</p>
-          <p class="how">Tested with a stand-in; tried once on your machine.</p>
+          <p class="how">Tried once on your machine: Dolphin showed it selected, in front, in 262 ms.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
       <li class="step">
         <span class="num">2</span>
@@ -519,5 +519,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with the plan of G2, the desktop window, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with G2's first step, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

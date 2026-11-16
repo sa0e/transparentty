@@ -1,4 +1,4 @@
-import type { AgentEvent, ConversationOrigin, EventId } from "../core/agent-event.ts";
+import type { AgentEvent, ConversationOrigin, EventId, ShowTry } from "../core/agent-event.ts";
 import { spelledOut } from "./text.ts";
 
 /**
@@ -124,6 +124,28 @@ export function formatModelsUnlisted(provider: string, reason: string): string {
 /** Says that the session is no longer saved, from which event on, and that the run goes on. */
 export function formatSessionWriteFailed(code: string, after: number): string {
   return `[the session is no longer saved (${code}): nothing after event ${after} is on disk; this run goes on in memory]\n`;
+}
+
+/** Says that the file manager was asked to show a session's file (ADR-0033). */
+export function formatFileShowAsked(session: string, file: string): string {
+  return `[asked the file manager to show session ${session}, ${visible(file)}]\n`;
+}
+
+/**
+ * What came of it: the file shown and selected, only its folder opened, or
+ * nothing, with what each program that did not work said. A program's words
+ * are its own, so they cannot steer the terminal.
+ */
+export function formatFileShown(selected: boolean | undefined, tries: readonly ShowTry[]): string {
+  const failed = selected === undefined ? tries : tries.slice(0, -1);
+  const said = failed
+    .map(({ program, exit, problem }) => `${program}: ${visible(problem ?? `exited with ${exit}`)}`)
+    .join("; ");
+  if (selected === true)
+    return `[the file manager shows it, selected${said === "" ? "" : ` (${said})`}]\n`;
+  if (selected === false)
+    return `[only its folder could be opened, the file not selected: ${said}]\n`;
+  return `[the file could not be shown: ${said}]\n`;
 }
 
 /**

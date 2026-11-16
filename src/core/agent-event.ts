@@ -138,6 +138,18 @@ export type EventBody =
   /** A closed session's file was deleted for good. */
   | { readonly kind: "session_deleted"; readonly session: string; readonly file: string }
   /**
+   * The user asked to see a session's file in the system's file manager
+   * (ADR-0033). What came of it follows under this event.
+   */
+  | { readonly kind: "file_show_asked"; readonly session: string; readonly file: string }
+  /**
+   * The file manager was asked, under the asking: `selected` when it showed
+   * the file itself, false when only its folder could be opened.
+   */
+  | { readonly kind: "file_shown"; readonly selected: boolean; readonly tries: readonly ShowTry[] }
+  /** Nothing could show the file, under the asking. */
+  | { readonly kind: "file_not_shown"; readonly tries: readonly ShowTry[] }
+  /**
    * The program asks a provider which models it offers (ADR-0029): `start`
    * when a session starts with a page to choose from, `refresh` when a
    * client asks again. The exchange is recorded under it, then what came of it.
@@ -550,6 +562,16 @@ export type EventBody =
       /** Set on the last refusal that is recorded. Later ones are refused without an event. */
       readonly last?: true;
     };
+
+/** One program run to show a file (ADR-0033): what was run, without a shell, and how it ended. */
+export type ShowTry = {
+  readonly program: string;
+  readonly args: readonly string[];
+  /** Its exit code; absent when it could not start or was ended at the limit. */
+  readonly exit?: number;
+  /** What it said went wrong, the system's code when it could not start, or the limit it ran into. */
+  readonly problem?: string;
+};
 
 /**
  * Where a conversation that was split from another begins. It takes over the

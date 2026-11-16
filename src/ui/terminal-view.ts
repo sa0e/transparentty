@@ -32,6 +32,8 @@ import {
   formatCacheLifetime,
   formatClientPrompt,
   formatContextEdit,
+  formatFileShowAsked,
+  formatFileShown,
   formatMemorySaved,
   formatModelsListed,
   formatModelsUnlisted,
@@ -402,6 +404,15 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "session_deleted":
           notes(`[deleted session ${event.session} for good, ${event.file}]\n`);
+          return;
+        case "file_show_asked":
+          notes(formatFileShowAsked(event.session, event.file));
+          return;
+        case "file_shown":
+        case "file_not_shown":
+          notes(
+            formatFileShown(event.kind === "file_shown" ? event.selected : undefined, event.tries),
+          );
           return;
         case "summary_started":
           notes(

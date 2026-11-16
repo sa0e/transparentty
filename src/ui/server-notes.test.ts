@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
   formatClientPrompt,
   formatContextEdit,
+  formatFileShowAsked,
+  formatFileShown,
   formatOpenAddress,
   formatRefusal,
   formatServerStarted,
@@ -117,5 +119,45 @@ describe("formatContextEdit", () => {
     expect(
       formatContextEdit({ kind: "context_item_edited", item: 7, text: "No.", id: 9, time: 0 }),
     ).toBe('[a client edited item 7 in what is sent to the model: "No." (now 3 characters)]\n');
+  });
+});
+
+describe("showing a file (ADR-0033)", () => {
+  const gdbus = { program: "gdbus", args: ["call"] };
+  const xdgOpen = { program: "xdg-open", args: ["/s"] };
+
+  test("names the session and its file when the file manager is asked", () => {
+    expect(formatFileShowAsked("s1", "/s/s1.jsonl")).toBe(
+      "[asked the file manager to show session s1, /s/s1.jsonl]\n",
+    );
+  });
+
+  test("says the file is shown and selected", () => {
+    expect(formatFileShown(true, [{ ...gdbus, exit: 0 }])).toBe(
+      "[the file manager shows it, selected]\n",
+    );
+  });
+
+  test("says only the folder was opened, and what the file manager's call said", () => {
+    const tries = [
+      { ...gdbus, exit: 1, problem: "Error: GDBus.Error: no such name" },
+      { ...xdgOpen, exit: 0 },
+    ];
+    expect(formatFileShown(false, tries)).toBe(
+      "[only its folder could be opened, the file not selected: gdbus: Error: GDBus.Error: no such name]\n",
+    );
+  });
+
+  test("says nothing could show it, each program's words with control characters spelled out", () => {
+    const tries = [
+      { ...gdbus, problem: "ENOENT" },
+      { ...xdgOpen, exit: 3, problem: "bad\u001b[2Jthing" },
+    ];
+    const line = formatFileShown(undefined, tries);
+    expect(line).toStartWith("[the file could not be shown: gdbus: ENOENT; xdg-open: bad");
+    expect(line).not.toContain("\u001b");
+    expect(formatFileShown(undefined, [{ ...xdgOpen, exit: 4 }])).toBe(
+      "[the file could not be shown: xdg-open: exited with 4]\n",
+    );
   });
 });

@@ -266,13 +266,19 @@ describe("parseCommand", () => {
     }
   });
 
-  test("accepts closing, reopening and deleting a session by its name, and nothing that could lead elsewhere", () => {
-    for (const kind of ["close_session", "reopen_session", "delete_session"] as const) {
+  test("accepts closing, reopening, deleting and showing a session by its name, and nothing that could lead elsewhere", () => {
+    for (const kind of [
+      "close_session",
+      "reopen_session",
+      "delete_session",
+      "show_in_file_manager",
+    ] as const) {
       expect(parseCommand({ kind, session: "2026-11-16T10-00-00Z-ab12" })).toStrictEqual({
         ok: true,
         command: { kind, session: "2026-11-16T10-00-00Z-ab12" },
       });
       expect(parseCommand({ kind, session: "../x" })).toMatchObject({ ok: false });
+      expect(parseCommand({ kind, path: "/etc/passwd" })).toMatchObject({ ok: false });
     }
   });
 

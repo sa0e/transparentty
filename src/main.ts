@@ -86,9 +86,11 @@ import {
   loadSession,
   lockedElsewhere,
   lockSession,
+  sessionFileOf,
   trySessions,
   unarchiveSession,
 } from "./session/sessions.ts";
+import { runAttempt, showFile } from "./system/file-manager.ts";
 import { openFolder } from "./tools/folder.ts";
 import { createTools } from "./tools/tools.ts";
 import { formatOpenAddress } from "./ui/server-notes.ts";
@@ -411,6 +413,28 @@ async function main(argv: string[], env: Environment): Promise<number> {
     return { accepted: open.log.append({ kind: "session_archived", session, file }).id };
   }
 
+  /**
+   * Shows a session's file in the system's file manager (ADR-0033): the
+   * asking is recorded at once, and what came of it under the asking, in the
+   * same log, with every program that was run.
+   */
+  function showSessionFile(session: string): CommandOutcome {
+    const file = sessionFileOf(root, folder.root, session);
+    if (file === undefined) return { refused: "unknown_session" };
+    const { log } = open;
+    const asked = log.append({ kind: "file_show_asked", session, file }).id;
+    void showFile(file, process.platform, (attempt) => runAttempt(attempt, kept)).then(
+      ({ tries, selected }) =>
+        log.append(
+          selected === undefined
+            ? { kind: "file_not_shown", tries }
+            : { kind: "file_shown", selected, tries },
+          asked,
+        ),
+    );
+    return { accepted: asked };
+  }
+
   /** Records the last event of the open session, which also ends the streams that follow its log, and lets its file go. */
   function leave(next: string): EventId {
     const closed = open.log.append({ kind: "session_closed", session: open.session, next });
@@ -635,6 +659,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return newSession();
           case "close_session":
             return closeSession(command.session);
+          case "show_in_file_manager":
+            return showSessionFile(command.session);
           case "reopen_session":
           case "delete_session": {
             const file =

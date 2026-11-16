@@ -1,0 +1,138 @@
+/**
+ * Shows a file in the system's file manager (ADR-0033), the one place the
+ * agent asks the desktop for something itself. Each system has a list of
+ * attempts, run in turn until one works. Each is a program run without a
+ * shell and without the agent's keys, and the caller records every one.
+ */
+
+import { spawn } from "node:child_process";
+import { dirname } from "node:path";
+import { pathToFileURL } from "node:url";
+import type { ShowTry } from "../core/agent-event.ts";
+
+/** A program to run, and what it does when it works. */
+export type Attempt = {
+  readonly program: string;
+  readonly args: readonly string[];
+  /** Whether the file manager then shows the file itself, selected, not only its folder. */
+  readonly selects: boolean;
+  /** Set when the program's exit code says nothing: Explorer ends with 1 even when it worked. */
+  readonly anyExit?: true;
+};
+
+/** How showing a file ended: every try, and whether the file was selected when one worked. */
+export type Showing = { readonly tries: readonly ShowTry[]; readonly selected?: boolean };
+
+/** Runs one attempt and says how it ended; it never throws. */
+export type AttemptRunner = (attempt: Attempt) => Promise<ShowTry>;
+
+/** Long enough for the session bus to start the file manager first. */
+export const SHOW_LIMIT_MS = 10_000;
+
+/** The freedesktop.org name a file manager answers to on the session bus, and its object. */
+const FILE_MANAGER = "org.freedesktop.FileManager1";
+const FILE_MANAGER_PATH = "/org/freedesktop/FileManager1";
+
+/** The attempts for a file on a system, as `process.platform` names it, in the order they are tried. */
+export function attemptsFor(platform: string, file: string): Attempt[] {
+  switch (platform) {
+    case "darwin":
+      return [{ program: "open", args: ["-R", file], selects: true }];
+    case "win32":
+      return [{ program: "explorer", args: [`/select,${file}`], selects: true, anyExit: true }];
+    default: {
+      const uri = pathToFileURL(file).href;
+      const showItems = [
+        "call",
+        "--session",
+        "--dest",
+        FILE_MANAGER,
+        "--object-path",
+        FILE_MANAGER_PATH,
+        "--method",
+        `${FILE_MANAGER}.ShowItems`,
+        `[${gvariantString(uri)}]`,
+        gvariantString(""),
+      ];
+      return [
+        { program: "gdbus", args: showItems, selects: true },
+        { program: "xdg-open", args: [dirname(file)], selects: false },
+      ];
+    }
+  }
+}
+
+/** A string written as GVariant text, which is how `gdbus` reads each argument: quoted, `\` and `'` escaped. */
+export function gvariantString(text: string): string {
+  return `'${text.replace(/[\\']/g, (character) => `\\${character}`)}'`;
+}
+
+/** Runs the attempts for a file in turn, until one works. */
+export async function showFile(
+  file: string,
+  platform: string,
+  run: AttemptRunner,
+): Promise<Showing> {
+  const tries: ShowTry[] = [];
+  for (const attempt of attemptsFor(platform, file)) {
+    const tried = await run(attempt);
+    tries.push(tried);
+    const worked = tried.exit === 0 || (attempt.anyExit === true && tried.exit !== undefined);
+    if (worked) return { tries, selected: attempt.selects };
+  }
+  return { tries };
+}
+
+/**
+ * Runs one attempt as a child process, with `env` as its whole environment,
+ * and keeps the first 2,000 characters of what it writes to its error output.
+ * It is done when the program exits: a file manager it started may keep the
+ * output open long after.
+ */
+export function runAttempt(
+  attempt: Attempt,
+  env: Readonly<Record<string, string>>,
+  limitMs: number = SHOW_LIMIT_MS,
+): Promise<ShowTry> {
+  const { program } = attempt;
+  const args = [...attempt.args];
+  return new Promise((resolve) => {
+    let said = "";
+    let ended = false;
+    const end = (tried: ShowTry): void => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(timer);
+      child.stderr?.destroy();
+      resolve(tried);
+    };
+    const child = spawn(program, args, { env, stdio: ["ignore", "ignore", "pipe"] });
+    child.stderr?.setEncoding("utf8").on("data", (piece: string) => {
+      said = (said + piece).slice(0, 2000);
+    });
+    const timer = setTimeout(() => {
+      child.kill();
+      end({ program, args, problem: `ended after ${limitMs / 1000} s` });
+    }, limitMs);
+    child.once("error", (error: NodeJS.ErrnoException) =>
+      end({ program, args, problem: error.code ?? error.message }),
+    );
+    child.once("exit", (code) => {
+      const finish = (): void => {
+        const problem = said.trim();
+        end({
+          program,
+          args,
+          ...(code === null ? {} : { exit: code }),
+          ...(problem === "" ? {} : { problem }),
+        });
+      };
+      // What it wrote last may still be on its way; a child of its own holding the output open is not waited for.
+      const grace = setTimeout(finish, 200);
+      child.stderr?.once("end", () => {
+        clearTimeout(grace);
+        finish();
+      });
+    });
+  });
+}

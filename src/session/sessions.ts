@@ -6,6 +6,7 @@
 
 import { Buffer } from "node:buffer";
 import {
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -93,6 +94,17 @@ export function deleteClosedSession(
   } catch {
     return undefined;
   }
+}
+
+/** A session's file, on the strip or closed; `undefined` when the project has no session by that name. */
+export function sessionFileOf(
+  sessionsRoot: string,
+  projectRoot: string,
+  session: string,
+): string | undefined {
+  const folder = sessionsFolderOf(sessionsRoot, projectRoot);
+  const name = `${session}${SUFFIX}`;
+  return [join(folder, name), join(folder, ARCHIVED, name)].find((file) => existsSync(file));
 }
 
 /** Whether a process other than this one, still running, holds a session's lock. */
