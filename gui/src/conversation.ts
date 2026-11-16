@@ -288,7 +288,6 @@ function fold(draft: ReplyDraft, event: Extract<AgentEvent, { kind: "reply" }>):
   }
 }
 
-/** What the shell's status line counts. */
 /** How many events and refused requests the log holds, and whether the session stopped being saved. */
 export type Tally = {
   readonly events: number;

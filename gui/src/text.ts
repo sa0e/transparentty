@@ -594,7 +594,6 @@ const PILES: Record<ItemKind, string> = {
   other: "Other",
 };
 
-/** The heading of the pile of tools the next request offers. */
 /** The heading of the system prompt's pile: its parts, and how much text they hold together (ADR-0030). */
 export function toldText(parts: readonly { text: string }[]): { title: string; total: string } {
   const characters = parts.reduce((sum, { text }) => sum + text.length, 0);
@@ -604,6 +603,7 @@ export function toldText(parts: readonly { text: string }[]): { title: string; t
   };
 }
 
+/** The heading of the pile of tools the next request offers. */
 export function offeredText(tools: readonly OfferedTool[]): { title: string; total: string } {
   const characters = tools.reduce((sum, tool) => sum + tool.characters, 0);
   return {
