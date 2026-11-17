@@ -11,6 +11,8 @@ import {
   folderOf,
   HIDDEN_PROMPT_NOTE,
   NEW_PROMPT_PLACEHOLDER,
+  NO_PROMPTS_NOTE,
+  NO_PROMPTS_TEXT,
   PROMPTS_NOTE,
   projectPromptNote,
   promptFromText,
@@ -82,6 +84,12 @@ export function PromptsPanel() {
         {unlisted !== undefined && <p className="problem">{unlisted}</p>}
         {/* A fixed height of about six prompts, scrolling past them, so the editor below never moves. */}
         <div className="promptgroups">
+          {prompts.length === 0 && unlisted === undefined && (
+            <div className="emptylist">
+              <p>{NO_PROMPTS_TEXT}</p>
+              <p className="note">{NO_PROMPTS_NOTE}</p>
+            </div>
+          )}
           {promptGroupsOf(prompts).map(({ from, prompts: inIt }) => (
             <div key={from}>
               <p

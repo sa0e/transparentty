@@ -26,6 +26,9 @@ import {
   HIDDEN_AGENT_NOTE,
   MEMORY_NOTE,
   NEW_AGENT_PLACEHOLDER,
+  NEW_PROFILE_TEXT,
+  NO_PROFILES_NOTE,
+  NO_PROFILES_TEXT,
   NOT_SAVED_NOTE,
   projectAgentNote,
   promptFromText,
@@ -113,6 +116,12 @@ export function AgentsPanel() {
         {unlisted !== undefined && <p className="problem">{unlisted}</p>}
         {/* A fixed height of about six profiles, scrolling past them, as in the Prompts panel. */}
         <div className="promptgroups">
+          {agents.length === 0 && unlisted === undefined && (
+            <div className="emptylist">
+              <p>{NO_PROFILES_TEXT}</p>
+              <p className="note">{NO_PROFILES_NOTE}</p>
+            </div>
+          )}
           {agentGroupsOf(agents).map(({ from: group, agents: inIt }) => (
             <div key={group}>
               <p
@@ -147,7 +156,7 @@ export function AgentsPanel() {
             onChange={(event) => setNaming(event.target.value)}
           />
           <button type="button" onClick={create} disabled={naming.trim() === ""}>
-            New agent
+            {NEW_PROFILE_TEXT}
           </button>
         </div>
         {name !== undefined && from !== undefined && (

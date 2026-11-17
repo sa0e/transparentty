@@ -652,6 +652,10 @@ export const HIDDEN_AGENT_NOTE =
 export const MEMORY_NOTE =
   "What agents started from this profile noted with their remember tool, kept in your data folder; the next ones read it whole.";
 export const NEW_AGENT_PLACEHOLDER = "A new profile's name, such as reviewer";
+export const NEW_PROFILE_TEXT = "New profile";
+/** What an empty list of profiles says, so its fixed height is not a blank. */
+export const NO_PROFILES_TEXT = "No profiles yet";
+export const NO_PROFILES_NOTE = "Name one below, then save it to keep it.";
 export const BAD_AGENT_NAME_TEXT =
   "A profile's name is letters, digits, dots, dashes and underscores, and starts with a letter or digit.";
 export const NOT_SAVED_NOTE = "not saved yet";
@@ -696,6 +700,9 @@ export function projectAgentNote(file: string): string {
 
 export const RESET_CONFIRM_TEXT = "Put the stock template back, losing your edits?";
 export const NEW_PROMPT_PLACEHOLDER = "A new prompt's name, such as code-review";
+/** What an empty list of prompts says; the stock `system-prompt` arrives with the first agent. */
+export const NO_PROMPTS_TEXT = "No prompts yet";
+export const NO_PROMPTS_NOTE = "Name one below to make it, or start an agent to get the stock one.";
 export const BAD_PROMPT_NAME_TEXT =
   "A prompt's name is letters, digits, dots, dashes and underscores, and starts with a letter or digit.";
 

@@ -1287,6 +1287,20 @@ button:disabled {
   overflow-y: auto;
 }
 
+/* An empty list says so in the middle of its height, inside a dashed outline of it. */
+.emptylist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 12px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  text-align: center;
+}
+
 .promptlist {
   margin: 0;
   padding: 0;
