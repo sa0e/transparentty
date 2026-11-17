@@ -48,7 +48,7 @@ export type Command =
       readonly model?: string;
       /** The prompt the split is started with; without it, its origin's (ADR-0030). */
       readonly prompt?: string;
-      /** An agent, whose prompt, provider and model it takes; given alone (ADR-0030, decision 6). */
+      /** A profile, whose prompt it takes, and its preferred provider and model when none is named (ADR-0030, decision 6). */
       readonly agent?: string;
       /** How long its start is kept in the cache; without it, its origin's (ADR-0031). */
       readonly cache?: CacheLifetime;
@@ -63,7 +63,7 @@ export type Command =
       readonly model?: string;
       /** The prompt it is started with, by name; without it, `system-prompt` (ADR-0030). */
       readonly prompt?: string;
-      /** An agent, whose prompt, provider and model it takes; given alone (ADR-0030, decision 6). */
+      /** A profile, whose prompt it takes, and its preferred provider and model when none is named (ADR-0030, decision 6). */
       readonly agent?: string;
       /** How long its start is kept in the cache; without it, 5 minutes (ADR-0031). */
       readonly cache?: CacheLifetime;
@@ -487,14 +487,11 @@ export function parseCommand(value: unknown): ParsedCommand {
         problem: `A ${kind} command's "cache", when given, must be "5m" or "1h"`,
       };
     }
-    // An agent names its own prompt, provider and model, so none is taken beside it.
-    if (
-      agent !== undefined &&
-      (prompt !== undefined || provider !== undefined || model !== undefined)
-    ) {
+    // A profile's prompt is its purpose, so none is taken beside it; a model beside it replaces its preferred one.
+    if (agent !== undefined && prompt !== undefined) {
       return {
         ok: false,
-        problem: `A ${kind} command's "agent" names its prompt, provider and model; give none of them beside it`,
+        problem: `A ${kind} command's "agent" names its own prompt; give none beside it`,
       };
     }
   }

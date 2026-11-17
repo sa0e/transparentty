@@ -647,7 +647,7 @@ export const DEFAULT_PROMPT_NOTE =
 export const HIDDEN_PROMPT_NOTE =
   "The project has a prompt of this name, which wins: no agent can start with this one while the project's is there.";
 export const AGENTS_NOTE =
-  "A profile is a prompt, a model and a memory. An agent keeps what its profile was when it started; what you save here reaches new ones.";
+  "A profile is a prompt, a preferred model and a memory; an agent starts from one in the Session panel's New agent. It keeps what its profile was when it started; what you save here reaches new ones.";
 export const HIDDEN_AGENT_NOTE =
   "The project has a profile of this name, which wins: no agent can start from this one while the project's is there.";
 export const MEMORY_NOTE =
@@ -669,11 +669,42 @@ export function asAgentText(name: string): string {
   return `from ${name}`;
 }
 
-/** Who answers a profile's agents, as a project's profile is read: its model, or the first provider's. */
-export function profileModelText(
-  answerer: { readonly provider: string; readonly model: string } | undefined,
+/** A profile's model is a preference, or none, when the agent is started (ADR-0030, decision 6). */
+export const PREFERRED_MODEL_FIELD = "Preferred model";
+export const NO_PREFERENCE_TEXT = "None: chosen at start";
+
+/** A profile's preferred model as a project's profile is read: a model, a provider's own, or none. */
+export function profileModelText({
+  provider,
+  model,
+}: {
+  readonly provider?: string;
+  readonly model?: string;
+}): string {
+  if (provider === undefined) return NO_PREFERENCE_TEXT;
+  return model === undefined
+    ? `${provider} · the model set up for it`
+    : answererText({ provider, model });
+}
+
+/** The choice of a new agent's profile, and its first choice: none. */
+export const PROFILE_FIELD = "Profile";
+export const NO_PROFILE_TEXT = "None";
+
+/**
+ * Under a new agent's model, what its profile prefers: that this is it, or
+ * what it is, or that this run does not offer it, so another was chosen.
+ */
+export function preferenceText(
+  name: string,
+  { provider, model }: { readonly provider: string; readonly model?: string },
+  passedOver: boolean,
+  same: boolean,
 ): string {
-  return answerer === undefined ? "the first provider's model" : answererText(answerer);
+  const preferred =
+    model === undefined ? `${provider}'s model set up` : answererText({ provider, model });
+  if (passedOver) return `${name} prefers ${preferred}, which isn't offered here`;
+  return same ? `${name}'s preferred model` : `${name} prefers ${preferred}`;
 }
 
 /** The button that starts an agent from a profile. */

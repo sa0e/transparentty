@@ -7,8 +7,9 @@ import {
   canStartAs,
   draftOf,
   saveAgentCommand,
+  withPreference,
 } from "./agents.ts";
-import { agentStateText, profileModelText } from "./text.ts";
+import { agentStateText, preferenceText, profileModelText } from "./text.ts";
 
 const reviewer: ListedAgent = {
   name: "reviewer",
@@ -68,6 +69,13 @@ describe("the form", () => {
     });
     expect(draftOf(broken)).toEqual({ description: "", prompt: "system-prompt" });
     expect(draftOf(undefined)).toEqual({ description: "", prompt: "system-prompt" });
+    const draft = { description: "D", prompt: "p", provider: "local", model: "m" };
+    expect(withPreference(draft, undefined)).toEqual({ description: "D", prompt: "p" });
+    expect(withPreference(draft, { provider: "anthropic", model: "o" })).toEqual({
+      ...draft,
+      provider: "anthropic",
+      model: "o",
+    });
     expect(saveAgentCommand("notes", { description: "Notes", prompt: "p" })).toEqual({
       kind: "save_agent",
       name: "notes",
@@ -79,7 +87,20 @@ describe("the form", () => {
   test("starts a conversation only as an agent that fits and is not hidden, and says why in the list", () => {
     expect([reviewer, broken, hidden].map(canStartAs)).toEqual([true, false, false]);
     expect([reviewer, broken, hidden].map(agentStateText)).toEqual(["", "does not fit", "hidden"]);
-    expect(profileModelText(undefined)).toBe("the first provider's model");
+    expect(profileModelText({})).toBe("None: chosen at start");
+    expect(profileModelText({ provider: "local" })).toBe("local · the model set up for it");
     expect(profileModelText({ provider: "anthropic", model: "m" })).toBe("anthropic · m");
+    const says = (passedOver: boolean, same: boolean, model?: string) =>
+      preferenceText(
+        "reviewer",
+        { provider: "local", ...(model ? { model } : {}) },
+        passedOver,
+        same,
+      );
+    expect(says(false, true, "m")).toBe("reviewer's preferred model");
+    expect(says(false, false, "m")).toBe("reviewer prefers local · m");
+    expect(says(true, false)).toBe(
+      "reviewer prefers local's model set up, which isn't offered here",
+    );
   });
 });

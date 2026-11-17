@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState } from "react";
-import type { AgentEvent } from "../../src/core/agent-event.ts";
+import type { AgentEvent, Answerer } from "../../src/core/agent-event.ts";
 import type { Command } from "../../src/core/command.ts";
 import { DEFAULT_PROMPT, type ListedAgent } from "../../src/core/system-prompt.ts";
 import { fetchAgents } from "./connection.ts";
@@ -41,7 +41,7 @@ export function applyAgentWriteEvent(count: number, event: AgentEvent): number {
     : count;
 }
 
-/** The fields of an agent as the page edits them; an agent of the page always names who answers it. */
+/** The fields of a profile as the page edits them; its provider and model are a preference, or none. */
 export type AgentDraft = {
   readonly description: string;
   readonly prompt: string;
@@ -60,6 +60,12 @@ export function draftOf(listed: ListedAgent | undefined): AgentDraft {
     ...(provider === undefined ? {} : { provider }),
     ...(model === undefined ? {} : { model }),
   };
+}
+
+/** The draft with its preferred model, or with none, so its agents' model is chosen at start (ADR-0030, decision 6). */
+export function withPreference(draft: AgentDraft, chosen: Answerer | undefined): AgentDraft {
+  const { description, prompt } = draft;
+  return chosen === undefined ? { description, prompt } : { description, prompt, ...chosen };
 }
 
 /** The command that writes one of the user's agents from the form. */

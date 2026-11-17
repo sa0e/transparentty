@@ -700,6 +700,11 @@ p {
   font-size: 13px;
 }
 
+/* A profile's preferred model that this run does not offer, so another is chosen. */
+.passedover {
+  color: var(--waiting-text);
+}
+
 .prompt,
 .token {
   display: flex;

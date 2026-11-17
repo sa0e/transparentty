@@ -1556,6 +1556,44 @@ describe("createTurns, with a system prompt", () => {
     expect(as("lost")).toEqual({ refused: "unknown_prompt" });
   });
 
+  test("takes a profile's model as a preference: a provider or model named beside it replaces it, its prompt kept", async () => {
+    const { log, turns, asked } = prompted();
+    log.append({ kind: "models_listed", provider: "test", models: [{ id: "other-model" }] });
+    const as = (provider?: string, model?: string, agent = "reviewer") =>
+      turns.start(provider, model, undefined, agent);
+    const started = [as("test", "other-model"), as(undefined, "other-model"), as("test")];
+    const answered = started.map((start) => {
+      if (!("accepted" in start)) throw new Error("expected the start to be taken");
+      return log.since().find(({ id }) => id === start.accepted);
+    });
+    expect(answered).toMatchObject([
+      { provider: "test", model: "other-model" },
+      { provider: "test", model: "other-model" },
+      { provider: "test", model: SETTINGS.model },
+    ]);
+    const first = started[0];
+    if (first === undefined || !("accepted" in first)) throw new Error("expected the start");
+    await accepted(turns.submit("hi", "client", first.accepted)).finished;
+    expect(asked[0]?.request.system).toEqual(["Review the code.", "Run the tests."]);
+    expect(asked[0]?.request.model).toBe("other-model");
+
+    // The profile's definition, its own preference in it, is recorded as read.
+    expect(
+      log.since().find((event) => event.kind === "agent_set" && event.parent === first.accepted),
+    ).toMatchObject({ agent: { provider: "test", model: SETTINGS.model } });
+    // A preference this run cannot use is refused when nothing is named, and passed over when one is.
+    expect(as(undefined, undefined, "elsewhere")).toEqual({ refused: "unknown_provider" });
+    expect(as("test", undefined, "elsewhere")).toMatchObject({ accepted: expect.any(Number) });
+    expect(as("test", "unlisted")).toEqual({ refused: "unknown_model" });
+
+    const text = newestReplyBlock(log);
+    const split = turns.fork(text, undefined, undefined, "other-model", undefined, "reviewer");
+    if (!("accepted" in split)) throw new Error("expected the split to be taken");
+    expect(log.since().find(({ id }) => id === split.accepted)).toMatchObject({
+      model: "other-model",
+    });
+  });
+
   test("keeps the origin's agent for a split that keeps its system prompt, and none for one that names a prompt", async () => {
     const { log, turns } = prompted();
     const started = turns.start(undefined, undefined, undefined, "reviewer");

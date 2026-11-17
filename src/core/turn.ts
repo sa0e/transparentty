@@ -212,13 +212,14 @@ export type Turns = {
     provider?: string,
     model?: string,
     prompt?: string,
-    /** An agent, whose prompt, provider and model are taken in place of the three before. */
+    /** A profile, whose prompt is taken, and its preferred provider and model when neither is named. */
     agent?: string,
   ): Fork;
   /**
    * Starts a conversation from nothing, answered by the provider named, or
    * else by the first, with the model named, or else the one set up for it;
-   * or as the agent named, by its prompt, provider and model.
+   * or as the profile named, by its prompt, and by its preferred provider
+   * and model when neither is named.
    */
   start(provider?: string, model?: string, prompt?: string, agent?: string): Start;
   /**
@@ -1045,7 +1046,9 @@ export function createTurns(options: TurnsOptions): Turns {
       const agent = agentName === undefined ? undefined : agentFor(agentName);
       if (typeof agent === "string") return { refused: agent };
       if (agent !== undefined) {
-        ({ provider: wanted, model, prompt } = agent);
+        prompt = agent.prompt;
+        // A profile's model is a preference: one named here replaces it, provider and model together (ADR-0030, decision 6).
+        if (wanted === undefined && model === undefined) ({ provider: wanted, model } = agent);
       }
       const conversation = named ?? holderOf(history.messages, after)?.conversation;
       if (conversation === undefined) return { refused: "unknown_item" };
@@ -1091,7 +1094,9 @@ export function createTurns(options: TurnsOptions): Turns {
       const agent = agentName === undefined ? undefined : agentFor(agentName);
       if (typeof agent === "string") return { refused: agent };
       if (agent !== undefined) {
-        ({ provider: wanted, model, prompt } = agent);
+        prompt = agent.prompt;
+        // A profile's model is a preference: one named here replaces it, provider and model together (ADR-0030, decision 6).
+        if (wanted === undefined && model === undefined) ({ provider: wanted, model } = agent);
       }
       const choice =
         wanted === undefined

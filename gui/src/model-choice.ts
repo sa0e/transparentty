@@ -72,3 +72,27 @@ export function choiceOf(key: string): Answerer {
   const [provider, model] = JSON.parse(key) as [string, string];
   return { provider, model };
 }
+
+/** What a profile prefers to be answered by: a provider and model, a provider alone, or nothing. */
+export type Preference = { readonly provider?: string; readonly model?: string };
+
+/**
+ * What a new agent from a profile is answered by before the reader chooses
+ * (ADR-0030, decision 6): its preferred model when the picker offers it, a
+ * provider alone meaning the model set up for it; else the first choice, and
+ * then the preference is said to be passed over.
+ */
+export function startingChoice(
+  groups: readonly ModelGroup[],
+  { provider, model }: Preference,
+): { readonly chosen: Answerer | undefined; readonly passedOver: boolean } {
+  const first = groups[0]?.options[0];
+  const fallback =
+    first === undefined ? undefined : { provider: first.provider, model: first.model };
+  if (provider === undefined) return { chosen: fallback, passedOver: false };
+  const options = groups.find((group) => group.provider === provider)?.options ?? [];
+  const offered = model === undefined ? options[0] : options.find((each) => each.model === model);
+  return offered === undefined
+    ? { chosen: fallback, passedOver: true }
+    : { chosen: { provider, model: offered.model }, passedOver: false };
+}

@@ -1,23 +1,22 @@
 import { useId, useState } from "react";
-import type { Answerer } from "../../src/core/agent-event.ts";
 import type { Command } from "../../src/core/command.ts";
 import { DEFAULT_PROMPT, type ListedAgent, PROMPT_NAME } from "../../src/core/system-prompt.ts";
 import {
   type AgentDraft,
   agentGroupsOf,
-  canStartAs,
   draftOf,
   saveAgentCommand,
   useAgents,
+  withPreference,
 } from "./agents.ts";
 import { sendCommand } from "./connection.ts";
 import { Field, Fields } from "./field.tsx";
-import { ModelPicker } from "./model-picker.tsx";
+import { startingChoice } from "./model-choice.ts";
+import { ModelPicker, useModelGroups } from "./model-picker.tsx";
 import { PromptPicker } from "./prompt-picker.tsx";
 import { useSession } from "./session.ts";
 import {
   AGENTS_NOTE,
-  agentStartText,
   agentStateText,
   BAD_AGENT_NAME_TEXT,
   DEFAULT_PROMPT_TEXT,
@@ -27,14 +26,16 @@ import {
   HIDDEN_AGENT_NOTE,
   MEMORY_HEADING,
   MEMORY_NOTE,
-  MODEL_FIELD,
   NEW_AGENT_PLACEHOLDER,
   NEW_PROFILE_TEXT,
+  NO_PREFERENCE_TEXT,
   NO_PROFILES_NOTE,
   NO_PROFILES_TEXT,
   NOT_SAVED_NOTE,
+  PREFERRED_MODEL_FIELD,
   PROFILE_HEADING,
   PROMPT_LABEL,
+  preferenceText,
   profileModelText,
   projectAgentNote,
   promptFromText,
@@ -42,12 +43,14 @@ import {
 
 /**
  * Every agent (ADR-0030): the project's, shown and edited as files, and the
- * user's, written here from a form; each agent's memory, shown and written
- * here; and a conversation started as one. Each write is a command the log
- * records whole.
+ * user's, written here from a form, each with a preferred model or none;
+ * and each one's memory, shown and written here. Agents start from a profile
+ * in the Session panel (ADR-0030, decision 6). Each write is a command the
+ * log records whole.
  */
 export function AgentsPanel() {
-  const { token, chooseConversation } = useSession();
+  const { token } = useSession();
+  const groups = useModelGroups();
   const { agents, problem: unlisted } = useAgents();
   // The agent shown; a new one is shown before it is saved.
   const [chosen, setChosen] = useState<{ from: ListedAgent["from"]; name: string }>();
@@ -79,11 +82,6 @@ export function AgentsPanel() {
     return result.ok ? result.events : undefined;
   }
 
-  async function startAs(agent: string): Promise<void> {
-    const events = await send({ kind: "start", agent });
-    if (events?.[0] !== undefined) chooseConversation(events[0]);
-  }
-
   async function save(): Promise<void> {
     if (name === undefined) return;
     if ((await send(saveAgentCommand(name, fields))) !== undefined) setDraft(undefined);
@@ -112,10 +110,15 @@ export function AgentsPanel() {
   }
 
   const edit = (change: Partial<AgentDraft>) => setDraft({ ...fields, ...change });
-  const answerer: Answerer | undefined =
-    fields.provider !== undefined && fields.model !== undefined
-      ? { provider: fields.provider, model: fields.model }
-      : undefined;
+  // A preference this run does not offer is shown as none, and said under the list.
+  const preferred = startingChoice(groups, fields);
+  const { provider } = fields;
+  const passedOver =
+    provider === undefined || !preferred.passedOver ? undefined : (
+      <p className="note passedover">
+        {preferenceText(name ?? "", { ...fields, provider }, true, false)}
+      </p>
+    );
 
   return (
     <section className="panel" aria-label="Profiles">
@@ -205,9 +208,14 @@ export function AgentsPanel() {
                     unnamed={DEFAULT_PROMPT_TEXT}
                   />
                   <ModelPicker
-                    label={MODEL_FIELD}
-                    value={answerer}
-                    onChange={({ provider, model }) => edit({ provider, model })}
+                    label={PREFERRED_MODEL_FIELD}
+                    value={provider === undefined || passedOver ? undefined : preferred.chosen}
+                    onChange={(chosen) => setDraft(withPreference(fields, chosen))}
+                    none={{
+                      text: NO_PREFERENCE_TEXT,
+                      choose: () => setDraft(withPreference(fields, undefined)),
+                    }}
+                    note={passedOver}
                   />
                 </>
               ) : (
@@ -215,8 +223,8 @@ export function AgentsPanel() {
                   <Field name={PROMPT_LABEL}>
                     <span>{fields.prompt}</span>
                   </Field>
-                  <Field name={MODEL_FIELD}>
-                    <span>{profileModelText(answerer)}</span>
+                  <Field name={PREFERRED_MODEL_FIELD}>
+                    <span>{profileModelText(fields)}</span>
                   </Field>
                 </>
               )}
@@ -249,13 +257,6 @@ export function AgentsPanel() {
                       </button>
                     </span>
                   ))}
-              </div>
-            )}
-            {shown !== undefined && canStartAs(shown) && (
-              <div className="row end">
-                <button type="button" onClick={() => void startAs(shown.name)}>
-                  {agentStartText(shown.name)}
-                </button>
               </div>
             )}
             {shown?.memory !== undefined && (

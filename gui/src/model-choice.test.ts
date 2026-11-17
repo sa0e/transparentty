@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ProviderOffer } from "../../src/core/agent-event.ts";
 import type { ModelLists } from "../../src/core/models.ts";
-import { choiceOf, firstChoice, groupsOf, keyOf } from "./model-choice.ts";
+import { choiceOf, firstChoice, groupsOf, keyOf, startingChoice } from "./model-choice.ts";
 import { listsText, modelOptionText, unlistedText } from "./text.ts";
 
 const PROVIDERS: readonly ProviderOffer[] = [
@@ -61,6 +61,29 @@ describe("a choice", () => {
     expect(firstChoice([])).toBeUndefined();
     const odd = { provider: "local", model: 'org/Model "8B"·GGUF' };
     expect(choiceOf(keyOf(odd))).toEqual(odd);
+  });
+
+  test("starts a profile's agent on its preferred model when offered, and passes over one that is not", () => {
+    const groups = groupsOf(PROVIDERS, LISTS);
+    const opus = { provider: "anthropic", model: "claude-opus-5-5" };
+    const start = (preference: { provider?: string; model?: string }) =>
+      startingChoice(groups, preference);
+    expect(start({})).toEqual({ chosen: opus, passedOver: false });
+    expect(start({ provider: "anthropic", model: "claude-fable-5-2" })).toEqual({
+      chosen: { provider: "anthropic", model: "claude-fable-5-2" },
+      passedOver: false,
+    });
+    expect(start({ provider: "local" })).toEqual({
+      chosen: { provider: "local", model: "coder" },
+      passedOver: false,
+    });
+    for (const gone of [{ provider: "elsewhere" }, { provider: "local", model: "retired" }]) {
+      expect(start(gone)).toEqual({ chosen: opus, passedOver: true });
+    }
+    expect(startingChoice([], { provider: "local" })).toEqual({
+      chosen: undefined,
+      passedOver: true,
+    });
   });
 
   test("reads as a model's name and id, what sets it apart, and each provider's list", () => {

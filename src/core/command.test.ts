@@ -246,7 +246,7 @@ describe("parseCommand", () => {
     }
   });
 
-  test("accepts an agent's name alone on a start and a split, and refuses it beside a prompt, provider or model", () => {
+  test("accepts a profile's name on a start and a split, with a provider and model beside it, and refuses it beside a prompt", () => {
     expect(parseCommand({ kind: "start", agent: "reviewer" })).toStrictEqual({
       ok: true,
       command: { kind: "start", agent: "reviewer" },
@@ -258,10 +258,19 @@ describe("parseCommand", () => {
     for (const agent of ["../secret", "", 4]) {
       expect(parseCommand({ kind: "start", agent })).toMatchObject({ ok: false });
     }
-    for (const beside of [{ prompt: "review" }, { provider: "anthropic" }, { model: "m" }]) {
-      expect(parseCommand({ kind: "start", agent: "reviewer", ...beside })).toMatchObject({
+    const beside = { agent: "reviewer", provider: "anthropic", model: "m" };
+    expect(parseCommand({ kind: "start", ...beside })).toStrictEqual({
+      ok: true,
+      command: { kind: "start", ...beside },
+    });
+    expect(parseCommand({ kind: "fork", after: 3, model: "m", agent: "reviewer" })).toStrictEqual({
+      ok: true,
+      command: { kind: "fork", after: 3, model: "m", agent: "reviewer" },
+    });
+    for (const kind of ["start", "fork"]) {
+      expect(parseCommand({ kind, after: 3, agent: "reviewer", prompt: "review" })).toMatchObject({
         ok: false,
-        problem: expect.stringContaining("give none of them beside it"),
+        problem: expect.stringContaining("names its own prompt; give none beside it"),
       });
     }
   });

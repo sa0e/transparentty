@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import type { Answerer } from "../../src/core/agent-event.ts";
 import { applyModelsEvent, NO_MODEL_LISTS } from "../../src/core/models.ts";
 import { sendCommand } from "./connection.ts";
@@ -15,21 +15,27 @@ import { useFold } from "./use-fold.ts";
  * set up in `.env` is always offered and chosen first. Refresh (↻) asks
  * every provider again; the answers arrive as events. Under the list, one
  * line says what each provider listed, and opens to say why one gave none.
+ * With `none`, the first choice is no model, which `undefined` chooses; a
+ * `note` is said under the list, such as what a profile prefers.
  */
 export function ModelPicker({
   label,
   value,
   onChange,
+  none,
+  note,
 }: {
   label: string;
   value: Answerer | undefined;
   onChange: (chosen: Answerer) => void;
+  none?: { readonly text: string; readonly choose: () => void };
+  note?: ReactNode;
 }) {
   const { store, token } = useSession();
   const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
-  const groups = groupsOf(providers, useFold(store, applyModelsEvent, NO_MODEL_LISTS));
+  const groups = useModelGroups();
   const [problem, setProblem] = useState<string>();
-  const chosen = value ?? firstChoice(providers);
+  const chosen = value ?? (none === undefined ? firstChoice(providers) : undefined);
   const id = useId();
 
   async function refresh(): Promise<void> {
@@ -37,15 +43,18 @@ export function ModelPicker({
     setProblem(result.ok ? undefined : result.problem);
   }
 
-  if (chosen === undefined) return null;
+  if (chosen === undefined && none === undefined) return null;
   return (
     <Field name={label} id={id}>
       <div className="choose">
         <select
           id={id}
-          value={keyOf(chosen)}
-          onChange={(event) => onChange(choiceOf(event.target.value))}
+          value={chosen === undefined ? "" : keyOf(chosen)}
+          onChange={({ target }) =>
+            target.value === "" ? none?.choose() : onChange(choiceOf(target.value))
+          }
         >
+          {none !== undefined && <option value="">{none.text}</option>}
           {groups.map(({ provider, options }) => (
             <optgroup key={provider} label={provider}>
               {options.map((option) => (
@@ -66,10 +75,18 @@ export function ModelPicker({
           ↻
         </button>
       </div>
+      {note}
       <ListsLine groups={groups} />
       {problem !== undefined && <p className="problem">{problem}</p>}
     </Field>
   );
+}
+
+/** Each provider's models, as this session's log lists them now. */
+export function useModelGroups(): readonly ModelGroup[] {
+  const { store } = useSession();
+  const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
+  return groupsOf(providers, useFold(store, applyModelsEvent, NO_MODEL_LISTS));
 }
 
 /** What each provider listed, on one line; folded over the reasons when one gave no list. */

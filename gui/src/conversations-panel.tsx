@@ -1,5 +1,5 @@
 import { type CSSProperties, useState } from "react";
-import type { Answerer, ProviderOffer } from "../../src/core/agent-event.ts";
+import type { Answerer } from "../../src/core/agent-event.ts";
 import { type CacheLifetime, DEFAULT_LIFETIME } from "../../src/core/cache.ts";
 import type { Command } from "../../src/core/command.ts";
 import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
@@ -10,6 +10,7 @@ import {
   totalsOf,
 } from "../../src/core/totals.ts";
 import { applyActivityEvent, NO_ACTIVITY } from "./activity.ts";
+import { canStartAs, useAgents } from "./agents.ts";
 import { sendCommand } from "./connection.ts";
 import {
   applyProvidersEvent,
@@ -21,13 +22,15 @@ import {
 import type { DesktopBridge } from "./desktop.ts";
 import { Field, Fields, Section } from "./field.tsx";
 import { LifetimePicker } from "./lifetime-picker.tsx";
-import { firstChoice } from "./model-choice.ts";
-import { ModelPicker } from "./model-picker.tsx";
+import { keyOf, startingChoice } from "./model-choice.ts";
+import { ModelPicker, useModelGroups } from "./model-picker.tsx";
+import { ProfilePicker } from "./profile-picker.tsx";
 import { PromptPicker } from "./prompt-picker.tsx";
 import { useSession } from "./session.ts";
 import { applySessionFolderEvent, NO_FOLDER, type SessionFolder } from "./session-folder.ts";
 import { applyOpenSessionEvent, NO_SESSION } from "./session-tabs.ts";
 import {
+  agentStartText,
   answererText,
   asAgentText,
   CHANGE_FOLDER_TEXT,
@@ -42,6 +45,8 @@ import {
   LIFETIME_FIELD,
   MODEL_FIELD,
   NEW_AGENT_HEADING,
+  PROMPT_LABEL,
+  preferenceText,
   SESSION_TOTALS_TEXT,
   SHOW_IN_FILE_MANAGER_TEXT,
   START_AGENT_TEXT,
@@ -95,7 +100,7 @@ export function ConversationsPanel() {
           </p>
         )}
       </Section>
-      {providers.length > 0 && <NewConversation providers={providers} />}
+      {providers.length > 0 && <NewConversation />}
       {opened.session !== undefined && <SessionActions session={opened.session} token={token} />}
       <p className="note pad">The Events panel shows every agent at once.</p>
     </section>
@@ -182,18 +187,35 @@ function SessionActions({ session, token }: { session: string; token: string }) 
  * Starts a conversation from nothing, answered by the model chosen, and
  * shows it once its event has arrived.
  */
-function NewConversation({ providers }: { providers: readonly ProviderOffer[] }) {
+/**
+ * A new agent, from nothing or from a profile (ADR-0030, decision 6): a
+ * profile's prompt is its own, and its preferred model is chosen first, or
+ * the first provider's when the run does not offer it, which is said.
+ */
+function NewConversation() {
   const { token, chooseConversation } = useSession();
+  const { agents } = useAgents();
+  const groups = useModelGroups();
+  const [chosenProfile, setProfile] = useState<string>();
   const [by, setBy] = useState<Answerer>();
   const [prompt, setPrompt] = useState<string>();
   const [cache, setCache] = useState<CacheLifetime>();
   const [problem, setProblem] = useState<string>();
+  // A profile that went, or stopped fitting, since it was chosen counts as none.
+  const profile = agents.find((each) => each.name === chosenProfile && canStartAs(each));
+  const starting = startingChoice(groups, profile?.agent ?? {});
+  const answerer = by ?? starting.chosen;
+
+  function chooseProfile(name: string | undefined): void {
+    setProfile(name);
+    setBy(undefined);
+  }
 
   async function start(): Promise<void> {
     const result = await sendCommand(token, {
       kind: "start",
-      ...(by ?? firstChoice(providers)),
-      ...(prompt === undefined ? {} : { prompt }),
+      ...answerer,
+      ...(profile !== undefined ? { agent: profile.name } : prompt === undefined ? {} : { prompt }),
       ...(cache === undefined ? {} : { cache }),
     });
     if (!result.ok) {
@@ -204,11 +226,40 @@ function NewConversation({ providers }: { providers: readonly ProviderOffer[] })
     chooseConversation(result.events[0]);
   }
 
+  const preferred = profile?.agent;
+  const same =
+    answerer !== undefined &&
+    starting.chosen !== undefined &&
+    keyOf(answerer) === keyOf(starting.chosen);
+  const note =
+    profile === undefined || preferred?.provider === undefined ? undefined : (
+      <p className={starting.passedOver ? "note passedover" : "note"}>
+        {preferenceText(
+          profile.name,
+          {
+            provider: preferred.provider,
+            ...(preferred.model === undefined ? {} : { model: preferred.model }),
+          },
+          starting.passedOver,
+          same,
+        )}
+      </p>
+    );
+
   return (
     <Section name={NEW_AGENT_HEADING}>
       <Fields>
-        <PromptPicker value={prompt} onChange={setPrompt} unnamed={DEFAULT_PROMPT_TEXT} />
-        <ModelPicker label={MODEL_FIELD} value={by} onChange={setBy} />
+        <ProfilePicker profiles={agents} value={profile?.name} onChange={chooseProfile} />
+        {profile?.agent === undefined ? (
+          <PromptPicker value={prompt} onChange={setPrompt} unnamed={DEFAULT_PROMPT_TEXT} />
+        ) : (
+          <Field name={PROMPT_LABEL}>
+            <span>
+              {profile.agent.prompt} <span className="note">· {asAgentText(profile.name)}</span>
+            </span>
+          </Field>
+        )}
+        <ModelPicker label={MODEL_FIELD} value={answerer} onChange={setBy} note={note} />
         <LifetimePicker
           label={LIFETIME_FIELD}
           value={cache ?? DEFAULT_LIFETIME}
@@ -217,7 +268,7 @@ function NewConversation({ providers }: { providers: readonly ProviderOffer[] })
       </Fields>
       <div className="row end">
         <button type="button" onClick={() => void start()}>
-          {START_AGENT_TEXT}
+          {profile === undefined ? START_AGENT_TEXT : agentStartText(profile.name)}
         </button>
       </div>
       {problem !== undefined && <p className="problem">{problem}</p>}
