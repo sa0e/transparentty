@@ -301,7 +301,7 @@ describe("toolUseText", () => {
     };
 
     expect(toolUseText(use)).toBe("4 calls · 1 running · 2 done · 1 stopped");
-    expect(toolUseText(undefined)).toBe("Not called yet.");
+    expect(toolUseText(undefined)).toBe("Not called in this session yet.");
   });
 });
 
@@ -833,9 +833,9 @@ describe("the words for rules", () => {
       'run_command · "bun test"',
     );
     expect(ruleMatchText({ id: "d", effect: "deny", tool: "clock" })).toBe("clock");
-    expect(decidedText(0)).toBe("none yet");
-    expect(decidedText(1)).toBe("1 call");
-    expect(decidedText(3)).toBe("3 calls");
+    expect(decidedText(0)).toBe("none in this session yet");
+    expect(decidedText(1)).toBe("1 call in this session");
+    expect(decidedText(3)).toBe("3 calls in this session");
     expect(alwaysFileText("write_file", "docs/**")).toBe(
       "Always allow: write_file on docs/** without asking, until the program stops.",
     );

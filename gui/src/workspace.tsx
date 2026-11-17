@@ -6,7 +6,6 @@ import {
   themeLight,
 } from "dockview-react";
 import { type FunctionComponent, type ReactNode, useRef, useState } from "react";
-import { AgentsPanel } from "./agents-panel.tsx";
 import { CallsPanel } from "./calls-panel.tsx";
 import type { MenuItem, Point } from "./context-menu.ts";
 import { ContextMenu } from "./context-menu.tsx";
@@ -23,14 +22,15 @@ import {
   type PanelDescription,
   type PanelId,
   type Preferences,
+  SHARED_PANELS,
   savedLayout,
   saveLayout,
+  withoutPanels,
 } from "./layout.ts";
-import { PromptsPanel } from "./prompts-panel.tsx";
-import { RulesPanel } from "./rules-panel.tsx";
+import { type RailState, savedRail, saveRail } from "./rail.ts";
+import { Rail, Sheet } from "./rail-view.tsx";
 import { ShowPanelContext } from "./show-panel.ts";
 import { PANELS_MENU_TEXT, RESET_LAYOUT_TEXT } from "./text.ts";
-import { ToolsPanel } from "./tools-panel.tsx";
 import { WindowButtons } from "./window-buttons.tsx";
 
 /** The component behind each panel id. The docking library looks a panel up here by name. */
@@ -42,10 +42,6 @@ const COMPONENTS: Record<PanelId, FunctionComponent> = {
   context: ContextPanel,
   history: HistoryPanel,
   conversations: ConversationsPanel,
-  tools: ToolsPanel,
-  rules: RulesPanel,
-  prompts: PromptsPanel,
-  agents: AgentsPanel,
 };
 
 /**
@@ -64,6 +60,12 @@ export function Workspace(props: {
 }) {
   const { preferences } = props;
   const [dock, setDock] = useState<DockviewApi>();
+  // The rail is the window's, like the arrangement, so a change of session keeps it (ADR-0035).
+  const [rail, setRail] = useState<RailState>(() => savedRail(preferences));
+  const changeRail = (next: RailState): void => {
+    setRail(next);
+    saveRail(preferences, next);
+  };
   const [open, setOpen] = useState<readonly string[]>([]);
   /** The Panels menu while it is open: where, and the button that opened it. */
   const [panels, setPanels] = useState<{ readonly at: Point; readonly opener: HTMLElement }>();
@@ -73,7 +75,8 @@ export function Workspace(props: {
   /** Called once by the docking library, when its area is in the page. */
   function onReady(event: DockviewReadyEvent): void {
     const { api } = event;
-    arrange(api, savedLayout(preferences));
+    // The panels that moved to the rail are taken out of an arrangement saved before (the owner's choice).
+    arrange(api, withoutPanels(savedLayout(preferences), SHARED_PANELS));
     // A saved layout keeps the titles it was saved with; a panel renamed since takes its new one.
     for (const panel of PANELS) api.getPanel(panel.id)?.api.setTitle(panel.title);
     const noteOpenPanels = (): void => setOpen(api.panels.map((panel) => panel.id));
@@ -152,15 +155,22 @@ export function Workspace(props: {
           }}
         />
       )}
-      {props.tabs}
-      <div className="dock">
-        <DockviewReact
-          theme={themeLight}
-          components={COMPONENTS}
-          watermarkComponent={NothingOpen}
-          onReady={onReady}
-          disableFloatingGroups
-        />
+      <div className="levels">
+        <Rail rail={rail} change={changeRail} />
+        <Sheet rail={rail} change={changeRail} />
+        {/* The session's frame: its tabs and the panels that show it. */}
+        <div className="frame">
+          {props.tabs}
+          <div className="dock">
+            <DockviewReact
+              theme={themeLight}
+              components={COMPONENTS}
+              watermarkComponent={NothingOpen}
+              onReady={onReady}
+              disableFloatingGroups
+            />
+          </div>
+        </div>
       </div>
     </ShowPanelContext>
   );

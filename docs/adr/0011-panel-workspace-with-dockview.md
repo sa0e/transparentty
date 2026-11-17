@@ -34,7 +34,7 @@ Not in the brief; they are how the above was carried out, or were found while tr
 12. **Panels get the session through a React context**, not through the docking library, which would write whatever it is handed into the saved arrangement.
 13. **The library is styled through its own variables**, each pointed at one of the page's semantic colour names. The page's files hold no colour of the library's; the library's stylesheet ships its own themes, which are not used.
 14. **The arrangement is not an event.** It changes how the log is looked at, not what the agent did.
-15. **A saved arrangement that cannot be used is dropped without a word**, and the default is shown.
+15. **A saved arrangement that cannot be used is dropped without a word**, and the default is shown. _One that names the panels which moved to the rail on 2026-11-17 is kept, with them taken out ([ADR-0035](0035-the-page-is-read-in-levels-and-shared-panels-sit-on-a-rail-outside-the-session.md), decision 3)._
 16. **The bar has a button per panel** that shows whether it is open. The brief drew a menu.
 17. **The inspector's detail does not follow the newest text**, so that the request stays in view. The conversation and the Events list do.
 18. **A body's size is given in characters**, which is what the log holds, not bytes on the network.

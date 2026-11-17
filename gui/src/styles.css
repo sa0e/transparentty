@@ -76,7 +76,7 @@ p {
   border-radius: 10px;
 }
 
-/* The docking area takes what the bar leaves. The library needs a parent with a size. */
+/* The docking area takes what the tabs leave. The library needs a parent with a size. */
 .dock {
   flex: 1;
   min-height: 0;
@@ -780,6 +780,119 @@ button:focus-visible {
 
 button:disabled {
   color: var(--text-muted);
+}
+
+/* Below the bar: the rail, the open sheet, then the session's frame (ADR-0035). */
+.levels {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* The panels a folder's sessions share, outside the session's frame. */
+.rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: 76px;
+  padding: 8px 6px;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.rail button {
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+}
+
+.rail button:hover {
+  color: var(--text);
+}
+
+.rail button[aria-pressed="true"] {
+  background: var(--chosen-surface);
+  color: var(--text);
+}
+
+/* The open shared panel, as wide as the reader dragged it, pushing the session's frame aside. */
+.sheet {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+.sheethead {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 4px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.sheethead h2 {
+  padding: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheethead .icon {
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 16px;
+}
+
+.sheethead .icon:hover {
+  color: var(--text);
+}
+
+.sheetbody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The sheet's edge: dragged, or moved with the arrow keys, to change its width. */
+.grip {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  z-index: 1;
+  width: 6px;
+  cursor: col-resize;
+}
+
+.grip:hover,
+.grip:focus-visible {
+  background: var(--focus);
+}
+
+/* The session's frame: its tabs and the panels that show it, inside one border. */
+.frame {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  margin: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 
 /* A button that is on looks pressed: a panel's while it is open, "Newest" while the newest is followed. */

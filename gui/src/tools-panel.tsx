@@ -8,7 +8,7 @@ import { useFold } from "./use-fold.ts";
 /**
  * The tools this run offers with every request, as it listed them when it
  * started: what each says it does, its input, whether it only reads, and how
- * it was used so far. Read-only.
+ * it was used in the session in front. Read-only.
  */
 export function ToolsPanel() {
   const { store } = useSession();
@@ -60,7 +60,7 @@ function ToolEntry({ tool, use }: { tool: ToolListing; use: ToolUse | undefined 
           </tbody>
         </table>
       )}
-      <h2>This run</h2>
+      <h2>In this session</h2>
       <p>{toolUseText(use)}</p>
       {use?.last !== undefined && <p className="note">last: {firstLine(use.last.text)}</p>}
       <h2>JSON Schema, as offered</h2>

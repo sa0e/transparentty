@@ -161,9 +161,9 @@ const FIELD_KINDS: Readonly<Record<string, string>> = {
   object: "object",
 };
 
-/** How a tool was used in this run: its calls, and how they ended. */
+/** How a tool was used in the session in front: its calls, and how they ended (ADR-0035). */
 export function toolUseText(use: ToolUse | undefined): string {
-  if (use === undefined || use.calls === 0) return "Not called yet.";
+  if (use === undefined || use.calls === 0) return "Not called in this session yet.";
   const parts = [
     countOf(use.calls, "call"),
     ...(use.running > 0 ? [`${use.running} running`] : []),
@@ -556,9 +556,9 @@ export function ruleMatchText({ tool, path, command }: Rule): string {
   return command === undefined ? who : `${who} · ${JSON.stringify(command)}`;
 }
 
-/** How many calls a rule decided so far. */
+/** How many calls a rule decided in the session in front (ADR-0035). */
 export function decidedText(count: number): string {
-  return count === 0 ? "none yet" : countOf(count, "call");
+  return count === 0 ? "none in this session yet" : `${countOf(count, "call")} in this session`;
 }
 
 /** Above the file's text with this run's rules added. */
@@ -623,6 +623,15 @@ function lastReplyText(last: Extract<AgentStatus, { kind: "idle" }>["last"]): st
   const line = firstLine(last.text);
   if (line !== "") return line;
   return last.asked ? "ended after asking for tools" : "replied with no text";
+}
+
+export const SHARED_LABEL = "Shared by the sessions of a folder";
+export const CLOSE_SHEET_LABEL = "Close";
+export const SHEET_WIDTH_LABEL = "The sheet's width";
+
+/** A sheet's heading: the panel, and the folder whose it is, the folder of the session in front. */
+export function sheetTitleText(title: string, folder: string | undefined): string {
+  return folder === undefined ? title : `${title} · ${folder}`;
 }
 
 export const CALLS_LABEL = "Calls";
