@@ -27,6 +27,7 @@ import {
 } from "./layout.ts";
 import { PromptsPanel } from "./prompts-panel.tsx";
 import { RulesPanel } from "./rules-panel.tsx";
+import { ShowPanelContext } from "./show-panel.ts";
 import { PANELS_MENU_TEXT, RESET_LAYOUT_TEXT } from "./text.ts";
 import { ToolsPanel } from "./tools-panel.tsx";
 import { WindowButtons } from "./window-buttons.tsx";
@@ -87,6 +88,15 @@ export function Workspace(props: {
     else shown.api.close();
   }
 
+  /** Opens a panel, or brings it to the front: what a panel asks for through `ShowPanelContext`. */
+  function showPanel(id: PanelId): void {
+    const panel = PANELS.find((described) => described.id === id);
+    if (dock === undefined || panel === undefined) return;
+    const shown = dock.getPanel(id);
+    if (shown === undefined) openPanel(dock, panel);
+    else shown.api.setActive();
+  }
+
   function openPanels(button: HTMLElement): void {
     if (Date.now() - closedAt.current < 300) return;
     const box = button.getBoundingClientRect();
@@ -111,7 +121,7 @@ export function Workspace(props: {
   }
 
   return (
-    <>
+    <ShowPanelContext value={showPanel}>
       <header className={props.desktop === undefined ? "bar" : "bar in-window"}>
         <h1>transparentty</h1>
         {props.status}
@@ -148,7 +158,7 @@ export function Workspace(props: {
           disableFloatingGroups
         />
       </div>
-    </>
+    </ShowPanelContext>
   );
 }
 

@@ -860,6 +860,11 @@ export function refusedText(count: number): string {
   return count === 1 ? "1 request refused" : `${count} requests refused`;
 }
 
+/** The Conversation panel before the session has a conversation (G3, increment 2). */
+export const NO_CONVERSATION_TEXT = "No conversation yet";
+export const START_ONE_TEXT = "Start one in the Conversations panel; then it answers here.";
+export const SHOW_CONVERSATIONS_TEXT = "Show the Conversations panel";
+
 /** The bar's menu of panels, each ticked while it is open (G2, increment 5). */
 export const PANELS_MENU_TEXT = "Panels";
 export const RESET_LAYOUT_TEXT = "Reset layout";

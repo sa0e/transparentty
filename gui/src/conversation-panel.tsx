@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useRef, useState } from "react";
 import type { ErrorDescription, EventId, UsageReport } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY, lineOf } from "../../src/core/history.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
@@ -29,6 +29,7 @@ import {
 import { useFollow } from "./follow.ts";
 import { PromptBox } from "./prompt-box.tsx";
 import { useSession } from "./session.ts";
+import { ShowPanelContext } from "./show-panel.ts";
 import {
   ALWAYS_WORDS_HINT,
   ALWAYS_WORDS_LABEL,
@@ -37,9 +38,12 @@ import {
   changeText,
   DENY_WORDS_PLACEHOLDER,
   decisionText,
+  NO_CONVERSATION_TEXT,
   notSetUpText,
   reasoningLabel,
   retryText,
+  SHOW_CONVERSATIONS_TEXT,
+  START_ONE_TEXT,
   takenOverText,
   toolStateText,
   WAITING_TEXT,
@@ -52,6 +56,7 @@ import { useFold } from "./use-fold.ts";
  */
 export function ConversationPanel() {
   const { store, token, chosenConversation } = useSession();
+  const showPanel = useContext(ShowPanelContext);
   const conversation = useFold(store, applyAgentEvent, EMPTY_CONVERSATION);
   const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
@@ -76,7 +81,16 @@ export function ConversationPanel() {
   return (
     <section className="panel" aria-label="Conversation">
       <div className="conversation" ref={ref} onScroll={onScroll}>
-        {turns.length === 0 && from === undefined && gone === undefined && (
+        {shown === undefined && (
+          <div className="no-conversation">
+            <p className="heading">{NO_CONVERSATION_TEXT}</p>
+            <p>{START_ONE_TEXT}</p>
+            <button type="button" onClick={() => showPanel("conversations")}>
+              {SHOW_CONVERSATIONS_TEXT}
+            </button>
+          </div>
+        )}
+        {shown !== undefined && turns.length === 0 && from === undefined && gone === undefined && (
           <p className="empty">Send a prompt to start.</p>
         )}
         {turns.map(({ turn, reply }, at) => (
@@ -92,7 +106,8 @@ export function ConversationPanel() {
         )}
       </div>
       {gone !== undefined && <p className="problem pad-x">{notSetUpText(gone)}</p>}
-      <PromptBox token={token} activity={here} conversation={shown} providers={providers} />
+      {/* A conversation is started in the Conversations panel; until there is one, there is nothing to send to. */}
+      {shown !== undefined && <PromptBox token={token} activity={here} conversation={shown} />}
     </section>
   );
 }

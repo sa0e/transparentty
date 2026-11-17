@@ -208,6 +208,7 @@ export type CommandOutcome =
  * - `already_begun`: the open session has begun, so its folder is fixed (ADR-0034).
  * - `unusable_folder`: the path is not an absolute path to a folder the harness can read, or that folder's rules file does not fit.
  * - `folder_gone`: the open session's folder could not be opened, so it is there to be read and nothing new runs in it.
+ * - `no_conversation_named`: a prompt from a client names no conversation; one is started first, in the panel (ADR-0034, decision 4).
  */
 export type Refusal =
   | "busy"
@@ -237,6 +238,7 @@ export type Refusal =
   | "already_begun"
   | "unusable_folder"
   | "folder_gone"
+  | "no_conversation_named"
   | NoRule;
 
 /** Takes a command; one that reads the disk first, as choosing a folder does, answers when it has. */

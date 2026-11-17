@@ -351,6 +351,7 @@ const REFUSALS: Record<Refusal, string> = {
     "The session has begun, so its folder is fixed; start a new session to work elsewhere",
   unusable_folder: "That is not a folder the harness can read, or its rules file does not fit",
   folder_gone: "This session's folder is gone, so it can be read and nothing new runs in it",
+  no_conversation_named: "Start a conversation first, then send it the prompt",
 };
 
 /** The request's body as text, or `undefined` once it is longer than `limit` characters. */

@@ -684,6 +684,9 @@ async function main(argv: string[], env: Environment): Promise<number> {
         const { turns } = open;
         switch (command.kind) {
           case "prompt":
+            // From the window a prompt goes to the conversation it names, started in the panel first
+            // (ADR-0034, decision 4); the terminal's one-shot prompt still starts one.
+            if (command.conversation === undefined) return { refused: "no_conversation_named" };
             return take(command.text, "client", command.conversation);
           case "cancel":
             return turns.cancel("client", command.conversation);
