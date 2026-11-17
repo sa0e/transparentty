@@ -64,7 +64,7 @@ describe("applyCallsEvent", () => {
     );
 
     expect(running.byItem.get(7)?.output?.startsWith("line 12\n")).toBe(true);
-    expect(ended.byItem.get(7)).toEqual({ change: PREVIEW.change });
+    expect(ended.byItem.get(7)).toEqual({ change: PREVIEW.change, startedAt: 0, endedAt: 0 });
   });
 });
 

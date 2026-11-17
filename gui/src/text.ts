@@ -20,6 +20,7 @@ import type {
 } from "../../src/core/try-rules.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { ActivityStatus } from "./activity.ts";
+import type { CallRow } from "./call-feed.ts";
 import type { Decision } from "./calls.ts";
 import type { Retry, ToolState } from "./conversation.ts";
 import type { ConversationRow } from "./conversations.ts";
@@ -94,8 +95,13 @@ export function addressOf(url: string): string {
 export function elapsedOf(exchange: Exchange, now?: number): string {
   const until = exchange.end.status === "open" ? now : exchange.end.time;
   if (until === undefined) return "";
-  const milliseconds = Math.max(0, until - exchange.sentAt);
-  return milliseconds < 1000 ? `${milliseconds} ms` : `${(milliseconds / 1000).toFixed(1)} s`;
+  return durationText(until - exchange.sentAt);
+}
+
+/** A length of time, in milliseconds below a second and in tenths of seconds above. */
+export function durationText(milliseconds: number): string {
+  const at = Math.max(0, milliseconds);
+  return at < 1000 ? `${at} ms` : `${(at / 1000).toFixed(1)} s`;
 }
 
 /** A count of characters, short enough for a column. */
@@ -105,10 +111,15 @@ export function sizeText(characters: number): string {
 
 /** The time of day an event was recorded, in the reader's own time zone. */
 export function clock(time: number): string {
+  const thousandths = String(new Date(time).getMilliseconds()).padStart(3, "0");
+  return `${secondsClock(time)}.${thousandths}`;
+}
+
+/** The time of day to the second, in the reader's own time zone. */
+export function secondsClock(time: number): string {
   const at = new Date(time);
   const two = (value: number): string => String(value).padStart(2, "0");
-  const thousandths = String(at.getMilliseconds()).padStart(3, "0");
-  return `${two(at.getHours())}:${two(at.getMinutes())}:${two(at.getSeconds())}.${thousandths}`;
+  return `${two(at.getHours())}:${two(at.getMinutes())}:${two(at.getSeconds())}`;
 }
 
 /** How many tools the run offers, and how much they add to every request. */
@@ -555,13 +566,60 @@ export const KEEP_RULES_TEXT =
 
 /** A change folded under a call's result: "The change · +2 −1". */
 export function changeText(diff: string): string {
+  return `The change · ${changeCountText(diff)}`;
+}
+
+/** How many lines a diff adds and removes. */
+export function changeCountText(diff: string): string {
   let added = 0;
   let removed = 0;
   for (const line of diff.split("\n")) {
     if (line.startsWith("+") && !line.startsWith("+++")) added += 1;
     if (line.startsWith("-") && !line.startsWith("---")) removed += 1;
   }
-  return `The change · +${added} −${removed}`;
+  return `+${added} −${removed}`;
+}
+
+export const CALLS_LABEL = "Calls";
+export const NO_CALLS_TEXT = "No agent in this session has called a tool yet.";
+export const CALL_COLUMNS = ["When", "Agent", "Tool", "What", "Decided by", "Ended"] as const;
+
+/** Which agent made a call: its conversation, and the profile it was started as. */
+export function calledByText({ conversation, agent }: CallRow): string {
+  if (conversation === undefined) return "";
+  return agent === undefined ? `${conversation}` : `${conversation} · ${agent}`;
+}
+
+/** What a call names, with how many lines it changed when it wrote a file. */
+export function callWhatText({ what, diff }: CallRow): string {
+  return diff === undefined ? what : `${what} · ${changeCountText(diff)}`;
+}
+
+/** Who let a call run or stopped it: a rule, you, or nobody, or that it was never asked about. */
+export function deciderText({ decision, asked, made, end }: CallRow): string {
+  if (end === "waiting") return "waits for you";
+  if (made !== undefined) return `you · made rule ${made}`;
+  switch (decision?.by) {
+    case "rule": {
+      const rule = decision.rule === undefined ? "a rule" : `rule ${decision.rule}`;
+      return decision.from === "run" ? `${rule} · this run` : rule;
+    }
+    case "client":
+      return "you";
+    case "nobody":
+      return "nobody to ask";
+    default:
+      if (asked) return "no answer";
+      return end === "pending" ? "" : "not asked";
+  }
+}
+
+/** How a call ended, and how long its run took. */
+export function endedText({ end, took }: CallRow): string {
+  if (end === "waiting") return "waiting";
+  if (end === "pending") return "not run yet";
+  const state = toolStateText(end);
+  return took === undefined ? state : `${state} · ${durationText(took)}`;
 }
 
 /** What a call asked to do, folded on its card once its ask is over and it changed nothing. */

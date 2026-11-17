@@ -1,0 +1,74 @@
+/**
+ * The Calls panel's rows: every tool call any agent in the session asked
+ * for, one row each, newest first. Read from core's history and the calls
+ * fold, so a row cannot disagree with the call's card in the Agent panel.
+ * Like the other view models it holds no display text.
+ */
+
+import type { EventId } from "../../src/core/agent-event.ts";
+import type { History } from "../../src/core/history.ts";
+import type { CallsView, Decision } from "./calls.ts";
+import { type ToolState, toolStatesOf } from "./conversation.ts";
+
+/** How a call stands: as its result says, running, waiting for an answer, or not taken up yet. */
+export type CallEnd = ToolState["state"] | "waiting" | "pending";
+
+export type CallRow = {
+  /** The id of the call's block in its reply. */
+  readonly item: EventId;
+  /** The conversation whose reply asked; `undefined` in a log made before conversations. */
+  readonly conversation: EventId | undefined;
+  /** The agent that conversation was started as, by name (ADR-0030). */
+  readonly agent?: string;
+  readonly name: string;
+  /** Its path or its command, for a tool that names one, or else its input. */
+  readonly what: string;
+  /** Its whole input, on one line. */
+  readonly input: string;
+  /** The diff of what its run wrote. */
+  readonly diff?: string;
+  readonly decision?: Decision;
+  /** Whether it was asked about: one that was, and has no decision, was stopped before an answer. */
+  readonly asked: boolean;
+  /** The rule Always allow made from its ask. */
+  readonly made?: string;
+  readonly end: CallEnd;
+  /** When the agent took it up: asked about it, started it, or skipped it. */
+  readonly at?: number;
+  /** How long its run took, once it ended, in milliseconds. */
+  readonly took?: number;
+};
+
+export function callRowsOf(history: History, calls: CallsView): readonly CallRow[] {
+  const states = toolStatesOf(history);
+  const rows: CallRow[] = [];
+  for (const message of history.messages) {
+    if (message.role !== "assistant") continue;
+    const { conversation } = message;
+    const agent = conversation === undefined ? undefined : history.agents.get(conversation)?.name;
+    for (const block of message.blocks) {
+      if (block.type !== "tool_call") continue;
+      const call = calls.byItem.get(block.id) ?? {};
+      const { target, change, decision, made, askedAt, startedAt, endedAt } = call;
+      const at = askedAt ?? startedAt ?? endedAt;
+      const input = block.input.replace(/\s+/g, " ").trim();
+      const what = target === undefined ? input : "path" in target ? target.path : target.command;
+      rows.push({
+        item: block.id,
+        conversation,
+        ...(agent === undefined ? {} : { agent }),
+        name: block.name,
+        what,
+        input,
+        ...(change === undefined ? {} : { diff: change.diff }),
+        ...(decision === undefined ? {} : { decision }),
+        asked: call.ask !== undefined,
+        ...(made === undefined ? {} : { made }),
+        end: states.get(block.id)?.state ?? (call.ask?.open === true ? "waiting" : "pending"),
+        ...(at === undefined ? {} : { at }),
+        ...(startedAt === undefined || endedAt === undefined ? {} : { took: endedAt - startedAt }),
+      });
+    }
+  }
+  return rows.reverse();
+}

@@ -7,6 +7,7 @@ import {
 } from "dockview-react";
 import { type FunctionComponent, type ReactNode, useRef, useState } from "react";
 import { AgentsPanel } from "./agents-panel.tsx";
+import { CallsPanel } from "./calls-panel.tsx";
 import type { MenuItem, Point } from "./context-menu.ts";
 import { ContextMenu } from "./context-menu.tsx";
 import { ContextPanel } from "./context-panel.tsx";
@@ -37,6 +38,7 @@ const COMPONENTS: Record<PanelId, FunctionComponent> = {
   conversation: ConversationPanel,
   inspector: InspectorPanel,
   events: EventsPanel,
+  calls: CallsPanel,
   context: ContextPanel,
   history: HistoryPanel,
   conversations: ConversationsPanel,

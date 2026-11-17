@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. All of it but that last change is on main and pushed. Next, your try of G2 and G3 in the window, their closes, then subagents, O1.</p>
+      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels has begun</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed. All of it but Calls is on main and pushed. Next, your look at Calls, then a status line per agent; your try of G2 and G3, their closes, then subagents, O1.</p>
     </div>
-    <p class="next">next: your try,<br>then O1, subagents</p>
+    <p class="next">next: your look at Calls,<br>a status line per agent</p>
   </div>
 
   <section aria-labelledby="map">
@@ -326,7 +326,32 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">New agent has a Profile field: the profile's prompt fixed, its preferred model chosen first and yours to change, and a line when this setup can't offer it. A profile's model can be None, chosen at start; the Profiles panel no longer starts agents.</p>
           <p class="how">Tried in the window offline with scratch profiles; the log records the model used and the profile's own preference. The lists with a mouse are yours to try.</p>
         </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">fa3d99c</span></div>
+      </li>
+      <li class="step">
+        <span class="num">r1</span>
+        <div class="body">
+          <h3>Redesign 1: the Calls panel</h3>
+          <p class="gets">The first step of the page by levels (shared, the session, the agent chosen): every tool call of the session's agents in one feed, newest first, saying when, which agent, what it named, who decided it and how it ended. A tab beside Events.</p>
+          <p class="how">Tried in the window offline with a session written for it, five calls of two agents; a waiting and a running row are yours to see.</p>
+        </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+      </li>
+      <li class="step">
+        <span class="num">r2</span>
+        <div class="body">
+          <h3>Redesign 2: a status line per agent</h3>
+          <p class="gets">Each agent's row in the Session panel says what it is doing: waiting for you, running a tool, writing a reply, or idle.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span><span class="ref">next</span></div>
+      </li>
+      <li class="step">
+        <span class="num">r3</span>
+        <div class="body">
+          <h3>Redesign 3: the shared rail</h3>
+          <p class="gets">Profiles, Prompts, Rules and Tools move out of the session's frame onto a rail all sessions share.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span><span class="ref">with an ADR</span></div>
       </li>
     </ol>
   </section>
@@ -575,9 +600,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
     <ul class="ahead">
       <li><span class="id">your idea</span><span class="name">A boss and its workers</span><span class="what">A main agent on Anthropic that starts and directs agents on your local model.</span><span class="waits">C2 decided what a worker's conversation is named, and Milestone 4 lets each conversation name its provider. With Milestone 5 built, starting a worker would be a tool.</span></li>
       <li><span class="id">your request</span><span class="name">A pass over the look</span><span class="what">Making the page pretty, after the functionality.</span><span class="waits">Not started until you ask.</span></li>
-      <li><span class="id">direction</span><span class="name">Flow map</span><span class="what">A status strip, tokens per model, and a graph of where data goes.</span><span class="waits">The status word (Idle, Working, Retrying, Stopping) is built.</span></li>
+      <li><span class="id">direction</span><span class="name">Flow map</span><span class="what">A status strip, tokens per model, and a graph of where data goes.</span><span class="waits">The status word (Idle, Working, Retrying, Stopping) is built, and its feed of calls is the Calls panel.</span></li>
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-17, with a profile's preferred model, in the same commit; main is at 7ed734c. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-17, with the Calls panel, in the same commit; main is at fa3d99c. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

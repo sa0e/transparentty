@@ -1745,3 +1745,79 @@ button:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The Calls panel: a row a call, the newest at the top, under a header that stays in view. */
+.feed {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.feed table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font: 12px / 1.5 var(--font-mono);
+}
+
+.feed th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-weight: normal;
+  text-align: left;
+}
+
+.feed th,
+.feed td {
+  padding: 4px 8px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* When, Agent, Tool, then What takes the rest, then Decided by and Ended. */
+.feed th:nth-child(1) {
+  width: calc(8ch + 16px);
+}
+
+.feed th:nth-child(2),
+.feed th:nth-child(6) {
+  width: calc(14ch + 16px);
+}
+
+.feed th:nth-child(3) {
+  width: calc(11ch + 16px);
+}
+
+.feed th:nth-child(5) {
+  width: calc(18ch + 16px);
+}
+
+/* The rows of the agent chosen in the Session panel. */
+.feed tr.mine td:first-child {
+  box-shadow: inset 3px 0 var(--focus);
+}
+
+.feed tr.waiting {
+  background: var(--waiting-surface);
+  color: var(--waiting-text);
+}
+
+.feed tr.running td:last-child {
+  color: var(--ok-text);
+}
+
+.feed tr.failed td:last-child,
+.feed tr.denied td:last-child {
+  color: var(--problem-text);
+}
+
+.feed tr.pending,
+.feed tr.not_run,
+.feed tr.cancelled {
+  color: var(--text-muted);
+}

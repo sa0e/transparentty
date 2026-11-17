@@ -1,13 +1,13 @@
 /**
  * What the page knows of each tool call beyond its run and its result, which
  * come from core's history: the ask a call waited on, with what it would have
- * done; who answered it, a rule by its id (ADR-0026); the change it made to a
- * file; and its output while it runs. Read from the log alone, a fold like
- * the others.
+ * done; who answered it, a rule by its id (ADR-0026); its main argument; the
+ * change it made to a file; its output while it runs; and when it was asked
+ * about, started and ended. Read from the log alone, a fold like the others.
  */
 
 import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
-import type { Argument } from "../../src/core/rules.ts";
+import type { Argument, Target } from "../../src/core/rules.ts";
 import type { FileChange, Preview } from "../../src/core/tool.ts";
 
 /** Who answered an ask: a client, nobody, or a rule, from the file or made this run. */
@@ -33,10 +33,16 @@ export type CallView = {
   readonly decision?: Decision;
   /** The rule Always allow made from its ask, by id. */
   readonly made?: string;
+  /** Its path or its command as its tool worked it out (`call_target`), secrets masked. */
+  readonly target?: Target;
   /** What its run did to a file, once the run has ended. */
   readonly change?: FileChange;
   /** Its output as it arrived, its last lines only, while it runs. */
   readonly output?: string;
+  /** When its ask, its run, and its run's end or its skip were recorded, in the log's time. */
+  readonly askedAt?: number;
+  readonly startedAt?: number;
+  readonly endedAt?: number;
 };
 
 export type CallsView = {
@@ -87,6 +93,8 @@ export function applyCallsEvent(view: CallsView, event: AgentEvent): CallsView {
       if (item === undefined) return { ...view, ruleFrom };
       return { ...updated(view, item, (call) => ({ ...call, made: event.rule.id })), ruleFrom };
     }
+    case "call_target":
+      return updated(view, event.item, (call) => ({ ...call, target: event.target }));
     case "permission_asked": {
       const argument = view.argumentOf.get(event.name);
       const ask = {
@@ -96,7 +104,8 @@ export function applyCallsEvent(view: CallsView, event: AgentEvent): CallsView {
         ...(argument === undefined ? {} : { argument }),
       };
       const itemOfAsk = new Map(view.itemOfAsk).set(event.id, event.item);
-      return { ...updated(view, event.item, (call) => ({ ...call, ask })), itemOfAsk };
+      const asked = updated(view, event.item, (call) => ({ ...call, ask, askedAt: event.time }));
+      return { ...asked, itemOfAsk };
     }
     case "permission_answered": {
       const item = event.parent === undefined ? undefined : view.itemOfAsk.get(event.parent);
@@ -114,10 +123,14 @@ export function applyCallsEvent(view: CallsView, event: AgentEvent): CallsView {
     }
     case "tool_run_skipped":
       // A stop ends a wait with no answer.
-      return closeAsk(view, event.item);
+      return closeAsk(
+        updated(view, event.item, (call) => ({ ...call, endedAt: event.time })),
+        event.item,
+      );
     case "tool_run_started": {
       const itemOfRun = new Map(view.itemOfRun).set(event.id, event.item);
-      return { ...closeAsk(view, event.item), itemOfRun };
+      const started = updated(view, event.item, (call) => ({ ...call, startedAt: event.time }));
+      return { ...closeAsk(started, event.item), itemOfRun };
     }
     case "tool_run_output": {
       const item = event.parent === undefined ? undefined : view.itemOfRun.get(event.parent);
@@ -130,9 +143,9 @@ export function applyCallsEvent(view: CallsView, event: AgentEvent): CallsView {
     case "tool_run_finished": {
       const item = event.parent === undefined ? undefined : view.itemOfRun.get(event.parent);
       if (item === undefined) return view;
-      const { change } = event;
+      const { change, time: endedAt } = event;
       return updated(view, item, ({ output: _, ...call }) =>
-        change === undefined ? call : { ...call, change },
+        change === undefined ? { ...call, endedAt } : { ...call, change, endedAt },
       );
     }
     default:

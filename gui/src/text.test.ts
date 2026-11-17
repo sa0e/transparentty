@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { CallRow } from "./call-feed.ts";
 import type { Exchange } from "./exchanges.ts";
 import type { RulesView } from "./rules.ts";
 import {
@@ -10,17 +11,22 @@ import {
   blockText,
   cacheChangeText,
   cacheText,
+  calledByText,
+  callWhatText,
   chainHeading,
   clock,
   closedSessionsText,
   costText,
   countOf,
   decidedText,
+  deciderText,
   decisionText,
   deleteSessionConfirmText,
   deskLine,
+  durationText,
   editSizeText,
   elapsedOf,
+  endedText,
   fateText,
   fieldKindText,
   firstLine,
@@ -922,5 +928,55 @@ describe("refusedText", () => {
   test("counts the requests the agent refused", () => {
     expect(refusedText(1)).toBe("1 request refused");
     expect(refusedText(3)).toBe("3 requests refused");
+  });
+});
+
+describe("a row of the Calls panel", () => {
+  const row = (more: Partial<CallRow> = {}): CallRow => ({
+    item: 5,
+    conversation: 1,
+    name: "edit_file",
+    what: "src/a.ts",
+    input: '{"path": "src/a.ts"}',
+    asked: false,
+    end: "done",
+    ...more,
+  });
+
+  test("names the agent by its conversation, and its profile when it has one", () => {
+    expect(calledByText(row())).toBe("1");
+    expect(calledByText(row({ agent: "reviewer" }))).toBe("1 · reviewer");
+    expect(calledByText(row({ conversation: undefined }))).toBe("");
+  });
+
+  test("adds how many lines a write changed to what it names", () => {
+    expect(callWhatText(row())).toBe("src/a.ts");
+    expect(callWhatText(row({ diff: "--- a\n+++ b\n-x\n+y\n+z" }))).toBe("src/a.ts · +2 −1");
+  });
+
+  test("says who decided: a rule and where it came from, you, nobody, or no one was asked", () => {
+    expect(deciderText(row({ decision: { by: "rule", rule: "r3", from: "file" } }))).toBe(
+      "rule r3",
+    );
+    expect(deciderText(row({ decision: { by: "rule", rule: "r4", from: "run" } }))).toBe(
+      "rule r4 · this run",
+    );
+    expect(deciderText(row({ decision: { by: "client" } }))).toBe("you");
+    expect(deciderText(row({ decision: { by: "client" }, made: "r5" }))).toBe("you · made rule r5");
+    expect(deciderText(row({ decision: { by: "nobody" }, end: "denied" }))).toBe("nobody to ask");
+    expect(deciderText(row())).toBe("not asked");
+    expect(deciderText(row({ end: "waiting", asked: true }))).toBe("waits for you");
+    expect(deciderText(row({ end: "not_run", asked: true }))).toBe("no answer");
+    expect(deciderText(row({ end: "pending" }))).toBe("");
+  });
+
+  test("says how a call ended, with how long its run took", () => {
+    expect(endedText(row({ took: 240 }))).toBe("done · 240 ms");
+    expect(endedText(row({ end: "failed", took: 1250 }))).toBe("failed · 1.3 s");
+    expect(endedText(row({ end: "denied" }))).toBe("denied");
+    expect(endedText(row({ end: "running" }))).toBe("running…");
+    expect(endedText(row({ end: "waiting" }))).toBe("waiting");
+    expect(endedText(row({ end: "pending" }))).toBe("not run yet");
+    expect(durationText(-5)).toBe("0 ms");
   });
 });

@@ -694,6 +694,30 @@ The status strip also answers a question that was open with the owner: what shou
 
 **Not taken.** Several apps, sessions or machines in one view: that is the first of the non-goals above.
 
+On 2026-11-17 the owner came back to the radar, this time for its feed of calls; see the next section.
+
+## Direction: the page by levels
+
+On 2026-11-17 the owner opened a redesign: "I feel like we're mixing areas here." They pointed at the Agent Radar canvas extension for GitHub Copilot and its list of every command each agent called. In their view the session is the top level, with a status view of what its agents are doing and a history of their tool calls, while "Rules, Profiles, Prompts, Tools...these feel like they don't belong at the same level as the 'conversation'".
+
+The radar, read from its source this time (`extensions/agent-radar` in `github/awesome-copilot`), is one page: a map, a card per agent with one line saying what it is doing, and a "Data flow feed", one timeline for every agent, newest first, with the columns When, Agent, Destination, Tool and Command, and rows that cannot be clicked.
+
+**Three levels.** What I proposed, with a sketch; the owner chose to start with the feed and has not yet confirmed the rest.
+
+| Level            | Panels                                     | Why                                                                                                         |
+| ---------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Shared           | Profiles, Prompts, Rules, Tools            | None depends on the session: the project's files and yours, the rules file, the tools this run offers       |
+| The session      | A status list of its agents, Calls, Events | Only one session is live at a time, so a view across sessions would show one live session anyway            |
+| The agent chosen | Agent, Context, Inspector, History         | They follow the agent chosen in the Session panel, like Visual Studio's Properties window and the selection |
+
+Shown by enclosure: the session strip and everything under it as one frame, the shared panels on a rail outside it, opening beside the frame. A pinned "Project" tab at the start of the strip was the other option, set aside because it puts the shared panels beside the sessions as their sibling.
+
+**The order, proposed:**
+
+1. **Calls, built.** A panel at the session level: every tool call of every agent in the session, a row each, newest first, read from the log alone (`gui/src/call-feed.ts`). It is named Calls because History is taken. Beyond the radar's feed it says who decided each call (a rule by its id, you, nobody, or that a tool that only reads was not asked) and how it ended and how long it ran. A row cannot be clicked yet, by the owner's choice.
+2. **A status line per agent** in the Session panel's rows, like the radar's cards: waiting for you, running a tool, writing a reply, or idle.
+3. **The shared rail**, with an ADR of its own. Not yet checked: how it lives through a change of session, since the page starts over then. The Tools and Rules panels' counts of use in this run would move to Calls, as filters.
+
 ## Direction: a boss and its workers
 
 On 2026-11-12, after C1 closed, the owner wrote an idea into [`investigate.md`](investigate.md) and asked for it to be considered: orchestration, in a "Managed Session or whatever we want to call it". In their words: "The main chat is a discussion with a specific agent that is designated as the 'boss'." "The boss can spawn additional agents under a different 'provider'." "it's responsible for keeping those agents on task, compiling their results, reissuing directives etc." Their example is Anthropic as the boss and the local OpenAI-compatible endpoint for the agents it starts.
