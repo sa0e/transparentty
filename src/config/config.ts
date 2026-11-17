@@ -104,11 +104,14 @@ export type Config = {
    */
   promptsRoot?: string;
   /**
-   * The user's agents folder, for every project (ADR-0030, decision 7):
-   * `TRANSPARENTTY_AGENTS_DIR`, else beside the prompts. Absent when none
-   * can be named; then only the project's agents exist.
+   * The user's profiles folder, for every project (ADR-0030, decision 7;
+   * ADR-0034): `TRANSPARENTTY_PROFILES_DIR`, or its old name
+   * `TRANSPARENTTY_AGENTS_DIR`, else `profiles` beside the prompts. Absent
+   * when none can be named; then only the project's profiles exist.
    */
   agentsRoot?: string;
+  /** The default profiles folder under its old name, `agents`, to be moved; absent when a folder is named. */
+  oldAgentsRoot?: string;
   /**
    * The folder of agents' memories (ADR-0030, decision 13):
    * `TRANSPARENTTY_MEMORY_DIR`, else beside the prompts. Absent when none can
@@ -163,7 +166,14 @@ export function loadConfig(env: Environment): Config {
   const maxRounds = readMaxRounds(env);
   const sessionsRoot = readDataFolder(env, "TRANSPARENTTY_SESSIONS_DIR", "sessions");
   const promptsRoot = readDataFolder(env, "TRANSPARENTTY_PROMPTS_DIR", "prompts");
-  const agentsRoot = readDataFolder(env, "TRANSPARENTTY_AGENTS_DIR", "agents");
+  const namedProfiles =
+    read(env, "TRANSPARENTTY_PROFILES_DIR") ?? read(env, "TRANSPARENTTY_AGENTS_DIR");
+  const agentsRoot = namedProfiles ?? readDataFolder(env, "TRANSPARENTTY_PROFILES_DIR", "profiles");
+  // The default folder under its old name, which the harness moves the first time it starts.
+  const oldAgentsRoot =
+    namedProfiles === undefined
+      ? readDataFolder(env, "TRANSPARENTTY_PROFILES_DIR", "agents")
+      : undefined;
   const memoryRoot = readDataFolder(env, "TRANSPARENTTY_MEMORY_DIR", "memory");
   return {
     providers: [first, ...others],
@@ -177,6 +187,7 @@ export function loadConfig(env: Environment): Config {
     ...(sessionsRoot === undefined ? {} : { sessionsRoot }),
     ...(promptsRoot === undefined ? {} : { promptsRoot }),
     ...(agentsRoot === undefined ? {} : { agentsRoot }),
+    ...(oldAgentsRoot === undefined ? {} : { oldAgentsRoot }),
     ...(memoryRoot === undefined ? {} : { memoryRoot }),
   };
 }

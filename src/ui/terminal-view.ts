@@ -407,6 +407,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
         case "session_deleted":
           notes(`[deleted session ${event.session} for good, ${event.file}]\n`);
           return;
+        case "profiles_moved":
+          notes(`[moved profiles from ${event.from} to ${event.to}]\n`);
+          return;
         case "session_folder_set":
           notes(formatSessionFolderSet(event.session, event.folder));
           return;

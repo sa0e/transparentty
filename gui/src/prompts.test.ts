@@ -68,7 +68,7 @@ describe("the prompts' words", () => {
     expect(folderOf("/home/u/.local/share/transparentty/prompts/notes.md")).toBe(
       "/home/u/.local/share/transparentty/prompts",
     );
-    expect(ownPromptText("review")).toBe("review (this conversation's)");
-    expect(ownPromptText(undefined)).toBe("none (this conversation's)");
+    expect(ownPromptText("review")).toBe("review (this agent's)");
+    expect(ownPromptText(undefined)).toBe("none (this agent's)");
   });
 });

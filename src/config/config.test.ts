@@ -29,12 +29,17 @@ describe("loadConfig", () => {
       "/h/.local/share/transparentty/prompts",
     );
     expect(loadConfig(key).promptsRoot).toBeUndefined();
-    expect(loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_AGENTS_DIR: "/a" }).agentsRoot).toBe(
-      "/a",
+    expect(loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_PROFILES_DIR: "/p" }).agentsRoot).toBe(
+      "/p",
     );
-    expect(loadConfig({ ...key, HOME: "/h" }).agentsRoot).toBe(
+    // Its old name is still read, and a folder named is never moved.
+    const named = loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_AGENTS_DIR: "/a" });
+    expect([named.agentsRoot, named.oldAgentsRoot]).toEqual(["/a", undefined]);
+    const unnamed = loadConfig({ ...key, HOME: "/h" });
+    expect([unnamed.agentsRoot, unnamed.oldAgentsRoot]).toEqual([
+      "/h/.local/share/transparentty/profiles",
       "/h/.local/share/transparentty/agents",
-    );
+    ]);
     expect(loadConfig(key).agentsRoot).toBeUndefined();
     expect(loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_MEMORY_DIR: "/m" }).memoryRoot).toBe(
       "/m",

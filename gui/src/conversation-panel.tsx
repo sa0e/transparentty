@@ -79,7 +79,7 @@ export function ConversationPanel() {
   const { ref, onScroll } = useFollow<HTMLDivElement>(turns);
 
   return (
-    <section className="panel" aria-label="Conversation">
+    <section className="panel" aria-label="Agent">
       <div className="conversation" ref={ref} onScroll={onScroll}>
         {shown === undefined && (
           <div className="no-conversation">

@@ -220,10 +220,10 @@ describe("a session's tab", () => {
     expect(tabTitle({ ...tab, title: "Fix the parser" })).toBe("Fix the parser");
     expect(tabTitle(tab)).toBe("No prompt yet");
     expect(tabTitle({ ...tab, unreadable: true })).toBe("2026-11-15T22-57-07Z-l6c5");
-    expect(tabNote(tab, now)).toBe("today 09:02 · 2 conversations");
+    expect(tabNote(tab, now)).toBe("today 09:02 · 2 agents");
     expect(tabNote({ ...tab, unreadable: true }, now)).toBe("its file can't be read");
     expect(tabNote({ ...tab, folder: "/home/someone/website" }, now)).toBe(
-      "website · today 09:02 · 2 conversations",
+      "website · today 09:02 · 2 agents",
     );
     expect(newSessionNote("/home/someone/website")).toBe("website · not saved until it starts");
     expect(newSessionNote(undefined)).toBe("not saved until it starts");
@@ -854,7 +854,7 @@ describe("cacheText and cacheChangeText", () => {
 describe("the cache's words on the page", () => {
   test("name a lifetime, a split's own, where the markers stood, and a conversation's totals", () => {
     expect([lifetimeText("5m"), lifetimeText("1h")]).toEqual(["5 minutes", "an hour"]);
-    expect(ownLifetimeText("1h")).toBe("an hour (this conversation's)");
+    expect(ownLifetimeText("1h")).toBe("an hour (this agent's)");
     expect(markersText(["system", 35], "5m")).toBe(
       "The last request asked the cache to keep its start up to the system prompt and item 35, for 5 minutes.",
     );

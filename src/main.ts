@@ -3,7 +3,7 @@
 
 import { randomBytes } from "node:crypto";
 import { stat } from "node:fs/promises";
-import { isAbsolute } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -11,6 +11,9 @@ import {
   deleteAgent,
   listAgents,
   memoryFileOf,
+  moveOldProfiles,
+  PROJECT_AGENTS,
+  PROJECT_OLD_AGENTS,
   readAgent,
   readMemory,
   saveAgent,
@@ -207,11 +210,28 @@ async function main(argv: string[], env: Environment): Promise<number> {
   async function workspaceOf(path: string): Promise<Workspace> {
     const folder = await openFolder(path);
     if (!(await stat(folder.root)).isDirectory()) throw new Error(`${folder.root} is not a folder`);
+    // A project's profiles, still under their old name, are moved the first time it is worked in.
+    const moved = moveOldProfiles(
+      join(folder.root, PROJECT_OLD_AGENTS),
+      join(folder.root, PROJECT_AGENTS),
+    );
+    if (moved !== undefined) moves.push(moved);
     const now = () => new Date();
     const tools = createTools({ now, wait, folder, resultChars, searchSeconds, commands });
     const { found, rules } = await readRulesFile(folder.root, tools);
     return { folder, tools, found, rules };
   }
+  /** Folders of profiles moved from their old name, waiting to be recorded in the log at hand. */
+  const moves: { readonly from: string; readonly to: string }[] = [];
+  const recordMoves = (log: EventLog): void => {
+    for (const { from, to } of moves.splice(0)) log.append({ kind: "profiles_moved", from, to });
+  };
+  // The user's own profiles, still under their old name, are moved when the harness starts.
+  if (config.oldAgentsRoot !== undefined && config.agentsRoot !== undefined) {
+    const moved = moveOldProfiles(config.oldAgentsRoot, config.agentsRoot);
+    if (moved !== undefined) moves.push(moved);
+  }
+
   // A new session's folder until it chooses another. In the window it is the folder of the session
   // used last, when that folder opens (the owner's choice, G3 increment 3); the terminal works where
   // it is started. A rules file there that does not fit stops the start.
@@ -354,6 +374,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const firstLog = createEventLog(Date.now);
   firstLog.subscribe(terminal());
   recordStart(firstLog, started);
+  recordMoves(firstLog);
   let open: OpenSession = {
     session: newSessionId(),
     log: firstLog,
@@ -417,6 +438,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     if (workspace === undefined)
       log.append({ kind: "session_folder_gone", session, folder, problem });
     else recordWorkspace(log, workspace);
+    recordMoves(log);
     const opened = log.append({
       kind: "session_started",
       session,
@@ -489,6 +511,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       folder: workspace.folder.root,
     });
     recordWorkspace(log, workspace);
+    recordMoves(log);
     open = { ...open, turns: turnsOf(log, workspace), folder: workspace.folder.root, workspace };
     return { accepted: chosen.id };
   }

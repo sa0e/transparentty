@@ -319,7 +319,7 @@ export function tabTitle(tab: SavedTab): string {
 /** The line under a saved session's tab: when it started and what it holds. */
 export function tabNote(tab: SavedTab, now: number): string {
   if (tab.unreadable) return "its file can't be read";
-  return `${folderPart(tab.folder)}${startedText(tab.started, now)} · ${countOf(tab.conversations, "conversation")}`;
+  return `${folderPart(tab.folder)}${startedText(tab.started, now)} · ${countOf(tab.conversations, "agent")}`;
 }
 
 /** The New session tab's small line: the folder it will work in, when it is the one open. */
@@ -371,7 +371,7 @@ export function reasoningLabel(text: string, writing: boolean): string {
 
 /** Where the part of a split's own begins, in the conversation it shows. */
 export function takenOverText(from: { conversation: number; after: number }): string {
-  return `Taken over from conversation ${from.conversation}, up to item ${from.after}. What follows was said here.`;
+  return `Taken over from agent ${from.conversation}, up to item ${from.after}. What follows was said here.`;
 }
 
 /**
@@ -619,7 +619,7 @@ export const DEFAULT_PROMPT_TEXT = "system-prompt (the default)";
 
 /** The first choice of a split's prompt: none named, so the conversation's own, as recorded. */
 export function ownPromptText(prompt: string | undefined): string {
-  return prompt === undefined ? "none (this conversation's)" : `${prompt} (this conversation's)`;
+  return prompt === undefined ? "none (this agent's)" : `${prompt} (this agent's)`;
 }
 
 /** Where a prompt lives, as its group is headed. */
@@ -640,25 +640,25 @@ export function promptOptionText(prompt: {
 
 /** The Prompts panel's words (ADR-0030). */
 export const PROMPTS_NOTE =
-  "A conversation keeps the prompt it started with; what you save here reaches new conversations.";
+  "An agent keeps the prompt it started with; what you save here reaches new agents.";
 export const DEFAULT_PROMPT_NOTE =
-  "Used by every new conversation that names no prompt. Reset puts the stock template back.";
+  "Used by every new agent that names no prompt. Reset puts the stock template back.";
 export const HIDDEN_PROMPT_NOTE =
-  "The project has a prompt of this name, which wins: no conversation can start with this one while the project's is there.";
+  "The project has a prompt of this name, which wins: no agent can start with this one while the project's is there.";
 export const AGENTS_NOTE =
-  "An agent is a prompt, a model and a memory. A conversation keeps what its agent was when it started; what you save here reaches new ones.";
+  "A profile is a prompt, a model and a memory. An agent keeps what its profile was when it started; what you save here reaches new ones.";
 export const HIDDEN_AGENT_NOTE =
-  "The project has an agent of this name, which wins: no conversation can start as this one while the project's is there.";
+  "The project has a profile of this name, which wins: no agent can start from this one while the project's is there.";
 export const MEMORY_NOTE =
-  "What the agent noted with its remember tool, kept in your data folder; its next conversations read it whole.";
-export const NEW_AGENT_PLACEHOLDER = "A new agent's name, such as reviewer";
+  "What agents started from this profile noted with their remember tool, kept in your data folder; the next ones read it whole.";
+export const NEW_AGENT_PLACEHOLDER = "A new profile's name, such as reviewer";
 export const BAD_AGENT_NAME_TEXT =
-  "An agent's name is letters, digits, dots, dashes and underscores, and starts with a letter or digit.";
+  "A profile's name is letters, digits, dots, dashes and underscores, and starts with a letter or digit.";
 export const NOT_SAVED_NOTE = "not saved yet";
 
 /** Says which agent a conversation is answered as. */
 export function asAgentText(name: string): string {
-  return `as ${name}`;
+  return `from ${name}`;
 }
 
 /** What an agent names, as the panel shows a project's agent: its prompt, and who answers it. */
@@ -672,7 +672,7 @@ export function agentNamesText(
 
 /** The button that starts a conversation as an agent. */
 export function agentStartText(name: string): string {
-  return `New conversation as ${name}`;
+  return `New agent from ${name}`;
 }
 
 /** What the list says beside an agent: whether the project's hides it, or it does not fit. */
@@ -691,7 +691,7 @@ export function deleteAgentConfirmText(name: string): string {
 
 /** Says where a project's agent is changed: in its file, not here. */
 export function projectAgentNote(file: string): string {
-  return `The project's agents are edited as files: ${file}`;
+  return `The project's profiles are edited as files: ${file}`;
 }
 
 export const RESET_CONFIRM_TEXT = "Put the stock template back, losing your edits?";
@@ -794,7 +794,7 @@ export function lifetimeText(lifetime: "5m" | "1h"): string {
 
 /** A split's first choice of lifetime: the conversation's own, which it keeps unless another is chosen. */
 export function ownLifetimeText(lifetime: "5m" | "1h"): string {
-  return `${lifetimeText(lifetime)} (this conversation's)`;
+  return `${lifetimeText(lifetime)} (this agent's)`;
 }
 
 /** Where the last request's markers stood, and for how long it asked (ADR-0031). */
@@ -869,7 +869,7 @@ export function refusedText(count: number): string {
 }
 
 /** The Conversation panel before the session has a conversation (G3, increment 2). */
-export const NO_CONVERSATION_TEXT = "No conversation yet";
+export const NO_CONVERSATION_TEXT = "No agent yet";
 export const START_ONE_TEXT = "Start one in the Session panel; then it answers here.";
 export const SHOW_CONVERSATIONS_TEXT = "Show the Session panel";
 
@@ -880,7 +880,7 @@ export const FOLDER_FIXED_TEXT =
   "Fixed once the session started; start a new session to work elsewhere.";
 export const FOLDER_GONE_TEXT =
   "This folder can't be opened: the session can be read, and nothing new runs in it.";
-export const CONVERSATIONS_HEADING = "Conversations";
+export const CONVERSATIONS_HEADING = "Agents";
 export const THIS_SESSION_HEADING = "This session";
 
 /** The bar's menu of panels, each ticked while it is open (G2, increment 5). */

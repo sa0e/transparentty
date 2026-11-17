@@ -70,7 +70,7 @@ export function ConversationsPanel() {
       <FolderView where={where} desktop={desktop} token={token} />
       <p className="heading pad">{CONVERSATIONS_HEADING}</p>
       {rows.length === 0 ? (
-        <p className="empty pad">No conversation has started yet.</p>
+        <p className="empty pad">No agent has started yet.</p>
       ) : (
         <ul className="conversations">
           {rows.map((row) => (
@@ -91,7 +91,7 @@ export function ConversationsPanel() {
       )}
       {providers.length > 0 && <NewConversation providers={providers} />}
       {opened.session !== undefined && <SessionActions session={opened.session} token={token} />}
-      <p className="note pad">The Events panel shows every conversation at once.</p>
+      <p className="note pad">The Events panel shows every agent at once.</p>
     </section>
   );
 }
@@ -199,7 +199,7 @@ function NewConversation({ providers }: { providers: readonly ProviderOffer[] })
   return (
     <div className="pad new-conversation">
       <button type="button" onClick={() => void start()}>
-        New conversation
+        New agent
       </button>
       <PromptPicker value={prompt} onChange={setPrompt} unnamed={DEFAULT_PROMPT_TEXT} />
       <ModelPicker label="answered by" value={by} onChange={setBy} />

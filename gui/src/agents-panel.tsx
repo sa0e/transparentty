@@ -108,7 +108,7 @@ export function AgentsPanel() {
       : undefined;
 
   return (
-    <section className="panel" aria-label="Agents">
+    <section className="panel" aria-label="Profiles">
       <div className="detail prompts agents">
         {unlisted !== undefined && <p className="problem">{unlisted}</p>}
         {agentGroupsOf(agents).map(({ from: group, agents: inIt }) => (
@@ -135,7 +135,7 @@ export function AgentsPanel() {
         ))}
         <div className="keeprow">
           <input
-            aria-label="New agent's name"
+            aria-label="New profile's name"
             placeholder={NEW_AGENT_PLACEHOLDER}
             value={naming}
             onChange={(event) => setNaming(event.target.value)}

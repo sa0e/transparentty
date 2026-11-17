@@ -7,6 +7,7 @@ import {
   deleteAgent,
   listAgents,
   memoryFileOf,
+  moveOldProfiles,
   readAgent,
   readMemory,
   saveAgent,
@@ -22,7 +23,7 @@ beforeEach(async () => {
   user = join(base, "user", "agents");
   project = join(base, "project");
   await mkdir(user, { recursive: true });
-  await mkdir(join(project, ".transparentty", "agents"), { recursive: true });
+  await mkdir(join(project, ".transparentty", "profiles"), { recursive: true });
 });
 
 afterEach(async () => {
@@ -94,7 +95,7 @@ describe("checkAgent", () => {
 
 describe("readAgent and listAgents", () => {
   test("read the project's agent before yours, and list both, yours hidden by the project's marked", async () => {
-    await write(join(project, ".transparentty", "agents"), "reviewer", {
+    await write(join(project, ".transparentty", "profiles"), "reviewer", {
       description: "The project's reviewer",
       prompt: "review",
     });
@@ -182,5 +183,24 @@ describe("saveAgent, deleteAgent and saveMemory", () => {
       { name: "notes", memory: { file, text: "A note.\n\n" } },
     ]);
     expect(listAgents(user, project)[0]?.memory).toBeUndefined();
+  });
+});
+
+describe("moveOldProfiles (G3 increment 4)", () => {
+  test("moves a folder still under its old name, once, and says what moved", async () => {
+    const from = join(base, "agents");
+    const to = join(base, "profiles");
+    await mkdir(from);
+    await writeFile(join(from, "reviewer.json"), "{}");
+    expect(moveOldProfiles(from, to)).toEqual({ from, to });
+    expect(await readFile(join(to, "reviewer.json"), "utf8")).toBe("{}");
+    expect(moveOldProfiles(from, to)).toBeUndefined();
+  });
+
+  test("moves nothing over a folder that already has the new name", async () => {
+    await mkdir(join(base, "agents"));
+    await mkdir(join(base, "profiles"));
+    expect(moveOldProfiles(join(base, "agents"), join(base, "profiles"))).toBeUndefined();
+    expect((await stat(join(base, "agents"))).isDirectory()).toBe(true);
   });
 });

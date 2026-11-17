@@ -32,7 +32,7 @@ export function App({
   const onRefused = useCallback(() => {
     forgetToken(page);
     setToken(undefined);
-    setProblem("The agent refused the token. If it was restarted, it has a new one.");
+    setProblem("The harness refused the token. If it was restarted, it has a new one.");
   }, [page]);
 
   // The printed address can be pasted into a tab that already shows the page.
@@ -164,9 +164,9 @@ function TokenForm(props: { problem: string | undefined; onToken: (token: string
   return (
     <main className="shell narrow">
       <form className="token" onSubmit={submit}>
-        <h1>Connect to the agent</h1>
+        <h1>Connect to the harness</h1>
         <p>
-          Open the address the agent printed when it started, or paste its token here. The token
+          Open the address the harness printed when it started, or paste its token here. The token
           stays in this tab and is sent only to this address.
         </p>
         {props.problem !== undefined && <p className="problem">{props.problem}</p>}

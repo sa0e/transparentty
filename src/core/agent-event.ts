@@ -138,6 +138,12 @@ export type EventBody =
   /** A closed session's file was deleted for good. */
   | { readonly kind: "session_deleted"; readonly session: string; readonly file: string }
   /**
+   * A folder of profiles was moved from its old name, `agents`, to its new
+   * one, `profiles` (ADR-0034, G3 increment 4): the user's when the harness
+   * starts, a project's when the harness first works in it.
+   */
+  | { readonly kind: "profiles_moved"; readonly from: string; readonly to: string }
+  /**
    * The new session open was given another folder to work in (ADR-0034);
    * that folder's tools and rules follow it, recorded as at a start.
    */

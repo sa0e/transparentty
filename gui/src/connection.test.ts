@@ -200,9 +200,9 @@ describe("sendCommand", () => {
       Response.json({ problem: "A prompt is already being answered" }, { status: 409 }),
       "A prompt is already being answered",
     ],
-    [new Response(null, { status: 401 }), "The agent refused the token"],
+    [new Response(null, { status: 401 }), "The harness refused the token"],
     [new Response("not json", { status: 500 }), "HTTP 500"],
-    [new TypeError("connection refused"), "The agent could not be reached"],
+    [new TypeError("connection refused"), "The harness could not be reached"],
   ])("says why a command was not taken", async (response, problem) => {
     const { fetcher } = answering(response);
 
@@ -245,7 +245,7 @@ describe("fetchSessions", () => {
 
     expect(await fetchSessions("t", answer(new Response(null, { status: 401 })))).toEqual({
       ok: false,
-      problem: "The agent refused the token",
+      problem: "The harness refused the token",
     });
     expect(await fetchSessions("t", answer(Response.json({ problem: "x" })))).toEqual({
       ok: false,
@@ -253,7 +253,7 @@ describe("fetchSessions", () => {
     });
     expect(await fetchSessions("t", answer(new Error("down")))).toEqual({
       ok: false,
-      problem: "The agent could not be reached",
+      problem: "The harness could not be reached",
     });
   });
 });
@@ -296,7 +296,7 @@ describe("tryRules", () => {
     const away = answering(new Error("down"));
     expect(await tryRules("t", {}, away.fetcher)).toEqual({
       ok: false,
-      problems: ["The agent could not be reached"],
+      problems: ["The harness could not be reached"],
     });
   });
 });
@@ -318,7 +318,7 @@ describe("fetchPrompts", () => {
     expect(asked).toEqual(["/prompts"]);
     expect(await fetchPrompts("t", answer(new Response(null, { status: 401 })))).toEqual({
       ok: false,
-      problem: "The agent refused the token",
+      problem: "The harness refused the token",
     });
   });
 });

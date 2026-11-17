@@ -1,21 +1,51 @@
 /**
- * The agents folders (ADR-0030, decisions 7 and 13): the user's, for every
- * project, and the project's `.transparentty/agents`, the project's winning
- * on a shared name. An agent is `<name>.json`, checked as strictly as the
+ * The profiles folders (ADR-0030, decisions 7 and 13; named agents until
+ * ADR-0034): the user's, for every project, and the project's
+ * `.transparentty/profiles`, the project's winning on a shared name. A
+ * profile is still read and written here as an "agent", the code's old name. An agent is `<name>.json`, checked as strictly as the
  * rules file; one that does not fit is listed with its problems and cannot
  * start a conversation, but stops nothing else.
  *
  *     { "description": "Reviews a change", "prompt": "review", "provider": "anthropic", "model": "claude-opus-5-5" }
  */
 
-import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import type { Agent } from "../core/agent-event.ts";
 import { type ListedAgent, PROMPT_NAME } from "../core/system-prompt.ts";
 import { s } from "../tools/schema.ts";
 
-/** The project's agents folder, relative to the project. */
-export const PROJECT_AGENTS = ".transparentty/agents";
+/** The project's profiles folder, relative to the project (ADR-0034). */
+export const PROJECT_AGENTS = ".transparentty/profiles";
+
+/** Where a project kept its profiles before they had that name. */
+export const PROJECT_OLD_AGENTS = ".transparentty/agents";
+
+/**
+ * Moves a folder of profiles from its old name to its new one (the owner's
+ * choice, G3 increment 4), once: only when the old folder exists and the new
+ * one does not. Returns what moved, for the log; nothing when nothing did.
+ */
+export function moveOldProfiles(
+  from: string,
+  to: string,
+): { readonly from: string; readonly to: string } | undefined {
+  if (!existsSync(from) || existsSync(to)) return undefined;
+  try {
+    renameSync(from, to);
+    return { from, to };
+  } catch {
+    return undefined;
+  }
+}
 
 /** A definition's shape: the agent's name is its file's. */
 const DEFINITION = s.object({

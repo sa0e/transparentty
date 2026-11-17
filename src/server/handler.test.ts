@@ -715,7 +715,7 @@ describe("POST /commands", () => {
 
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({
-      problem: "A prompt is already being answered in that conversation",
+      problem: "A prompt is already being answered by that agent",
     });
   });
 
@@ -745,9 +745,9 @@ describe("POST /commands", () => {
   test.each([
     ["idle", "No reply is being awaited"],
     ["stopping", "The reply is already being stopped"],
-    ["unknown_item", "That conversation holds no item with that id"],
+    ["unknown_item", "That agent holds no item with that id"],
     ["no_change", "The item is already in that state"],
-    ["unknown_conversation", "The log holds no conversation with that id"],
+    ["unknown_conversation", "The log holds no agent with that id"],
     ["arriving", "The reply that holds that item is still arriving"],
   ] as const)("answers 409 and says why when a cancel is refused as %s", async (refused, why) => {
     const { handle } = setup({ refused });

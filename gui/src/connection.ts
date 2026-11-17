@@ -135,9 +135,9 @@ export async function sendCommand(
       body: JSON.stringify(command),
     });
   } catch {
-    return { ok: false, problem: "The agent could not be reached" };
+    return { ok: false, problem: "The harness could not be reached" };
   }
-  if (response.status === 401) return { ok: false, problem: "The agent refused the token" };
+  if (response.status === 401) return { ok: false, problem: "The harness refused the token" };
 
   const answer = (await response.json().catch(() => ({}))) as {
     readonly event?: unknown;
@@ -167,9 +167,9 @@ export async function fetchSessions(
   try {
     response = await fetcher("/sessions", { headers: { authorization: `Bearer ${token}` } });
   } catch {
-    return { ok: false, problem: "The agent could not be reached" };
+    return { ok: false, problem: "The harness could not be reached" };
   }
-  if (response.status === 401) return { ok: false, problem: "The agent refused the token" };
+  if (response.status === 401) return { ok: false, problem: "The harness refused the token" };
   const answer: unknown = await response.json().catch(() => undefined);
   if (!response.ok || !Array.isArray(answer))
     return { ok: false, problem: `HTTP ${response.status}` };
@@ -204,9 +204,9 @@ export async function tryRules(
       body: JSON.stringify(proposal),
     });
   } catch {
-    return { ok: false, problems: ["The agent could not be reached"] };
+    return { ok: false, problems: ["The harness could not be reached"] };
   }
-  if (response.status === 401) return { ok: false, problems: ["The agent refused the token"] };
+  if (response.status === 401) return { ok: false, problems: ["The harness refused the token"] };
   const answer = (await response.json().catch(() => undefined)) as
     | { readonly problem?: unknown; readonly problems?: unknown; readonly sessions?: unknown }
     | undefined;
@@ -257,9 +257,9 @@ async function fetchList(
   try {
     response = await fetcher(path, { headers: { authorization: `Bearer ${token}` } });
   } catch {
-    return { ok: false, problem: "The agent could not be reached" };
+    return { ok: false, problem: "The harness could not be reached" };
   }
-  if (response.status === 401) return { ok: false, problem: "The agent refused the token" };
+  if (response.status === 401) return { ok: false, problem: "The harness refused the token" };
   const answer: unknown = await response.json().catch(() => undefined);
   if (!response.ok || !Array.isArray(answer))
     return { ok: false, problem: `HTTP ${response.status}` };

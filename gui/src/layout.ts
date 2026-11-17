@@ -37,7 +37,7 @@ export type PanelDescription = {
 
 /** In the order they are opened for the default arrangement. */
 export const PANELS: readonly PanelDescription[] = [
-  { id: "conversation", title: "Conversation" },
+  { id: "conversation", title: "Agent" },
   { id: "inspector", title: "Inspector", opensAt: { beside: "conversation", direction: "right" } },
   { id: "events", title: "Events", opensAt: { beside: "inspector", direction: "within" } },
   { id: "context", title: "Context", opensAt: { beside: "inspector", direction: "within" } },
@@ -48,7 +48,7 @@ export const PANELS: readonly PanelDescription[] = [
   // What every new conversation is told, beside the rules that decide its calls (ADR-0030).
   { id: "prompts", title: "Prompts", opensAt: { beside: "inspector", direction: "within" } },
   // The agents you keep, beside the prompts they name (ADR-0030).
-  { id: "agents", title: "Agents", opensAt: { beside: "inspector", direction: "within" } },
+  { id: "agents", title: "Profiles", opensAt: { beside: "inspector", direction: "within" } },
   // Behind the conversation, so that it can stand beside the context: what was said, and what was sent.
   { id: "history", title: "History", opensAt: { beside: "conversation", direction: "within" } },
   // A narrow column at the left: the list that chooses what the others show.

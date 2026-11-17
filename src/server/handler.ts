@@ -312,12 +312,12 @@ async function receiveCommand(request: Request, submit: CommandHandler): Promise
 
 /** What a client is told when a command is well-formed and cannot be taken now. */
 const REFUSALS: Record<Refusal, string> = {
-  busy: "A prompt is already being answered in that conversation",
+  busy: "A prompt is already being answered by that agent",
   idle: "No reply is being awaited",
   stopping: "The reply is already being stopped",
-  unknown_item: "That conversation holds no item with that id",
+  unknown_item: "That agent holds no item with that id",
   no_change: "The item is already in that state",
-  unknown_conversation: "The log holds no conversation with that id",
+  unknown_conversation: "The log holds no agent with that id",
   arriving: "The reply that holds that item is still arriving",
   unknown_provider: "No provider of that name is set up",
   not_editable: "That item cannot be edited: reasoning is signed, and a call already ran",
@@ -328,15 +328,15 @@ const REFUSALS: Record<Refusal, string> = {
   in_use: "Another run of the program has that session open",
   unreadable_session:
     "That session's file cannot be read back: a line in its middle is not an event",
-  already_new: "The open session is new: it holds no conversation yet",
+  already_new: "The open session is new: it holds no agent yet",
   unknown_prompt: "No prompt of that name can be read, in the project's prompts or yours",
   unwritable_prompt: "Your prompts folder cannot be written",
-  unknown_agent: "No agent of that name, in the project's agents or yours",
-  unusable_agent: "That agent's definition does not fit; the list of agents says why",
-  unwritable_agent: "Your agents folder, or the folder of memories, cannot be written",
+  unknown_agent: "No profile of that name, in the project's profiles or yours",
+  unusable_agent: "That profile does not fit; the list of profiles says why",
+  unwritable_agent: "Your profiles folder, or the folder of memories, cannot be written",
   pinned: "A pinned item stands in those turns; let it go first, or summarize around it",
   provider_not_set_up:
-    "That conversation is answered by a provider this run has not set up; split it to go on with another",
+    "That agent is answered by a provider this run has not set up; split it to go on with another",
   unknown_model:
     "That provider has no such model: it is neither the one set up for it nor one its newest list holds",
   needs_words:
@@ -351,7 +351,7 @@ const REFUSALS: Record<Refusal, string> = {
     "The session has begun, so its folder is fixed; start a new session to work elsewhere",
   unusable_folder: "That is not a folder the harness can read, or its rules file does not fit",
   folder_gone: "This session's folder is gone, so it can be read and nothing new runs in it",
-  no_conversation_named: "Start a conversation first, then send it the prompt",
+  no_conversation_named: "Start an agent first, then send it the prompt",
 };
 
 /** The request's body as text, or `undefined` once it is longer than `limit` characters. */
