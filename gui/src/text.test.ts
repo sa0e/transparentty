@@ -5,6 +5,7 @@ import type { RulesView } from "./rules.ts";
 import {
   activityText,
   addressOf,
+  agentStatusText,
   alwaysFileText,
   answererText,
   blockLabel,
@@ -978,5 +979,53 @@ describe("a row of the Calls panel", () => {
     expect(endedText(row({ end: "waiting" }))).toBe("waiting");
     expect(endedText(row({ end: "pending" }))).toBe("not run yet");
     expect(durationText(-5)).toBe("0 ms");
+  });
+});
+
+describe("an agent's line in the Session panel", () => {
+  const call = {
+    item: 5,
+    conversation: 1,
+    name: "run_command",
+    what: "bun test",
+    input: '{"command": "bun test"}',
+    asked: true,
+    end: "waiting",
+  } as const;
+
+  test("says what it is doing, the call it waits on or runs first, and how many more", () => {
+    expect(agentStatusText({ kind: "waiting", call, more: 0 })).toBe(
+      "waits for you · run_command bun test",
+    );
+    expect(agentStatusText({ kind: "running", call: { ...call, end: "running" }, more: 1 })).toBe(
+      "running run_command · bun test +1",
+    );
+    expect(agentStatusText({ kind: "writing", block: "none" })).toBe("waiting for the first word");
+    expect(agentStatusText({ kind: "writing", block: "reasoning" })).toBe("reasoning…");
+    expect(agentStatusText({ kind: "writing", block: "call", tool: "read_file" })).toBe(
+      "asking for read_file…",
+    );
+    expect(agentStatusText({ kind: "retrying" })).toBe("waiting to try again");
+    expect(agentStatusText({ kind: "rationing" })).toBe("rationing a result");
+  });
+
+  test("when idle, gives the first line of its last reply, or how it ended", () => {
+    expect(agentStatusText({ kind: "idle" })).toBe("no prompt yet");
+    expect(
+      agentStatusText({
+        kind: "idle",
+        last: { outcome: "completed", text: "\nRenamed it.\nAll pass.", asked: false },
+      }),
+    ).toBe("Renamed it.");
+    expect(
+      agentStatusText({ kind: "idle", last: { outcome: "completed", text: "", asked: true } }),
+    ).toBe("ended after asking for tools");
+    expect(agentStatusText({ kind: "idle", last: { outcome: "cancelled" } })).toBe("stopped");
+    expect(
+      agentStatusText({
+        kind: "idle",
+        last: { outcome: "failed", error: { name: "ApiError", message: "Overloaded" } },
+      }),
+    ).toBe("the reply failed: Overloaded");
   });
 });

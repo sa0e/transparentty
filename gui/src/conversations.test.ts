@@ -53,7 +53,7 @@ describe("rowsOf", () => {
   test("says who answers each conversation that names it", () => {
     const named: EventBody = { ...started, provider: "anthropic", model: "claude-opus-5-5" };
 
-    const rows = rowsOf(historyOf(log([named], [started])), new Set());
+    const rows = rowsOf(historyOf(log([named], [started])));
 
     expect(rows.map(({ answerer }) => answerer)).toEqual([
       { provider: "anthropic", model: "claude-opus-5-5" },
@@ -67,13 +67,13 @@ describe("rowsOf", () => {
       agent: { name: "notes", from: "yours", file: "/a/notes.json", description: "N", prompt: "p" },
     };
 
-    const rows = rowsOf(historyOf(log([started], [started], [agent, 2])), new Set());
+    const rows = rowsOf(historyOf(log([started], [started], [agent, 2])));
 
     expect(rows.map((row) => row.agent)).toEqual([undefined, "notes"]);
   });
 
   test("lays the conversations out as a tree, a split under its origin, oldest first", () => {
-    const rows = rowsOf(historyOf(TREE), new Set());
+    const rows = rowsOf(historyOf(TREE));
 
     expect(rows.map(({ id, depth }) => [id, depth])).toEqual([
       [1, 0],
@@ -83,26 +83,26 @@ describe("rowsOf", () => {
     ]);
   });
 
-  test("counts the prompts said in each, not those it took over, and says where a reply is arriving", () => {
-    const rows = rowsOf(historyOf(TREE), new Set([8]));
+  test("counts the prompts said in each, not those it took over", () => {
+    const rows = rowsOf(historyOf(TREE));
 
-    expect(rows.map(({ id, prompts, arriving }) => [id, prompts, arriving])).toEqual([
-      [1, 1, false],
-      [3, 2, true],
-      [5, 0, false],
-      [6, 0, false],
+    expect(rows.map(({ id, prompts }) => [id, prompts])).toEqual([
+      [1, 1],
+      [3, 2],
+      [5, 0],
+      [6, 0],
     ]);
   });
 
   test("puts a split whose origin the log does not hold at the top", () => {
-    const rows = rowsOf(historyOf(log([split(9, 2)])), new Set());
+    const rows = rowsOf(historyOf(log([split(9, 2)])));
 
     expect(rows.map(({ id, depth }) => [id, depth])).toEqual([[1, 0]]);
     expect(rows.map(conversationLabel)).toEqual(["1 · after item 2 of 9"]);
   });
 
   test("names each one by its number and where it began", () => {
-    expect(rowsOf(historyOf(TREE), new Set()).map(conversationLabel)).toEqual([
+    expect(rowsOf(historyOf(TREE)).map(conversationLabel)).toEqual([
       "1 · from the start",
       "3 · after item 2",
       "5 · after item 4",

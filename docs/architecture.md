@@ -715,7 +715,7 @@ Shown by enclosure: the session strip and everything under it as one frame, the 
 **The order, proposed:**
 
 1. **Calls, built.** A panel at the session level: every tool call of every agent in the session, a row each, newest first, read from the log alone (`gui/src/call-feed.ts`). It is named Calls because History is taken. Beyond the radar's feed it says who decided each call (a rule by its id, you, nobody, or that a tool that only reads was not asked) and how it ended and how long it ran. A row cannot be clicked yet, by the owner's choice.
-2. **A status line per agent** in the Session panel's rows, like the radar's cards: waiting for you, running a tool, writing a reply, or idle.
+2. **A status line per agent, built.** In the Session panel's rows, like the radar's cards: the most urgent of waiting for you, stopping, waiting to try again, running a tool, writing a reply, rationing or summarizing; when idle, the last reply's first line or how it ended (`gui/src/agent-status.ts`). Rationing and summary calls count in the line only; the bar's word and Stop do not count them yet.
 3. **The shared rail**, with an ADR of its own. Not yet checked: how it lives through a change of session, since the page starts over then. The Tools and Rules panels' counts of use in this run would move to Calls, as filters.
 
 ## Direction: a boss and its workers

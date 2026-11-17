@@ -1071,13 +1071,37 @@ button:disabled {
   white-space: nowrap;
 }
 
-/* A reply is arriving in that conversation. */
-.conversations .arriving {
-  flex: none;
-  width: 8px;
-  height: 8px;
+/* What that agent is doing now, or how its last reply ended: a line under its label, after a dot of its colour. */
+.conversations .status {
+  flex-basis: 100%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversations .status::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
   border-radius: 50%;
-  background: var(--ok-text);
+  background: currentColor;
+  content: "";
+  vertical-align: 1px;
+}
+
+.conversations .status.working {
+  color: var(--ok-text);
+}
+
+.conversations .status.waiting {
+  color: var(--waiting-text);
+}
+
+.conversations .status.failed {
+  color: var(--problem-text);
 }
 
 /* Where what was said in a split begins, after what it took over. */

@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels has begun</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed. All of it but Calls is on main and pushed. Next, your look at Calls, then a status line per agent; your try of G2 and G3, their closes, then subagents, O1.</p>
+      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels has begun</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed, and each agent's row in the Session panel says what it is doing. After main moves, <code>./update.fish</code> rebuilds. All of it but the status line and <code>update.fish</code> is on main and pushed. Next, your look at both, then the shared rail; your try of G2 and G3, their closes, then subagents, O1.</p>
     </div>
-    <p class="next">next: your look at Calls,<br>a status line per agent</p>
+    <p class="next">next: your look,<br>then the shared rail</p>
   </div>
 
   <section aria-labelledby="map">
@@ -335,15 +335,16 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">The first step of the page by levels (shared, the session, the agent chosen): every tool call of the session's agents in one feed, newest first, saying when, which agent, what it named, who decided it and how it ended. A tab beside Events.</p>
           <p class="how">Tried in the window offline with a session written for it, five calls of two agents; a waiting and a running row are yours to see.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">a2e6461</span></div>
       </li>
       <li class="step">
         <span class="num">r2</span>
         <div class="body">
           <h3>Redesign 2: a status line per agent</h3>
-          <p class="gets">Each agent's row in the Session panel says what it is doing: waiting for you, running a tool, writing a reply, or idle.</p>
+          <p class="gets">Each agent's row in the Session panel says what it is doing, the most urgent first: waiting for you (amber), running a tool, reasoning or writing, rationing; when idle, its last reply's first line, or that it stopped or failed (red).</p>
+          <p class="how">Watched live in the window against the offline stand-in, from the first word to the reply, a stop and a failure; waiting and running are yours to see.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span><span class="ref">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
       <li class="step">
         <span class="num">r3</span>
@@ -351,7 +352,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <h3>Redesign 3: the shared rail</h3>
           <p class="gets">Profiles, Prompts, Rules and Tools move out of the session's frame onto a rail all sessions share.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span><span class="ref">with an ADR</span></div>
+        <div class="meta"><span class="pill plan">planned</span><span class="ref">next, with an ADR</span></div>
       </li>
     </ol>
   </section>
@@ -604,5 +605,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-17, with the Calls panel, in the same commit; main is at fa3d99c. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-17, with the status line per agent, in the same commit; main is at a2e6461. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

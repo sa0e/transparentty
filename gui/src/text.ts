@@ -20,6 +20,7 @@ import type {
 } from "../../src/core/try-rules.ts";
 import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { ActivityStatus } from "./activity.ts";
+import type { AgentStatus } from "./agent-status.ts";
 import type { CallRow } from "./call-feed.ts";
 import type { Decision } from "./calls.ts";
 import type { Retry, ToolState } from "./conversation.ts";
@@ -578,6 +579,50 @@ export function changeCountText(diff: string): string {
     if (line.startsWith("-") && !line.startsWith("---")) removed += 1;
   }
   return `+${added} −${removed}`;
+}
+
+/** An agent's line in the Session panel: what it is doing now, or how its last reply ended. */
+export function agentStatusText(status: AgentStatus): string {
+  switch (status.kind) {
+    case "waiting":
+      return `waits for you · ${status.call.name} ${status.call.what}${besideText(status.more)}`;
+    case "stopping":
+      return "stopping…";
+    case "retrying":
+      return "waiting to try again";
+    case "running":
+      return `running ${status.call.name} · ${status.call.what}${besideText(status.more)}`;
+    case "writing":
+      return WRITING[status.block].replace("{tool}", status.tool ?? "a tool");
+    case "rationing":
+      return "rationing a result";
+    case "summarizing":
+      return "writing a summary";
+    case "idle":
+      return lastReplyText(status.last);
+  }
+}
+
+const WRITING: Record<Extract<AgentStatus, { kind: "writing" }>["block"], string> = {
+  none: "waiting for the first word",
+  reasoning: "reasoning…",
+  text: "writing a reply…",
+  call: "asking for {tool}…",
+};
+
+/** How many other calls wait or run beside the one named. */
+function besideText(more: number): string {
+  return more === 0 ? "" : ` +${more}`;
+}
+
+function lastReplyText(last: Extract<AgentStatus, { kind: "idle" }>["last"]): string {
+  if (last === undefined) return "no prompt yet";
+  if (last.outcome === "cancelled") return "stopped";
+  if (last.outcome === "failed")
+    return `the reply failed: ${last.error.errorType ?? last.error.message}`;
+  const line = firstLine(last.text);
+  if (line !== "") return line;
+  return last.asked ? "ended after asking for tools" : "replied with no text";
 }
 
 export const CALLS_LABEL = "Calls";

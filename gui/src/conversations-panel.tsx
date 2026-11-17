@@ -1,5 +1,5 @@
 import { type CSSProperties, useState } from "react";
-import type { Answerer } from "../../src/core/agent-event.ts";
+import type { Answerer, EventId } from "../../src/core/agent-event.ts";
 import { type CacheLifetime, DEFAULT_LIFETIME } from "../../src/core/cache.ts";
 import type { Command } from "../../src/core/command.ts";
 import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
@@ -10,7 +10,15 @@ import {
   totalsOf,
 } from "../../src/core/totals.ts";
 import { applyActivityEvent, NO_ACTIVITY } from "./activity.ts";
+import {
+  type AgentStatus,
+  agentStatusOf,
+  applySideCallsEvent,
+  NO_SIDE_CALLS,
+} from "./agent-status.ts";
 import { canStartAs, useAgents } from "./agents.ts";
+import { callRowsOf } from "./call-feed.ts";
+import { applyCallsEvent, NO_CALLS } from "./calls.ts";
 import { sendCommand } from "./connection.ts";
 import {
   applyProvidersEvent,
@@ -31,6 +39,7 @@ import { applySessionFolderEvent, NO_FOLDER, type SessionFolder } from "./sessio
 import { applyOpenSessionEvent, NO_SESSION } from "./session-tabs.ts";
 import {
   agentStartText,
+  agentStatusText,
   answererText,
   asAgentText,
   CHANGE_FOLDER_TEXT,
@@ -69,8 +78,14 @@ export function ConversationsPanel() {
   const opened = useFold(store, applyOpenSessionEvent, NO_SESSION);
   const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
+  const calls = useFold(store, applyCallsEvent, NO_CALLS);
+  const side = useFold(store, applySideCallsEvent, NO_SIDE_CALLS);
   const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
-  const rows = rowsOf(history, activity.open);
+  const rows = rowsOf(history);
+  // What each agent is doing, worked out from its calls as the Calls panel lists them.
+  const callRows = callRowsOf(history, calls);
+  const statusOf = (conversation: EventId): AgentStatus =>
+    agentStatusOf(conversation, history, activity, callRows, side);
   // What each conversation and the session were counted for, in tokens (ADR-0031).
   const totals = useFold(store, applyTotalsEvent, EMPTY_TOTALS_STATE);
   const shown = shownConversation(history, chosenConversation);
@@ -89,6 +104,7 @@ export function ConversationsPanel() {
                 row={row}
                 chosen={row.id === shown}
                 choose={() => chooseConversation(row.id)}
+                status={statusOf(row.id)}
                 totals={totalsOf(totals, row.id)}
               />
             ))}
@@ -280,20 +296,25 @@ function Row({
   row,
   chosen,
   choose,
+  status,
   totals,
 }: {
   row: ConversationRow;
   chosen: boolean;
   choose: () => void;
+  status: AgentStatus;
   totals: TokenTotals;
 }) {
+  const line = agentStatusText(status);
   return (
     // The depth is a number of steps, so it is set as a property the stylesheet multiplies.
     <li style={{ "--depth": row.depth } as CSSProperties}>
       <button type="button" aria-pressed={chosen} onClick={choose}>
         <span className="label">{conversationLabel(row)}</span>
         <span className="note">{countOf(row.prompts, "prompt")}</span>
-        {row.arriving && <span className="arriving" title="A reply is arriving" />}
+        <span className={`status ${toneOf(status)}`} title={line}>
+          {line}
+        </span>
         {row.answerer !== undefined && (
           <span className="answerer">
             {row.agent === undefined ? "" : `${asAgentText(row.agent)} · `}
@@ -304,4 +325,11 @@ function Row({
       </button>
     </li>
   );
+}
+
+/** The colour of an agent's line: amber while it waits for you, green while it works, red after a failure. */
+function toneOf(status: AgentStatus): "waiting" | "working" | "failed" | "idle" {
+  if (status.kind === "waiting") return "waiting";
+  if (status.kind !== "idle") return "working";
+  return status.last?.outcome === "failed" ? "failed" : "idle";
 }
