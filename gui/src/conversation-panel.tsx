@@ -55,7 +55,7 @@ import { useFold } from "./use-fold.ts";
  * else, and the box that adds to it.
  */
 export function ConversationPanel() {
-  const { store, token, chosenConversation } = useSession();
+  const { store, token, chosenConversation, chosenCall } = useSession();
   const showPanel = useContext(ShowPanelContext);
   const conversation = useFold(store, applyAgentEvent, EMPTY_CONVERSATION);
   const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
@@ -75,8 +75,14 @@ export function ConversationPanel() {
   const here = statusOf(activityOf(activity, inConversation(history, shown)));
   // A conversation whose provider this run has not set up takes no prompt; the page says so first.
   const gone = answererNotSetUp(history, providers, shown);
-  // Keeps the newest text in view until the reader scrolls up to read something earlier.
-  const { ref, onScroll } = useFollow<HTMLDivElement>(turns);
+  // Keeps the newest text in view until the reader scrolls up to read something
+  // earlier, or chooses a call in the Calls panel, whose card it then shows.
+  const { ref, onScroll } = useFollow<HTMLDivElement>(
+    turns,
+    chosenCall === undefined
+      ? undefined
+      : { choice: chosenCall, selector: `[data-item="${chosenCall.item}"]` },
+  );
 
   return (
     <section className="panel" aria-label="Agent">
@@ -98,7 +104,13 @@ export function ConversationPanel() {
             {at === splitAt && from !== undefined && (
               <p className="note split">{takenOverText(from)}</p>
             )}
-            <TurnView turn={turn} reply={reply} tools={tools} calls={calls} />
+            <TurnView
+              turn={turn}
+              reply={reply}
+              tools={tools}
+              calls={calls}
+              chosen={chosenCall?.item}
+            />
           </Fragment>
         ))}
         {splitAt === turns.length && from !== undefined && (
@@ -118,8 +130,10 @@ function TurnView(props: {
   reply: boolean;
   tools: ReadonlyMap<EventId, ToolState>;
   calls: ReadonlyMap<EventId, CallView>;
+  /** The call chosen in the Calls panel. */
+  chosen: EventId | undefined;
 }) {
-  const { turn, reply, tools, calls } = props;
+  const { turn, reply, tools, calls, chosen } = props;
   const { outcome } = turn;
   if (!reply) {
     return (
@@ -153,6 +167,7 @@ function TurnView(props: {
           last={at === rounds.length - 1}
           tools={tools}
           calls={calls}
+          chosen={chosen}
         />
       ))}
       {turn.unrecognizedEvents > 0 && (
@@ -177,8 +192,9 @@ function RoundView(props: {
   last: boolean;
   tools: ReadonlyMap<EventId, ToolState>;
   calls: ReadonlyMap<EventId, CallView>;
+  chosen: EventId | undefined;
 }) {
-  const { round, last, tools, calls } = props;
+  const { round, last, tools, calls, chosen } = props;
   const blocks = blocksOf(round);
   return (
     <>
@@ -190,6 +206,8 @@ function RoundView(props: {
             key={index}
             block={block}
             writing={last && round.outcome.status === "arriving" && index === blocks.length - 1}
+            item={start}
+            chosen={start !== undefined && start === chosen}
             tool={start === undefined ? undefined : tools.get(start)}
             call={start === undefined ? undefined : calls.get(start)}
           />
@@ -221,10 +239,13 @@ function factsLine(outcome: Extract<Outcome, { status: "completed" }>): string {
 function BlockView(props: {
   block: AssistantBlock;
   writing: boolean;
+  /** The block's id, and whether it is the call chosen in the Calls panel. */
+  item: EventId | undefined;
+  chosen: boolean;
   tool: ToolState | undefined;
   call: CallView | undefined;
 }) {
-  const { block, writing, tool, call } = props;
+  const { block, writing, item, chosen, tool, call } = props;
   switch (block.type) {
     case "text":
       return (
@@ -244,7 +265,16 @@ function BlockView(props: {
         </details>
       );
     case "tool_call":
-      return <ToolCard name={block.name} input={block.input} tool={tool} call={call} />;
+      return (
+        <ToolCard
+          item={item}
+          chosen={chosen}
+          name={block.name}
+          input={block.input}
+          tool={tool}
+          call={call}
+        />
+      );
     case "unrecognized":
       return <p className="note">Unrecognized content block “{block.providerType}”.</p>;
   }
@@ -256,23 +286,29 @@ function BlockView(props: {
  * and has no result. A call that waits for the user shows what it would do,
  * with Allow once, Always allow and Deny; a call a rule decided names the
  * rule; a run shows its output as it arrives; a change to a file is folded
- * under the result. Text is given to React as text, never as
- * markup, so nothing a tool says can run.
+ * under the result. The call chosen in the Calls panel is outlined; the
+ * card carries its id so the panel can find it. Text is given to React as
+ * text, never as markup, so nothing a tool says can run.
  */
 function ToolCard(props: {
+  item: EventId | undefined;
+  chosen: boolean;
   name: string;
   input: string;
   tool: ToolState | undefined;
   call: CallView | undefined;
 }) {
-  const { name, input, tool, call } = props;
+  const { item, chosen, name, input, tool, call } = props;
   const ask = call?.ask;
   const waiting = ask?.open === true;
   const asked =
     ask !== undefined && !waiting && call?.change === undefined ? ask.preview : undefined;
   const decided = decisionText(call?.decision, call?.made);
   return (
-    <div className={`toolcard ${waiting ? "waiting" : (tool?.state ?? "asked")}`}>
+    <div
+      className={`toolcard ${waiting ? "waiting" : (tool?.state ?? "asked")}${chosen ? " chosen" : ""}`}
+      data-item={item}
+    >
       <p className="toolhead">
         <span>
           {name} <code>{input}</code>

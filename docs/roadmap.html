@@ -194,7 +194,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels is built</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed, each agent's row in the Session panel says what it is doing, and Profiles, Prompts, Rules and Tools open from a rail outside the session's frame; each agent's row is now named, not numbered. After main moves, <code>./update.fish</code> rebuilds. All of it but the tidier row is on main and pushed. Next, your look at the steps and the row; your try of G2 and G3, their closes, then subagents, O1.</p>
+      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels is built</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed, each agent's row in the Session panel says what it is doing, and Profiles, Prompts, Rules and Tools open from a rail outside the session's frame; each agent's row is now named, not numbered, and a click on a Calls row outlines its call's card in the Agent panel. After main moves, <code>./update.fish</code> rebuilds. All of it but the clickable rows is on main and pushed. Next, your look at the steps, the row and the click; your try of G2 and G3, their closes, then subagents, O1.</p>
     </div>
     <p class="next">next: your look,<br>then O1, subagents</p>
   </div>
@@ -361,6 +361,15 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <h3>A tidier agent row</h3>
           <p class="gets">Each agent is named by its profile or its first prompt, with "Agent 18" in grey beside it, its status line, and one short line of model, prompts and tokens; the cache breakdown on hover. Calls says "reviewer (Agent 15)".</p>
           <p class="how">Tried in the window offline; two clashes with the bar's styles found and fixed.</p>
+        </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">2bb7cc8</span></div>
+      </li>
+      <li class="step">
+        <span class="num">r5</span>
+        <div class="body">
+          <h3>Calls rows that can be clicked</h3>
+          <p class="gets">A click on a row chooses its agent, brings the Agent panel forward (opening it if closed), and scrolls to the call's card and outlines it until something else is chosen; the tool's name takes Tab and Enter.</p>
+          <p class="how">Tried in the window offline: the Agent panel hidden and closed, a short panel scrolled both ways, the same row again, the mark cleared, the keyboard. Your own arrangement is yours to try.</p>
         </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
@@ -615,5 +624,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-17, with the tidier agent row, in the same commit; main is at 442568e. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-17, with the clickable Calls rows, in the same commit; main is at 2bb7cc8. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

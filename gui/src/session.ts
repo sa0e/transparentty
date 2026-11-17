@@ -25,9 +25,42 @@ export type Session = {
   readonly chosenConversation: EventId | undefined;
   /** Chooses a conversation, and its newest request with it. */
   readonly chooseConversation: (conversation: EventId | undefined) => void;
+  /**
+   * The call the reader chose in the Calls panel, which the Agent panel
+   * brings into view and marks. `undefined` when none is; choosing a
+   * conversation clears it.
+   */
+  readonly chosenCall: ChosenCall | undefined;
+  /** Chooses a call, and the conversation whose reply asked for it, at its newest request. */
+  readonly chooseCall: (item: EventId, conversation: EventId | undefined) => void;
   /** The desktop window's bridge, for what only the window can do, such as its folder dialog; absent in a browser. */
   readonly desktop: DesktopBridge | undefined;
 };
+
+/**
+ * A call chosen, by the id of its block. A new object each time, so that
+ * choosing the same call again brings it into view again.
+ */
+export type ChosenCall = { readonly item: EventId };
+
+/** What the reader chose to look at: a request, a conversation, a call. */
+export type Choices = {
+  readonly request: EventId | undefined;
+  readonly conversation: EventId | undefined;
+  readonly call: ChosenCall | undefined;
+};
+
+export const NO_CHOICES: Choices = { request: undefined, conversation: undefined, call: undefined };
+
+/** A conversation chosen: a request or a call of the one left behind would mean nothing in it. */
+export function choosingConversation(conversation: EventId | undefined): Choices {
+  return { request: undefined, conversation, call: undefined };
+}
+
+/** A call chosen: the conversation whose reply asked for it, at its newest request, and the call. */
+export function choosingCall(item: EventId, conversation: EventId | undefined): Choices {
+  return { request: undefined, conversation, call: { item } };
+}
 
 /**
  * Hands the session to the panels without passing it through the docking

@@ -20,6 +20,7 @@
   --problem-surface: #fbe7e7;
   --focus: #2f6fbe;
   --chosen-surface: #e4eefa;
+  --hover-surface: rgb(0 0 0 / 0.04);
   --drop-surface: rgb(47 111 190 / 0.18);
   --font: system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Menlo, monospace;
@@ -40,6 +41,7 @@
     --problem-surface: #4a1b1b;
     --focus: #85b7eb;
     --chosen-surface: #1d3350;
+    --hover-surface: rgb(255 255 255 / 0.05);
     --drop-surface: rgb(133 183 235 / 0.22);
   }
 }
@@ -452,6 +454,12 @@ p {
 
 .toolcard.denied .toolstate {
   color: var(--problem-text);
+}
+
+/* The call chosen in the Calls panel. */
+.toolcard.chosen {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 
 /* A call that waits for the user: its border and state in the waiting colour, its answers below. */
@@ -1959,6 +1967,35 @@ button:disabled {
 /* The rows of the agent chosen in the Session panel. */
 .feed tr.mine td:first-child {
   box-shadow: inset 3px 0 var(--focus);
+}
+
+/* A row takes a click anywhere; the tool's name is the button the keyboard reaches. */
+.feed tbody tr {
+  cursor: pointer;
+}
+
+.feed tbody tr:hover td {
+  background: var(--hover-surface);
+}
+
+.feed tbody tr.chosen td {
+  background: var(--chosen-surface);
+}
+
+.feed .go {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  text-overflow: ellipsis;
+}
+
+.feed .go:hover {
+  background: none;
+  text-decoration: underline;
 }
 
 .feed tr.waiting {

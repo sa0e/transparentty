@@ -675,6 +675,7 @@ export function sheetTitleText(title: string, folder: string | undefined): strin
 export const CALLS_LABEL = "Calls";
 export const NO_CALLS_TEXT = "No agent in this session has called a tool yet.";
 export const CALL_COLUMNS = ["When", "Agent", "Tool", "What", "Decided by", "Ended"] as const;
+export const SHOW_CALL_TEXT = "Show this call in the Agent panel";
 
 /** Which agent made a call: its conversation, and the profile it was started as. */
 export function calledByText(row: CallRow): string {
