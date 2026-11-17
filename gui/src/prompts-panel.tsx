@@ -80,30 +80,36 @@ export function PromptsPanel() {
     <section className="panel" aria-label="Prompts">
       <div className="detail prompts">
         {unlisted !== undefined && <p className="problem">{unlisted}</p>}
-        {promptGroupsOf(prompts).map(({ from, prompts: inIt }) => (
-          <div key={from}>
-            <p className="note" title={inIt[0] === undefined ? undefined : folderOf(inIt[0].file)}>
-              {promptFromText(from)}
-            </p>
-            <ul className="promptlist">
-              {inIt.map((prompt) => (
-                <li key={prompt.file}>
-                  <button
-                    type="button"
-                    aria-pressed={prompt === shown}
-                    className={prompt.hidden === true ? "hidden" : ""}
-                    onClick={() => choose(prompt)}
-                  >
-                    <span>{prompt.name}</span>
-                    <span className="note">
-                      {prompt.hidden === true ? "hidden" : sizeText(prompt.text.length)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        {/* A fixed height of about six prompts, scrolling past them, so the editor below never moves. */}
+        <div className="promptgroups">
+          {promptGroupsOf(prompts).map(({ from, prompts: inIt }) => (
+            <div key={from}>
+              <p
+                className="note"
+                title={inIt[0] === undefined ? undefined : folderOf(inIt[0].file)}
+              >
+                {promptFromText(from)}
+              </p>
+              <ul className="promptlist">
+                {inIt.map((prompt) => (
+                  <li key={prompt.file}>
+                    <button
+                      type="button"
+                      aria-pressed={prompt === shown}
+                      className={prompt.hidden === true ? "hidden" : ""}
+                      onClick={() => choose(prompt)}
+                    >
+                      <span>{prompt.name}</span>
+                      <span className="note">
+                        {prompt.hidden === true ? "hidden" : sizeText(prompt.text.length)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
         <div className="keeprow">
           <input
             aria-label="New prompt's name"
@@ -130,7 +136,6 @@ export function PromptsPanel() {
             {shown.hidden === true && <p className="note">{HIDDEN_PROMPT_NOTE}</p>}
             <textarea
               aria-label={`The prompt ${shown.name}`}
-              rows={Math.min(18, text.split("\n").length + 1)}
               spellCheck={false}
               readOnly={!yours}
               value={text}

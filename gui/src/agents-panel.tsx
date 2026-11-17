@@ -111,28 +111,34 @@ export function AgentsPanel() {
     <section className="panel" aria-label="Profiles">
       <div className="detail prompts agents">
         {unlisted !== undefined && <p className="problem">{unlisted}</p>}
-        {agentGroupsOf(agents).map(({ from: group, agents: inIt }) => (
-          <div key={group}>
-            <p className="note" title={inIt[0] === undefined ? undefined : folderOf(inIt[0].file)}>
-              {promptFromText(group)}
-            </p>
-            <ul className="promptlist">
-              {inIt.map((agent) => (
-                <li key={agent.file}>
-                  <button
-                    type="button"
-                    aria-pressed={agent === shown}
-                    className={agent.hidden === true ? "hidden" : ""}
-                    onClick={() => choose(agent)}
-                  >
-                    <span>{agent.name}</span>
-                    <span className="note">{agentStateText(agent)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        {/* A fixed height of about six profiles, scrolling past them, as in the Prompts panel. */}
+        <div className="promptgroups">
+          {agentGroupsOf(agents).map(({ from: group, agents: inIt }) => (
+            <div key={group}>
+              <p
+                className="note"
+                title={inIt[0] === undefined ? undefined : folderOf(inIt[0].file)}
+              >
+                {promptFromText(group)}
+              </p>
+              <ul className="promptlist">
+                {inIt.map((agent) => (
+                  <li key={agent.file}>
+                    <button
+                      type="button"
+                      aria-pressed={agent === shown}
+                      className={agent.hidden === true ? "hidden" : ""}
+                      onClick={() => choose(agent)}
+                    >
+                      <span>{agent.name}</span>
+                      <span className="note">{agentStateText(agent)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
         <div className="keeprow">
           <input
             aria-label="New profile's name"
@@ -230,7 +236,6 @@ export function AgentsPanel() {
                 <p className="note">{MEMORY_NOTE}</p>
                 <textarea
                   aria-label={`The memory of ${name}`}
-                  rows={Math.min(14, (memory ?? shown.memory.text).split("\n").length + 1)}
                   spellCheck={false}
                   value={memory ?? shown.memory.text}
                   onChange={(event) => setMemory(event.target.value)}

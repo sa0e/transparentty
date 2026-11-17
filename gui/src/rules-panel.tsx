@@ -124,7 +124,6 @@ function TryRules({ inForce }: { inForce: string }) {
       <p className="heading">{TRY_HEADING}</p>
       <textarea
         aria-label="Rules to try"
-        rows={Math.min(14, text.split("\n").length + 1)}
         spellCheck={false}
         value={text}
         onChange={(event) => setWritten(event.target.value)}

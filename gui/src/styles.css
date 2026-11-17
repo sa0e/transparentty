@@ -1194,6 +1194,7 @@ button:disabled {
 /* Try in the Rules panel: other rules as the file's text, and the saved calls they would decide otherwise. */
 .tryrules {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 8px;
   margin-top: 18px;
@@ -1274,6 +1275,13 @@ button:disabled {
   gap: 8px;
 }
 
+/* About six rows' height, kept even when there are fewer, scrolling when there are more, so the editor below never moves. */
+.promptgroups {
+  flex: none;
+  height: 11.5rem;
+  overflow-y: auto;
+}
+
 .promptlist {
   margin: 0;
   padding: 0;
@@ -1301,8 +1309,10 @@ button:disabled {
   color: var(--text-muted);
 }
 
+/* The prompt or profile chosen takes the panel's height that is left, never less than it needs. */
 .promptshown {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 6px;
   padding-top: 8px;
@@ -1316,6 +1326,18 @@ button:disabled {
 
 .promptshown textarea {
   font: 12px / 1.5 var(--font-mono);
+}
+
+/*
+ * The one editor of a panel, a prompt, a profile's memory or rules to try,
+ * fills the height left, at least eight lines; the panel scrolls below that.
+ * A box inside a label, such as a profile's description, keeps its rows.
+ */
+.promptshown > textarea,
+.tryrules > textarea {
+  flex: 1 1 0;
+  min-height: 8em;
+  resize: none;
 }
 
 .prompts .confirm {
@@ -1406,7 +1428,7 @@ button:disabled {
   font-size: 13px;
 }
 
-.context-menu [role="menuitem"] {
+.context-menu [role^="menuitem"] {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -1419,13 +1441,13 @@ button:disabled {
   text-align: left;
 }
 
-.context-menu [role="menuitem"]:hover:enabled,
-.context-menu [role="menuitem"]:focus-visible {
+.context-menu [role^="menuitem"]:hover:enabled,
+.context-menu [role^="menuitem"]:focus-visible {
   outline: none;
   background: var(--chosen-surface);
 }
 
-.context-menu [role="menuitem"]:disabled {
+.context-menu [role^="menuitem"]:disabled {
   color: var(--text-muted);
 }
 
