@@ -105,6 +105,39 @@ describe("applySessionListEvent", () => {
   });
 });
 
+describe("each tab's folder (ADR-0034)", () => {
+  const tools = (folder: string): EventBody => ({
+    kind: "tools_available",
+    tools: [],
+    folder,
+    resultChars: 30_000,
+    searchSeconds: 20,
+    commandSeconds: 120,
+    withheldFromCommands: [],
+    secretsMasked: [],
+  });
+
+  test("a saved tab names the folder its summary gives, the open one the folder its log last recorded", () => {
+    const open = openOf(START, tools("/home/a"), tools("/home/b"), CONVERSATION, BEGUN);
+    const tabs = tabsOf([{ ...saved("other", 1), folder: "/home/web" }], open);
+    expect(
+      tabs.map((tab) => (tab.kind === "new" ? ["+", tab.folder] : [tab.session, tab.folder])),
+    ).toEqual([
+      ["other", "/home/web"],
+      ["s-now", "/home/b"],
+      ["+", undefined],
+    ]);
+  });
+
+  test("the new tab names its folder only while it is the session open", () => {
+    expect(tabsOf([], openOf(START, tools("/home/a"))).at(-1)).toEqual({
+      kind: "new",
+      open: true,
+      folder: "/home/a",
+    });
+  });
+});
+
 describe("applyShowEvent", () => {
   const tries = [{ program: "gdbus", args: ["call"], exit: 0 }];
   const event = (id: number, body: EventBody, parent?: number): AgentEvent => ({

@@ -5,15 +5,13 @@
  * browser tab there is none, and the page draws no window buttons.
  */
 
-import type { AgentEvent } from "../../src/core/agent-event.ts";
-
 /** The window's buttons, as the shell's bridge gives them. */
 export type DesktopBridge = {
   minimize(): void;
   toggleMaximize(): void;
   close(): void;
-  /** Shows the folder dialog; a folder chosen starts the agent again there, and the page with it. */
-  openFolder(): void;
+  /** Shows the system's folder dialog: the folder chosen, or `undefined` when none was (ADR-0034). */
+  chooseFolder(): Promise<string | undefined>;
   /** Calls `listener` with whether the window is maximized, now and whenever that changes. */
   onMaximized(listener: (maximized: boolean) => void): void;
 };
@@ -22,28 +20,10 @@ export type DesktopBridge = {
 export function desktopOf(scope: object): DesktopBridge | undefined {
   const bridge: unknown = (scope as { desktop?: unknown }).desktop;
   if (typeof bridge !== "object" || bridge === null) return undefined;
-  const { minimize, toggleMaximize, close, openFolder, onMaximized } = bridge as Record<
+  const { minimize, toggleMaximize, close, chooseFolder, onMaximized } = bridge as Record<
     string,
     unknown
   >;
-  const all = [minimize, toggleMaximize, close, openFolder, onMaximized];
+  const all = [minimize, toggleMaximize, close, chooseFolder, onMaximized];
   return all.every((part) => typeof part === "function") ? (bridge as DesktopBridge) : undefined;
-}
-
-/** A folder's own name, the last part of its path: the bar shows it, and the whole path in its tooltip. */
-export function folderName(folder: string): string {
-  return (
-    folder
-      .split(/[\\/]/)
-      .filter((part) => part !== "")
-      .at(-1) ?? folder
-  );
-}
-
-/** The folder the agent works in, which it records with its tools; `undefined` until it has. */
-export function applyFolderEvent(
-  folder: string | undefined,
-  event: AgentEvent,
-): string | undefined {
-  return event.kind === "tools_available" ? event.folder : folder;
 }

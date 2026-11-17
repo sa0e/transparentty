@@ -35,6 +35,7 @@ import {
   markText,
   messageLine,
   moreText,
+  newSessionNote,
   nodeText,
   offeredText,
   offText,
@@ -221,6 +222,11 @@ describe("a session's tab", () => {
     expect(tabTitle({ ...tab, unreadable: true })).toBe("2026-11-15T22-57-07Z-l6c5");
     expect(tabNote(tab, now)).toBe("today 09:02 · 2 conversations");
     expect(tabNote({ ...tab, unreadable: true }, now)).toBe("its file can't be read");
+    expect(tabNote({ ...tab, folder: "/home/someone/website" }, now)).toBe(
+      "website · today 09:02 · 2 conversations",
+    );
+    expect(newSessionNote("/home/someone/website")).toBe("website · not saved until it starts");
+    expect(newSessionNote(undefined)).toBe("not saved until it starts");
   });
 });
 

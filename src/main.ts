@@ -212,8 +212,15 @@ async function main(argv: string[], env: Environment): Promise<number> {
     const { found, rules } = await readRulesFile(folder.root, tools);
     return { folder, tools, found, rules };
   }
-  // A new session's folder until it chooses another; a rules file that does not fit stops the start.
-  const started = await workspaceOf(process.cwd());
+  // A new session's folder until it chooses another. In the window it is the folder of the session
+  // used last, when that folder opens (the owner's choice, G3 increment 3); the terminal works where
+  // it is started. A rules file there that does not fit stops the start.
+  const lastUsed = values.serve
+    ? listEverySession(root, undefined).find(({ folder }) => folder !== undefined)?.folder
+    : undefined;
+  const started =
+    (lastUsed === undefined ? undefined : await workspaceOf(lastUsed).catch(() => undefined)) ??
+    (await workspaceOf(process.cwd()));
 
   /** What a session's log records before anything else this run: what it can ask, then its folder's tools and rules. */
   function recordStart(log: EventLog, workspace: Workspace): void {

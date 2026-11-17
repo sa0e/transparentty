@@ -16,7 +16,7 @@ describe("shortcutOf", () => {
     expect(shortcutOf(press("r", { control: true }))).toBe("reload");
     expect(shortcutOf(press("I", { control: true, shift: true }))).toBe("devtools");
     expect(shortcutOf(press("F12"))).toBe("devtools");
-    expect(shortcutOf(press("o", { control: true }))).toBe("open-folder");
+    expect(shortcutOf(press("o", { control: true }))).toBeUndefined();
   });
 
   test("leaves every other key, and a key let go, to the page", () => {

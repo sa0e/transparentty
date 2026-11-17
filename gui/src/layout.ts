@@ -54,7 +54,7 @@ export const PANELS: readonly PanelDescription[] = [
   // A narrow column at the left: the list that chooses what the others show.
   {
     id: "conversations",
-    title: "Conversations",
+    title: "Session",
     opensAt: { beside: "conversation", direction: "left" },
     width: 220,
   },

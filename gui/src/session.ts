@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { EventId } from "../../src/core/agent-event.ts";
+import type { DesktopBridge } from "./desktop.ts";
 import type { EventStore } from "./event-store.ts";
 
 /** What every panel needs from the session it is shown in. */
@@ -24,6 +25,8 @@ export type Session = {
   readonly chosenConversation: EventId | undefined;
   /** Chooses a conversation, and its newest request with it. */
   readonly chooseConversation: (conversation: EventId | undefined) => void;
+  /** The desktop window's bridge, for what only the window can do, such as its folder dialog; absent in a browser. */
+  readonly desktop: DesktopBridge | undefined;
 };
 
 /**

@@ -1,14 +1,15 @@
 /**
- * What the window remembers between runs (ADR-0033): the folder the agent
- * works in, the owner's choice, and the port, kept so the page's stored
- * layout, which a browser keys by origin, survives. A small JSON file in the
- * user's own configuration folder, readable by them alone.
+ * What the window remembers between runs (ADR-0033): the port, kept so the
+ * page's stored layout, which a browser keys by origin, survives. A small
+ * JSON file in the user's own configuration folder, readable by them alone.
+ * It held the folder too until each session had its own (ADR-0034); a file
+ * that still names one is read without it.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute } from "node:path";
+import { dirname } from "node:path";
 
-export type DesktopSettings = { readonly folder?: string; readonly port?: number };
+export type DesktopSettings = { readonly port?: number };
 
 /** The settings in `file`; none when it is missing or unreadable, and any field that is not right is left out. */
 export function readSettings(file: string): DesktopSettings {
@@ -19,13 +20,10 @@ export function readSettings(file: string): DesktopSettings {
     return {};
   }
   if (typeof value !== "object" || value === null) return {};
-  const { folder, port } = value as { folder?: unknown; port?: unknown };
-  return {
-    ...(typeof folder === "string" && isAbsolute(folder) ? { folder } : {}),
-    ...(typeof port === "number" && Number.isInteger(port) && port >= 1024 && port <= 65_535
-      ? { port }
-      : {}),
-  };
+  const { port } = value as { port?: unknown };
+  return typeof port === "number" && Number.isInteger(port) && port >= 1024 && port <= 65_535
+    ? { port }
+    : {};
 }
 
 /** Writes the settings whole, making the folder when it is missing. */

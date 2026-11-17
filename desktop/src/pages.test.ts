@@ -5,9 +5,9 @@ const html = (address: string): string => decodeURIComponent(address.split(",").
 
 describe("the window's pages", () => {
   test("are data addresses in the system's colours", () => {
-    const address = startingPage("/home/someone/project");
+    const address = startingPage();
     expect(address).toStartWith("data:text/html;charset=utf-8,");
-    expect(html(address)).toContain("<code>/home/someone/project</code>");
+    expect(html(address)).toContain("Starting the harness");
     expect(html(address)).toContain("background:Canvas");
   });
 
@@ -18,7 +18,7 @@ describe("the window's pages", () => {
   });
 
   test("have a strip to move the window by and a close button, the window having no title bar", () => {
-    const page = html(startingPage("/p"));
+    const page = html(startingPage());
     expect(page).toContain("-webkit-app-region:drag");
     expect(page).toContain('aria-label="Close" onclick="window.desktop?.close()"');
   });

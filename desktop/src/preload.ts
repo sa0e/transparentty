@@ -11,7 +11,8 @@ contextBridge.exposeInMainWorld("desktop", {
   minimize: (): void => ipcRenderer.send("window:minimize"),
   toggleMaximize: (): void => ipcRenderer.send("window:toggle-maximize"),
   close: (): void => ipcRenderer.send("window:close"),
-  openFolder: (): void => ipcRenderer.send("window:open-folder"),
+  /** Shows the system's folder dialog; the folder chosen, or `undefined` when none was. */
+  chooseFolder: (): Promise<string | undefined> => ipcRenderer.invoke("window:choose-folder"),
   /** Calls `listener` with whether the window is maximized, now and whenever that changes. */
   onMaximized: (listener: (maximized: boolean) => void): void => {
     ipcRenderer.on("window:maximized", (_event, maximized: unknown) =>

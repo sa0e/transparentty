@@ -23,17 +23,17 @@ describe("settings", () => {
 
   test("written and read back, in a folder made for them, readable by the user alone", async () => {
     const file = join(base, "transparentty", "desktop.json");
-    writeSettings(file, { folder: "/home/someone/project", port: 41990 });
-    expect(readSettings(file)).toEqual({ folder: "/home/someone/project", port: 41990 });
+    writeSettings(file, { port: 41990 });
+    expect(readSettings(file)).toEqual({ port: 41990 });
     expect((await stat(file)).mode & 0o777).toBe(0o600);
     expect(await readFile(file, "utf8")).toEndWith("}\n");
   });
 
-  test("a field that is not right is left out, the rest kept", async () => {
+  test("a port that is not right is left out, and a folder an older file names is passed over", async () => {
     const file = join(base, "desktop.json");
-    await writeFile(file, JSON.stringify({ folder: "relative/path", port: 41990 }));
+    await writeFile(file, JSON.stringify({ folder: "/home/someone/project", port: 41990 }));
     expect(readSettings(file)).toEqual({ port: 41990 });
-    await writeFile(file, JSON.stringify({ folder: "/p", port: 80 }));
-    expect(readSettings(file)).toEqual({ folder: "/p" });
+    await writeFile(file, JSON.stringify({ port: 80 }));
+    expect(readSettings(file)).toEqual({});
   });
 });

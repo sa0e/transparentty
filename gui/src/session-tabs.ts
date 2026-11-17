@@ -22,6 +22,8 @@ export type OpenSession = {
   readonly conversations: number;
   /** When the log's first event was recorded; `undefined` before there is one. */
   readonly started: number | undefined;
+  /** The folder it works in, as its tools were last recorded for (ADR-0034). */
+  readonly folder?: string;
 };
 
 export const NO_SESSION: OpenSession = {
@@ -39,6 +41,9 @@ export function applyOpenSessionEvent(open: OpenSession, event: AgentEvent): Ope
       return { ...open, started, session: event.session };
     case "conversation_started":
       return { ...open, started, conversations: open.conversations + 1 };
+    case "tools_available":
+    case "session_folder_gone":
+      return { ...open, started, folder: event.folder };
     case "prompt_submitted":
       return { ...open, started, title: open.title === "" ? titleOf(event.text) : open.title };
     default:
@@ -75,9 +80,13 @@ export function applyShowEvent(
   return outcomes;
 }
 
-/** One tab of the strip. `open` marks the session the agent has open. */
+/**
+ * One tab of the strip. `open` marks the session the agent has open; `folder`
+ * is the one it works in (ADR-0034), known for a new session only while it
+ * is the one open.
+ */
 export type SessionTab =
-  | { readonly kind: "new"; readonly open: boolean }
+  | { readonly kind: "new"; readonly open: boolean; readonly folder?: string }
   | {
       readonly kind: "saved";
       readonly session: string;
@@ -87,6 +96,7 @@ export type SessionTab =
       readonly open: boolean;
       /** Its file cannot be read back, so opening it is refused. */
       readonly unreadable: boolean;
+      readonly folder?: string;
     };
 
 /**
@@ -100,7 +110,7 @@ export type SessionTab =
 export function tabsOf(saved: readonly SessionSummary[], open: OpenSession): readonly SessionTab[] {
   const tabs: Extract<SessionTab, { kind: "saved" }>[] = saved
     .filter(({ session }) => session !== open.session)
-    .map(({ session, title, conversations, started, unreadable }) => ({
+    .map(({ session, title, conversations, started, unreadable, folder }) => ({
       kind: "saved",
       session,
       title,
@@ -108,6 +118,7 @@ export function tabsOf(saved: readonly SessionSummary[], open: OpenSession): rea
       started,
       open: false,
       unreadable: unreadable === true,
+      ...(folder === undefined ? {} : { folder }),
     }));
   if (open.session !== undefined) {
     tabs.push({
@@ -118,8 +129,17 @@ export function tabsOf(saved: readonly SessionSummary[], open: OpenSession): rea
       started: open.started ?? 0,
       open: true,
       unreadable: false,
+      ...(open.folder === undefined ? {} : { folder: open.folder }),
     });
   }
   tabs.sort((one, other) => one.started - other.started);
-  return [...tabs, { kind: "new", open: open.session === undefined }];
+  const isNew = open.session === undefined;
+  return [
+    ...tabs,
+    {
+      kind: "new",
+      open: isNew,
+      ...(isNew && open.folder !== undefined ? { folder: open.folder } : {}),
+    },
+  ];
 }

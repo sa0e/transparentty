@@ -38,6 +38,7 @@ import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
 import type { ModelGroup, ModelOption } from "./model-choice.ts";
 import type { RulesView } from "./rules.ts";
+import { folderName } from "./session-folder.ts";
 import type { SessionTab } from "./session-tabs.ts";
 import type { InputField, ToolUse } from "./tools.ts";
 
@@ -318,7 +319,17 @@ export function tabTitle(tab: SavedTab): string {
 /** The line under a saved session's tab: when it started and what it holds. */
 export function tabNote(tab: SavedTab, now: number): string {
   if (tab.unreadable) return "its file can't be read";
-  return `${startedText(tab.started, now)} · ${countOf(tab.conversations, "conversation")}`;
+  return `${folderPart(tab.folder)}${startedText(tab.started, now)} · ${countOf(tab.conversations, "conversation")}`;
+}
+
+/** The New session tab's small line: the folder it will work in, when it is the one open. */
+export function newSessionNote(folder: string | undefined): string {
+  return `${folderPart(folder)}${NEW_SESSION_NOTE}`;
+}
+
+/** A tab's folder, by its name, before the rest of its small line (ADR-0034). */
+function folderPart(folder: string | undefined): string {
+  return folder === undefined ? "" : `${folderName(folder)} · `;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -852,9 +863,6 @@ export function deleteSessionConfirmText(title: string): string {
   return `Delete "${title}" for good? Its file is removed.`;
 }
 
-/** The folder button in the desktop window's bar: the folder dialog, then the agent started again there. */
-export const OPEN_FOLDER_TEXT = "Open another folder";
-
 /** Said in the bar when the agent has refused requests; nothing is said when it has refused none. */
 export function refusedText(count: number): string {
   return count === 1 ? "1 request refused" : `${count} requests refused`;
@@ -862,8 +870,18 @@ export function refusedText(count: number): string {
 
 /** The Conversation panel before the session has a conversation (G3, increment 2). */
 export const NO_CONVERSATION_TEXT = "No conversation yet";
-export const START_ONE_TEXT = "Start one in the Conversations panel; then it answers here.";
-export const SHOW_CONVERSATIONS_TEXT = "Show the Conversations panel";
+export const START_ONE_TEXT = "Start one in the Session panel; then it answers here.";
+export const SHOW_CONVERSATIONS_TEXT = "Show the Session panel";
+
+/** The Session panel's parts (ADR-0034, G3 increment 3). */
+export const FOLDER_HEADING = "Folder";
+export const CHANGE_FOLDER_TEXT = "Change\u2026";
+export const FOLDER_FIXED_TEXT =
+  "Fixed once the session started; start a new session to work elsewhere.";
+export const FOLDER_GONE_TEXT =
+  "This folder can't be opened: the session can be read, and nothing new runs in it.";
+export const CONVERSATIONS_HEADING = "Conversations";
+export const THIS_SESSION_HEADING = "This session";
 
 /** The bar's menu of panels, each ticked while it is open (G2, increment 5). */
 export const PANELS_MENU_TEXT = "Panels";

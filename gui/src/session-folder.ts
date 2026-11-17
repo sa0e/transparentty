@@ -1,0 +1,41 @@
+/**
+ * The folder the open session works in, as its log says (ADR-0034): the last
+ * folder its tools were recorded for, whether that folder could not be
+ * opened, and whether the session has begun, which fixes the folder. Pure,
+ * like the other view models.
+ */
+
+import type { AgentEvent } from "../../src/core/agent-event.ts";
+
+export type SessionFolder = {
+  readonly folder?: string;
+  /** The folder could not be opened: the session is there to be read. */
+  readonly gone: boolean;
+  /** The session has its first conversation, so its folder is fixed. */
+  readonly begun: boolean;
+};
+
+export const NO_FOLDER: SessionFolder = { gone: false, begun: false };
+
+export function applySessionFolderEvent(state: SessionFolder, event: AgentEvent): SessionFolder {
+  switch (event.kind) {
+    case "tools_available":
+      return { ...state, folder: event.folder, gone: false };
+    case "session_folder_gone":
+      return { ...state, folder: event.folder, gone: true };
+    case "session_started":
+      return { ...state, begun: true };
+    default:
+      return state;
+  }
+}
+
+/** A folder's own name, the last part of its path; the whole path goes in a tooltip. */
+export function folderName(folder: string): string {
+  return (
+    folder
+      .split(/[\\/]/)
+      .filter((part) => part !== "")
+      .at(-1) ?? folder
+  );
+}

@@ -21,9 +21,9 @@ import {
   closedSessionsText,
   DELETE_SESSION_MENU_TEXT,
   deleteSessionConfirmText,
-  NEW_SESSION_NOTE,
   NEW_SESSION_TEXT,
   NOT_SAVED_YET_TEXT,
+  newSessionNote,
   REOPEN_SESSION_TEXT,
   SESSION_MENU_LABEL,
   SHOW_IN_FILE_MANAGER_TEXT,
@@ -135,12 +135,18 @@ export function SessionTabs() {
                     )
                   }
                   // The whole title, which the tab may cut short, and the session's name.
-                  title={tab.kind === "new" ? undefined : `${title}\n${tab.session}`}
+                  title={
+                    tab.kind === "new"
+                      ? tab.folder
+                      : [title, tab.folder, tab.session]
+                          .filter((line) => line !== undefined)
+                          .join("\n")
+                  }
                   onClick={() => void choose(tab)}
                 >
                   <span className="title">{title}</span>
                   <span className="note">
-                    {tab.kind === "new" ? NEW_SESSION_NOTE : tabNote(tab, now)}
+                    {tab.kind === "new" ? newSessionNote(tab.folder) : tabNote(tab, now)}
                   </span>
                 </button>
                 {tab.kind === "saved" && (

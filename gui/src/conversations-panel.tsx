@@ -1,6 +1,7 @@
 import { type CSSProperties, useState } from "react";
 import type { Answerer, ProviderOffer } from "../../src/core/agent-event.ts";
 import { type CacheLifetime, DEFAULT_LIFETIME } from "../../src/core/cache.ts";
+import type { Command } from "../../src/core/command.ts";
 import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
 import {
   applyTotalsEvent,
@@ -17,30 +18,45 @@ import {
   rowsOf,
   shownConversation,
 } from "./conversations.ts";
+import type { DesktopBridge } from "./desktop.ts";
 import { LifetimePicker } from "./lifetime-picker.tsx";
 import { firstChoice } from "./model-choice.ts";
 import { ModelPicker } from "./model-picker.tsx";
 import { PromptPicker } from "./prompt-picker.tsx";
 import { useSession } from "./session.ts";
+import { applySessionFolderEvent, NO_FOLDER, type SessionFolder } from "./session-folder.ts";
+import { applyOpenSessionEvent, NO_SESSION } from "./session-tabs.ts";
 import {
   answererText,
   asAgentText,
+  CHANGE_FOLDER_TEXT,
+  CLOSE_SESSION_MENU_TEXT,
+  CONVERSATIONS_HEADING,
   conversationLabel,
   countOf,
   DEFAULT_PROMPT_TEXT,
+  FOLDER_FIXED_TEXT,
+  FOLDER_GONE_TEXT,
+  FOLDER_HEADING,
   SESSION_TOTALS_TEXT,
+  SHOW_IN_FILE_MANAGER_TEXT,
+  THIS_SESSION_HEADING,
   totalsText,
 } from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
- * Every conversation of the log as a small tree, a split under the one it was
- * split from. Choosing one moves every other panel but Events to it. Below
- * it, a conversation can be started from nothing, answered by any provider
- * the run can ask.
+ * The Session panel (ADR-0034): the session's own. At the top the folder it
+ * works in, with Change… while the session is new; then every conversation
+ * of the log as a small tree, a split under the one it was split from, where
+ * choosing one moves every other panel but Events to it; then a conversation
+ * started from nothing, the one place to start one; then the session's own
+ * actions.
  */
 export function ConversationsPanel() {
-  const { store, chosenConversation, chooseConversation } = useSession();
+  const { store, token, desktop, chosenConversation, chooseConversation } = useSession();
+  const where = useFold(store, applySessionFolderEvent, NO_FOLDER);
+  const opened = useFold(store, applyOpenSessionEvent, NO_SESSION);
   const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
   const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
@@ -50,7 +66,9 @@ export function ConversationsPanel() {
   const shown = shownConversation(history, chosenConversation);
 
   return (
-    <section className="panel" aria-label="Conversations">
+    <section className="panel" aria-label="Session">
+      <FolderView where={where} desktop={desktop} token={token} />
+      <p className="heading pad">{CONVERSATIONS_HEADING}</p>
       {rows.length === 0 ? (
         <p className="empty pad">No conversation has started yet.</p>
       ) : (
@@ -72,8 +90,83 @@ export function ConversationsPanel() {
         </p>
       )}
       {providers.length > 0 && <NewConversation providers={providers} />}
+      {opened.session !== undefined && <SessionActions session={opened.session} token={token} />}
       <p className="note pad">The Events panel shows every conversation at once.</p>
     </section>
+  );
+}
+
+/**
+ * The folder the session works in. While it is new, Change… opens the
+ * window's folder dialog and sends the folder chosen, which the log records;
+ * once it has begun the folder is fixed, and a folder that could not be
+ * opened is said to be so.
+ */
+function FolderView({
+  where,
+  desktop,
+  token,
+}: {
+  where: SessionFolder;
+  desktop: DesktopBridge | undefined;
+  token: string;
+}) {
+  const [problem, setProblem] = useState<string>();
+  if (where.folder === undefined) return null;
+  const canChange = desktop !== undefined && !where.begun && !where.gone;
+
+  async function change(): Promise<void> {
+    const chosen = await desktop?.chooseFolder();
+    if (chosen === undefined) return;
+    const result = await sendCommand(token, { kind: "choose_folder", folder: chosen });
+    setProblem(result.ok ? undefined : result.problem);
+  }
+
+  return (
+    <div className="pad session-folder">
+      <p className="heading">{FOLDER_HEADING}</p>
+      <div className="row">
+        <span className="path" title={where.folder}>
+          {where.folder}
+        </span>
+        {canChange && (
+          <button type="button" onClick={() => void change()}>
+            {CHANGE_FOLDER_TEXT}
+          </button>
+        )}
+      </div>
+      {where.gone ? (
+        <p className="problem">{FOLDER_GONE_TEXT}</p>
+      ) : (
+        where.begun && <p className="note">{FOLDER_FIXED_TEXT}</p>
+      )}
+      {problem !== undefined && <p className="problem">{problem}</p>}
+    </div>
+  );
+}
+
+/** What can be done with the session as a whole, once it has begun and has a file. */
+function SessionActions({ session, token }: { session: string; token: string }) {
+  const [problem, setProblem] = useState<string>();
+
+  async function send(command: Command): Promise<void> {
+    const result = await sendCommand(token, command);
+    setProblem(result.ok ? undefined : result.problem);
+  }
+
+  return (
+    <div className="pad">
+      <p className="heading">{THIS_SESSION_HEADING}</p>
+      <div className="row">
+        <button type="button" onClick={() => void send({ kind: "show_in_file_manager", session })}>
+          {SHOW_IN_FILE_MANAGER_TEXT}
+        </button>
+        <button type="button" onClick={() => void send({ kind: "close_session", session })}>
+          {CLOSE_SESSION_MENU_TEXT}
+        </button>
+      </div>
+      {problem !== undefined && <p className="problem">{problem}</p>}
+    </div>
   );
 }
 

@@ -3,12 +3,12 @@ import type { EventId } from "../../src/core/agent-event.ts";
 import { applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { type ConnectionStatus, followEvents } from "./connection.ts";
 import { count, EMPTY_TALLY } from "./conversation.ts";
-import { applyFolderEvent, type DesktopBridge, folderName } from "./desktop.ts";
+import type { DesktopBridge } from "./desktop.ts";
 import { createEventStore } from "./event-store.ts";
 import type { Preferences } from "./layout.ts";
 import { SessionContext } from "./session.ts";
 import { SessionTabs } from "./session-tabs-view.tsx";
-import { activityText, OPEN_FOLDER_TEXT, refusedText, UNSAVED_TEXT } from "./text.ts";
+import { activityText, refusedText, UNSAVED_TEXT } from "./text.ts";
 import { forgetToken, keepToken, type Page, takeToken, watchForToken } from "./token.ts";
 import { useFold } from "./use-fold.ts";
 import { Workspace } from "./workspace.tsx";
@@ -91,7 +91,6 @@ function Session({ token, preferences, desktop, onRefused, onNewSession }: Sessi
   const [store] = useState(createEventStore);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const tally = useFold(store, count, EMPTY_TALLY);
-  const folder = useFold(store, applyFolderEvent, undefined);
   const activity = statusOf(useFold(store, applyActivityEvent, NO_ACTIVITY));
   const [chosenRequest, chooseRequest] = useState<EventId>();
   const [chosenConversation, setConversation] = useState<EventId>();
@@ -102,8 +101,16 @@ function Session({ token, preferences, desktop, onRefused, onNewSession }: Sessi
   }, []);
   // The same object until the reader chooses something, so panels are not drawn again for nothing.
   const session = useMemo(
-    () => ({ store, token, chosenRequest, chooseRequest, chosenConversation, chooseConversation }),
-    [store, token, chosenRequest, chosenConversation, chooseConversation],
+    () => ({
+      store,
+      token,
+      chosenRequest,
+      chooseRequest,
+      chosenConversation,
+      chooseConversation,
+      desktop,
+    }),
+    [store, token, chosenRequest, chosenConversation, chooseConversation, desktop],
   );
 
   // Runs after the session first appears, and its returned function when it goes away.
@@ -134,19 +141,8 @@ function Session({ token, preferences, desktop, onRefused, onNewSession }: Sessi
               {status === "connected" && (
                 <span className={`pill ${activity}`}>{activityText(activity)}</span>
               )}
-              {/* In the window the folder is a button that starts the agent in another; a tab shows the address. */}
-              {desktop !== undefined ? (
-                <button
-                  type="button"
-                  className="folder"
-                  title={folder === undefined ? OPEN_FOLDER_TEXT : `${OPEN_FOLDER_TEXT}\n${folder}`}
-                  onClick={desktop.openFolder}
-                >
-                  {folder === undefined ? OPEN_FOLDER_TEXT : folderName(folder)} {"\u25be"}
-                </button>
-              ) : (
-                <span className="facts">{location.host}</span>
-              )}
+              {/* A browser tab shows the address it runs on; the window's folder is each session's own, in its panel. */}
+              {desktop === undefined && <span className="facts">{location.host}</span>}
               {tally.refused > 0 && <span className="facts">{refusedText(tally.refused)}</span>}
               {tally.unsaved && <span className="pill unsaved">{UNSAVED_TEXT}</span>}
             </p>

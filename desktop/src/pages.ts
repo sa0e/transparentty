@@ -6,9 +6,9 @@
 
 import type { Ended, Readiness } from "./agent.ts";
 
-/** Shown while the agent starts in `folder`. */
-export function startingPage(folder: string): string {
-  return page("Starting", `<p>Starting the agent in <code>${escapeHtml(folder)}</code>…</p>`);
+/** Shown while the harness starts. */
+export function startingPage(): string {
+  return page("Starting", "<p>Starting the harness…</p>");
 }
 
 /** Shown when the agent has stopped: why, in words, and the last lines it printed. */

@@ -8,9 +8,10 @@
 
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, type IpcMainEvent, ipcMain, Menu, session } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, session, type WebContents } from "electron";
 import { agentSpec, failureOf, findBun, type RunningAgent, startAgent } from "./agent.ts";
 import { APP_ID } from "./entry.ts";
 import { startingPage, stoppedPage, stoppedText } from "./pages.ts";
@@ -90,8 +91,7 @@ function openWindow(): BrowserWindow {
     if (wanted === undefined) return;
     event.preventDefault();
     if (wanted === "reload") opened.webContents.reload();
-    else if (wanted === "devtools") opened.webContents.toggleDevTools();
-    else void openAnotherFolder();
+    else opened.webContents.toggleDevTools();
   });
   const tell = (): void => opened.webContents.send("window:maximized", opened.isMaximized());
   opened.on("maximize", tell);
@@ -103,15 +103,17 @@ function openWindow(): BrowserWindow {
 }
 
 /** The window a message came from, when it is ours; any other sender is not answered. */
-function windowOf(event: IpcMainEvent): BrowserWindow | undefined {
+function windowOf(event: { readonly sender: WebContents }): BrowserWindow | undefined {
   return window !== undefined && event.sender === window.webContents ? window : undefined;
 }
 
 ipcMain.on("window:minimize", (event) => windowOf(event)?.minimize());
 ipcMain.on("window:close", (event) => windowOf(event)?.close());
-ipcMain.on("window:open-folder", (event) => {
-  if (windowOf(event) !== undefined) void openAnotherFolder();
-});
+// The Session panel's Change…: the system's folder dialog, its answer handed back to the page,
+// which sends it to the harness as a command the log records.
+ipcMain.handle("window:choose-folder", (event) =>
+  windowOf(event) === undefined ? undefined : askFolder(),
+);
 ipcMain.on("window:toggle-maximize", (event) => {
   const shown = windowOf(event);
   if (shown?.isMaximized()) shown.unmaximize();
@@ -122,18 +124,24 @@ ipcMain.on("window:ask-maximized", (event) => {
   shown?.webContents.send("window:maximized", shown.isMaximized());
 });
 
-/** Starts the agent in `folder`, on the remembered port when it is free, and shows its page once it answers. */
-async function run(folder: string): Promise<void> {
+/**
+ * Starts the harness, on the remembered port when it is free, and shows its
+ * page once it answers. It starts in the user's home folder: each session
+ * has its own folder, chosen in its Session panel (ADR-0034), and a new one
+ * takes the folder of the session used last.
+ */
+async function run(): Promise<void> {
+  const folder = homedir();
   const settings = readSettings(SETTINGS);
   const port =
     settings.port !== undefined && (await portIsFree(settings.port))
       ? settings.port
       : await freePort();
-  writeSettings(SETTINGS, { folder, port });
+  writeSettings(SETTINGS, { port });
   const shown = window ?? openWindow();
   window = shown;
-  shown.setTitle(`transparentty · ${folder}`);
-  await shown.loadURL(startingPage(folder));
+  shown.setTitle("transparentty");
+  await shown.loadURL(startingPage());
 
   const bun = findBun(process.env);
   if (bun === undefined) {
@@ -160,19 +168,10 @@ async function run(folder: string): Promise<void> {
   if (readiness === "timeout") await started.stop();
   if (readiness === "ready") await shown.loadURL(`${address}#token=${token}`);
   const ended = await started.ended;
-  // An agent stopped on purpose, for another folder or to quit, says nothing.
+  // A harness stopped on purpose, to quit, says nothing.
   if (agent === started && window !== undefined && !window.isDestroyed()) {
     await window.loadURL(stoppedPage(stoppedText(readiness, ended, lastTry), started.lines()));
   }
-}
-
-async function openAnotherFolder(): Promise<void> {
-  const folder = await askFolder();
-  if (folder === undefined) return;
-  const leaving = agent;
-  agent = undefined;
-  await leaving?.stop();
-  await run(folder);
 }
 
 app.whenReady().then(async () => {
@@ -182,13 +181,7 @@ app.whenReady().then(async () => {
   );
   // A window without a frame shows no menu bar on Linux; what it held is kept as keys (`shortcuts.ts`).
   Menu.setApplicationMenu(null);
-  const remembered = readSettings(SETTINGS).folder;
-  const folder = remembered ?? (await askFolder());
-  if (folder === undefined) {
-    app.quit();
-    return;
-  }
-  await run(folder);
+  await run();
 });
 
 app.on("window-all-closed", () => app.quit());

@@ -72,6 +72,8 @@ export function Workspace(props: {
   function onReady(event: DockviewReadyEvent): void {
     const { api } = event;
     arrange(api, savedLayout(preferences));
+    // A saved layout keeps the titles it was saved with; a panel renamed since takes its new one.
+    for (const panel of PANELS) api.getPanel(panel.id)?.api.setTitle(panel.title);
     const noteOpenPanels = (): void => setOpen(api.panels.map((panel) => panel.id));
     api.onDidLayoutChange(() => {
       saveLayout(preferences, api.toJSON());
