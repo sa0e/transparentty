@@ -87,7 +87,12 @@ p {
  * one of the names above, so a theme changes the panels and their frames together.
  */
 .dock .dockview-theme-light {
-  color-scheme: inherit;
+  /*
+   * The same scheme as the page, so scrollbars and lists follow the theme
+   * inside the panels too. Written out, not `inherit`: Bun's bundler turns
+   * `inherit` here into `normal`, which drew them light on a dark page.
+   */
+  color-scheme: light dark;
   --dv-group-view-background-color: var(--surface-raised);
   --dv-tabs-and-actions-container-background-color: var(--surface);
   --dv-tabs-and-actions-container-font-size: 12px;
