@@ -9,7 +9,7 @@ import {
   rowsOf,
   shownConversation,
 } from "./conversations.ts";
-import { conversationLabel, notSetUpText } from "./text.ts";
+import { notSetUpText, splitText } from "./text.ts";
 
 /** Numbers bodies as the log would, each with the parent given beside it. */
 function log(...entries: Array<[EventBody, number?]>): AgentEvent[] {
@@ -83,14 +83,14 @@ describe("rowsOf", () => {
     ]);
   });
 
-  test("counts the prompts said in each, not those it took over", () => {
+  test("counts the prompts said in each, not those it took over, and keeps the first said in it", () => {
     const rows = rowsOf(historyOf(TREE));
 
-    expect(rows.map(({ id, prompts }) => [id, prompts])).toEqual([
-      [1, 1],
-      [3, 2],
-      [5, 0],
-      [6, 0],
+    expect(rows.map(({ id, prompts, prompt }) => [id, prompts, prompt])).toEqual([
+      [1, 1, "one"],
+      [3, 2, "in 3"],
+      [5, 0, undefined],
+      [6, 0, undefined],
     ]);
   });
 
@@ -98,15 +98,15 @@ describe("rowsOf", () => {
     const rows = rowsOf(historyOf(log([split(9, 2)])));
 
     expect(rows.map(({ id, depth }) => [id, depth])).toEqual([[1, 0]]);
-    expect(rows.map(conversationLabel)).toEqual(["1 · after item 2 of 9"]);
+    expect(rows.map(splitText)).toEqual(["split after item 2 of Agent 9"]);
   });
 
-  test("names each one by its number and where it began", () => {
-    expect(rowsOf(historyOf(TREE)).map(conversationLabel)).toEqual([
-      "1 · from the start",
-      "3 · after item 2",
-      "5 · after item 4",
-      "6 · after item 2",
+  test("says where each split began, and nothing for one that began from nothing", () => {
+    expect(rowsOf(historyOf(TREE)).map(splitText)).toEqual([
+      undefined,
+      "split after item 2",
+      "split after item 4",
+      "split after item 2",
     ]);
   });
 });

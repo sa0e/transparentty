@@ -38,15 +38,16 @@ import { useSession } from "./session.ts";
 import { applySessionFolderEvent, NO_FOLDER, type SessionFolder } from "./session-folder.ts";
 import { applyOpenSessionEvent, NO_SESSION } from "./session-tabs.ts";
 import {
+  agentFactsText,
+  agentFactsTitle,
+  agentIdText,
+  agentNameText,
   agentStartText,
   agentStatusText,
-  answererText,
   asAgentText,
   CHANGE_FOLDER_TEXT,
   CLOSE_SESSION_MENU_TEXT,
   CONVERSATIONS_HEADING,
-  conversationLabel,
-  countOf,
   DEFAULT_PROMPT_TEXT,
   FOLDER_FIXED_TEXT,
   FOLDER_GONE_TEXT,
@@ -56,9 +57,9 @@ import {
   NEW_AGENT_HEADING,
   PROMPT_LABEL,
   preferenceText,
-  SESSION_TOTALS_TEXT,
   SHOW_IN_FILE_MANAGER_TEXT,
   START_AGENT_TEXT,
+  sessionTotalsText,
   THIS_SESSION_HEADING,
   totalsText,
 } from "./text.ts";
@@ -111,8 +112,8 @@ export function ConversationsPanel() {
           </ul>
         )}
         {rows.length > 0 && (
-          <p className="note">
-            {SESSION_TOTALS_TEXT} {totalsText(totalsOf(totals))}
+          <p className="note" title={totalsText(totalsOf(totals))}>
+            {sessionTotalsText(totalsOf(totals))}
           </p>
         )}
       </Section>
@@ -310,18 +311,14 @@ function Row({
     // The depth is a number of steps, so it is set as a property the stylesheet multiplies.
     <li style={{ "--depth": row.depth } as CSSProperties}>
       <button type="button" aria-pressed={chosen} onClick={choose}>
-        <span className="label">{conversationLabel(row)}</span>
-        <span className="note">{countOf(row.prompts, "prompt")}</span>
-        <span className={`status ${toneOf(status)}`} title={line}>
+        <span className="label">{agentNameText(row)}</span>
+        <span className="id">{agentIdText(row.id)}</span>
+        <span className={`agentstatus ${toneOf(status)}`} title={line}>
           {line}
         </span>
-        {row.answerer !== undefined && (
-          <span className="answerer">
-            {row.agent === undefined ? "" : `${asAgentText(row.agent)} · `}
-            {answererText(row.answerer)}
-          </span>
-        )}
-        {totals.requests > 0 && <span className="note totals">{totalsText(totals)}</span>}
+        <span className="agentfacts" title={agentFactsTitle(row, totals)}>
+          {agentFactsText(row, totals)}
+        </span>
       </button>
     </li>
   );

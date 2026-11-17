@@ -4,6 +4,8 @@ import { applyCallsEvent, NO_CALLS } from "./calls.ts";
 import { shownConversation } from "./conversations.ts";
 import { useSession } from "./session.ts";
 import {
+  agentIdText,
+  agentNameText,
   CALL_COLUMNS,
   CALLS_LABEL,
   calledByText,
@@ -53,7 +55,14 @@ export function CallsPanel() {
                 return (
                   <tr key={row.item} className={`${row.end}${mine ? " mine" : ""}`}>
                     <td>{row.at === undefined ? "" : secondsClock(row.at)}</td>
-                    <td>{calledByText(row)}</td>
+                    <td title={calledByText(row)}>
+                      {row.conversation !== undefined && (
+                        <span className="agent">
+                          <span className="name">{agentNameText(row)}</span>
+                          <span className="id">({agentIdText(row.conversation)})</span>
+                        </span>
+                      )}
+                    </td>
                     <td>{row.name}</td>
                     <td className="what" title={row.input}>
                       {what}

@@ -9,6 +9,7 @@ import type { EventId } from "../../src/core/agent-event.ts";
 import type { History } from "../../src/core/history.ts";
 import type { CallsView, Decision } from "./calls.ts";
 import { type ToolState, toolStatesOf } from "./conversation.ts";
+import { firstPromptsOf } from "./conversations.ts";
 
 /** How a call stands: as its result says, running, waiting for an answer, or not taken up yet. */
 export type CallEnd = ToolState["state"] | "waiting" | "pending";
@@ -20,6 +21,8 @@ export type CallRow = {
   readonly conversation: EventId | undefined;
   /** The agent that conversation was started as, by name (ADR-0030). */
   readonly agent?: string;
+  /** That conversation's first prompt, which names it when no profile does. */
+  readonly prompt?: string;
   readonly name: string;
   /** Its path or its command, for a tool that names one, or else its input. */
   readonly what: string;
@@ -41,11 +44,13 @@ export type CallRow = {
 
 export function callRowsOf(history: History, calls: CallsView): readonly CallRow[] {
   const states = toolStatesOf(history);
+  const firstPrompts = firstPromptsOf(history);
   const rows: CallRow[] = [];
   for (const message of history.messages) {
     if (message.role !== "assistant") continue;
     const { conversation } = message;
     const agent = conversation === undefined ? undefined : history.agents.get(conversation)?.name;
+    const prompt = conversation === undefined ? undefined : firstPrompts.get(conversation);
     for (const block of message.blocks) {
       if (block.type !== "tool_call") continue;
       const call = calls.byItem.get(block.id) ?? {};
@@ -57,6 +62,7 @@ export function callRowsOf(history: History, calls: CallsView): readonly CallRow
         item: block.id,
         conversation,
         ...(agent === undefined ? {} : { agent }),
+        ...(prompt === undefined ? {} : { prompt }),
         name: block.name,
         what,
         input,

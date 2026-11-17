@@ -5,6 +5,9 @@ import type { RulesView } from "./rules.ts";
 import {
   activityText,
   addressOf,
+  agentFactsText,
+  agentFactsTitle,
+  agentNameText,
   agentStatusText,
   alwaysFileText,
   answererText,
@@ -65,6 +68,7 @@ import {
   tabTitle,
   tallyText,
   tileText,
+  tokensText,
   toolStateText,
   toolsSummaryText,
   toolUseText,
@@ -868,9 +872,19 @@ describe("the cache's words on the page", () => {
     expect(markersText([35], "1h")).toBe(
       "The last request asked the cache to keep its start up to item 35, for an hour.",
     );
-    expect(totalsText({ requests: 2, sent: 8, read: 2348, written: 2371, generated: 20 })).toBe(
-      "2 requests · 2348 read · 2371 written · 8 at full price · 20 out",
+    const totals = {
+      requests: 2,
+      uncounted: 0,
+      sent: 8,
+      read: 2348,
+      written: 2371,
+      writtenHour: 0,
+      generated: 20,
+    };
+    expect(totalsText(totals)).toBe(
+      "2 requests · 2,348 read from the cache · 2,371 written to it · 8 at full price · 20 out",
     );
+    expect(tokensText(totals)).toBe("4,727 in · 20 out");
   });
 });
 
@@ -944,9 +958,12 @@ describe("a row of the Calls panel", () => {
     ...more,
   });
 
-  test("names the agent by its conversation, and its profile when it has one", () => {
-    expect(calledByText(row())).toBe("1");
-    expect(calledByText(row({ agent: "reviewer" }))).toBe("1 · reviewer");
+  test("names the agent by its profile or its first prompt, then by its id", () => {
+    expect(calledByText(row({ agent: "reviewer" }))).toBe("reviewer (Agent 1)");
+    expect(calledByText(row({ prompt: "Rename the field\nand run the tests" }))).toBe(
+      "Rename the field (Agent 1)",
+    );
+    expect(calledByText(row())).toBe("New agent (Agent 1)");
     expect(calledByText(row({ conversation: undefined }))).toBe("");
   });
 
@@ -1027,5 +1044,45 @@ describe("an agent's line in the Session panel", () => {
         last: { outcome: "failed", error: { name: "ApiError", message: "Overloaded" } },
       }),
     ).toBe("the reply failed: Overloaded");
+  });
+});
+
+describe("an agent's row in the Session panel", () => {
+  const totals = {
+    requests: 1,
+    uncounted: 0,
+    sent: 4,
+    read: 0,
+    written: 2529,
+    writtenHour: 0,
+    generated: 21,
+  };
+  const none = { ...totals, requests: 0, sent: 0, written: 0, generated: 0 };
+  const agent = {
+    id: 18,
+    from: undefined,
+    depth: 0,
+    prompts: 1,
+    answerer: { provider: "anthropic", model: "claude-opus-5-5" },
+  };
+
+  test("is named by its profile, or its first prompt's opening line, or as new", () => {
+    expect(agentNameText({ agent: "test1", prompt: "Howdy" })).toBe("test1");
+    expect(agentNameText({ prompt: "\nRename the field\nthen test" })).toBe("Rename the field");
+    expect(agentNameText({})).toBe("New agent");
+  });
+
+  test("says its model, prompts and tokens in one line, and the rest when the pointer rests on it", () => {
+    expect(agentFactsText(agent, totals)).toBe("claude-opus-5-5 · 1 prompt · 2,533 in · 21 out");
+    expect(agentFactsText({ ...agent, answerer: undefined, prompts: 0 }, none)).toBe("0 prompts");
+    expect(agentFactsTitle({ ...agent, agent: "test1" }, totals)).toBe(
+      "anthropic · claude-opus-5-5\nprofile test1\n1 request · 0 read from the cache · 2,529 written to it · 4 at full price · 21 out",
+    );
+  });
+
+  test("begins with where a split began", () => {
+    expect(
+      agentFactsText({ ...agent, from: { conversation: 15, after: 31 }, depth: 1 }, none),
+    ).toBe("split after item 31 · claude-opus-5-5 · 1 prompt");
   });
 });

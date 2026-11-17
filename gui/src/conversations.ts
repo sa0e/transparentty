@@ -31,7 +31,25 @@ export type ConversationRow = {
   readonly answerer: Answerer | undefined;
   /** The agent it is answered as, when it was started as one (ADR-0030). */
   readonly agent?: string;
+  /** The text of the first prompt said in it, not one it took over: what names it when no profile does. */
+  readonly prompt?: string;
 };
+
+/** Each conversation's first prompt said in it, by the conversation's id: one pass over the history. */
+export function firstPromptsOf(history: History): ReadonlyMap<EventId, string> {
+  const first = new Map<EventId, string>();
+  for (const message of history.messages) {
+    if (message.role !== "user" || message.conversation === undefined) continue;
+    const [block] = message.blocks;
+    if (!first.has(message.conversation) && block?.type === "text")
+      first.set(message.conversation, block.text);
+  }
+  return first;
+}
+
+function promptOf(prompt: string | undefined): { readonly prompt?: string } {
+  return prompt === undefined ? {} : { prompt };
+}
 
 /** The agent a row names, when its conversation has one. */
 function agentOf(agent: { readonly name: string } | undefined): { readonly agent?: string } {
@@ -44,6 +62,7 @@ function agentOf(agent: { readonly name: string } | undefined): { readonly agent
  */
 export function rowsOf(history: History): readonly ConversationRow[] {
   const { conversations, messages, answeredBy, agents } = history;
+  const firstPrompts = firstPromptsOf(history);
   const rows: ConversationRow[] = [];
   const add = (id: EventId, from: ConversationOrigin | undefined, depth: number): void => {
     const prompts = messages.filter(
@@ -56,6 +75,7 @@ export function rowsOf(history: History): readonly ConversationRow[] {
       prompts: prompts.length,
       answerer: answeredBy.get(id),
       ...agentOf(agents.get(id)),
+      ...promptOf(firstPrompts.get(id)),
     });
     for (const [split, origin] of conversations) {
       if (origin?.conversation === id && split > id) add(split, origin, depth + 1);

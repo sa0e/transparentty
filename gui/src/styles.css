@@ -1173,19 +1173,22 @@ button:disabled {
   white-space: nowrap;
 }
 
-/* Who answers that conversation, on a line of its own under its label. */
-.conversations .answerer {
-  flex-basis: 100%;
-  overflow: hidden;
+/* How the log names that agent, small at the end of its name's line. */
+.conversations .id {
+  flex: none;
   color: var(--text-muted);
-  font-family: var(--font-mono);
   font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+/* Its model, prompts and tokens under its status, wrapping at its dots when narrow; the rest on hover. */
+.conversations .agentfacts {
+  flex-basis: 100%;
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 /* What that agent is doing now, or how its last reply ended: a line under its label, after a dot of its colour. */
-.conversations .status {
+.conversations .agentstatus {
   flex-basis: 100%;
   overflow: hidden;
   color: var(--text-muted);
@@ -1194,7 +1197,7 @@ button:disabled {
   white-space: nowrap;
 }
 
-.conversations .status::before {
+.conversations .agentstatus::before {
   display: inline-block;
   width: 7px;
   height: 7px;
@@ -1205,15 +1208,15 @@ button:disabled {
   vertical-align: 1px;
 }
 
-.conversations .status.working {
+.conversations .agentstatus.working {
   color: var(--ok-text);
 }
 
-.conversations .status.waiting {
+.conversations .agentstatus.waiting {
   color: var(--waiting-text);
 }
 
-.conversations .status.failed {
+.conversations .agentstatus.failed {
   color: var(--problem-text);
 }
 
@@ -1892,7 +1895,7 @@ button:disabled {
 
 .feed table {
   width: 100%;
-  min-width: 640px;
+  min-width: 660px;
   border-collapse: collapse;
   table-layout: fixed;
   font: 12px / 1.5 var(--font-mono);
@@ -1921,9 +1924,28 @@ button:disabled {
   width: calc(8ch + 16px);
 }
 
-.feed th:nth-child(2),
+.feed th:nth-child(2) {
+  width: calc(20ch + 16px);
+}
+
 .feed th:nth-child(6) {
   width: calc(14ch + 16px);
+}
+
+/* An agent's name, cut short when it must, and its id, which never is. */
+.feed .agent {
+  display: flex;
+  gap: 0.5ch;
+}
+
+.feed .agent .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.feed .agent .id {
+  flex: none;
+  color: var(--text-muted);
 }
 
 .feed th:nth-child(3) {

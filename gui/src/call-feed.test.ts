@@ -19,7 +19,7 @@ const rowsOf = (events: readonly AgentEvent[]) =>
 const asked = (): Linked[] => toolRoundBodies().slice(0, 12);
 
 describe("callRowsOf", () => {
-  test("lists every call newest first, with its agent, when it was started and how long it ran", () => {
+  test("lists every call newest first, with its agent and its first prompt, when it was started and how long it ran", () => {
     const agent = {
       name: "reviewer",
       from: "yours" as const,
@@ -34,6 +34,7 @@ describe("callRowsOf", () => {
       item: 5,
       conversation: 1,
       agent: "reviewer",
+      prompt: "What time is it?",
       name: "clock",
       what: '{"zone": "UTC"}',
       input: '{"zone": "UTC"}',

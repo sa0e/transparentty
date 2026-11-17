@@ -12,6 +12,7 @@ import type { Message, ToolResultBlock } from "../../src/core/history.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { Rule } from "../../src/core/rules.ts";
 import type { OmissionReason } from "../../src/core/selection.ts";
+import type { TokenTotals } from "../../src/core/totals.ts";
 import type {
   Happened,
   TriedCall,
@@ -359,14 +360,51 @@ export function startedText(time: number, now: number): string {
 }
 
 /**
- * A conversation's name in the list: its number, and where it began. A split
- * shown under its origin needs only the item; one shown at the top names both.
+ * An agent's name in the Session panel and in Calls: the profile it started
+ * from, or else its first prompt's opening line, or that it has had none.
  */
-export function conversationLabel(row: ConversationRow): string {
-  const { id, from, depth } = row;
-  if (from === undefined) return `${id} · from the start`;
-  const of = depth === 0 ? ` of ${from.conversation}` : "";
-  return `${id} · after item ${from.after}${of}`;
+export function agentNameText({
+  agent,
+  prompt,
+}: {
+  readonly agent?: string | undefined;
+  readonly prompt?: string | undefined;
+}): string {
+  if (agent !== undefined) return agent;
+  const line = prompt === undefined ? "" : firstLine(prompt);
+  return line === "" ? "New agent" : line;
+}
+
+/** How the log names an agent: by the id of the event that started it. */
+export function agentIdText(id: number): string {
+  return `Agent ${id}`;
+}
+
+/** Where a split began: after which item, and of which agent when that one is not listed above it. */
+export function splitText({ from, depth }: ConversationRow): string | undefined {
+  if (from === undefined) return undefined;
+  const of = depth === 0 ? ` of ${agentIdText(from.conversation)}` : "";
+  return `split after item ${from.after}${of}`;
+}
+
+/** The grey line under an agent's status: where it split, its model, its prompts, and tokens in and out. */
+export function agentFactsText(row: ConversationRow, totals: TokenTotals): string {
+  const split = splitText(row);
+  return [
+    ...(split === undefined ? [] : [split]),
+    ...(row.answerer === undefined ? [] : [row.answerer.model]),
+    countOf(row.prompts, "prompt"),
+    ...(totals.requests === 0 ? [] : [tokensText(totals)]),
+  ].join(" · ");
+}
+
+/** What that line holds when the pointer rests on it: who answers, the profile, and the whole count. */
+export function agentFactsTitle(row: ConversationRow, totals: TokenTotals): string {
+  return [
+    ...(row.answerer === undefined ? [] : [answererText(row.answerer)]),
+    ...(row.agent === undefined ? [] : [`profile ${row.agent}`]),
+    totalsText(totals),
+  ].join("\n");
 }
 
 /** Who answers a conversation: the provider, as its adapter names itself, and the model. */
@@ -639,9 +677,10 @@ export const NO_CALLS_TEXT = "No agent in this session has called a tool yet.";
 export const CALL_COLUMNS = ["When", "Agent", "Tool", "What", "Decided by", "Ended"] as const;
 
 /** Which agent made a call: its conversation, and the profile it was started as. */
-export function calledByText({ conversation, agent }: CallRow): string {
+export function calledByText(row: CallRow): string {
+  const { conversation } = row;
   if (conversation === undefined) return "";
-  return agent === undefined ? `${conversation}` : `${conversation} · ${agent}`;
+  return `${agentNameText(row)} (${agentIdText(conversation)})`;
 }
 
 /** What a call names, with how many lines it changed when it wrote a file. */
@@ -959,14 +998,24 @@ export function markersText(after: readonly (number | "system")[], lifetime: "5m
 }
 
 /** A conversation's or the session's token totals, short (ADR-0031): what the cache read and wrote, and what went at the full price. */
-export function totalsText(totals: {
-  readonly requests: number;
-  readonly sent: number;
-  readonly read: number;
-  readonly written: number;
-  readonly generated: number;
-}): string {
-  return `${countOf(totals.requests, "request")} · ${totals.read} read · ${totals.written} written · ${totals.sent} at full price · ${totals.generated} out`;
+export function totalsText(totals: TokenTotals): string {
+  const { requests, read, written, sent, generated } = totals;
+  return `${countOf(requests, "request")} · ${numberText(read)} read from the cache · ${numberText(written)} written to it · ${numberText(sent)} at full price · ${numberText(generated)} out`;
+}
+
+/** Tokens in, whether read from the cache, written to it or sent at full price, and tokens out. */
+export function tokensText({ read, written, sent, generated }: TokenTotals): string {
+  return `${numberText(read + written + sent)} in · ${numberText(generated)} out`;
+}
+
+/** The session's line under its agents: its requests and its tokens in and out. */
+export function sessionTotalsText(totals: TokenTotals): string {
+  return `${SESSION_TOTALS_TEXT} ${countOf(totals.requests, "request")} · ${tokensText(totals)}`;
+}
+
+/** A count with its thousands set apart, as in 2,529. */
+export function numberText(count: number): string {
+  return count.toLocaleString("en-US");
 }
 
 /** What the next request would likely read from the cache and write to it (ADR-0031), in tokens: an estimate. */
