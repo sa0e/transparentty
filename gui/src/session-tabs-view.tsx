@@ -2,6 +2,7 @@ import { type MouseEvent, useEffect, useState } from "react";
 import type { EventId } from "../../src/core/agent-event.ts";
 import type { Command } from "../../src/core/command.ts";
 import type { SessionSummary } from "../../src/core/session.ts";
+import { ClosedSessions } from "./closed-sessions.tsx";
 import { fetchClosedSessions, fetchSessions, sendCommand } from "./connection.ts";
 import { type MenuItem, menuOrigin } from "./context-menu.ts";
 import { ContextMenu, type OpenMenu } from "./context-menu.tsx";
@@ -18,13 +19,9 @@ import {
 import {
   CLOSE_SESSION_LABEL,
   CLOSE_SESSION_MENU_TEXT,
-  closedSessionsText,
-  DELETE_SESSION_MENU_TEXT,
-  deleteSessionConfirmText,
   NEW_SESSION_TEXT,
   NOT_SAVED_YET_TEXT,
   newSessionNote,
-  REOPEN_SESSION_TEXT,
   SESSION_MENU_LABEL,
   SHOW_IN_FILE_MANAGER_TEXT,
   showShortfallText,
@@ -40,8 +37,9 @@ import { useFold } from "./use-fold.ts";
  * session, or a new one; the page then starts over by itself, because the
  * stream names another session. A refusal, such as while a reply is being
  * written, is shown under the strip in the agent's words. A right-click on a
- * tab or a closed session opens the page's own menu (ADR-0033), whose "Show
- * in file manager" asks the agent; a note says when that fell short.
+ * tab opens the page's own menu (ADR-0033), whose "Show in file manager" asks
+ * the agent; a note says when that fell short. The closed sessions are a
+ * list under the strip's last button (`closed-sessions.tsx`).
  */
 export function SessionTabs() {
   const { store, token } = useSession();
@@ -49,8 +47,6 @@ export function SessionTabs() {
   const changes = useFold(store, applySessionListEvent, 0);
   const [saved, setSaved] = useState<readonly SessionSummary[]>([]);
   const [closed, setClosed] = useState<readonly SessionSummary[]>([]);
-  const [showClosed, setShowClosed] = useState(false);
-  const [deleting, setDeleting] = useState<string>();
   const [problem, setProblem] = useState<string>();
   const [menu, setMenu] = useState<OpenMenu>();
   const outcomes = useFold(store, applyShowEvent, NO_OUTCOMES);
@@ -163,82 +159,8 @@ export function SessionTabs() {
               </div>
             );
           })}
-          {closed.length > 0 && (
-            <button
-              type="button"
-              className="closed-toggle"
-              aria-expanded={showClosed}
-              onClick={() => setShowClosed(!showClosed)}
-            >
-              {closedSessionsText(closed.length)}
-            </button>
-          )}
+          {closed.length > 0 && <ClosedSessions closed={closed} now={now} send={send} />}
         </div>
-        {showClosed && closed.length > 0 && (
-          <ul className="closed-sessions">
-            {closed.map((summary) => {
-              const tab = {
-                ...summary,
-                kind: "saved" as const,
-                open: false,
-                unreadable: summary.unreadable === true,
-              };
-              const title = tabTitle(tab);
-              return (
-                <li
-                  key={summary.session}
-                  onContextMenu={(event) =>
-                    openMenu(event, [
-                      showItem(summary.session),
-                      {
-                        label: REOPEN_SESSION_TEXT,
-                        divided: true,
-                        choose: () =>
-                          void send({ kind: "reopen_session", session: summary.session }),
-                      },
-                      {
-                        label: DELETE_SESSION_MENU_TEXT,
-                        choose: () => setDeleting(summary.session),
-                      },
-                    ])
-                  }
-                >
-                  <span className="title" title={summary.session}>
-                    {title}
-                  </span>
-                  <span className="note">{tabNote(tab, now)}</span>
-                  <button
-                    type="button"
-                    onClick={() => void send({ kind: "reopen_session", session: summary.session })}
-                  >
-                    {REOPEN_SESSION_TEXT}
-                  </button>
-                  {deleting !== summary.session ? (
-                    <button type="button" onClick={() => setDeleting(summary.session)}>
-                      Delete
-                    </button>
-                  ) : (
-                    <span className="confirm">
-                      {deleteSessionConfirmText(title)}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDeleting(undefined);
-                          void send({ kind: "delete_session", session: summary.session });
-                        }}
-                      >
-                        Delete
-                      </button>
-                      <button type="button" onClick={() => setDeleting(undefined)}>
-                        Keep it
-                      </button>
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
         {problem !== undefined && <p className="problem">{problem}</p>}
         {asked !== undefined && showShortfallText(outcomes.get(asked)) !== undefined && (
           <p className="shortfall">{showShortfallText(outcomes.get(asked))}</p>

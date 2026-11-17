@@ -861,6 +861,7 @@ export function editedText(item: Pick<DeskItem, "version" | "rationedBy">): stri
 /** The words of closing session tabs (the owner's choice, 2026-11-16). */
 export const CLOSE_SESSION_LABEL = "Close";
 export const REOPEN_SESSION_TEXT = "Reopen";
+export const CLOSED_SESSIONS_LABEL = "Closed sessions";
 
 /** The button at the end of the strip that shows the closed sessions. */
 export function closedSessionsText(count: number): string {

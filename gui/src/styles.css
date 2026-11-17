@@ -1453,34 +1453,113 @@ button:disabled {
   border: 1px dashed var(--border);
   border-radius: 8px;
   padding: 3px 10px;
+  anchor-name: --closed-sessions;
 }
 
-.sessions .closed-sessions {
+/*
+ * The closed sessions: a popover the browser places under its button, its
+ * right edge on the button's, flipped above when there is no room below.
+ */
+.closed-sessions {
+  position-anchor: --closed-sessions;
+  position-area: block-end span-inline-start;
+  position-try-fallbacks: flip-block;
+  inset: auto;
+  width: min(380px, calc(100vw - 16px));
+  max-height: min(60vh, 26rem);
+  margin: 4px 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.closed-sessions ul {
   margin: 0;
-  padding: 6px 16px;
+  padding: 0;
   list-style: none;
 }
 
-.sessions .closed-sessions li {
+.closed-sessions li {
   display: flex;
-  gap: 8px;
+  gap: 2px;
   align-items: center;
-  padding: 3px 0;
-}
-
-.sessions .closed-sessions button {
-  flex-direction: row;
-  border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 2px 8px;
 }
 
-.sessions .closed-sessions .confirm {
+.closed-sessions li:hover,
+.closed-sessions li:focus-within {
+  background: var(--chosen-surface);
+}
+
+/* The row's main button reopens it: its title, and a line of its folder, date and agents. */
+.closed-sessions .reopen {
   display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.closed-sessions .reopen > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.closed-sessions .rowline {
+  font-size: 12px;
+}
+
+/* Show in file manager and Delete…, seen while the row is pointed at or holds the focus. */
+.closed-sessions .icon {
+  flex: none;
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  opacity: 0;
+}
+
+.closed-sessions li:hover .icon,
+.closed-sessions li:focus-within .icon {
+  opacity: 1;
+}
+
+.closed-sessions .icon:hover {
+  color: var(--text);
+}
+
+.closed-sessions svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+
+.closed-sessions .confirm {
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
-  color: var(--text);
+  padding: 6px 8px;
   font-size: 12px;
+}
+
+.closed-sessions .confirm button {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
 }
 
 /* The page's own right-click menu (ADR-0033): a popover in the top layer, placed by the page at the pointer. */
