@@ -1,4 +1,6 @@
+import { useId } from "react";
 import type { CacheLifetime } from "../../src/core/cache.ts";
+import { Field } from "./field.tsx";
 import { LIFETIME_LABEL, lifetimeText } from "./text.ts";
 
 /**
@@ -11,16 +13,20 @@ export function LifetimePicker({
   value,
   onChange,
   unnamed,
+  label = LIFETIME_LABEL,
 }: {
   value: CacheLifetime | undefined;
   onChange: (lifetime: CacheLifetime | undefined) => void;
   /** What the first choice is called; leave it out where every choice must be named. */
   unnamed?: string;
+  /** Its name: "kept in the cache" beside the desk's choices, shorter in a form. */
+  label?: string;
 }) {
+  const id = useId();
   return (
-    <label className="row lifetime-picker">
-      {LIFETIME_LABEL}
+    <Field name={label} id={id}>
       <select
+        id={id}
         value={value ?? ""}
         onChange={(event) => {
           const chosen = event.target.value;
@@ -31,6 +37,6 @@ export function LifetimePicker({
         <option value="5m">{lifetimeText("5m")}</option>
         <option value="1h">{lifetimeText("1h")}</option>
       </select>
-    </label>
+    </Field>
   );
 }

@@ -8,7 +8,7 @@ import {
   draftOf,
   saveAgentCommand,
 } from "./agents.ts";
-import { agentNamesText, agentStateText } from "./text.ts";
+import { agentStateText, profileModelText } from "./text.ts";
 
 const reviewer: ListedAgent = {
   name: "reviewer",
@@ -79,11 +79,7 @@ describe("the form", () => {
   test("starts a conversation only as an agent that fits and is not hidden, and says why in the list", () => {
     expect([reviewer, broken, hidden].map(canStartAs)).toEqual([true, false, false]);
     expect([reviewer, broken, hidden].map(agentStateText)).toEqual(["", "does not fit", "hidden"]);
-    expect(agentNamesText("review", undefined)).toBe(
-      "Prompt review · answered by the first provider",
-    );
-    expect(agentNamesText("review", { provider: "anthropic", model: "m" })).toBe(
-      "Prompt review · answered by anthropic · m",
-    );
+    expect(profileModelText(undefined)).toBe("the first provider's model");
+    expect(profileModelText({ provider: "anthropic", model: "m" })).toBe("anthropic · m");
   });
 });

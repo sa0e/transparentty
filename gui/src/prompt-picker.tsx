@@ -1,3 +1,5 @@
+import { useId } from "react";
+import { Field } from "./field.tsx";
 import { promptGroupsOf, usePrompts } from "./prompts.ts";
 import { PROMPT_LABEL, promptFromText, promptOptionText } from "./text.ts";
 
@@ -19,10 +21,11 @@ export function PromptPicker({
   unnamed: string;
 }) {
   const { prompts } = usePrompts();
+  const id = useId();
   return (
-    <label className="row prompt-picker">
-      {PROMPT_LABEL}
+    <Field name={PROMPT_LABEL} id={id}>
       <select
+        id={id}
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value === "" ? undefined : event.target.value)}
       >
@@ -41,6 +44,6 @@ export function PromptPicker({
           </optgroup>
         ))}
       </select>
-    </label>
+    </Field>
   );
 }

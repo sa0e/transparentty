@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Answerer } from "../../src/core/agent-event.ts";
 import type { Command } from "../../src/core/command.ts";
 import { DEFAULT_PROMPT, type ListedAgent, PROMPT_NAME } from "../../src/core/system-prompt.ts";
@@ -11,25 +11,31 @@ import {
   useAgents,
 } from "./agents.ts";
 import { sendCommand } from "./connection.ts";
+import { Field, Fields } from "./field.tsx";
 import { ModelPicker } from "./model-picker.tsx";
 import { PromptPicker } from "./prompt-picker.tsx";
 import { useSession } from "./session.ts";
 import {
   AGENTS_NOTE,
-  agentNamesText,
   agentStartText,
   agentStateText,
   BAD_AGENT_NAME_TEXT,
   DEFAULT_PROMPT_TEXT,
+  DESCRIPTION_FIELD,
   deleteAgentConfirmText,
   folderOf,
   HIDDEN_AGENT_NOTE,
+  MEMORY_HEADING,
   MEMORY_NOTE,
+  MODEL_FIELD,
   NEW_AGENT_PLACEHOLDER,
   NEW_PROFILE_TEXT,
   NO_PROFILES_NOTE,
   NO_PROFILES_TEXT,
   NOT_SAVED_NOTE,
+  PROFILE_HEADING,
+  PROMPT_LABEL,
+  profileModelText,
   projectAgentNote,
   promptFromText,
 } from "./text.ts";
@@ -48,6 +54,7 @@ export function AgentsPanel() {
   const [draft, setDraft] = useState<AgentDraft>();
   const [memory, setMemory] = useState<string>();
   const [confirming, setConfirming] = useState(false);
+  const describedId = useId();
   const [naming, setNaming] = useState("");
   const [problem, setProblem] = useState<string>();
 
@@ -173,74 +180,88 @@ export function AgentsPanel() {
                 {each}
               </p>
             ))}
-            {shown !== undefined && canStartAs(shown) && (
+            {!yours && shown !== undefined && (
+              <p className="note">{projectAgentNote(shown.file)}</p>
+            )}
+            <p className="sectionname">{PROFILE_HEADING}</p>
+            <Fields>
+              <Field name={DESCRIPTION_FIELD} id={yours ? describedId : undefined}>
+                {yours ? (
+                  <textarea
+                    id={describedId}
+                    rows={2}
+                    value={fields.description}
+                    onChange={(event) => edit({ description: event.target.value })}
+                  />
+                ) : (
+                  <span>{fields.description}</span>
+                )}
+              </Field>
+              {yours ? (
+                <>
+                  <PromptPicker
+                    value={fields.prompt === DEFAULT_PROMPT ? undefined : fields.prompt}
+                    onChange={(prompt) => edit({ prompt: prompt ?? DEFAULT_PROMPT })}
+                    unnamed={DEFAULT_PROMPT_TEXT}
+                  />
+                  <ModelPicker
+                    label={MODEL_FIELD}
+                    value={answerer}
+                    onChange={({ provider, model }) => edit({ provider, model })}
+                  />
+                </>
+              ) : (
+                <>
+                  <Field name={PROMPT_LABEL}>
+                    <span>{fields.prompt}</span>
+                  </Field>
+                  <Field name={MODEL_FIELD}>
+                    <span>{profileModelText(answerer)}</span>
+                  </Field>
+                </>
+              )}
+            </Fields>
+            {yours && (
               <div className="keeprow">
+                <button type="button" onClick={() => void save()} disabled={draft === undefined}>
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDraft(undefined)}
+                  disabled={draft === undefined}
+                >
+                  Back to what is saved
+                </button>
+                {shown !== undefined &&
+                  (!confirming ? (
+                    <button type="button" onClick={() => setConfirming(true)}>
+                      Delete
+                    </button>
+                  ) : (
+                    <span className="confirm">
+                      {deleteAgentConfirmText(name)}
+                      <button type="button" onClick={() => void remove()}>
+                        Delete
+                      </button>
+                      <button type="button" onClick={() => setConfirming(false)}>
+                        Keep it
+                      </button>
+                    </span>
+                  ))}
+              </div>
+            )}
+            {shown !== undefined && canStartAs(shown) && (
+              <div className="row end">
                 <button type="button" onClick={() => void startAs(shown.name)}>
                   {agentStartText(shown.name)}
                 </button>
               </div>
             )}
-            {!yours && shown !== undefined && (
-              <p className="note">{projectAgentNote(shown.file)}</p>
-            )}
-            <label className="row">
-              Description
-              <textarea
-                aria-label={`What ${name} is for`}
-                rows={2}
-                readOnly={!yours}
-                value={fields.description}
-                onChange={(event) => edit({ description: event.target.value })}
-              />
-            </label>
-            {yours ? (
-              <>
-                <PromptPicker
-                  value={fields.prompt === DEFAULT_PROMPT ? undefined : fields.prompt}
-                  onChange={(prompt) => edit({ prompt: prompt ?? DEFAULT_PROMPT })}
-                  unnamed={DEFAULT_PROMPT_TEXT}
-                />
-                <ModelPicker
-                  label="answered by"
-                  value={answerer}
-                  onChange={({ provider, model }) => edit({ provider, model })}
-                />
-                <div className="keeprow">
-                  <button type="button" onClick={() => void save()} disabled={draft === undefined}>
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDraft(undefined)}
-                    disabled={draft === undefined}
-                  >
-                    Back to what is saved
-                  </button>
-                  {shown !== undefined &&
-                    (!confirming ? (
-                      <button type="button" onClick={() => setConfirming(true)}>
-                        Delete
-                      </button>
-                    ) : (
-                      <span className="confirm">
-                        {deleteAgentConfirmText(name)}
-                        <button type="button" onClick={() => void remove()}>
-                          Delete
-                        </button>
-                        <button type="button" onClick={() => setConfirming(false)}>
-                          Keep it
-                        </button>
-                      </span>
-                    ))}
-                </div>
-              </>
-            ) : (
-              <p className="note">{agentNamesText(fields.prompt, answerer)}</p>
-            )}
             {shown?.memory !== undefined && (
               <>
-                <p className="heading">
-                  Memory <span className="note">· {shown.memory.file}</span>
+                <p className="sectionname">
+                  {MEMORY_HEADING} <span className="note">· {shown.memory.file}</span>
                 </p>
                 <p className="note">{MEMORY_NOTE}</p>
                 <textarea

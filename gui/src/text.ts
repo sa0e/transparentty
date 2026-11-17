@@ -268,7 +268,8 @@ export function triedText({ sessions, calls, differ, unreadable }: TriedSessions
 export const ANSWERED_BY_TEXT = "Answered by";
 
 /** The button that asks every provider again for its models (ADR-0029). */
-export const REFRESH_MODELS_TEXT = "Refresh";
+/** Refresh (↻) beside the model list, named for those who cannot see the arrow. */
+export const REFRESH_MODELS_LABEL = "Refresh the model lists";
 
 /** A model in the picker: its name and id, and what sets it apart. */
 export function modelOptionText(option: ModelOption): string {
@@ -659,24 +660,25 @@ export const NO_PROFILES_NOTE = "Name one below, then save it to keep it.";
 export const BAD_AGENT_NAME_TEXT =
   "A profile's name is letters, digits, dots, dashes and underscores, and starts with a letter or digit.";
 export const NOT_SAVED_NOTE = "not saved yet";
+export const PROFILE_HEADING = "Profile";
+export const MEMORY_HEADING = "Memory";
+export const DESCRIPTION_FIELD = "Description";
 
 /** Says which agent a conversation is answered as. */
 export function asAgentText(name: string): string {
   return `from ${name}`;
 }
 
-/** What an agent names, as the panel shows a project's agent: its prompt, and who answers it. */
-export function agentNamesText(
-  prompt: string,
+/** Who answers a profile's agents, as a project's profile is read: its model, or the first provider's. */
+export function profileModelText(
   answerer: { readonly provider: string; readonly model: string } | undefined,
 ): string {
-  const by = answerer === undefined ? "the first provider" : answererText(answerer);
-  return `Prompt ${prompt} · answered by ${by}`;
+  return answerer === undefined ? "the first provider's model" : answererText(answerer);
 }
 
-/** The button that starts a conversation as an agent. */
+/** The button that starts an agent from a profile. */
 export function agentStartText(name: string): string {
-  return `New agent from ${name}`;
+  return `Start agent from ${name}`;
 }
 
 /** What the list says beside an agent: whether the project's hides it, or it does not fit. */
@@ -889,6 +891,11 @@ export const FOLDER_GONE_TEXT =
   "This folder can't be opened: the session can be read, and nothing new runs in it.";
 export const CONVERSATIONS_HEADING = "Agents";
 export const THIS_SESSION_HEADING = "This session";
+export const NEW_AGENT_HEADING = "New agent";
+export const START_AGENT_TEXT = "Start agent";
+/** The names of the agent's settings in a form, shorter than beside the desk's choices. */
+export const MODEL_FIELD = "Model";
+export const LIFETIME_FIELD = "Cache";
 
 /** The bar's menu of panels, each ticked while it is open (G2, increment 5). */
 export const PANELS_MENU_TEXT = "Panels";

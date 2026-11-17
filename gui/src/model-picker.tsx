@@ -1,19 +1,20 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Answerer } from "../../src/core/agent-event.ts";
 import { applyModelsEvent, NO_MODEL_LISTS } from "../../src/core/models.ts";
 import { sendCommand } from "./connection.ts";
 import { applyProvidersEvent, NO_PROVIDERS } from "./conversations.ts";
-import { choiceOf, firstChoice, groupsOf, keyOf } from "./model-choice.ts";
+import { Field } from "./field.tsx";
+import { choiceOf, firstChoice, groupsOf, keyOf, type ModelGroup } from "./model-choice.ts";
 import { useSession } from "./session.ts";
-import { listsText, modelOptionText, REFRESH_MODELS_TEXT, unlistedText } from "./text.ts";
+import { listsText, modelOptionText, REFRESH_MODELS_LABEL, unlistedText } from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
  * Chooses who answers a conversation: one model of one provider, grouped by
  * provider, from what each listed in this session's log (ADR-0029). The model
- * set up in `.env` is always offered and chosen first. Refresh asks every
- * provider again; the answers arrive as events, and a provider that gave no
- * list says why.
+ * set up in `.env` is always offered and chosen first. Refresh (↻) asks
+ * every provider again; the answers arrive as events. Under the list, one
+ * line says what each provider listed, and opens to say why one gave none.
  */
 export function ModelPicker({
   label,
@@ -29,6 +30,7 @@ export function ModelPicker({
   const groups = groupsOf(providers, useFold(store, applyModelsEvent, NO_MODEL_LISTS));
   const [problem, setProblem] = useState<string>();
   const chosen = value ?? firstChoice(providers);
+  const id = useId();
 
   async function refresh(): Promise<void> {
     const result = await sendCommand(token, { kind: "list_models" });
@@ -37,10 +39,13 @@ export function ModelPicker({
 
   if (chosen === undefined) return null;
   return (
-    <div className="model-picker">
-      <label className="row">
-        {label}
-        <select value={keyOf(chosen)} onChange={(event) => onChange(choiceOf(event.target.value))}>
+    <Field name={label} id={id}>
+      <div className="choose">
+        <select
+          id={id}
+          value={keyOf(chosen)}
+          onChange={(event) => onChange(choiceOf(event.target.value))}
+        >
           {groups.map(({ provider, options }) => (
             <optgroup key={provider} label={provider}>
               {options.map((option) => (
@@ -51,21 +56,36 @@ export function ModelPicker({
             </optgroup>
           ))}
         </select>
-      </label>
-      <button type="button" onClick={() => void refresh()}>
-        {REFRESH_MODELS_TEXT}
-      </button>
-      <span className="note">{listsText(groups)}</span>
-      {groups.flatMap(({ provider, problem: why }) =>
-        why === undefined
-          ? []
-          : [
-              <p key={provider} className="note">
-                {unlistedText(provider, why)}
-              </p>,
-            ],
-      )}
+        <button
+          type="button"
+          className="refresh"
+          aria-label={REFRESH_MODELS_LABEL}
+          title={REFRESH_MODELS_LABEL}
+          onClick={() => void refresh()}
+        >
+          ↻
+        </button>
+      </div>
+      <ListsLine groups={groups} />
       {problem !== undefined && <p className="problem">{problem}</p>}
-    </div>
+    </Field>
+  );
+}
+
+/** What each provider listed, on one line; folded over the reasons when one gave no list. */
+function ListsLine({ groups }: { groups: readonly ModelGroup[] }) {
+  const unlisted = groups.flatMap(({ provider, problem }) =>
+    problem === undefined ? [] : [{ provider, problem }],
+  );
+  if (unlisted.length === 0) return <p className="note lists">{listsText(groups)}</p>;
+  return (
+    <details className="lists">
+      <summary className="note listsline">{listsText(groups)}</summary>
+      {unlisted.map(({ provider, problem }) => (
+        <p key={provider} className="note">
+          {unlistedText(provider, problem)}
+        </p>
+      ))}
+    </details>
   );
 }

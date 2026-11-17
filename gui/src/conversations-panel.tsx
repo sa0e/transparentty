@@ -19,6 +19,7 @@ import {
   shownConversation,
 } from "./conversations.ts";
 import type { DesktopBridge } from "./desktop.ts";
+import { Field, Fields, Section } from "./field.tsx";
 import { LifetimePicker } from "./lifetime-picker.tsx";
 import { firstChoice } from "./model-choice.ts";
 import { ModelPicker } from "./model-picker.tsx";
@@ -38,8 +39,12 @@ import {
   FOLDER_FIXED_TEXT,
   FOLDER_GONE_TEXT,
   FOLDER_HEADING,
+  LIFETIME_FIELD,
+  MODEL_FIELD,
+  NEW_AGENT_HEADING,
   SESSION_TOTALS_TEXT,
   SHOW_IN_FILE_MANAGER_TEXT,
+  START_AGENT_TEXT,
   THIS_SESSION_HEADING,
   totalsText,
 } from "./text.ts";
@@ -68,27 +73,28 @@ export function ConversationsPanel() {
   return (
     <section className="panel" aria-label="Session">
       <FolderView where={where} desktop={desktop} token={token} />
-      <p className="heading pad">{CONVERSATIONS_HEADING}</p>
-      {rows.length === 0 ? (
-        <p className="empty pad">No agent has started yet.</p>
-      ) : (
-        <ul className="conversations">
-          {rows.map((row) => (
-            <Row
-              key={row.id}
-              row={row}
-              chosen={row.id === shown}
-              choose={() => chooseConversation(row.id)}
-              totals={totalsOf(totals, row.id)}
-            />
-          ))}
-        </ul>
-      )}
-      {rows.length > 0 && (
-        <p className="note pad">
-          {SESSION_TOTALS_TEXT} {totalsText(totalsOf(totals))}
-        </p>
-      )}
+      <Section name={CONVERSATIONS_HEADING}>
+        {rows.length === 0 ? (
+          <p className="empty">No agent has started yet.</p>
+        ) : (
+          <ul className="conversations">
+            {rows.map((row) => (
+              <Row
+                key={row.id}
+                row={row}
+                chosen={row.id === shown}
+                choose={() => chooseConversation(row.id)}
+                totals={totalsOf(totals, row.id)}
+              />
+            ))}
+          </ul>
+        )}
+        {rows.length > 0 && (
+          <p className="note">
+            {SESSION_TOTALS_TEXT} {totalsText(totalsOf(totals))}
+          </p>
+        )}
+      </Section>
       {providers.length > 0 && <NewConversation providers={providers} />}
       {opened.session !== undefined && <SessionActions session={opened.session} token={token} />}
       <p className="note pad">The Events panel shows every agent at once.</p>
@@ -124,23 +130,26 @@ function FolderView({
 
   return (
     <div className="pad session-folder">
-      <p className="heading">{FOLDER_HEADING}</p>
-      <div className="row">
-        <span className="path" title={where.folder}>
-          {where.folder}
-        </span>
-        {canChange && (
-          <button type="button" onClick={() => void change()}>
-            {CHANGE_FOLDER_TEXT}
-          </button>
-        )}
-      </div>
-      {where.gone ? (
-        <p className="problem">{FOLDER_GONE_TEXT}</p>
-      ) : (
-        where.begun && <p className="note">{FOLDER_FIXED_TEXT}</p>
-      )}
-      {problem !== undefined && <p className="problem">{problem}</p>}
+      <Fields>
+        <Field name={FOLDER_HEADING}>
+          <div className="row">
+            <span className="path" title={where.folder}>
+              {where.folder}
+            </span>
+            {canChange && (
+              <button type="button" onClick={() => void change()}>
+                {CHANGE_FOLDER_TEXT}
+              </button>
+            )}
+          </div>
+          {where.gone ? (
+            <p className="problem">{FOLDER_GONE_TEXT}</p>
+          ) : (
+            where.begun && <p className="note">{FOLDER_FIXED_TEXT}</p>
+          )}
+          {problem !== undefined && <p className="problem">{problem}</p>}
+        </Field>
+      </Fields>
     </div>
   );
 }
@@ -155,8 +164,7 @@ function SessionActions({ session, token }: { session: string; token: string }) 
   }
 
   return (
-    <div className="pad">
-      <p className="heading">{THIS_SESSION_HEADING}</p>
+    <Section name={THIS_SESSION_HEADING}>
       <div className="row">
         <button type="button" onClick={() => void send({ kind: "show_in_file_manager", session })}>
           {SHOW_IN_FILE_MANAGER_TEXT}
@@ -166,7 +174,7 @@ function SessionActions({ session, token }: { session: string; token: string }) 
         </button>
       </div>
       {problem !== undefined && <p className="problem">{problem}</p>}
-    </div>
+    </Section>
   );
 }
 
@@ -197,15 +205,23 @@ function NewConversation({ providers }: { providers: readonly ProviderOffer[] })
   }
 
   return (
-    <div className="pad new-conversation">
-      <button type="button" onClick={() => void start()}>
-        New agent
-      </button>
-      <PromptPicker value={prompt} onChange={setPrompt} unnamed={DEFAULT_PROMPT_TEXT} />
-      <ModelPicker label="answered by" value={by} onChange={setBy} />
-      <LifetimePicker value={cache ?? DEFAULT_LIFETIME} onChange={setCache} />
+    <Section name={NEW_AGENT_HEADING}>
+      <Fields>
+        <PromptPicker value={prompt} onChange={setPrompt} unnamed={DEFAULT_PROMPT_TEXT} />
+        <ModelPicker label={MODEL_FIELD} value={by} onChange={setBy} />
+        <LifetimePicker
+          label={LIFETIME_FIELD}
+          value={cache ?? DEFAULT_LIFETIME}
+          onChange={setCache}
+        />
+      </Fields>
+      <div className="row end">
+        <button type="button" onClick={() => void start()}>
+          {START_AGENT_TEXT}
+        </button>
+      </div>
       {problem !== undefined && <p className="problem">{problem}</p>}
-    </div>
+    </Section>
   );
 }
 
