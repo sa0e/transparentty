@@ -138,6 +138,22 @@ export type EventBody =
   /** A closed session's file was deleted for good. */
   | { readonly kind: "session_deleted"; readonly session: string; readonly file: string }
   /**
+   * The new session open was given another folder to work in (ADR-0034);
+   * that folder's tools and rules follow it, recorded as at a start.
+   */
+  | { readonly kind: "session_folder_set"; readonly session: string; readonly folder: string }
+  /**
+   * The session opened works in a folder that could not be opened, gone or
+   * unreadable: it is there to be read, and nothing new runs in it.
+   * `problem` is the system's code, or what went wrong in words.
+   */
+  | {
+      readonly kind: "session_folder_gone";
+      readonly session: string;
+      readonly folder: string;
+      readonly problem: string;
+    }
+  /**
    * The user asked to see a session's file in the system's file manager
    * (ADR-0033). What came of it follows under this event.
    */

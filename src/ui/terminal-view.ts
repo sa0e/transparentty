@@ -45,6 +45,8 @@ import {
   formatRefusal,
   formatServerStarted,
   formatSessionClosed,
+  formatSessionFolderGone,
+  formatSessionFolderSet,
   formatSessionStarted,
   formatSessionWriteFailed,
   formatSplit,
@@ -404,6 +406,12 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "session_deleted":
           notes(`[deleted session ${event.session} for good, ${event.file}]\n`);
+          return;
+        case "session_folder_set":
+          notes(formatSessionFolderSet(event.session, event.folder));
+          return;
+        case "session_folder_gone":
+          notes(formatSessionFolderGone(event.session, event.folder, event.problem));
           return;
         case "file_show_asked":
           notes(formatFileShowAsked(event.session, event.file));

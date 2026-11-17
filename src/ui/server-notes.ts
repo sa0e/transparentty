@@ -126,6 +126,16 @@ export function formatSessionWriteFailed(code: string, after: number): string {
   return `[the session is no longer saved (${code}): nothing after event ${after} is on disk; this run goes on in memory]\n`;
 }
 
+/** Says that a new session will work in another folder (ADR-0034). */
+export function formatSessionFolderSet(session: string, folder: string): string {
+  return `[session ${session} works in ${visible(folder)}]\n`;
+}
+
+/** Says that a session's folder could not be opened, so the session is there to be read only. */
+export function formatSessionFolderGone(session: string, folder: string, problem: string): string {
+  return `[session ${session} works in ${visible(folder)}, which cannot be opened (${visible(problem)}): it can be read, and nothing new runs in it]\n`;
+}
+
 /** Says that the file manager was asked to show a session's file (ADR-0033). */
 export function formatFileShowAsked(session: string, file: string): string {
   return `[asked the file manager to show session ${session}, ${visible(file)}]\n`;

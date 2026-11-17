@@ -9,10 +9,13 @@ import {
   archiveSession,
   deleteClosedSession,
   listClosedSessions,
+  listEveryClosedSession,
+  listEverySession,
   listSessions,
   loadSession,
   lockedElsewhere,
   lockSession,
+  placeOfSession,
   sessionFileOf,
   trySessions,
   unarchiveSession,
@@ -20,6 +23,8 @@ import {
 
 let base: string;
 const PROJECT = "/p/app";
+/** The place of the project's sessions under this test's sessions folder. */
+const at = (): string => sessionsFolderOf(base, PROJECT);
 
 beforeEach(async () => {
   base = await realpath(await mkdtemp(join(tmpdir(), "transparentty-saved-")));
@@ -56,7 +61,7 @@ const conversation = (id: number, time = 0): AgentEvent => ({
 describe("loadSession", () => {
   test("reads a session back, every line an event", () => {
     save("s1", [conversation(1), prompt(2, "hi")]);
-    const loaded = loadSession(base, PROJECT, "s1");
+    const loaded = loadSession(at(), "s1");
     expect(loaded).toMatchObject({ lostLine: false });
     expect(typeof loaded === "string" ? [] : loaded.events.map(({ id }) => id)).toEqual([1, 2]);
   });
@@ -65,17 +70,17 @@ describe("loadSession", () => {
     const file = save("s1", [conversation(1)]);
     const whole = (await readFile(file)).length;
     await appendFile(file, '{"id":2,"time":0,"ki');
-    expect(loadSession(base, PROJECT, "s1")).toMatchObject({ keep: whole, lostLine: true });
+    expect(loadSession(at(), "s1")).toMatchObject({ keep: whole, lostLine: true });
   });
 
   test("refuses a file with a broken line in its middle, or ids out of order, and names a missing one", async () => {
     const file = save("s1", [conversation(1)]);
     await appendFile(file, "not an event\n");
-    expect(loadSession(base, PROJECT, "s1")).toBe("unreadable_session");
+    expect(loadSession(at(), "s1")).toBe("unreadable_session");
     const skipping = save("s2", [conversation(1)]);
     await appendFile(skipping, `${JSON.stringify(prompt(3, "skips an id"))}\n`);
-    expect(loadSession(base, PROJECT, "s2")).toBe("unreadable_session");
-    expect(loadSession(base, PROJECT, "nothing")).toBe("unknown_session");
+    expect(loadSession(at(), "s2")).toBe("unreadable_session");
+    expect(loadSession(at(), "nothing")).toBe("unknown_session");
   });
 });
 
@@ -83,7 +88,7 @@ describe("createSessionFile, opened again", () => {
   test("cuts a half-written last line, then adds each event after the loaded ones", async () => {
     const file = save("s1", [conversation(1)]);
     await appendFile(file, '{"id":2,"time":0,"ki');
-    const loaded = loadSession(base, PROJECT, "s1");
+    const loaded = loadSession(at(), "s1");
     if (typeof loaded === "string") throw new Error(loaded);
     const log = createEventLog(() => 0, loaded.events);
     const again = createSessionFile(base, PROJECT, "s1", () => {}, loaded.keep);
@@ -91,7 +96,7 @@ describe("createSessionFile, opened again", () => {
     log.append({ kind: "prompt_submitted", text: "again", source: "client" }, 1);
     again.close();
 
-    const reread = loadSession(base, PROJECT, "s1");
+    const reread = loadSession(at(), "s1");
     expect(reread).toMatchObject({ lostLine: false });
     expect(typeof reread === "string" ? [] : reread.events.map(({ kind }) => kind)).toEqual([
       "conversation_started",
@@ -108,7 +113,7 @@ describe("listSessions", () => {
     await appendFile(broken, "not an event\n");
     await utimes(broken, 0, 0);
 
-    const listed = listSessions(base, PROJECT, "old");
+    const listed = listSessions(at(), "old");
     expect(listed.map(({ session, title, open }) => [session, title, open])).toEqual([
       ["new", "The second", false],
       ["old", "The first", true],
@@ -116,7 +121,7 @@ describe("listSessions", () => {
     ]);
     expect(listed[2]).toMatchObject({ unreadable: true });
     expect(listed[0]?.bytes).toBeGreaterThan(0);
-    expect(listSessions(base, "/no/sessions/yet", undefined)).toEqual([]);
+    expect(listSessions(sessionsFolderOf(base, "/no/sessions/yet"), undefined)).toEqual([]);
   });
 });
 
@@ -124,18 +129,18 @@ describe("lockSession", () => {
   test("keeps a second process off, takes over a lock whose process is gone, and gives it back", async () => {
     save("s1", [conversation(1)]);
     const lock = join(sessionsFolderOf(base, PROJECT), "s1.lock");
-    const release = lockSession(base, PROJECT, "s1", 100, () => true);
+    const release = lockSession(at(), "s1", 100, () => true);
     expect(release).toBeDefined();
     expect(await readFile(lock, "utf8")).toBe("100\n");
 
-    expect(lockSession(base, PROJECT, "s1", 200, () => true)).toBeUndefined();
-    const takenOver = lockSession(base, PROJECT, "s1", 200, () => false);
+    expect(lockSession(at(), "s1", 200, () => true)).toBeUndefined();
+    const takenOver = lockSession(at(), "s1", 200, () => false);
     expect(await readFile(lock, "utf8")).toBe("200\n");
 
     takenOver?.();
     await expect(readFile(lock, "utf8")).rejects.toThrow();
     await writeFile(lock, "300\n");
-    expect(lockSession(base, PROJECT, "s1", 300, () => true)).toBeDefined();
+    expect(lockSession(at(), "s1", 300, () => true)).toBeDefined();
   });
 });
 
@@ -202,7 +207,7 @@ describe("trySessions", () => {
     const broken = save("broken", [conversation(1)]);
     await appendFile(broken, "not an event\n");
 
-    const tried = trySessions(base, PROJECT, [{ id: "no-secrets", effect: "deny", path: ".env*" }]);
+    const tried = trySessions(at(), [{ id: "no-secrets", effect: "deny", path: ".env*" }]);
 
     expect(tried).toMatchObject({ calls: 1, differ: 1, unreadable: 1 });
     expect(tried.sessions).toMatchObject([
@@ -220,47 +225,81 @@ describe("closing, reopening and deleting a session", () => {
     save("s1", [conversation(1), prompt(2, "first")]);
     save("s2", [conversation(1), prompt(2, "second")]);
 
-    const archived = archiveSession(base, PROJECT, "s1");
+    const archived = archiveSession(at(), "s1");
     expect(archived).toBe(join(sessionsFolderOf(base, PROJECT), "archived", "s1.jsonl"));
-    expect(listSessions(base, PROJECT, undefined).map(({ session }) => session)).toEqual(["s2"]);
-    expect(listClosedSessions(base, PROJECT).map(({ session, title }) => [session, title])).toEqual(
-      [["s1", "first"]],
-    );
-    expect(archiveSession(base, PROJECT, "s1")).toBeUndefined();
+    expect(listSessions(at(), undefined).map(({ session }) => session)).toEqual(["s2"]);
+    expect(listClosedSessions(at()).map(({ session, title }) => [session, title])).toEqual([
+      ["s1", "first"],
+    ]);
+    expect(archiveSession(at(), "s1")).toBeUndefined();
 
-    expect(unarchiveSession(base, PROJECT, "s1")).toBe(
-      join(sessionsFolderOf(base, PROJECT), "s1.jsonl"),
-    );
-    expect(listSessions(base, PROJECT, undefined)).toHaveLength(2);
+    expect(unarchiveSession(at(), "s1")).toBe(join(sessionsFolderOf(base, PROJECT), "s1.jsonl"));
+    expect(listSessions(at(), undefined)).toHaveLength(2);
 
-    archiveSession(base, PROJECT, "s2");
+    archiveSession(at(), "s2");
     // Only a closed session is deleted.
-    expect(deleteClosedSession(base, PROJECT, "s1")).toBeUndefined();
-    expect(deleteClosedSession(base, PROJECT, "s2")).toBe(archived?.replace("s1", "s2"));
-    expect(listClosedSessions(base, PROJECT)).toEqual([]);
+    expect(deleteClosedSession(at(), "s1")).toBeUndefined();
+    expect(deleteClosedSession(at(), "s2")).toBe(archived?.replace("s1", "s2"));
+    expect(listClosedSessions(at())).toEqual([]);
   });
 
   test("says whether another running process holds a session's lock", () => {
     save("s1", [conversation(1)]);
-    expect(lockedElsewhere(base, PROJECT, "s1", 100, () => true)).toBe(false);
-    lockSession(base, PROJECT, "s1", 200, () => true);
-    expect(lockedElsewhere(base, PROJECT, "s1", 100, () => true)).toBe(true);
-    expect(lockedElsewhere(base, PROJECT, "s1", 100, () => false)).toBe(false);
-    expect(lockedElsewhere(base, PROJECT, "s1", 200, () => true)).toBe(false);
+    expect(lockedElsewhere(at(), "s1", 100, () => true)).toBe(false);
+    lockSession(at(), "s1", 200, () => true);
+    expect(lockedElsewhere(at(), "s1", 100, () => true)).toBe(true);
+    expect(lockedElsewhere(at(), "s1", 100, () => false)).toBe(false);
+    expect(lockedElsewhere(at(), "s1", 200, () => true)).toBe(false);
   });
 });
 
 describe("sessionFileOf", () => {
   test("finds a session's file on the strip, then in the archived folder once it is closed", () => {
     const file = save("s1", [conversation(1)]);
-    expect(sessionFileOf(base, PROJECT, "s1")).toBe(file);
-    const archived = archiveSession(base, PROJECT, "s1");
-    expect(sessionFileOf(base, PROJECT, "s1")).toBe(archived);
+    expect(sessionFileOf(at(), "s1")).toBe(file);
+    const archived = archiveSession(at(), "s1");
+    expect(sessionFileOf(at(), "s1")).toBe(archived);
   });
 
   test("finds nothing for a session the project does not have", () => {
     save("s1", [conversation(1)]);
-    expect(sessionFileOf(base, PROJECT, "s2")).toBeUndefined();
-    expect(sessionFileOf(base, "/p/other", "s1")).toBeUndefined();
+    expect(sessionFileOf(at(), "s2")).toBeUndefined();
+    expect(sessionFileOf(sessionsFolderOf(base, "/p/other"), "s1")).toBeUndefined();
+  });
+});
+
+describe("sessions of every folder (ADR-0034)", () => {
+  /** Writes a session of another project, as a run in that folder would. */
+  function saveIn(project: string, session: string, events: readonly AgentEvent[]): void {
+    const log = createEventLog(() => 0, events);
+    const file = createSessionFile(base, project, session, () => {});
+    file.follow(log);
+    file.close();
+  }
+
+  test("finds a session's place by its name alone, open or closed", () => {
+    save("s1", [conversation(1)]);
+    saveIn("/p/web", "w1", [conversation(1)]);
+    expect(placeOfSession(base, "s1")).toBe(at());
+    expect(placeOfSession(base, "w1")).toBe(sessionsFolderOf(base, "/p/web"));
+    archiveSession(sessionsFolderOf(base, "/p/web"), "w1");
+    expect(placeOfSession(base, "w1")).toBe(sessionsFolderOf(base, "/p/web"));
+    expect(placeOfSession(base, "none")).toBeUndefined();
+  });
+
+  test("lists the sessions and the closed sessions of every folder, newest use first", () => {
+    save("s1", [conversation(1, 10)]);
+    saveIn("/p/web", "w1", [conversation(1, 20)]);
+    saveIn("/p/web", "w2", [conversation(1, 5)]);
+    archiveSession(sessionsFolderOf(base, "/p/web"), "w2");
+    expect(listEverySession(base, "w1").map(({ session, open }) => [session, open])).toEqual([
+      ["w1", true],
+      ["s1", false],
+    ]);
+    expect(listEveryClosedSession(base).map(({ session }) => session)).toEqual(["w2"]);
+  });
+
+  test("lists nothing when there is no sessions folder yet", () => {
+    expect(listEverySession(join(base, "none"), undefined)).toEqual([]);
   });
 });

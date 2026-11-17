@@ -77,6 +77,24 @@ describe("summaryOf", () => {
       lastUsed: 0,
     });
   });
+
+  test("names the folder the session works in: the last its log recorded with its tools (ADR-0034)", () => {
+    const { log, add } = logWith();
+    const tools = (folder: string) =>
+      add({
+        kind: "tools_available",
+        tools: [],
+        folder,
+        resultChars: 30_000,
+        searchSeconds: 20,
+        commandSeconds: 120,
+        withheldFromCommands: [],
+        secretsMasked: [],
+      });
+    tools("/home/someone/first");
+    tools("/home/someone/chosen");
+    expect(summaryOf(log.since()).folder).toBe("/home/someone/chosen");
+  });
 });
 
 describe("closeUnfinished", () => {

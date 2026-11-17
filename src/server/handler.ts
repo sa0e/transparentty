@@ -303,7 +303,7 @@ async function receiveCommand(request: Request, submit: CommandHandler): Promise
   const parsed = parseCommand(value);
   if (!parsed.ok) return problem(400, parsed.problem);
 
-  const outcome = submit(parsed.command);
+  const outcome = await submit(parsed.command);
   if ("refused" in outcome) return problem(409, REFUSALS[outcome.refused]);
   const { accepted } = outcome;
   // A stop can be recorded by several events, one per reply it stops.
@@ -322,7 +322,7 @@ const REFUSALS: Record<Refusal, string> = {
   unknown_provider: "No provider of that name is set up",
   not_editable: "That item cannot be edited: reasoning is signed, and a call already ran",
   not_waiting: "No ask with that id is waiting for an answer",
-  unknown_session: "This folder has no saved session of that name",
+  unknown_session: "No saved session has that name",
   already_open: "That session is the one open",
   answering: "A reply is being written or an ask waits; a session opens once nothing is going",
   in_use: "Another run of the program has that session open",
@@ -347,6 +347,10 @@ const REFUSALS: Record<Refusal, string> = {
     "That command chains, substitutes or redirects, and an allow rule matches one simple command only",
   no_rule:
     "No rule can be made from that call: it has no plain path or command; a path with *, ? or { would be read as a glob",
+  already_begun:
+    "The session has begun, so its folder is fixed; start a new session to work elsewhere",
+  unusable_folder: "That is not a folder the harness can read, or its rules file does not fit",
+  folder_gone: "This session's folder is gone, so it can be read and nothing new runs in it",
 };
 
 /** The request's body as text, or `undefined` once it is longer than `limit` characters. */

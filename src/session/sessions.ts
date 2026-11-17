@@ -20,7 +20,6 @@ import type { AgentEvent } from "../core/agent-event.ts";
 import type { Rule } from "../core/rules.ts";
 import { type SessionSummary, summaryOf } from "../core/session.ts";
 import { type TriedSessions, tryRules } from "../core/try-rules.ts";
-import { sessionsFolderOf } from "./session-file.ts";
 
 const SUFFIX = ".jsonl";
 
@@ -42,18 +41,51 @@ export type Loaded = {
 /** Why a session could not be loaded. */
 export type LoadFailure = "unknown_session" | "unreadable_session";
 
+/**
+ * Every function here takes a session's place: the folder of the sessions
+ * folder that holds one project's sessions, `sessionsFolderOf(root, folder)`
+ * for a session that works in `folder`, or `placeOfSession` for one known by
+ * its name alone (ADR-0034: each session has its own folder).
+ */
+
+/** The place that holds a session, open or closed, among every project's; `undefined` when none has it. */
+export function placeOfSession(sessionsRoot: string, session: string): string | undefined {
+  return placesIn(sessionsRoot).find((place) => sessionFileOf(place, session) !== undefined);
+}
+
+/** Every saved session of every folder, most recently used first, each naming the folder it works in. */
+export function listEverySession(sessionsRoot: string, open: string | undefined): SessionSummary[] {
+  return placesIn(sessionsRoot)
+    .flatMap((place) => listIn(place, open))
+    .sort((a, b) => b.lastUsed - a.lastUsed);
+}
+
+/** Every closed session of every folder, most recently used first. */
+export function listEveryClosedSession(sessionsRoot: string): SessionSummary[] {
+  return placesIn(sessionsRoot)
+    .flatMap((place) => listClosedSessions(place))
+    .sort((a, b) => b.lastUsed - a.lastUsed);
+}
+
+/** The places in the sessions folder: one folder a project. */
+function placesIn(sessionsRoot: string): string[] {
+  try {
+    return readdirSync(sessionsRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => join(sessionsRoot, entry.name));
+  } catch {
+    return [];
+  }
+}
+
 /** Every saved session of the project, most recently used first; none when it has no folder yet. */
-export function listSessions(
-  sessionsRoot: string,
-  projectRoot: string,
-  open: string | undefined,
-): SessionSummary[] {
-  return listIn(sessionsFolderOf(sessionsRoot, projectRoot), open);
+export function listSessions(place: string, open: string | undefined): SessionSummary[] {
+  return listIn(place, open);
 }
 
 /** Every closed session of the project, most recently used first. */
-export function listClosedSessions(sessionsRoot: string, projectRoot: string): SessionSummary[] {
-  return listIn(join(sessionsFolderOf(sessionsRoot, projectRoot), ARCHIVED), undefined);
+export function listClosedSessions(place: string): SessionSummary[] {
+  return listIn(join(place, ARCHIVED), undefined);
 }
 
 /**
@@ -61,33 +93,19 @@ export function listClosedSessions(sessionsRoot: string, projectRoot: string): S
  * user's alone, when missing) and leaves the strip. Returns where it now is;
  * `undefined` when there is no such session.
  */
-export function archiveSession(
-  sessionsRoot: string,
-  projectRoot: string,
-  session: string,
-): string | undefined {
-  const folder = sessionsFolderOf(sessionsRoot, projectRoot);
-  mkdirSync(join(folder, ARCHIVED), { recursive: true, mode: 0o700 });
-  return moved(join(folder, `${session}${SUFFIX}`), join(folder, ARCHIVED, `${session}${SUFFIX}`));
+export function archiveSession(place: string, session: string): string | undefined {
+  mkdirSync(join(place, ARCHIVED), { recursive: true, mode: 0o700 });
+  return moved(join(place, `${session}${SUFFIX}`), join(place, ARCHIVED, `${session}${SUFFIX}`));
 }
 
 /** Reopens a closed session: its file moves back. Returns where it now is; `undefined` when none is closed by that name. */
-export function unarchiveSession(
-  sessionsRoot: string,
-  projectRoot: string,
-  session: string,
-): string | undefined {
-  const folder = sessionsFolderOf(sessionsRoot, projectRoot);
-  return moved(join(folder, ARCHIVED, `${session}${SUFFIX}`), join(folder, `${session}${SUFFIX}`));
+export function unarchiveSession(place: string, session: string): string | undefined {
+  return moved(join(place, ARCHIVED, `${session}${SUFFIX}`), join(place, `${session}${SUFFIX}`));
 }
 
 /** Deletes a closed session's file for good. Returns the file it was; `undefined` when none is closed by that name. */
-export function deleteClosedSession(
-  sessionsRoot: string,
-  projectRoot: string,
-  session: string,
-): string | undefined {
-  const file = join(sessionsFolderOf(sessionsRoot, projectRoot), ARCHIVED, `${session}${SUFFIX}`);
+export function deleteClosedSession(place: string, session: string): string | undefined {
+  const file = join(place, ARCHIVED, `${session}${SUFFIX}`);
   try {
     unlinkSync(file);
     return file;
@@ -97,25 +115,19 @@ export function deleteClosedSession(
 }
 
 /** A session's file, on the strip or closed; `undefined` when the project has no session by that name. */
-export function sessionFileOf(
-  sessionsRoot: string,
-  projectRoot: string,
-  session: string,
-): string | undefined {
-  const folder = sessionsFolderOf(sessionsRoot, projectRoot);
+export function sessionFileOf(place: string, session: string): string | undefined {
   const name = `${session}${SUFFIX}`;
-  return [join(folder, name), join(folder, ARCHIVED, name)].find((file) => existsSync(file));
+  return [join(place, name), join(place, ARCHIVED, name)].find((file) => existsSync(file));
 }
 
 /** Whether a process other than this one, still running, holds a session's lock. */
 export function lockedElsewhere(
-  sessionsRoot: string,
-  projectRoot: string,
+  place: string,
   session: string,
   pid: number,
   alive: (pid: number) => boolean,
 ): boolean {
-  const lock = join(sessionsFolderOf(sessionsRoot, projectRoot), `${session}.lock`);
+  const lock = join(place, `${session}.lock`);
   const holder = Number(readFileQuietly(lock).trim());
   return Number.isInteger(holder) && holder > 0 && holder !== pid && alive(holder);
 }
@@ -165,12 +177,8 @@ function listIn(folder: string, open: string | undefined): SessionSummary[] {
  * stopped while writing, is left out; any other line that is not an event,
  * or ids out of order, make the file unreadable.
  */
-export function loadSession(
-  sessionsRoot: string,
-  projectRoot: string,
-  session: string,
-): Loaded | LoadFailure {
-  return loadFile(join(sessionsFolderOf(sessionsRoot, projectRoot), `${session}${SUFFIX}`));
+export function loadSession(place: string, session: string): Loaded | LoadFailure {
+  return loadFile(join(place, `${session}${SUFFIX}`));
 }
 
 function loadFile(file: string): Loaded | LoadFailure {
@@ -205,13 +213,12 @@ function loadFile(file: string): Loaded | LoadFailure {
  * @param alive whether a process of that id is running; the composition root asks the system.
  */
 export function lockSession(
-  sessionsRoot: string,
-  projectRoot: string,
+  place: string,
   session: string,
   pid: number,
   alive: (pid: number) => boolean,
 ): (() => void) | undefined {
-  const file = join(sessionsFolderOf(sessionsRoot, projectRoot), `${session}.lock`);
+  const file = join(place, `${session}.lock`);
   try {
     writeFileSync(file, `${pid}\n`, { flag: "wx", mode: 0o600 });
   } catch {
@@ -249,11 +256,11 @@ function readFileQuietly(file: string): string {
 }
 
 /** Decides every saved call of this folder again under `rules`. Reads the files; writes nothing. */
-export function trySessions(root: string, project: string, rules: readonly Rule[]): TriedSessions {
-  const listed = listSessions(root, project, undefined);
+export function trySessions(place: string, rules: readonly Rule[]): TriedSessions {
+  const listed = listSessions(place, undefined);
   const sessions = listed.flatMap(({ session, title, unreadable }) => {
     if (unreadable === true) return [];
-    const loaded = loadSession(root, project, session);
+    const loaded = loadSession(place, session);
     if (typeof loaded === "string") return [];
     const calls = tryRules(loaded.events, rules);
     return calls.length === 0 ? [] : [{ session, title, calls }];

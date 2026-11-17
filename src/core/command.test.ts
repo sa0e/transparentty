@@ -282,6 +282,15 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts choosing a folder by its whole path, and nothing without one (ADR-0034)", () => {
+    expect(parseCommand({ kind: "choose_folder", folder: "/home/someone/web" })).toStrictEqual({
+      ok: true,
+      command: { kind: "choose_folder", folder: "/home/someone/web" },
+    });
+    expect(parseCommand({ kind: "choose_folder" })).toMatchObject({ ok: false });
+    expect(parseCommand({ kind: "choose_folder", folder: "" })).toMatchObject({ ok: false });
+  });
+
   test("accepts asking for a summary, accepting one as written or edited, undoing one, and pinning (ADR-0032)", () => {
     expect(parseCommand({ kind: "summarize", from: 3, to: 9 })).toStrictEqual({
       ok: true,

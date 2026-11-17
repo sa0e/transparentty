@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is designed</strong> from your own workflow: each session tab with its own folder, a Session panel to manage it, and agents started only there; and the words now are <em>agent</em> for what was a conversation, <em>subagent</em>, <em>profile</em> and <em>the harness</em>. Next, G3's first step; subagents follow as O1.</p>
+      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is designed</strong> from your own workflow: each session tab with its own folder, a Session panel to manage it, and agents started only there; and the words now are <em>agent</em> for what was a conversation, <em>subagent</em>, <em>profile</em> and <em>the harness</em>. Its first step works in the harness: each session works in its own folder, the harness moving there as it opens, and one whose folder is gone opens to be read. Next, agents started only from the Session panel; subagents follow as O1.</p>
     </div>
-    <p class="next">next: G3 step 1,<br>a folder per session</p>
+    <p class="next">next: G3 step 2,<br>agents from the panel</p>
   </div>
 
   <section aria-labelledby="map">
@@ -245,16 +245,16 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">Agent, subagent, profile, the harness; a folder per session, fixed once it starts; the Session panel; the browser unsupported.</p>
           <p class="how">ADR-0034 and four steps in <code>architecture.md</code>, no code.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">778de35</span></div>
       </li>
       <li class="step">
         <span class="num">1</span>
         <div class="body">
           <h3>The harness in a session's folder</h3>
           <p class="gets">A new session's folder set and recorded; opening a session moves the harness there; every folder's sessions listed.</p>
-          <p class="how">Proven with a test client.</p>
+          <p class="how">Proven with a test client in three scratch folders; one whose folder is gone opens to be read.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
       <li class="step">
         <span class="num">2</span>
@@ -534,5 +534,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with G3's design, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with G3's first step, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

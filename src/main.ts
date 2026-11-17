@@ -2,6 +2,8 @@
 // and the only file that touches `process`.
 
 import { randomBytes } from "node:crypto";
+import { stat } from "node:fs/promises";
+import { isAbsolute } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -39,7 +41,8 @@ import type { SystemPrompt } from "./core/history.ts";
 import { maskable, type Secret } from "./core/mask.ts";
 import type { Provider } from "./core/provider.ts";
 import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
-import { closeUnfinished } from "./core/session.ts";
+import type { Rule } from "./core/rules.ts";
+import { closeUnfinished, summaryOf } from "./core/session.ts";
 import {
   DEFAULT_PROMPT,
   dateText,
@@ -47,7 +50,7 @@ import {
   RATION_PROMPT,
   SUMMARY_PROMPT,
 } from "./core/system-prompt.ts";
-import { listingOf } from "./core/tool.ts";
+import { listingOf, type Tool } from "./core/tool.ts";
 import { createTurns, providersAvailable, type TurnEnd, type Turns } from "./core/turn.ts";
 import { createWireRecorder } from "./core/wire-recorder.ts";
 import {
@@ -77,21 +80,23 @@ import {
   newSessionId,
   projectFolderName,
   type SessionFile,
+  sessionsFolderOf,
 } from "./session/session-file.ts";
 import {
   archiveSession,
   deleteClosedSession,
-  listClosedSessions,
-  listSessions,
+  listEveryClosedSession,
+  listEverySession,
   loadSession,
   lockedElsewhere,
   lockSession,
+  placeOfSession,
   sessionFileOf,
   trySessions,
   unarchiveSession,
 } from "./session/sessions.ts";
 import { runAttempt, showFile } from "./system/file-manager.ts";
-import { openFolder } from "./tools/folder.ts";
+import { type Folder, openFolder } from "./tools/folder.ts";
 import { createTools } from "./tools/tools.ts";
 import { formatOpenAddress } from "./ui/server-notes.ts";
 import { createTerminalView } from "./ui/terminal-view.ts";
@@ -181,30 +186,43 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const choices = [choiceOf(head), ...tail.map(choiceOf)] as const;
   const readerOf = (name: string): RequestReader =>
     (choices.find(({ provider }) => provider.name === name) ?? choices[0]).reader;
-  // The file tools reach only the folder the program was started in (ADR-0025, decision 7).
-  const folder = await openFolder(process.cwd());
   const { resultChars, searchSeconds, commandSeconds } = config;
   // A command gets the user's environment without the program's own variables (ADR-0025, decision 8).
   const { kept, withheld } = commandEnvironment(env);
   const commands = { env: kept, seconds: commandSeconds, maxSeconds: MAX_COMMAND_SECONDS };
-  const tools = createTools({
-    now: () => new Date(),
-    wait,
-    folder,
-    resultChars,
-    searchSeconds,
-    commands,
-  });
   // A token made here exists only in this process and on the user's terminal. No token is ever appended to the log.
   const token = config.serverToken ?? randomBytes(32).toString("base64url");
   // No result may carry the program's own keys or token: an allowed command can read them.
   const secrets = maskable(secretsOf(config, token));
-  // Read once and checked against these tools; a file that does not fit stops the start (ADR-0026, decision 6).
-  const { found, rules } = await readRulesFile(folder.root, tools);
 
-  /** What a session's log records before anything else this run: what it can ask, offers and allows. */
-  function recordStart(log: EventLog): void {
+  /**
+   * What the harness works with in one folder (ADR-0034): the file tools,
+   * which reach only that folder (ADR-0025, decision 7), and its rules file,
+   * checked against them (ADR-0026, decision 6). Made for the folder the
+   * harness starts in, and again whenever a session opens in, or chooses,
+   * another.
+   *
+   * @throws when the path is not a folder that can be read, or its rules file does not fit.
+   */
+  async function workspaceOf(path: string): Promise<Workspace> {
+    const folder = await openFolder(path);
+    if (!(await stat(folder.root)).isDirectory()) throw new Error(`${folder.root} is not a folder`);
+    const now = () => new Date();
+    const tools = createTools({ now, wait, folder, resultChars, searchSeconds, commands });
+    const { found, rules } = await readRulesFile(folder.root, tools);
+    return { folder, tools, found, rules };
+  }
+  // A new session's folder until it chooses another; a rules file that does not fit stops the start.
+  const started = await workspaceOf(process.cwd());
+
+  /** What a session's log records before anything else this run: what it can ask, then its folder's tools and rules. */
+  function recordStart(log: EventLog, workspace: Workspace): void {
     log.append(providersAvailable(choices));
+    recordWorkspace(log, workspace);
+  }
+
+  /** What a session can do in its folder: recorded when it starts there, and again when it moves. */
+  function recordWorkspace(log: EventLog, { folder, tools, found, rules }: Workspace): void {
     log.append({
       kind: "tools_available",
       tools: listingOf(tools),
@@ -235,7 +253,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
    * recorded in the session's log.
    */
   const systemPromptOf =
-    (log: EventLog) =>
+    (log: EventLog, folder: string) =>
     (prompt: string | undefined, agent?: Agent): SystemPrompt | undefined => {
       const name = prompt ?? DEFAULT_PROMPT;
       try {
@@ -244,19 +262,19 @@ async function main(argv: string[], env: Environment): Promise<number> {
       } catch {
         // A folder that cannot be written leaves the prompt to be found, or refused, as it is.
       }
-      const found = readPrompt(promptsRoot, folder.root, name);
+      const found = readPrompt(promptsRoot, folder, name);
       if (found === undefined) return undefined;
       const values = {
-        folder: folder.root,
+        folder,
         date: dateText(Date.now()),
         platform: process.platform,
       };
-      const agents = readAgentsFile(folder.root);
+      const agents = readAgentsFile(folder);
       // An agent's memory comes last, as written (ADR-0030, decision 13); without a folder for memories it has none.
       const memory =
         agent === undefined || config.memoryRoot === undefined
           ? undefined
-          : memoryFileOf(config.memoryRoot, projectFolderName(folder.root), agent);
+          : memoryFileOf(config.memoryRoot, projectFolderName(folder), agent);
       return {
         prompt: name,
         parts: [
@@ -280,7 +298,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
       };
     };
 
-  const turnsOf = (log: EventLog): Turns =>
+  /** The turns of one session's log, in its folder's workspace; with none, its folder is gone and nothing new runs. */
+  const turnsOf = (log: EventLog, workspace: Workspace | undefined): Turns =>
     createTurns({
       log,
       providers: choices,
@@ -288,13 +307,14 @@ async function main(argv: string[], env: Environment): Promise<number> {
       // One recorder per model call, so each request is recorded under the call it was sent for.
       observe: (call, provider) => createWireRecorder(log, readerOf(provider), call),
       retry: { policy: DEFAULT_RETRY_POLICY, wait, random: Math.random },
-      tools,
+      tools: workspace?.tools ?? [],
       secrets,
       // Only a client of the local server can answer a wait; a run without one denies at once (ADR-0004).
       canAsk: values.serve,
       // Offered every call before it waits; a deny rule first, then an allow rule, then the user.
-      rules,
-      systemPrompt: systemPromptOf(log),
+      rules: workspace?.rules ?? [],
+      systemPrompt:
+        workspace === undefined ? () => undefined : systemPromptOf(log, workspace.folder.root),
       // What a rationing call is told: the user's ration.md, written from its template when missing (ADR-0032).
       rationPrompt: () => {
         try {
@@ -303,7 +323,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
         } catch {
           // A folder that cannot be written leaves the prompt to be found, or not, as it is.
         }
-        return readPrompt(promptsRoot, folder.root, RATION_PROMPT)?.text;
+        return workspace && readPrompt(promptsRoot, workspace.folder.root, RATION_PROMPT)?.text;
       },
       // What a summarizing call is told: the user's summary.md, written from its template when missing.
       summaryPrompt: () => {
@@ -313,10 +333,10 @@ async function main(argv: string[], env: Environment): Promise<number> {
         } catch {
           // As for ration.md.
         }
-        return readPrompt(promptsRoot, folder.root, SUMMARY_PROMPT)?.text;
+        return workspace && readPrompt(promptsRoot, workspace.folder.root, SUMMARY_PROMPT)?.text;
       },
       agent: (name) => {
-        const found = readAgent(config.agentsRoot, folder.root, name);
+        const found = workspace && readAgent(config.agentsRoot, workspace.folder.root, name);
         return found === undefined ? undefined : found.ok ? found.agent : "unusable_agent";
       },
       ...(config.maxRounds === undefined ? {} : { maxRounds: config.maxRounds }),
@@ -326,11 +346,13 @@ async function main(argv: string[], env: Environment): Promise<number> {
   // the stream names, whose file is made only when the first conversation is started.
   const firstLog = createEventLog(Date.now);
   firstLog.subscribe(terminal());
-  recordStart(firstLog);
+  recordStart(firstLog, started);
   let open: OpenSession = {
     session: newSessionId(),
     log: firstLog,
-    turns: turnsOf(firstLog),
+    turns: turnsOf(firstLog, started),
+    folder: started.folder.root,
+    workspace: started,
   };
   // Only the page chooses a model, so only a run that serves it asks for the lists (ADR-0029).
   if (values.serve) askModels(firstLog, "start");
@@ -342,30 +364,53 @@ async function main(argv: string[], env: Environment): Promise<number> {
   function beginSession(): void {
     if (open.file !== undefined) return;
     const { session, log } = open;
-    const release = lockSession(root, folder.root, session, process.pid, isRunning);
-    const file = startSession(log, root, folder.root, session);
+    const release = lockSession(
+      sessionsFolderOf(root, open.folder),
+      session,
+      process.pid,
+      isRunning,
+    );
+    const file = startSession(log, root, open.folder, session);
     log.append({ kind: "session_started", session, file: file.file });
     open = { ...open, file, ...(release === undefined ? {} : { release }) };
   }
 
   /**
    * Closes the open session and opens a saved one, which goes on where it
-   * stopped (ADR-0028): loaded into a log of its own, its start recorded
-   * again, what its last run left open closed, and its file added to.
+   * stopped (ADR-0028), in its own folder (ADR-0034): loaded into a log of its
+   * own, its start recorded again with that folder's tools and rules, what its
+   * last run left open closed, and its file added to. A session whose folder
+   * is gone opens to be read: the log says so, and nothing new runs in it.
    */
-  function openSession(session: string): CommandOutcome {
+  async function openSession(session: string): Promise<CommandOutcome> {
     if (open.turns.busy()) return { refused: "answering" };
     if (session === open.session) return { refused: "already_open" };
-    const loaded = loadSession(root, folder.root, session);
+    const place = placeOfSession(root, session);
+    if (place === undefined) return { refused: "unknown_session" };
+    const loaded = loadSession(place, session);
     if (typeof loaded === "string") return { refused: loaded };
-    const release = lockSession(root, folder.root, session, process.pid, isRunning);
+    const { folder } = summaryOf(loaded.events);
+    if (folder === undefined) return { refused: "unreadable_session" };
+    let workspace: Workspace | undefined;
+    let problem = "";
+    try {
+      workspace = await workspaceOf(folder);
+    } catch (error) {
+      problem = error instanceof Error && "code" in error ? String(error.code) : String(error);
+    }
+    // Read while the folder was opened, so the session open may have changed.
+    if (open.turns.busy()) return { refused: "answering" };
+    const release = lockSession(place, session, process.pid, isRunning);
     if (release === undefined) return { refused: "in_use" };
     leave(session);
     const log = createEventLog(Date.now, loaded.events);
     log.subscribe(terminal(loaded.events));
-    const file = startSession(log, root, folder.root, session, loaded.keep, loaded.events.length);
-    recordStart(log);
-    const started = log.append({
+    const file = startSession(log, root, folder, session, loaded.keep, loaded.events.length);
+    log.append(providersAvailable(choices));
+    if (workspace === undefined)
+      log.append({ kind: "session_folder_gone", session, folder, problem });
+    else recordWorkspace(log, workspace);
+    const opened = log.append({
       kind: "session_started",
       session,
       file: file.file,
@@ -374,8 +419,16 @@ async function main(argv: string[], env: Environment): Promise<number> {
     });
     closeUnfinished(log);
     askModels(log, "start");
-    open = { session, log, turns: turnsOf(log), file, release };
-    return { accepted: started.id };
+    open = {
+      session,
+      log,
+      turns: turnsOf(log, workspace),
+      file,
+      release,
+      folder,
+      ...(workspace === undefined ? {} : { workspace }),
+    };
+    return { accepted: opened.id };
   }
 
   /**
@@ -386,14 +439,51 @@ async function main(argv: string[], env: Environment): Promise<number> {
   function newSession(): CommandOutcome {
     if (open.turns.busy()) return { refused: "answering" };
     if (open.file === undefined) return { refused: "already_new" };
+    // A new session works where the one before it did, or where the harness started if that folder is gone.
+    const workspace = open.workspace ?? started;
     const session = newSessionId();
     const closed = leave(session);
     const log = createEventLog(Date.now);
     log.subscribe(terminal());
-    recordStart(log);
+    recordStart(log, workspace);
     askModels(log, "start");
-    open = { session, log, turns: turnsOf(log) };
+    open = {
+      session,
+      log,
+      turns: turnsOf(log, workspace),
+      folder: workspace.folder.root,
+      workspace,
+    };
     return { accepted: closed };
+  }
+
+  /**
+   * Chooses the folder a new session works in (ADR-0034), until its first
+   * conversation fixes it: recorded, then the folder's tools and rules
+   * recorded as at a start. Refused once the session has begun, while it
+   * answers, and for a path that is not a folder the harness can read.
+   */
+  async function chooseFolder(path: string): Promise<CommandOutcome> {
+    if (open.turns.busy()) return { refused: "answering" };
+    if (open.file !== undefined) return { refused: "already_begun" };
+    if (!isAbsolute(path)) return { refused: "unusable_folder" };
+    let workspace: Workspace;
+    try {
+      workspace = await workspaceOf(path);
+    } catch {
+      return { refused: "unusable_folder" };
+    }
+    // Read while the folder was opened, so the session may have begun since.
+    if (open.file !== undefined) return { refused: "already_begun" };
+    const { log, session } = open;
+    const chosen = log.append({
+      kind: "session_folder_set",
+      session,
+      folder: workspace.folder.root,
+    });
+    recordWorkspace(log, workspace);
+    open = { ...open, turns: turnsOf(log, workspace), folder: workspace.folder.root, workspace };
+    return { accepted: chosen.id };
   }
 
   /**
@@ -405,10 +495,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
     if (session === open.session) {
       const left = newSession();
       if ("refused" in left) return left;
-    } else if (lockedElsewhere(root, folder.root, session, process.pid, isRunning)) {
-      return { refused: "in_use" };
     }
-    const file = archiveSession(root, folder.root, session);
+    const place = placeOfSession(root, session);
+    if (place === undefined) return { refused: "unknown_session" };
+    if (lockedElsewhere(place, session, process.pid, isRunning)) return { refused: "in_use" };
+    const file = archiveSession(place, session);
     if (file === undefined) return { refused: "unknown_session" };
     return { accepted: open.log.append({ kind: "session_archived", session, file }).id };
   }
@@ -419,7 +510,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
    * same log, with every program that was run.
    */
   function showSessionFile(session: string): CommandOutcome {
-    const file = sessionFileOf(root, folder.root, session);
+    const place = placeOfSession(root, session);
+    const file = place === undefined ? undefined : sessionFileOf(place, session);
     if (file === undefined) return { refused: "unknown_session" };
     const { log } = open;
     const asked = log.append({ kind: "file_show_asked", session, file }).id;
@@ -505,9 +597,9 @@ async function main(argv: string[], env: Environment): Promise<number> {
     try {
       if (command.kind === "save_memory") {
         if (memoryRoot === undefined) return { refused: "unwritable_agent" };
-        if (readAgent(agentsRoot, folder.root, name) === undefined)
+        if (readAgent(agentsRoot, open.folder, name) === undefined)
           return { refused: "unknown_agent" };
-        const file = memoryFileOf(memoryRoot, projectFolderName(folder.root), command);
+        const file = memoryFileOf(memoryRoot, projectFolderName(open.folder), command);
         saveMemory(file, command.text);
         return {
           accepted: open.log.append({ kind: "memory_saved", name, file, text: command.text }).id,
@@ -554,6 +646,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
   }
 
   function take(text: string, source: PromptSource, conversation?: EventId): CommandOutcome {
+    if (open.workspace === undefined) return { refused: "folder_gone" };
     beginSession();
     const submission = open.turns.submit(text, source, conversation);
     if ("refused" in submission) return submission;
@@ -568,23 +661,23 @@ async function main(argv: string[], env: Environment): Promise<number> {
       log: () => open.log,
       token,
       session: () => open.session,
-      sessions: () =>
-        listSessions(root, folder.root, open.file === undefined ? undefined : open.session),
-      closedSessions: () => listClosedSessions(root, folder.root),
-      prompts: () => listPrompts(promptsRoot, folder.root),
+      sessions: () => listEverySession(root, open.file === undefined ? undefined : open.session),
+      closedSessions: () => listEveryClosedSession(root),
+      prompts: () => listPrompts(promptsRoot, open.folder),
       agents: () =>
         listAgents(
           config.agentsRoot,
-          folder.root,
+          open.folder,
           config.memoryRoot === undefined
             ? undefined
-            : { root: config.memoryRoot, projectFolder: projectFolderName(folder.root) },
+            : { root: config.memoryRoot, projectFolder: projectFolderName(open.folder) },
         ),
       // Proposed rules are checked as the rules file is, then tried against every saved call (ADR-0027).
       tryRules(value) {
-        const checked = checkRules(value, tools);
+        // Against the open session's folder's own sessions: a rules file belongs to one folder.
+        const checked = checkRules(value, open.workspace?.tools ?? []);
         return checked.ok
-          ? { ok: true, tried: trySessions(root, folder.root, checked.rules) }
+          ? { ok: true, tried: trySessions(sessionsFolderOf(root, open.folder), checked.rules) }
           : checked;
       },
       submit(command) {
@@ -595,6 +688,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
           case "cancel":
             return turns.cancel("client", command.conversation);
           case "fork":
+            if (open.workspace === undefined) return { refused: "folder_gone" };
             return withLifetime(
               turns.fork(
                 command.after,
@@ -607,6 +701,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
               command.cache,
             );
           case "start":
+            if (open.workspace === undefined) return { refused: "folder_gone" };
             beginSession();
             return withLifetime(
               open.turns.start(command.provider, command.model, command.prompt, command.agent),
@@ -615,6 +710,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
           case "set_cache":
             return turns.setCache(command.lifetime, command.conversation);
           case "summarize":
+            if (open.workspace === undefined) return { refused: "folder_gone" };
             return turns.summarize(command.from, command.to, command.conversation);
           case "accept_summary":
             return turns.acceptSummary(command.proposal, command.text);
@@ -659,14 +755,19 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return newSession();
           case "close_session":
             return closeSession(command.session);
+          case "choose_folder":
+            return chooseFolder(command.folder);
           case "show_in_file_manager":
             return showSessionFile(command.session);
           case "reopen_session":
           case "delete_session": {
+            const place = placeOfSession(root, command.session);
             const file =
-              command.kind === "reopen_session"
-                ? unarchiveSession(root, folder.root, command.session)
-                : deleteClosedSession(root, folder.root, command.session);
+              place === undefined
+                ? undefined
+                : command.kind === "reopen_session"
+                  ? unarchiveSession(place, command.session)
+                  : deleteClosedSession(place, command.session);
             if (file === undefined) return { refused: "unknown_session" };
             const kind =
               command.kind === "reopen_session" ? "session_unarchived" : "session_deleted";
@@ -690,11 +791,23 @@ async function main(argv: string[], env: Environment): Promise<number> {
   return new Promise<never>(() => {}); // the listener keeps the process alive until it is interrupted
 }
 
+/** What the harness works with in one folder (ADR-0034): the folder, its file tools, and its rules file. */
+type Workspace = {
+  readonly folder: Folder;
+  readonly tools: readonly Tool[];
+  readonly found: boolean;
+  readonly rules: readonly Rule[];
+};
+
 /** The session this run has open: its log and turns, and, once it has begun, its file and its lock. */
 type OpenSession = {
   readonly session: string;
   readonly log: EventLog;
   readonly turns: Turns;
+  /** The folder it works in (ADR-0034), as its log records it. */
+  readonly folder: string;
+  /** What the harness works with there; absent when the folder is gone, and nothing new runs. */
+  readonly workspace?: Workspace;
   readonly file?: SessionFile;
   readonly release?: () => void;
 };

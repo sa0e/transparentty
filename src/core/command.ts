@@ -156,7 +156,13 @@ export type Command =
    * until its first conversation is started (ADR-0028). Refused while a reply
    * is being written or an ask waits, and when the open session is new itself.
    */
-  | { readonly kind: "new_session" };
+  | { readonly kind: "new_session" }
+  /**
+   * Choose the folder the open session works in (ADR-0034), while it is new:
+   * its first conversation fixes it. An absolute path, from the window's
+   * folder dialog.
+   */
+  | { readonly kind: "choose_folder"; readonly folder: string };
 
 export type ParsedCommand =
   | { readonly ok: true; readonly command: Command }
@@ -185,7 +191,7 @@ export type CommandOutcome =
  * - `arriving`: the reply that holds the item is still arriving, so a split after it would have no fixed beginning.
  * - `not_waiting`: no ask with that id is waiting for an answer: it was answered, its turn was stopped, or there is none.
  * - `needs_words`, `not_its_words`, `not_simple`, `no_rule`: no rule can be made from that ask (see `NoRule`); it stays open.
- * - `unknown_session`: this folder has no saved session of that name.
+ * - `unknown_session`: no saved session, of any folder, has that name.
  * - `already_open`: that session is the one open.
  * - `answering`: a reply is being written or an ask waits, so the open session cannot be closed now.
  * - `in_use`: another run of the program has that session open.
@@ -199,6 +205,9 @@ export type CommandOutcome =
  * - `unusable_agent`: that agent's definition does not fit; `GET /agents` lists why.
  * - `pinned`: a pinned item stands in the turns a summary would stand for.
  * - `unwritable_agent`: the user's agents folder, or the memories' folder, cannot be written, or there is none.
+ * - `already_begun`: the open session has begun, so its folder is fixed (ADR-0034).
+ * - `unusable_folder`: the path is not an absolute path to a folder the harness can read, or that folder's rules file does not fit.
+ * - `folder_gone`: the open session's folder could not be opened, so it is there to be read and nothing new runs in it.
  */
 export type Refusal =
   | "busy"
@@ -225,9 +234,13 @@ export type Refusal =
   | "unusable_agent"
   | "unwritable_agent"
   | "pinned"
+  | "already_begun"
+  | "unusable_folder"
+  | "folder_gone"
   | NoRule;
 
-export type CommandHandler = (command: Command) => CommandOutcome;
+/** Takes a command; one that reads the disk first, as choosing a folder does, answers when it has. */
+export type CommandHandler = (command: Command) => CommandOutcome | Promise<CommandOutcome>;
 
 /** Checks a value decoded from JSON against the shape of a command. */
 export function parseCommand(value: unknown): ParsedCommand {
@@ -274,6 +287,16 @@ export function parseCommand(value: unknown): ParsedCommand {
   const where = conversation === undefined ? {} : { conversation };
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
   if (kind === "new_session" || kind === "list_models") return { ok: true, command: { kind } };
+  if (kind === "choose_folder") {
+    const { folder } = value as { folder?: unknown };
+    if (typeof folder !== "string" || folder === "" || folder.length > 4096) {
+      return {
+        ok: false,
+        problem: 'A choose_folder command needs a "folder": the folder\'s whole path',
+      };
+    }
+    return { ok: true, command: { kind, folder } };
+  }
   if (kind === "summarize" || kind === "accept_summary" || kind === "undo_summary") {
     const { from, to, proposal, summary } = value as {
       readonly from?: unknown;

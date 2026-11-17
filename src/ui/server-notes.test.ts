@@ -7,6 +7,8 @@ import {
   formatOpenAddress,
   formatRefusal,
   formatServerStarted,
+  formatSessionFolderGone,
+  formatSessionFolderSet,
   formatSplit,
   formatStarted,
 } from "./server-notes.ts";
@@ -158,6 +160,17 @@ describe("showing a file (ADR-0033)", () => {
     expect(line).not.toContain("\u001b");
     expect(formatFileShown(undefined, [{ ...xdgOpen, exit: 4 }])).toBe(
       "[the file could not be shown: xdg-open: exited with 4]\n",
+    );
+  });
+});
+
+describe("a session's folder (ADR-0034)", () => {
+  test("says where a new session will work, and when a session's folder cannot be opened", () => {
+    expect(formatSessionFolderSet("s1", "/home/someone/web")).toBe(
+      "[session s1 works in /home/someone/web]\n",
+    );
+    expect(formatSessionFolderGone("s1", "/gone", "ENOENT")).toBe(
+      "[session s1 works in /gone, which cannot be opened (ENOENT): it can be read, and nothing new runs in it]\n",
     );
   });
 });
