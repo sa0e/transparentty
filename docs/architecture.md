@@ -384,6 +384,8 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | 10    | Caching and cost                                          | Prefix stability, usage accounting            |
 | 11    | Compaction                                                | Context budgeting                             |
 | G2    | The desktop window                                        | A shell around the agent; the system's calls  |
+| G3    | Sessions with their own folder                            | A folder per session; agents from its panel   |
+| O1    | Subagents                                                 | An agent delegates to child agents            |
 | 12    | SDK swap                                                  | Testing the abstraction                       |
 | 13–16 | Slash commands and skills, hooks, MCP client, subagents   | Extension points                              |
 
@@ -597,6 +599,22 @@ Its increments, each with a brief of its own:
 4. The app menu: a desktop entry, with an icon, that starts the window without a command line, and its first install settled in the brief. Tried on the owner's machine from start to close: the window from the app menu, a session shown in Dolphin, the agent gone once the window is closed. Built: `bun run desktop:install` (the owner's choice of a one-time command), `desktop/src/entry.ts`, icon A, and the app ID `io.github.sa0e.transparentty` given to the window. Tried with a scratch data folder; the owner's own try waits for G2 on `main`. After the owner's install: the icon copied before the entry is written, and `@types/node` pinned at the root, since Electron's copy beside Bun's had broken the typecheck from increment 3 on.
 5. The bar and the strip, after the owner's first try: the panels in one Panels menu with ticks; in the window the folder a button that opens the folder dialog and starts the agent there (the window's own menu, lost with its frame, replaced by the shell's keys); no event count; the tab's close mark inside it; New session last. Built and tried in the window offline; the folder dialog not tried.
 
+**G3, sessions with their own folder, is planned. Its design discussion was held on 2026-11-16** ([ADR-0034](adr/0034-each-session-has-its-own-folder-and-its-agents-start-from-the-session-panel.md)), from the owner's redesign after their first try of the window: a session tab with its own folder, a Session panel to manage it, and agents started only from there.
+
+- **The words:** an _agent_ is what was called a conversation, a _subagent_ one started by another agent, a _profile_ what ADR-0030 called an agent you keep, and _the harness_ the background program the window starts. The log's event kinds keep their old names.
+- **A session has its own folder,** chosen in its Session panel with the system's folder dialog while the session is new, fixed once its first agent starts; each tab names its folder.
+- **One harness moves into the open session's folder:** its tools, rules, `AGENTS.md`, prompts, profiles and memories are read there again and recorded.
+- **Agents start only from the Session panel;** the agent panel has no prompt box until one exists. The browser is unsupported.
+
+Its increments, each with a brief of its own:
+
+1. The harness in a session's folder: a new session's folder set by a command and recorded, refused once it has begun or when it is not a readable folder; opening a session moves the harness into its folder (the file tools, the rules file, `AGENTS.md`, prompts, profiles and memories read again, each recorded as at the start); the sessions of every folder listed, each with its folder. Proven with a protocol client.
+2. Agents only from the panel: from the window a prompt that names no agent is refused; the agent panel says to start one in the Session panel and shows no prompt box until one exists. The terminal keeps its one-shot prompt.
+3. The Session panel, briefed with a mockup first: the session's folder (Change… through the window's dialog while the session is new, fixed after), its agents as a tree, starting a new agent, and the session's actions; each tab naming its folder; the bar's folder button and the window's remembered folder gone.
+4. The words on the page: Conversation becomes Agent, Conversations becomes Session, Agents becomes Profiles, and the page's other text to match. Tried in the window from start to close.
+
+**O1, subagents, comes after G3** by the owner's choice, as a milestone of its own: an agent allowed to delegate starts subagents with a tool, each a child in the session's tree of agents with a panel of its own to watch, its last answer returned to its parent. It takes up "Direction: a boss and its workers" below; its design discussion is held when G3 is done.
+
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). The desktop window is G2, planned above; themes are a later G milestone and come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
 ## Direction after the landscape check
@@ -680,7 +698,7 @@ The status strip also answers a question that was open with the owner: what shou
 
 On 2026-11-12, after C1 closed, the owner wrote an idea into [`investigate.md`](investigate.md) and asked for it to be considered: orchestration, in a "Managed Session or whatever we want to call it". In their words: "The main chat is a discussion with a specific agent that is designated as the 'boss'." "The boss can spawn additional agents under a different 'provider'." "it's responsible for keeping those agents on task, compiling their results, reissuing directives etc." Their example is Anthropic as the boss and the local OpenAI-compatible endpoint for the agents it starts.
 
-This is a direction, not a plan. Nothing of it is built, it has no milestone, and the order of the roadmap is unchanged. The owner asked for it to be recorded and has not decided any of the proposals below.
+This is a direction, not a plan. Nothing of it is built, it has no milestone, and the order of the roadmap is unchanged. _Since 2026-11-16 subagents have a milestone, O1, after G3, at the owner's ask: "conversations that can be children of other conversations", an agent that may delegate a task to subagents whose work shows under it ([ADR-0034](adr/0034-each-session-has-its-own-folder-and-its-agents-start-from-the-session-panel.md), decision 6)._ The owner asked for it to be recorded and has not decided any of the proposals below.
 
 **What it is.** A model can only write text and ask for tools, so a boss starts a worker by a tool call. The harness runs the worker's conversation and returns its last answer as the result of that tool. The roadmap has this already, as subagents, in its last group. The owner's description asks for more in one respect: a worker is not one brief in and one report out. It stays, with its own history, and the boss can speak to it again. So a worker is a conversation with an identity, and one log holds several conversations.
 

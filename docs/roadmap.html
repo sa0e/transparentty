@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for your own try: Electron around the agent as it is, starting it in a folder you choose once and stopping it when you close the window; no title bar of the system's, the page's own bar moving it and drawing its buttons; a right-click on a session to show its file in Dolphin, selected and in front; and <code>bun run desktop:install</code> adds it to your app menu with its icon. After your first try the bar holds a folder button and one Panels menu, and New session sits last. Next, the rest of your try, then G2's close.</p>
+      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is designed</strong> from your own workflow: each session tab with its own folder, a Session panel to manage it, and agents started only there; and the words now are <em>agent</em> for what was a conversation, <em>subagent</em>, <em>profile</em> and <em>the harness</em>. Next, G3's first step; subagents follow as O1.</p>
     </div>
-    <p class="next">next: your try of G2,<br>then its close</p>
+    <p class="next">next: G3 step 1,<br>a folder per session</p>
   </div>
 
   <section aria-labelledby="map">
@@ -223,7 +223,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">9</span><span class="name">System prompt</span><span class="what">Instructions, your agents</span></li>
       <li class="station done"><span class="id">10</span><span class="name">Caching and cost</span><span class="what">What a change costs</span></li>
       <li class="station done"><span class="id">11</span><span class="name">Compaction</span><span class="what">Summaries you can edit</span></li>
-      <li class="station now"><span class="id">G2 · here</span><span class="name">Desktop window</span><span class="what">Out of the browser</span></li>
+      <li class="station done"><span class="id">G2</span><span class="name">Desktop window</span><span class="what">Out of the browser</span></li>
+      <li class="station now"><span class="id">G3 · here</span><span class="name">Sessions with a folder</span><span class="what">A folder per session tab</span></li>
+      <li class="station"><span class="id">O1</span><span class="name">Subagents</span><span class="what">Agents that delegate</span></li>
       <li class="station"><span class="id">12</span><span class="name">SDK swap</span><span class="what">Test the abstraction</span></li>
       <li class="station"><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Commands, hooks, MCP, sub-agents</span></li>
     </ol>
@@ -231,73 +233,55 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Now: G2 · The desktop window</h2>
+      <h2 id="now">Now: G3 · Sessions with their own folder</h2>
       <span class="pill now">in progress</span>
     </div>
-    <p class="lede">Out of the browser: an Electron window around the agent as it is, a right-click menu the page draws itself, and a session's file shown in your file manager by the agent, as a command the log records (ADR-0033).</p>
+    <p class="lede">Your workflow: a session tab with its own folder, a Session panel to manage it, and agents started only there; one harness moving into the open session's folder (ADR-0034).</p>
     <ol class="steps">
       <li class="step">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">Electron; the agent makes the system's calls and the page draws its menus; the shell starts the agent as it is; Linux first, from the app menu.</p>
-          <p class="how">ADR-0033 and four steps in <code>architecture.md</code>, no code.</p>
+          <p class="gets">Agent, subagent, profile, the harness; a folder per session, fixed once it starts; the Session panel; the browser unsupported.</p>
+          <p class="how">ADR-0034 and four steps in <code>architecture.md</code>, no code.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">ef494e0</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
       <li class="step">
         <span class="num">1</span>
         <div class="body">
-          <h3>Showing a file, from the agent</h3>
-          <p class="gets">A command that names a session, never a path; the file shown in Dolphin with it selected, else its folder opened.</p>
-          <p class="how">Tried once on your machine: Dolphin showed it selected, in front, in 262 ms.</p>
+          <h3>The harness in a session's folder</h3>
+          <p class="gets">A new session's folder set and recorded; opening a session moves the harness there; every folder's sessions listed.</p>
+          <p class="how">Proven with a test client.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">7f49209</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">2</span>
         <div class="body">
-          <h3>The right-click menu</h3>
-          <p class="gets">The page's own menu, by mouse or keyboard; “Show in file manager” on a session tab and a closed session.</p>
-          <p class="how">Tried in the browser offline; Shift+F10 is yours to try.</p>
+          <h3>Agents only from the panel</h3>
+          <p class="gets">A prompt with no agent refused; the agent panel says to start one.</p>
+          <p class="how">The terminal keeps its one-shot prompt.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">a829b06</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">3</span>
         <div class="body">
-          <h3>The window</h3>
-          <p class="gets">Electron starts the agent in a folder you choose once, opens the page, and stops the agent when you close it.</p>
-          <p class="how">Tried offline; the folder dialog and Open folder… are yours to try.</p>
+          <h3>The Session panel</h3>
+          <p class="gets">The folder, Change… while new; the agents as a tree; a new agent; each tab naming its folder.</p>
+          <p class="how">A mockup first; tried in the window.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">75304e3</span></div>
-      </li>
-      <li class="step">
-        <span class="num">3b</span>
-        <div class="body">
-          <h3>No title bar</h3>
-          <p class="gets">The page's bar moves the window and draws minimize, maximize and close; the folder shown in it.</p>
-          <p class="how">Tried offline; dragging and resizing are yours to try.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">214daf3</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
       <li class="step">
         <span class="num">4</span>
         <div class="body">
-          <h3>From the app menu</h3>
-          <p class="gets">A desktop entry with its icon, added once by <code>bun run desktop:install</code>: the window without a command line.</p>
-          <p class="how">Tried in a scratch folder, then by you; the icon now goes in first.</p>
+          <h3>The new words on the page</h3>
+          <p class="gets">Agent, Session, Profiles where the page said Conversation, Conversations, Agents.</p>
+          <p class="how">Tried from start to close.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">52dfaa7</span></div>
-      </li>
-      <li class="step">
-        <span class="num">5</span>
-        <div class="body">
-          <h3>The bar and the strip, after your try</h3>
-          <p class="gets">Panels in one menu with ticks; the folder a button; no event count; the × inside its tab; New session last.</p>
-          <p class="how">Your five notes; tried in the window, the folder dialog yours.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill plan">planned</span></div>
       </li>
     </ol>
   </section>
@@ -503,6 +487,18 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">5</span><span>Live on Anthropic, about 4.3 cents: the model noticed the cut and checked again. <span class="c">92f8e01</span></span></li>
         </ul>
       </details>
+      <details class="card">
+        <summary><span class="id">G2</span><span class="title">The desktop window</span><span class="count">7 steps</span><span class="sum">The harness in an Electron window without a title bar, opened from your app menu; a right-click on a session to show its file; a Panels menu. Its close waits for you.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>The design discussion. <span class="c">ef494e0</span></span></li>
+          <li><span class="n">1</span><span>Showing a file, from the agent. <span class="c">7f49209</span></span></li>
+          <li><span class="n">2</span><span>The right-click menu. <span class="c">a829b06</span></span></li>
+          <li><span class="n">3</span><span>The window. <span class="c">75304e3</span></span></li>
+          <li><span class="n">3b</span><span>No title bar. <span class="c">214daf3</span></span></li>
+          <li><span class="n">4</span><span>From the app menu. <span class="c">52dfaa7</span></span></li>
+          <li><span class="n">5</span><span>The bar and the strip, after your try. <span class="c">e39a12c</span></span></li>
+        </ul>
+      </details>
     </div>
   </section>
 
@@ -510,6 +506,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
     <h2 id="ahead">Ahead</h2>
     <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; nothing here is designed yet.</p>
     <ul class="ahead">
+      <li><span class="id">O1</span><span class="name">Subagents</span><span class="what">An agent allowed to delegate starts subagents, each a child in the session's tree with a panel to watch; your ask, after G3.</span></li>
       <li><span class="id">12</span><span class="name">SDK swap</span><span class="what">Replace the hand-written client to prove the design holds.</span></li>
       <li><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Slash commands and skills, hooks, an MCP client, sub-agents.</span></li>
     </ul>
@@ -537,5 +534,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with G2's step 5, after your first try, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-16, with G3's design, in the same commit. Line counts and dates of later milestones are not estimated here.</footer>
 </div>
