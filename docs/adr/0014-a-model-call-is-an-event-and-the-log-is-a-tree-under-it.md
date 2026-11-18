@@ -97,5 +97,5 @@ Hanging the reply under the call and not under the request keeps the turn simple
 
 - Retry is built (Milestone 3, increment 6): add the relation from an attempt to the one it retries, which ADR-0008 expects, and check that "the newest request of the call" is still the one that was answered.
 - The tool loop is built (Milestone 5): a tool call needs a parent. Decide whether it hangs under the call that asked for it or under the prompt. _Decided on 2026-11-13 in [ADR-0023](0023-tools-run-in-a-loop-with-a-limit-checked-by-our-own-schema-builder.md): a tool run hangs under the model call that asked for it, and every model call of a prompt hangs under the prompt._
-- Sub-agents arrive: decide what a sub-agent's first call names as its parent.
+- Sub-agents arrive: decide what a sub-agent's first call names as its parent. _Decided on 2026-11-18 in [ADR-0039](0039-a-boss-starts-a-subagent-with-a-tool-call-and-reads-its-last-reply.md), decision 6: a subagent's `conversation_started` hangs under the run of the call that started it, so its first call names its prompt, which names the subagent, which names that run._
 - A second relation is needed between two events: ADR-0008 says a kind adds a named field of its own.

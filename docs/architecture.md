@@ -613,7 +613,18 @@ Its increments, each with a brief of its own:
 3. The Session panel, briefed with a mockup first: the session's folder (Change… through the window's dialog while the session is new, fixed after), its agents as a tree, starting a new agent, and the session's actions; each tab naming its folder; the bar's folder button and the window's remembered folder gone. Built: the panel titled Session, its folder with Change… through the window's `chooseFolder`, its actions, each tab naming its folder, and a new window's first session in the folder used last; tried in the window, the dialog itself not.
 4. The words on the page: Conversation becomes Agent, Conversations becomes Session, Agents becomes Profiles, and the page's other text to match. Tried in the window from start to close. Built: the window's words and the harness's refusals in the new words, and the profiles' folders renamed `profiles/`, the harness moving an `agents/` folder once (the owner's choice); tried in the window from start to close.
 
-**O1, subagents, comes after G3** by the owner's choice, as a milestone of its own: an agent allowed to delegate starts subagents with a tool, each a child in the session's tree of agents with a panel of its own to watch, its last answer returned to its parent. It takes up "Direction: a boss and its workers" below; its design discussion is held when G3 is done.
+**O1, subagents, comes after G3** by the owner's choice, as a milestone of its own. **Its design discussion was held on 2026-11-18** ([ADR-0039](adr/0039-a-boss-starts-a-subagent-with-a-tool-call-and-reads-its-last-reply.md)), taking up "Direction: a boss and its workers" below; nothing of it is built.
+
+- **A boss starts a subagent with a tool call,** `delegate`, naming the task and one of the user's profiles (the owner's choice), which gives the subagent its prompt, provider and model; with none, it runs like its boss with the default prompt.
+- **A subagent sees only its task,** has every tool an agent has, its asks coming to the user, and shows under its boss in the Session panel; its last reply is the call's result.
+- **Mine:** the subagent's `conversation_started` under the call's run; one level; at most four at once for a boss; stopping a boss stops its subagents; `delegate` counts as only reading; the profiles listed in its description as read when the session's tools are made.
+
+Its increments, each with a brief of its own:
+
+1. The harness: `delegate`, the profiles in its description, a subagent started under the call, its turn, its last reply as the result, the limit of four, and the stop that reaches the subagents. Tested; tried with a stand-in.
+2. The page, briefed with a mockup first: subagents under their boss in the Session panel, the `delegate` card naming its subagent and opening it, a subagent's view naming its boss, and a subagent expanded in a box of about five or six lines that scrolls (the owner's words).
+3. Speaking to a subagent again, the owner's "reissuing directives": a second tool that sends one of the boss's subagents a new prompt and waits for its reply.
+4. A live check: Anthropic as the boss, the local endpoint for its subagents, briefed with its cost first.
 
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). The desktop window is G2, planned above; themes are a later G milestone and come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
@@ -740,6 +751,8 @@ On 2026-11-18 the owner found that a `write_file` card printed its whole input, 
 ## Direction: a boss and its workers
 
 On 2026-11-12, after C1 closed, the owner wrote an idea into [`investigate.md`](investigate.md) and asked for it to be considered: orchestration, in a "Managed Session or whatever we want to call it". In their words: "The main chat is a discussion with a specific agent that is designated as the 'boss'." "The boss can spawn additional agents under a different 'provider'." "it's responsible for keeping those agents on task, compiling their results, reissuing directives etc." Their example is Anthropic as the boss and the local OpenAI-compatible endpoint for the agents it starts.
+
+_Planned on 2026-11-18 as O1 ([ADR-0039](adr/0039-a-boss-starts-a-subagent-with-a-tool-call-and-reads-its-last-reply.md)): the boss names a profile for each subagent, a subagent sees only its task and has every tool, and speaking to it again is the milestone's third increment. What follows is the direction as it was recorded._
 
 This is a direction, not a plan. Nothing of it is built, it has no milestone, and the order of the roadmap is unchanged. _Since 2026-11-16 subagents have a milestone, O1, after G3, at the owner's ask: "conversations that can be children of other conversations", an agent that may delegate a task to subagents whose work shows under it ([ADR-0034](adr/0034-each-session-has-its-own-folder-and-its-agents-start-from-the-session-panel.md), decision 6)._ The owner asked for it to be recorded and has not decided any of the proposals below.
 
