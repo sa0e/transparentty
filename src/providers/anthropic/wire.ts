@@ -333,7 +333,9 @@ function optionalString(value: unknown): string | undefined {
  * One page of `GET /v1/models` (ADR-0029): its models as the harness lists
  * them, and the id to ask after for the next page, when there is one. A model
  * `reasons` when its capabilities say it takes adaptive thinking, the only
- * kind this adapter asks for.
+ * kind this adapter asks for. Its `max_input_tokens` is its `inputLimit`
+ * (ADR-0036), kept only when it is a whole number above nought, so that an
+ * odd one costs the limit and not the list.
  *
  * @throws {MalformedResponseError} if the page is not a list of models with ids.
  */
@@ -346,18 +348,30 @@ export function readModelsPage(body: unknown): {
     throw new MalformedResponseError('A list of models has no "data" array', body);
   }
   const models = data.map((entry: unknown, index): ListedModel => {
-    const { id, display_name: name, capabilities } = isRecord(entry) ? entry : {};
+    const {
+      id,
+      display_name: name,
+      capabilities,
+      max_input_tokens: limit,
+    } = isRecord(entry) ? entry : {};
     if (typeof id !== "string") {
       throw new MalformedResponseError(`data[${index}] is a model without an "id"`, body);
     }
     const adaptive = supported(capabilities, ["thinking", "types", "adaptive"]);
+    const inputLimit = positiveCount(limit);
     return {
       id,
       ...(typeof name === "string" ? { name } : {}),
       ...(adaptive === undefined ? {} : { reasons: adaptive }),
+      ...(inputLimit === undefined ? {} : { inputLimit }),
     };
   });
   return { models, next: more === true && typeof last === "string" ? last : undefined };
+}
+
+/** A count of something: a whole number above nought, or `undefined` for anything else. */
+function positiveCount(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
 /** The `supported` flag at the end of a path through a model's capabilities, when it is there. */

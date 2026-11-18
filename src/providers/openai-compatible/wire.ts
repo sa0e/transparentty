@@ -138,7 +138,8 @@ export class MalformedListError extends Error {
 /**
  * The answer to `GET /models` (ADR-0029): OpenAI's `{"data": [{"id": …}]}`.
  * A server that also names its models (`display_name`, which the owner's
- * does) has the name kept. Nothing says whether a model reasons.
+ * does) has the name kept. Nothing says whether a model reasons, nor how
+ * much input it holds (ADR-0036): the owner's server lists neither.
  *
  * @throws {MalformedListError} if the answer is not a list of models with ids.
  */

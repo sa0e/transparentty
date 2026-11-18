@@ -197,7 +197,7 @@ describe("listModels", () => {
     data: Array<{ id: string }>;
   };
 
-  test("asks for the models with the key and version, and reads each one's name and whether it takes adaptive thinking", async () => {
+  test("asks for the models with the key and version, and reads each one's name, whether it takes adaptive thinking, and its input limit", async () => {
     const { fetch, calls } = fakeFetch(() => jsonResponse(LISTED));
     const { observer, reports } = recordingObserver();
 
@@ -213,9 +213,11 @@ describe("listModels", () => {
       id: "claude-opus-5-5",
       name: "Claude Opus 5.5",
       reasons: true,
+      inputLimit: 1_000_000,
     });
     expect(models.find(({ id }) => id === "claude-haiku-4-5-20251001")).toMatchObject({
       reasons: false,
+      inputLimit: 200_000,
     });
     expect(names(reports)).toEqual(["sent", "started", "chunk", "ended"]);
     expect(reports[0]?.request).toMatchObject({ method: "GET", body: "" });
@@ -234,6 +236,23 @@ describe("listModels", () => {
     expect(calls.map(({ url }) => url)).toEqual([
       "https://api.anthropic.com/v1/models",
       "https://api.anthropic.com/v1/models?after_id=a",
+    ]);
+  });
+
+  test("keeps an input limit only when it is a whole number above nought, and the model either way", async () => {
+    const limits = [4096, "4096", 0, -5, 1.5, null];
+    const page = {
+      data: limits.map((limit, index) => ({ id: `m${index}`, max_input_tokens: limit })),
+    };
+    const { fetch } = fakeFetch(() => jsonResponse(page));
+
+    expect(await clientWith(fetch).listModels()).toEqual([
+      { id: "m0", inputLimit: 4096 },
+      { id: "m1" },
+      { id: "m2" },
+      { id: "m3" },
+      { id: "m4" },
+      { id: "m5" },
     ]);
   });
 

@@ -95,6 +95,12 @@ export type ListedModel = {
    * means a request to it asks for none. Absent when the list does not say.
    */
   readonly reasons?: boolean;
+  /**
+   * How many tokens of input one request to it may hold, its context window
+   * (ADR-0036). Absent when the list does not say: Anthropic's says, the
+   * local server's does not.
+   */
+  readonly inputLimit?: number;
 };
 
 /** What belongs to one call and not to the request it sends. */
