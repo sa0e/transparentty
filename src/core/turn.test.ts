@@ -15,6 +15,7 @@ import {
   liveOutput,
   OUTPUT_LINE_CHARS,
   providersAvailable,
+  SUBAGENTS_AT_ONCE,
   type Submission,
   type TurnSettings,
 } from "./turn.ts";
@@ -3064,6 +3065,190 @@ describe("createTurns, with tools", () => {
         { outcome: { kind: "cancelled" } },
         { outcome: { kind: "cancelled" } },
       ]);
+    });
+  });
+
+  describe("with subagents (ADR-0039)", () => {
+    /** Starts a subagent on the task it is given, and gives back what came of it, as JSON. */
+    const delegating: Tool = {
+      ...fakeTool("delegate", async (input, _signal, { delegate }) => {
+        if (delegate === undefined) return { text: "nothing can delegate", failed: true };
+        const { task, profile } = input as { readonly task: string; readonly profile?: string };
+        return { text: JSON.stringify(await delegate(task, profile)), failed: false };
+      }),
+      delegates: true,
+    };
+    const task = (text: string, profile?: string) =>
+      JSON.stringify({ task: text, ...(profile === undefined ? {} : { profile }) });
+    const reader = {
+      name: "reader",
+      from: "yours" as const,
+      file: "/a/reader.json",
+      description: "Reads.",
+      prompt: "reader-prompt",
+    };
+
+    /**
+     * Turns whose provider answers a subagent's task (a first prompt that
+     * begins "Task:") once `held` settles, or throws when it is stopped; a
+     * task "Task: nest" asks for `delegate` itself; the boss's prompt asks for
+     * the calls given; anything after results gets `REPLY`.
+     */
+    function boss(
+      calls: ReadonlyArray<readonly [string, string]>,
+      held: Promise<void> = Promise.resolve(),
+    ) {
+      const asked: ModelRequest[] = [];
+      const provider: Provider = {
+        name: "test",
+        settings: {},
+        reasoning: "while_unchanged",
+        async *stream(request, options) {
+          asked.push(request);
+          const first = request.messages[0]?.blocks[0];
+          const said = first?.type === "text" ? first.text : "";
+          const last = request.messages.at(-1);
+          if (last?.role === "tool") return yield* REPLY;
+          if (said === "Task: nest") return yield* asking(["delegate", task("Task: deeper")]);
+          if (said.startsWith("Task:")) {
+            await Promise.race([held, stopped(options?.signal)]);
+            options?.signal?.throwIfAborted();
+            return yield* saying(`Done: ${said}`);
+          }
+          return yield* asking(...calls);
+        },
+      };
+      const log = createEventLog(() => 0);
+      const turns = createTurns({
+        log,
+        providers: only(provider),
+        settings: SETTINGS,
+        tools: [delegating],
+        canAsk: true,
+        agent: (name) =>
+          name === "reader" ? reader : name === "broken" ? "unusable_agent" : undefined,
+        systemPrompt: (prompt) => ({
+          prompt: prompt ?? "system-prompt",
+          parts: [
+            { kind: "prompt", name: prompt ?? "system-prompt", file: "/p.md", text: "Be brief." },
+          ],
+        }),
+      });
+      return { log, asked, turns };
+    }
+    const kinds = (log: ReturnType<typeof createEventLog>, kind: string) =>
+      log.since().filter((event) => event.kind === kind);
+    /** Settles once `holds` says the log holds what it looks for. */
+    async function until(holds: () => boolean) {
+      while (!holds()) await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+
+    test("starts a subagent under the call's run, as the profile named, gives it its task, and the boss reads its last reply", async () => {
+      const { log, asked, turns } = boss([["delegate", task("Task: count", "reader")]]);
+
+      await accepted(turns.submit("Do it", "client")).finished;
+
+      const [first, subagent] = kinds(log, "conversation_started");
+      const [run] = kinds(log, "tool_run_started");
+      expect(subagent).toMatchObject({
+        boss: first?.id,
+        provider: "test",
+        model: "m",
+        parent: run?.id,
+      });
+      expect(log.since().filter(({ parent }) => parent === subagent?.id)).toMatchObject([
+        { kind: "agent_set", agent: reader },
+        { kind: "system_prompt_set", prompt: "reader-prompt" },
+        { kind: "prompt_submitted", text: "Task: count", source: "agent" },
+      ]);
+      const result = asked.at(-1)?.messages.at(-1)?.blocks[0];
+      expect(result).toMatchObject({ type: "tool_result", failed: false });
+      expect(JSON.parse(result?.type === "tool_result" ? result.text : "")).toEqual({
+        ended: "answered",
+        subagent: subagent?.id,
+        model: "m",
+        profile: "reader",
+        text: "Done: Task: count",
+      });
+      // The boss is offered delegate; its subagent is not.
+      const offered = asked.map(({ tools }) => tools?.map(({ name }) => name));
+      expect(offered).toEqual([["delegate"], undefined, ["delegate"]]);
+    });
+
+    test("refuses a profile that is not there or does not fit, and starts nothing", async () => {
+      const { log, asked, turns } = boss([
+        ["delegate", task("Task: a", "nobody")],
+        ["delegate", task("Task: b", "broken")],
+      ]);
+
+      await accepted(turns.submit("Do it", "client")).finished;
+
+      expect(kinds(log, "conversation_started")).toHaveLength(1);
+      const results = asked.at(-1)?.messages.at(-1)?.blocks ?? [];
+      expect(
+        results.map((block) => (block.type === "tool_result" ? JSON.parse(block.text) : block)),
+      ).toEqual([
+        { ended: "unknown_profile", profile: "nobody" },
+        { ended: "unusable_profile", profile: "broken" },
+      ]);
+    });
+
+    test("runs one with no profile like its boss, and gives a subagent that calls delegate none to call", async () => {
+      const { log, asked, turns } = boss([["delegate", task("Task: nest")]]);
+
+      await accepted(turns.submit("Do it", "client")).finished;
+
+      expect(kinds(log, "conversation_started")).toHaveLength(2);
+      expect(kinds(log, "agent_set")).toEqual([]);
+      const nested = asked.find(
+        ({ messages }) =>
+          messages[0]?.blocks[0]?.type === "text" && messages.at(-1)?.role === "tool",
+      );
+      expect(nested?.messages.at(-1)?.blocks).toMatchObject([
+        { type: "tool_result", text: "nothing can delegate", failed: true },
+      ]);
+    });
+
+    test("stops its subagents when the boss is stopped, as the boss's, and the call ends cancelled", async () => {
+      const { log, turns } = boss([["delegate", task("Task: long")]], new Promise(() => {}));
+      const finished = accepted(turns.submit("Do it", "client")).finished;
+      await until(() => kinds(log, "prompt_submitted").length === 2);
+      const [first] = kinds(log, "conversation_started");
+
+      turns.cancel("client", first?.id);
+      await finished;
+
+      const [, task_] = kinds(log, "prompt_submitted");
+      expect(kinds(log, "cancel_requested")).toMatchObject([
+        { source: "client" },
+        { source: "boss", parent: task_?.id },
+      ]);
+      expect(kinds(log, "tool_run_finished")).toMatchObject([{ outcome: { kind: "cancelled" } }]);
+      expect(turns.busy()).toBe(false);
+    });
+
+    test("runs four at once for a boss, and starts a fifth once one ends, after recording its wait", async () => {
+      let release = (): void => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const calls = [1, 2, 3, 4, 5].map((n) => ["delegate", task(`Task: ${n}`)] as const);
+      const { log, turns } = boss(calls, held);
+      const finished = accepted(turns.submit("Do it", "client")).finished;
+      await until(() => kinds(log, "subagent_waiting").length === 1);
+
+      expect(kinds(log, "conversation_started")).toHaveLength(1 + SUBAGENTS_AT_ONCE);
+      const runs = kinds(log, "tool_run_started").map(({ id }) => id);
+      expect(kinds(log, "subagent_waiting")).toMatchObject([{ running: 4, parent: runs[4] }]);
+      release();
+      await finished;
+
+      expect(kinds(log, "conversation_started")).toHaveLength(6);
+      expect(
+        kinds(log, "tool_run_finished").every(
+          (event) => "outcome" in event && event.outcome.kind === "done",
+        ),
+      ).toBe(true);
     });
   });
 });

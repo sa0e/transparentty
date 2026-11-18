@@ -189,21 +189,33 @@ export function formatClientPrompt(text: string, conversation?: EventId): string
   return `[prompt from a client${where}] ${text}\n`;
 }
 
+/** The task a boss gave a subagent it started (ADR-0039). */
+export function formatSubagentTask(text: string, subagent: EventId | undefined): string {
+  return `[subagent ${subagent ?? "?"} is given its task] ${text}\n`;
+}
+
+/** A `delegate` call that waits for one of its boss's places (ADR-0039, decision 8). */
+export function formatSubagentWaiting(running: number): string {
+  return `[a subagent waits to start: its boss has ${running} running]\n`;
+}
+
 /**
  * Says that a client started a conversation that takes over the beginning of
  * another, and what of that beginning stays thrown away in it.
  */
-/** A conversation a client started from nothing, and who answers it. */
+/** A conversation a client started from nothing, or a subagent its boss started (ADR-0039), and who answers it. */
 export function formatStarted(started: {
   readonly id: EventId;
   readonly provider?: string | undefined;
   readonly model?: string | undefined;
+  readonly boss?: EventId | undefined;
 }): string {
-  const { id, provider, model } = started;
+  const { id, provider, model, boss } = started;
   const by =
     provider === undefined
       ? ""
       : `, answered by ${provider}${model === undefined ? "" : ` · ${model}`}`;
+  if (boss !== undefined) return `[conversation ${boss} started subagent ${id}${by}]\n`;
   return `[a client started conversation ${id} from nothing${by}]\n`;
 }
 

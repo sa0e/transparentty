@@ -53,6 +53,8 @@ import {
   formatSessionWriteFailed,
   formatSplit,
   formatStarted,
+  formatSubagentTask,
+  formatSubagentWaiting,
   formatSystemPrompt,
 } from "./server-notes.ts";
 import { createStreamRenderer } from "./stream-renderer.ts";
@@ -369,6 +371,10 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
             const elsewhere = event.parent !== undefined && event.parent !== first;
             notes(formatClientPrompt(event.text, elsewhere ? event.parent : undefined));
           }
+          if (event.source === "agent") notes(formatSubagentTask(event.text, event.parent));
+          return;
+        case "subagent_waiting":
+          notes(formatSubagentWaiting(event.running));
           return;
         case "context_item_removed":
         case "context_item_restored":

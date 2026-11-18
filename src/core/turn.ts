@@ -106,6 +106,7 @@ import {
 } from "./summary.ts";
 import { RATION_FLOOR, rationInput } from "./system-prompt.ts";
 import {
+  type Delegated,
   offersOf,
   type PreparedCall,
   type Preview,
@@ -120,6 +121,9 @@ import type { WireObserver } from "./wire-observer.ts";
 
 /** How many model calls one prompt may make when nothing else is said. */
 export const DEFAULT_MAX_ROUNDS = 10;
+
+/** How many subagents one boss may have running at once (ADR-0039, decision 8). */
+export const SUBAGENTS_AT_ONCE = 4;
 
 /** What every request carries besides its model and its messages. */
 export type TurnSettings = Pick<ModelRequest, "maxTokens" | "system">;
@@ -495,10 +499,8 @@ export function createTurns(options: TurnsOptions): Turns {
       readonly settle: (answers: readonly QuestionAnswer[] | undefined) => void;
     }
   >();
-  // What every request says about the tools: the same list each time, so a request's bytes stay stable.
-  // An agent's memory tool is offered only where there is a memory (ADR-0030, decision 8).
-  const offers = offersOf(tools);
-  const offersWithoutMemory = offersOf(tools.filter(({ memory }) => memory !== true));
+  // How many subagents each boss has running, and the calls that wait for a place (ADR-0039, decision 8).
+  const places = new Map<EventId, { running: number; readonly waiting: (() => void)[] }>();
   // One prompt at a time in each conversation: a second one has nowhere to wait.
   const running = new Map<EventId, RunningTurn>();
   // The conversation so far, kept up to date with every event the log records.
@@ -731,6 +733,13 @@ export function createTurns(options: TurnsOptions): Turns {
                   ...context,
                   output: live.write,
                   ask: (asked) => questionsOf(turn, started.id, asked),
+                  // A subagent starts none of its own (ADR-0039, decision 7).
+                  ...(history.bosses.has(turn.conversation)
+                    ? {}
+                    : {
+                        delegate: (task: string, profile: string | undefined) =>
+                          delegate(turn, started.id, task, profile),
+                      }),
                 })
               : { outcome: prepared.outcome };
             live.flush();
@@ -847,6 +856,127 @@ export function createTurns(options: TurnsOptions): Turns {
       signal.addEventListener("abort", stopped, { once: true });
       questions.set(put.id, { asked, settle });
     });
+  }
+
+  /**
+   * What every request of a conversation says about the tools: the same list
+   * each time, so a request's bytes stay stable. An agent's memory tool only
+   * where there is a memory (ADR-0030, decision 8), and a tool that starts
+   * subagents only for an agent that is not one (ADR-0039, decision 7).
+   */
+  function offersFor(conversation: EventId) {
+    const memory = hasMemory(history, conversation);
+    const subagent = history.bosses.has(conversation);
+    return offersOf(
+      tools.filter(
+        (tool) => (memory || tool.memory !== true) && (!subagent || tool.delegates !== true),
+      ),
+    );
+  }
+
+  /**
+   * Starts a subagent for a boss's `delegate` call, under the call's run, as
+   * the profile named or else like its boss; gives it its task once the boss
+   * has a place for it, and waits for its turn to end. The boss's stop stops
+   * it too, and rejects (ADR-0039).
+   */
+  async function delegate(
+    boss: RunningTurn,
+    run: EventId,
+    task: string,
+    profile: string | undefined,
+  ): Promise<Delegated> {
+    const agent = profile === undefined ? undefined : agentFor(profile);
+    if (typeof agent === "string") {
+      return {
+        ended: agent === "unknown_agent" ? "unknown_profile" : "unusable_profile",
+        profile: profile ?? "",
+      };
+    }
+    // A profile's provider and model, as set up; else its boss's.
+    const own = choiceFor(boss.conversation);
+    const wanted =
+      agent?.provider === undefined
+        ? own
+        : providers.find(({ provider }) => provider.name === agent.provider);
+    const answerer =
+      wanted === undefined ? undefined : withModel(wanted, agent?.model ?? wanted.model);
+    const system = systemFor(agent?.prompt, agent);
+    if (answerer === undefined || system === "unknown_prompt") {
+      return { ended: "unusable_profile", profile: profile ?? "" };
+    }
+    const { signal } = boss.controller;
+    await placeFor(boss.conversation, run, signal);
+    try {
+      signal.throwIfAborted();
+      const { id: subagent } = log.append(
+        { kind: "conversation_started", boss: boss.conversation, ...answererOf(answerer) },
+        run,
+      );
+      if (agent !== undefined) log.append({ kind: "agent_set", agent }, subagent);
+      if (system !== undefined) log.append({ kind: "system_prompt_set", ...system }, subagent);
+      const named = {
+        subagent,
+        model: answerer.model,
+        ...(profile === undefined ? {} : { profile }),
+      };
+      const submitted = self.submit(task, "agent", subagent);
+      if ("refused" in submitted) return { ended: "failed", ...named, text: submitted.refused };
+      const stop = (): void => void self.cancel("boss", subagent);
+      signal.addEventListener("abort", stop, { once: true });
+      const end = await submitted.finished.finally(() => signal.removeEventListener("abort", stop));
+      signal.throwIfAborted();
+      if (!end.completed) {
+        if ("cancelled" in end) return { ended: "stopped", ...named, text: "" };
+        return { ended: "failed", ...named, text: describeError(end.error).message };
+      }
+      // Its last reply: one that still asks for tools reached its limit of rounds.
+      const reply = history.messages.findLast(
+        (message) => message.role === "assistant" && message.conversation === subagent,
+      );
+      const text =
+        reply?.blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("") ??
+        "";
+      const asking =
+        reply?.role === "assistant" &&
+        reply.outcome.status === "completed" &&
+        reply.outcome.stop === "tool";
+      return { ended: asking ? "unfinished" : "answered", ...named, text };
+    } finally {
+      freePlace(boss.conversation);
+    }
+  }
+
+  /** Takes one of a boss's places for a subagent, waiting, on the record, while every place is taken. */
+  async function placeFor(boss: EventId, run: EventId, signal: AbortSignal): Promise<void> {
+    const place = places.get(boss) ?? { running: 0, waiting: [] };
+    places.set(boss, place);
+    if (place.running < SUBAGENTS_AT_ONCE) {
+      place.running += 1;
+      return;
+    }
+    log.append({ kind: "subagent_waiting", running: place.running }, run);
+    // A place freed is handed to the first that waits, so none is taken twice.
+    await new Promise<void>((resolve, reject) => {
+      const go = (): void => {
+        signal.removeEventListener("abort", stopped);
+        resolve();
+      };
+      const stopped = (): void => {
+        place.waiting.splice(place.waiting.indexOf(go), 1);
+        reject(signal.reason);
+      };
+      place.waiting.push(go);
+      signal.addEventListener("abort", stopped, { once: true });
+    });
+  }
+
+  function freePlace(boss: EventId): void {
+    const place = places.get(boss);
+    if (place === undefined) return;
+    const next = place.waiting.shift();
+    if (next === undefined) place.running -= 1;
+    else next();
   }
 
   /** Records a client's answers to an open question, then lets its run go on. */
@@ -1025,7 +1155,7 @@ export function createTurns(options: TurnsOptions): Turns {
     const asked = { provider: name, model };
     // The system prompt the conversation started with, every request of it the same (ADR-0030).
     const told = history.systems.get(turn.conversation)?.parts ?? [];
-    const offered = hasMemory(history, turn.conversation) ? offers : offersWithoutMemory;
+    const offered = offersFor(turn.conversation);
     const spoken = told.flatMap(({ text }) => (text.trim() === "" ? [] : [text]));
     const { messages, sent, edited, omitted } = selectContext(line, {
       ...own,
@@ -1118,7 +1248,7 @@ export function createTurns(options: TurnsOptions): Turns {
     }
   }
 
-  return {
+  const self: Turns = {
     submit(text, source, named) {
       // A prompt that names none, with no conversation yet, starts one with the first provider (ADR-0028).
       let conversation = named ?? firstConversation(history);
@@ -1393,6 +1523,7 @@ export function createTurns(options: TurnsOptions): Turns {
     alwaysAllow,
     answer: answerQuestions,
   };
+  return self;
 
   /**
    * Why this item's text cannot be changed in this conversation now, or

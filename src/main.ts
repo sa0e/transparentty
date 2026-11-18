@@ -217,7 +217,28 @@ async function main(argv: string[], env: Environment): Promise<number> {
     );
     if (moved !== undefined) moves.push(moved);
     const now = () => new Date();
-    const tools = createTools({ now, wait, folder, resultChars, searchSeconds, commands });
+    // The profiles a boss may name for a subagent, as they stand now; the list stays for the session (ADR-0039, decision 11).
+    const profiles = listAgents(config.agentsRoot, folder.root).flatMap(({ agent, hidden }) =>
+      agent === undefined || hidden === true
+        ? []
+        : [
+            {
+              name: agent.name,
+              description: agent.description,
+              ...(agent.provider === undefined ? {} : { provider: agent.provider }),
+              ...(agent.model === undefined ? {} : { model: agent.model }),
+            },
+          ],
+    );
+    const tools = createTools({
+      now,
+      wait,
+      folder,
+      resultChars,
+      searchSeconds,
+      commands,
+      profiles,
+    });
     const { found, rules } = await readRulesFile(folder.root, tools);
     return { folder, tools, found, rules };
   }

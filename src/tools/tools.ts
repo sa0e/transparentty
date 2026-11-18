@@ -1,6 +1,7 @@
 import type { Tool } from "../core/tool.ts";
 import { createAskUser } from "./ask-user.ts";
 import { createClock } from "./clock.ts";
+import { createDelegate, type ListedProfile } from "./delegate.ts";
 import { createEditFile } from "./edit-file.ts";
 import type { Folder } from "./folder.ts";
 import { createListFiles } from "./list-files.ts";
@@ -28,11 +29,13 @@ export type ToolNeeds = {
     readonly seconds: number;
     readonly maxSeconds: number;
   };
+  /** The profiles a boss may start a subagent as, listed in `delegate`'s description (ADR-0039); none when not given. */
+  readonly profiles?: readonly ListedProfile[];
 };
 
 /** Every tool the run offers, in the order offered. `main.ts` wires them in with the loop. */
 export function createTools(needs: ToolNeeds): readonly Tool[] {
-  const { now, wait, folder, resultChars, searchSeconds, commands } = needs;
+  const { now, wait, folder, resultChars, searchSeconds, commands, profiles = [] } = needs;
   return [
     createClock(now),
     createTimer(wait),
@@ -50,5 +53,6 @@ export function createTools(needs: ToolNeeds): readonly Tool[] {
     }),
     createRemember(),
     createAskUser(),
+    createDelegate(profiles),
   ];
 }

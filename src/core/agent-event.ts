@@ -219,9 +219,12 @@ export type EventBody =
    * edited versions in force there, which are in force here too (ADR-0024).
    * `provider` and `model` say who answers it (ADR-0022); the harness always
    * names both, and a reader of a log without them takes the first provider.
+   * With `boss`, it is a subagent that agent started (ADR-0039): its parent is
+   * the run of the `delegate` call that started it.
    */
   | {
       readonly kind: "conversation_started";
+      readonly boss?: EventId;
       readonly from?: ConversationOrigin;
       readonly removed?: readonly EventId[];
       readonly edited?: readonly EventId[];
@@ -538,6 +541,11 @@ export type EventBody =
       readonly answers?: readonly QuestionAnswer[];
     }
   /**
+   * A `delegate` call waits to start its subagent, since its boss has as
+   * many running as it may (ADR-0039, decision 8). Its parent is the run.
+   */
+  | { readonly kind: "subagent_waiting"; readonly running: number }
+  /**
    * A rule made by Always allow, which holds for every conversation until the
    * program stops and is never written to the rules file (ADR-0026, decisions
    * 2 and 13). Its parent is the answer that made it.
@@ -637,6 +645,8 @@ export type ToolListing = ToolOffer & {
   readonly readOnly: boolean;
   /** An agent's memory tool: offered only where there is a memory, and run without asking (ADR-0030, decision 8). */
   readonly memory?: true;
+  /** A tool that starts subagents: offered only to an agent that is not one (ADR-0039, decision 7). */
+  readonly delegates?: true;
   /** What the rules match it by, a path or a command; absent for a tool matched by name alone (ADR-0026). */
   readonly argument?: Argument;
 };
@@ -679,14 +689,16 @@ export type ProviderOffer = {
   readonly reasoning: ReasoningPolicy;
 };
 
-export type PromptSource = "command_line" | "client";
+/** Where a prompt came from: the command line, a client, or a boss that gave a subagent its task (ADR-0039). */
+export type PromptSource = "command_line" | "client" | "agent";
 
 /** Who asked for a reply to be stopped: a protocol client, or an interrupt (Ctrl-C) in the terminal. */
 /**
- * Who asked for a stop: a client, Ctrl-C in the terminal, or the opening of a
- * session whose last run ended while a reply was arriving (ADR-0028).
+ * Who asked for a stop: a client, Ctrl-C in the terminal, the opening of a
+ * session whose last run ended while a reply was arriving (ADR-0028), or the
+ * stop of a subagent's boss (ADR-0039).
  */
-export type CancelSource = "client" | "interrupt" | "session_opened";
+export type CancelSource = "client" | "interrupt" | "session_opened" | "boss";
 
 /**
  * Which check a refused request failed: its `Host` header named another

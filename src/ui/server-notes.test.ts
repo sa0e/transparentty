@@ -11,6 +11,8 @@ import {
   formatSessionFolderSet,
   formatSplit,
   formatStarted,
+  formatSubagentTask,
+  formatSubagentWaiting,
 } from "./server-notes.ts";
 
 const REFUSAL = {
@@ -172,5 +174,17 @@ describe("a session's folder (ADR-0034)", () => {
     expect(formatSessionFolderGone("s1", "/gone", "ENOENT")).toBe(
       "[session s1 works in /gone, which cannot be opened (ENOENT): it can be read, and nothing new runs in it]\n",
     );
+  });
+});
+
+describe("a boss's subagents (ADR-0039)", () => {
+  test("names the subagent given its task, and a call that waits for a place", () => {
+    expect(formatSubagentTask("Count the tests.", 41)).toBe(
+      "[subagent 41 is given its task] Count the tests.\n",
+    );
+    expect(formatStarted({ id: 28, provider: "openai", model: "qwen3", boss: 12 })).toBe(
+      "[conversation 12 started subagent 28, answered by openai · qwen3]\n",
+    );
+    expect(formatSubagentWaiting(4)).toBe("[a subagent waits to start: its boss has 4 running]\n");
   });
 });

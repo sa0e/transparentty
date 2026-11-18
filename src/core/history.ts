@@ -160,8 +160,10 @@ export type History = {
    * (`toolsKey`); `undefined` before the log lists them.
    */
   readonly tools: string | undefined;
-  /** The tools offered to a conversation that has no memory: every tool but an agent's memory tool (ADR-0030). */
-  readonly toolsWithoutMemory: string | undefined;
+  /** The tools offered now, as listed; each conversation is offered those `toolsOfferedIn` keeps. */
+  readonly toolListing: readonly ToolListing[] | undefined;
+  /** Each subagent's boss, by the subagent's id (ADR-0039). */
+  readonly bosses: ReadonlyMap<EventId, EventId>;
   /** The tools that were offered when each model call was made, by its id, as `toolsOfferedIn` gave them then. */
   readonly toolsAt: ReadonlyMap<EventId, string>;
   /** Each conversation's system prompt, by its id, as recorded when it started (ADR-0030). */
@@ -205,7 +207,8 @@ export const EMPTY_HISTORY: History = {
   open: new Map(),
   runs: new Map(),
   tools: undefined,
-  toolsWithoutMemory: undefined,
+  toolListing: undefined,
+  bosses: new Map(),
   toolsAt: new Map(),
   systems: new Map(),
   systemAt: new Map(),
@@ -286,13 +289,23 @@ export function rationingOf(
 /**
  * The tools a conversation is offered, as `toolsKey` gives them: every tool,
  * an agent's memory tool only where the system prompt holds a memory
- * (ADR-0030, decision 8). `undefined` before the log lists the tools.
+ * (ADR-0030, decision 8), and a tool that starts subagents only where the
+ * conversation is not one (ADR-0039, decision 7). `undefined` before the
+ * log lists the tools.
  */
 export function toolsOfferedIn(
   history: History,
   conversation: EventId | undefined,
 ): string | undefined {
-  return hasMemory(history, conversation) ? history.tools : history.toolsWithoutMemory;
+  const listing = history.toolListing;
+  if (listing === undefined) return undefined;
+  const memory = hasMemory(history, conversation);
+  const subagent = conversation !== undefined && history.bosses.has(conversation);
+  return toolsKey(
+    listing.filter(
+      (tool) => (memory || tool.memory !== true) && (!subagent || tool.delegates !== true),
+    ),
+  );
 }
 
 /** Whether a conversation's system prompt holds an agent's memory. */
@@ -313,10 +326,11 @@ export function historyOf(events: readonly AgentEvent[]): History {
 export function applyHistoryEvent(history: History, event: AgentEvent): History {
   switch (event.kind) {
     case "conversation_started": {
-      const { id, from, provider, model } = event;
+      const { id, from, provider, model, boss } = event;
       return {
         ...history,
         conversations: new Map(history.conversations).set(id, from),
+        bosses: boss === undefined ? history.bosses : new Map(history.bosses).set(id, boss),
         answeredBy:
           provider === undefined || model === undefined
             ? history.answeredBy
@@ -371,8 +385,7 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       // Every session's start lists the tools again; only a different list is news.
       const tools = toolsKey(event.tools);
       if (tools === history.tools) return history;
-      const toolsWithoutMemory = toolsKey(event.tools.filter(({ memory }) => memory !== true));
-      return { ...history, tools, toolsWithoutMemory };
+      return { ...history, tools, toolListing: event.tools };
     }
     case "model_call_started": {
       // A call names its prompt, and the prompt its conversation.

@@ -46,6 +46,8 @@ The increments:
 3. **Speaking to a subagent again,** the owner's "reissuing directives": a second tool that sends one of the boss's subagents a new prompt and waits for its reply, so it keeps its history.
 4. **A live check:** Anthropic as the boss and the local endpoint for its subagents, briefed with its cost first.
 
+_Increment 1, 2026-11-18, built as briefed, both answers the recommended ones: the boss reads a line naming the subagent's id, profile and model, then its last reply; a call that names no profile runs like its boss. Mine: a subagent the user stops directly ends its call as stopped, a failed result; an empty task starts nothing; the wait for a place is `subagent_waiting {running}` under the run; a profile is unusable when what it runs on is not set up or its prompt cannot be read. Tried in the terminal with a stand-in: two subagents, one as a profile, both answered and came back with their lines; neither was offered `delegate`._
+
 ## Options considered
 
 ### Option A: a subagent is an agent a tool call starts, and its last reply is the result (chosen)

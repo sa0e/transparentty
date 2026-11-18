@@ -8,7 +8,7 @@
  * wrong becomes an outcome the model can read; nothing is thrown.
  */
 
-import type { ToolListing } from "./agent-event.ts";
+import type { EventId, ToolListing } from "./agent-event.ts";
 import type { ToolOffer } from "./provider.ts";
 import type { Answered, Question } from "./question.ts";
 import type { ParsedInput } from "./reply.ts";
@@ -56,7 +56,29 @@ export type RunContext = {
    * conversation, where nobody can be asked.
    */
   readonly ask?: (questions: readonly Question[]) => Promise<Answered>;
+  /**
+   * Starts a subagent on a task, as the profile named or else like its boss,
+   * and waits for its turn to end (ADR-0039); rejects when the boss is
+   * stopped. Absent outside a conversation, and for a subagent.
+   */
+  readonly delegate?: (task: string, profile: string | undefined) => Promise<Delegated>;
 };
+
+/**
+ * What became of a subagent's task (ADR-0039): its last reply, when its turn
+ * ended; or what it said last, when it reached its limit of rounds; or why
+ * its reply failed; or that it was stopped by someone other than its boss;
+ * or that the profile named is not there or does not fit.
+ */
+export type Delegated =
+  | {
+      readonly ended: "answered" | "unfinished" | "failed" | "stopped";
+      readonly subagent: EventId;
+      readonly profile?: string;
+      readonly model: string;
+      readonly text: string;
+    }
+  | { readonly ended: "unknown_profile" | "unusable_profile"; readonly profile: string };
 
 /**
  * What a tool would do, worked out before the user is asked (ADR-0025,
@@ -114,6 +136,8 @@ export type Tool = ToolOffer & {
    * without asking; a deny rule still ends it.
    */
   readonly memory?: true;
+  /** A tool that starts subagents (ADR-0039): offered only to an agent that is not one. */
+  readonly delegates?: true;
 };
 
 /** What a request says about each tool: the same list, in the same order, every time. */
@@ -123,13 +147,14 @@ export function offersOf(tools: readonly Tool[]): ToolOffer[] {
 
 /** What the run records about each tool at its start: its offer, and whether it only reads. */
 export function listingOf(tools: readonly Tool[]): ToolListing[] {
-  return tools.map(({ name, description, inputSchema, readOnly, argument, memory }) => ({
+  return tools.map(({ name, description, inputSchema, readOnly, argument, memory, delegates }) => ({
     name,
     description,
     inputSchema,
     readOnly,
     ...(argument === undefined ? {} : { argument }),
     ...(memory === undefined ? {} : { memory }),
+    ...(delegates === undefined ? {} : { delegates }),
   }));
 }
 

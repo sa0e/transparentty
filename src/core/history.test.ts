@@ -633,4 +633,34 @@ describe("toolsOfferedIn", () => {
     expect(toolsOfferedIn(history, 3)).toBe(history.tools);
     expect([history.toolsAt.get(6), history.toolsAt.get(8)]).toEqual([bare, history.tools]);
   });
+
+  test("keeps each subagent's boss, and offers a subagent no tool that starts subagents (ADR-0039)", () => {
+    const tool = (name: string, delegates?: true) => ({
+      name,
+      description: name,
+      inputSchema: { type: "object" },
+      readOnly: true,
+      ...(delegates === undefined ? {} : { delegates }),
+    });
+    const history = historyOf(
+      log(
+        {
+          kind: "tools_available",
+          tools: [tool("clock"), tool("delegate", true)],
+          folder: "/w",
+          resultChars: 1,
+          searchSeconds: 1,
+          commandSeconds: 1,
+          withheldFromCommands: [],
+          secretsMasked: [],
+        },
+        { kind: "conversation_started", provider: "p", model: "m" },
+        { kind: "conversation_started", provider: "p", model: "m", boss: 2 },
+      ),
+    );
+
+    expect(history.bosses).toEqual(new Map([[3, 2]]));
+    expect(toolsOfferedIn(history, 2)).toBe(history.tools);
+    expect(toolsOfferedIn(history, 3)).toBe(toolsKey([tool("clock")]));
+  });
 });

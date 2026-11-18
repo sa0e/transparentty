@@ -621,7 +621,7 @@ Its increments, each with a brief of its own:
 
 Its increments, each with a brief of its own:
 
-1. The harness: `delegate`, the profiles in its description, a subagent started under the call, its turn, its last reply as the result, the limit of four, and the stop that reaches the subagents. Tested; tried with a stand-in.
+1. The harness: `delegate`, the profiles in its description, a subagent started under the call, its turn, its last reply as the result, the limit of four, and the stop that reaches the subagents. Tested; tried with a stand-in. Built: `createDelegate` (`src/tools/delegate.ts`), `RunContext.delegate` and `Delegated`, `conversation_started.boss` and `History.bosses`, `offersFor` and `toolsOfferedIn` leaving `delegate` out for a subagent, `subagent_waiting`, and the stop as the boss's; the result a line naming the subagent, then its last reply; tried in the terminal with a stand-in.
 2. The page, briefed with a mockup first: subagents under their boss in the Session panel, the `delegate` card naming its subagent and opening it, a subagent's view naming its boss, and a subagent expanded in a box of about five or six lines that scrolls (the owner's words).
 3. Speaking to a subagent again, the owner's "reissuing directives": a second tool that sends one of the boss's subagents a new prompt and waits for its reply.
 4. A live check: Anthropic as the boss, the local endpoint for its subagents, briefed with its cost first.
