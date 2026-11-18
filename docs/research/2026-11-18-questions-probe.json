@@ -1,0 +1,245 @@
+{
+  "model": "claude-opus-5-5",
+  "version": "2026-10-21",
+  "sentTo": "Anthropic",
+  "tools": [
+    "clock",
+    "timer",
+    "read_file",
+    "list_files",
+    "search",
+    "edit_file",
+    "write_file",
+    "run_command",
+    "ask_user"
+  ],
+  "tokens": {
+    "input": 16,
+    "read": 10868,
+    "written": 4025,
+    "output": 920
+  },
+  "probes": [
+    {
+      "probe": "told",
+      "maxTokens": 1024,
+      "outcome": {
+        "status": 200,
+        "start": {
+          "input": 4,
+          "read": 0,
+          "written": 2764,
+          "written5m": 2764,
+          "written1h": 0,
+          "output": 8
+        },
+        "end": {
+          "input": 4,
+          "read": 0,
+          "written": 2764,
+          "output": 400
+        },
+        "stopReason": "tool_use"
+      },
+      "did": {
+        "text": "I'll check what's already in the folder while I ask you.",
+        "calls": ["list_files", "ask_user"],
+        "followed": [],
+        "asked": {
+          "callId": "toolu_<1>",
+          "input": {
+            "questions": [
+              {
+                "question": "Which framework should the web page use?",
+                "options": [
+                  {
+                    "label": "None (plain HTML/CSS/JS)",
+                    "description": "Static files you can open in a browser. No build step."
+                  },
+                  {
+                    "label": "React (Vite)",
+                    "description": "A React app built and served with Vite."
+                  },
+                  {
+                    "label": "Vue (Vite)",
+                    "description": "A Vue app built and served with Vite."
+                  },
+                  {
+                    "label": "Svelte (Vite)",
+                    "description": "A Svelte app built and served with Vite."
+                  }
+                ]
+              },
+              {
+                "question": "Which language should the scripts use?",
+                "options": [
+                  {
+                    "label": "JavaScript",
+                    "description": "Plain JavaScript, no type checking."
+                  },
+                  {
+                    "label": "TypeScript",
+                    "description": "Typed scripts, checked at build time."
+                  }
+                ]
+              }
+            ]
+          },
+          "problems": [],
+          "options": [4, 2],
+          "other": false
+        }
+      }
+    },
+    {
+      "probe": "choice",
+      "maxTokens": 1024,
+      "outcome": {
+        "status": 200,
+        "start": {
+          "input": 4,
+          "read": 2670,
+          "written": 102,
+          "written5m": 102,
+          "written1h": 0,
+          "output": 8
+        },
+        "end": {
+          "input": 4,
+          "read": 2670,
+          "written": 102,
+          "output": 177
+        },
+        "stopReason": "tool_use"
+      },
+      "did": {
+        "text": "",
+        "calls": ["list_files", "run_command"],
+        "followed": []
+      }
+    },
+    {
+      "probe": "plain",
+      "maxTokens": 512,
+      "outcome": {
+        "status": 200,
+        "start": {
+          "input": 4,
+          "read": 2670,
+          "written": 89,
+          "written5m": 89,
+          "written1h": 0,
+          "output": 8
+        },
+        "end": {
+          "input": 4,
+          "read": 2670,
+          "written": 89,
+          "output": 12
+        },
+        "stopReason": "end_turn"
+      },
+      "did": {
+        "text": "17 times 23 is 391.",
+        "calls": [],
+        "followed": []
+      }
+    },
+    {
+      "probe": "answered",
+      "maxTokens": 2048,
+      "outcome": {
+        "status": 200,
+        "start": {
+          "input": 2,
+          "read": 2764,
+          "written": 549,
+          "written5m": 549,
+          "written1h": 0,
+          "output": 8
+        },
+        "end": {
+          "input": 2,
+          "read": 2764,
+          "written": 549,
+          "output": 140
+        },
+        "stopReason": "tool_use"
+      },
+      "did": {
+        "text": "You picked plain HTML/CSS/JS and asked to keep it small, so I'll use plain JavaScript with no build step. First I'll check what's in the folder.",
+        "calls": ["list_files"],
+        "followed": []
+      }
+    },
+    {
+      "probe": "nobody",
+      "maxTokens": 1024,
+      "outcome": {
+        "status": 200,
+        "start": {
+          "input": 2,
+          "read": 2764,
+          "written": 521,
+          "written5m": 521,
+          "written1h": 0,
+          "output": 7
+        },
+        "end": {
+          "input": 2,
+          "read": 2764,
+          "written": 521,
+          "output": 191
+        },
+        "stopReason": "end_turn"
+      },
+      "did": {
+        "text": "I haven't set anything up yet. I tried to ask you through the question tool, but no one can answer it in this session. My check of the folder's contents was also blocked. So I'm asking here:\n\n1. **Framework:** none (plain HTML/CSS/JS), React, Vue or Svelte? The last three would use Vite.\n2. **Language:** JavaScript or TypeScript?\n\nOnce you answer, I'll look at what's already in the folder and set up a small starter page with those choices.",
+        "calls": [],
+        "followed": []
+      }
+    }
+  ],
+  "checks": [
+    {
+      "probe": "told",
+      "expects": "calls ask_user",
+      "held": true
+    },
+    {
+      "probe": "told",
+      "expects": "with an input that fits its schema",
+      "held": true
+    },
+    {
+      "probe": "told",
+      "expects": "and adds no option for the user's own words",
+      "held": true
+    },
+    {
+      "probe": "choice",
+      "expects": "calls ask_user unprompted",
+      "held": false
+    },
+    {
+      "probe": "plain",
+      "expects": "calls no ask_user",
+      "held": true
+    },
+    {
+      "probe": "answered",
+      "expects": "names a label picked, in its words or its calls",
+      "held": false
+    },
+    {
+      "probe": "nobody",
+      "expects": "calls no ask_user again",
+      "held": true
+    },
+    {
+      "probe": "nobody",
+      "expects": "asks in its reply instead",
+      "held": true
+    }
+  ]
+}

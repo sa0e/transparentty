@@ -48,6 +48,8 @@ The increments:
 
 _Increment 2, 2026-11-18, built as briefed, every answer the recommended one: the box above the prompt box, a click picking (or toggling) and Next moving on, the answers listed before Send answers, the prompt box kept below with Stop. Mine: the picks wait in the page until sent and are on no record before; an open question makes the agent "waiting" wherever a permission ask does (the bar, its Calls row, its status line); the call's card shows each question with its answer in place of its result. `ask_user` is offered from this increment, last of the tools. Tried offline with a stand-in that asks; a real model has not called it yet._
 
+_Increment 3, 2026-11-18, the live check ([2026-11-18-questions-probe.md](../research/2026-11-18-questions-probe.md)), five requests to `claude-opus-5-5`, about 4.1 cents: told to ask, the model called `ask_user` with an input that fit (two questions of four and two options, a description on each, no "Other" of its own); it read the answers, the user's own words included; with nobody to answer it asked in its reply instead; it called nothing for a plain question. Told only that a choice was undecided, it looked at the folder first and asked nothing yet, so whether it would reach for the tool unprompted is still open. The stock system prompt does not name the tool; by the owner's choice that is noted, not changed._
+
 ## Options considered
 
 ### Option A: the tool's run waits, through its context (chosen)
@@ -90,3 +92,4 @@ Waiting inside the run keeps core free of any one tool, and gets the stop, the p
 
 - A model asks questions it should answer itself, often: then the tool's description, or a rule that denies it.
 - Subagents (O1) can ask: then whose window answers.
+- A model is seen to choose for the user, or to ask in its reply, where `ask_user` would serve: then a line naming the tool in the stock system prompt.
