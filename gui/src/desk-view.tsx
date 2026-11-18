@@ -7,7 +7,14 @@ import type {
   UsageReport,
 } from "../../src/core/agent-event.ts";
 import type { CacheLifetime } from "../../src/core/cache.ts";
-import { firstConversation, lifetimeOf, lineOf, rationingOf } from "../../src/core/history.ts";
+import { type Effort, effortFor } from "../../src/core/effort.ts";
+import {
+  effortOf,
+  firstConversation,
+  lifetimeOf,
+  lineOf,
+  rationingOf,
+} from "../../src/core/history.ts";
 import { applySummaryEvent, NO_SUMMARIES, pinsIn } from "../../src/core/summary.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
@@ -33,8 +40,10 @@ import {
   tileShape,
   turnOf,
 } from "./desk.ts";
+import { EffortPicker } from "./effort-picker.tsx";
 import { LifetimePicker } from "./lifetime-picker.tsx";
-import { ModelPicker } from "./model-picker.tsx";
+import { levelsOf } from "./model-choice.ts";
+import { ModelPicker, useModelGroups } from "./model-picker.tsx";
 import { PromptPicker } from "./prompt-picker.tsx";
 import { useSession } from "./session.ts";
 import { SummariesView } from "./summaries-view.tsx";
@@ -48,6 +57,7 @@ import {
   EMPTY_PART_TEXT,
   editedText,
   editSizeText,
+  effortChangeText,
   fateText,
   markersText,
   moreText,
@@ -102,6 +112,17 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
       : pinsIn(summaryState, shownConversationId);
   // Whether this conversation's tool results are rationed, and by whom (ADR-0032).
   const rationing = rationingOf(view.history, conversation ?? firstConversation(view.history));
+  // The effort it works at: the one chosen, as far as its model takes it, else high (ADR-0037).
+  const groups = useModelGroups();
+  const offer = answererOf(view, conversation);
+  const levels = levelsOf(
+    groups,
+    offer === undefined ? undefined : { provider: offer.name, model: offer.model },
+  );
+  const level =
+    "levels" in levels
+      ? effortFor(effortOf(view.history, shownConversationId), levels.levels)
+      : undefined;
   // The agent takes an edit only between turns, so the desk offers one only then.
   const answering =
     statusOf(activityOf(activity, inConversation(view.history, conversation))) !== "idle";
@@ -118,6 +139,9 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
   // Worked out again on every draw, so what is shown follows the log while a change is held.
   const cost = held === undefined ? undefined : costOf(view, held, conversation);
   const fates = held === undefined || cost === undefined ? undefined : fatesOf(held, cost);
+  // What a change of effort would cost in cache writes, while the cache holds something to lose.
+  const effortNote =
+    level === undefined || desk.cache === undefined ? undefined : effortChangeText(desk.cache);
   // Choosing another item closes an editor that was open.
   const pick = (id: EventId | undefined): void => {
     setOpen(id);
@@ -135,6 +159,7 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
     answerer: Answerer | undefined,
     prompt: string | undefined,
     cache: CacheLifetime | undefined,
+    effort: Effort | undefined,
   ): Promise<void> {
     setHeld(undefined);
     const where = conversation === undefined ? {} : { conversation };
@@ -148,6 +173,7 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
       ...by,
       ...told,
       ...kept,
+      ...(effort === undefined ? {} : { effort }),
     });
     if (!result.ok) {
       setProblem(result.problem);
@@ -196,6 +222,14 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
     if (chosen === undefined || chosen === lifetime) return;
     const where = conversation === undefined ? {} : { conversation };
     const result = await sendCommand(token, { kind: "set_cache", lifetime: chosen, ...where });
+    setProblem(result.ok ? undefined : result.problem);
+  }
+
+  /** Asks for another effort from this conversation's next request (ADR-0037). */
+  async function work(chosen: Effort): Promise<void> {
+    if (chosen === level) return;
+    const where = conversation === undefined ? {} : { conversation };
+    const result = await sendCommand(token, { kind: "set_effort", effort: chosen, ...where });
     setProblem(result.ok ? undefined : result.problem);
   }
 
@@ -263,6 +297,7 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
       )}
       <div className="pad starts">
         <LifetimePicker value={lifetime} onChange={(chosen) => void keep(chosen)} />
+        <EffortPicker levels={levels} value={level} onChange={(chosen) => void work(chosen)} />
         <label className="row rationing">
           {RATIONING_LABEL}
           <select
@@ -281,6 +316,7 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
           />
         )}
       </div>
+      {effortNote !== undefined && <p className="note pad">{effortNote}</p>}
       {desk.off.length > 0 && (
         <ul className="off">
           <li className="caption">Off the desk</li>
@@ -327,7 +363,10 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
             answerer={answererOf(view, conversation)}
             ownPrompt={ownPromptOf(view, conversation)}
             ownLifetime={lifetime}
-            split={(answerer, prompt, cache) => void split(chain.item.id, answerer, prompt, cache)}
+            ownEffort={effortOf(view.history, shownConversationId)}
+            split={(answerer, prompt, cache, effort) =>
+              void split(chain.item.id, answerer, prompt, cache, effort)
+            }
             pinned={pins.has(chain.item.id)}
             pin={(on) => void pinIt(chain.item.id, on)}
           />
@@ -531,6 +570,8 @@ function Actions(props: {
   ownPrompt: string | undefined;
   /** How long the conversation shown keeps its start: what a split keeps unless another is chosen. */
   ownLifetime: CacheLifetime;
+  /** The effort the conversation shown was given: what a split keeps, as far as its model takes it (ADR-0037). */
+  ownEffort: Effort | undefined;
   /** Whether the item is pinned, so no summary may stand for it (ADR-0032), and how to pin it or let it go. */
   pinned: boolean;
   pin: (on: boolean) => void;
@@ -538,17 +579,23 @@ function Actions(props: {
     answerer: Answerer | undefined,
     prompt: string | undefined,
     cache: CacheLifetime | undefined,
+    effort: Effort | undefined,
   ) => void;
 }) {
   const { chain, turn, ask, answering, onEdit, answerer, ownPrompt, ownLifetime, split } = props;
-  const { pinned, pin } = props;
+  const { pinned, pin, ownEffort } = props;
   const [prompt, setPrompt] = useState<string>();
   const [cache, setCache] = useState<CacheLifetime>();
+  const [effort, setEffort] = useState<Effort>();
+  const groups = useModelGroups();
   const { id, off, version } = chain.item;
   // What the conversation shown is answered by, until another model is chosen.
   const [by, setBy] = useState<Answerer | undefined>(
     answerer === undefined ? undefined : { provider: answerer.name, model: answerer.model },
   );
+  // A split keeps its origin's effort unless one is chosen, as far as the model it is answered by takes it.
+  const levels = levelsOf(groups, by);
+  const level = "levels" in levels ? effortFor(effort ?? ownEffort, levels.levels) : undefined;
   return (
     <>
       {canEdit(chain.item) && !answering && (
@@ -581,7 +628,10 @@ function Actions(props: {
         {pinned ? UNPIN_TEXT : PIN_TEXT}
       </button>
       {canSplitAfter(chain.item) && (
-        <button type="button" onClick={() => split(by, prompt, cache)}>
+        <button
+          type="button"
+          onClick={() => split(by, prompt, cache, effort === undefined ? undefined : level)}
+        >
           Split after this
         </button>
       )}
@@ -591,6 +641,9 @@ function Actions(props: {
       {canSplitAfter(chain.item) && <ModelPicker label="answered by" value={by} onChange={setBy} />}
       {canSplitAfter(chain.item) && (
         <LifetimePicker value={cache} onChange={setCache} unnamed={ownLifetimeText(ownLifetime)} />
+      )}
+      {canSplitAfter(chain.item) && (
+        <EffortPicker levels={levels} value={level} onChange={setEffort} />
       )}
       {(canEdit(chain.item) || version !== undefined) && answering && (
         <span className="more">edits wait until the reply has ended</span>

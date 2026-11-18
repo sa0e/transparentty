@@ -44,6 +44,8 @@ The increments:
 2. **The page:** the picker in New agent, in a split's choices and on the desk, with the cost of a change.
 3. **A live check,** about three requests, approved before it runs: that the API takes the field beside the program's cache markers, and what a change costs in cache writes.
 
+_Increment 2, 2026-11-18, built as briefed. Mine: the picker always shows the level in force, worked out with `effortFor`; a split sends a level only when one was picked, so it otherwise keeps its origin's; the desk's note gives as the cost of a change what the next request would have read from the cache, an upper bound, since the cached start (tools and system prompt) is kept, and shows it only while something is read._
+
 ## Options considered
 
 ### Option A: a level per agent, offered from its model's list (chosen)

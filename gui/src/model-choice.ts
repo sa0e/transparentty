@@ -6,6 +6,7 @@
  */
 
 import type { Answerer, ProviderOffer } from "../../src/core/agent-event.ts";
+import type { Effort } from "../../src/core/effort.ts";
 import type { ModelLists } from "../../src/core/models.ts";
 
 /** One model as the picker offers it. */
@@ -16,6 +17,8 @@ export type ModelOption = Answerer & {
   readonly setUp: boolean;
   /** Its list says it takes no reasoning setting, so none is asked of it. */
   readonly noReasoning: boolean;
+  /** The effort levels its list gives (ADR-0037); absent when it gives none. */
+  readonly efforts?: readonly Effort[];
 };
 
 /** A provider's models, and what is known of its list. */
@@ -38,12 +41,13 @@ export function groupsOf(
     const models = list?.models ?? [];
     const own = models.find(({ id }) => id === setUp) ?? { id: setUp };
     const options = [own, ...models.filter(({ id }) => id !== setUp)].map(
-      ({ id, name, reasons }): ModelOption => ({
+      ({ id, name, reasons, efforts }): ModelOption => ({
         provider,
         model: id,
         ...(name === undefined ? {} : { name }),
         setUp: id === setUp,
         noReasoning: reasons === false,
+        ...(efforts === undefined ? {} : { efforts }),
       }),
     );
     return {
@@ -54,6 +58,21 @@ export function groupsOf(
       asking: list?.asking ?? false,
     };
   });
+}
+
+/**
+ * The effort levels a choice's model takes (ADR-0037), or why there are
+ * none: its provider has given no list yet, or its list gives the model none.
+ */
+export type Levels =
+  | { readonly levels: readonly Effort[] }
+  | { readonly none: "no_list" | "not_offered" };
+
+export function levelsOf(groups: readonly ModelGroup[], choice: Answerer | undefined): Levels {
+  const group = groups.find(({ provider }) => provider === choice?.provider);
+  if (group === undefined || group.listed === undefined) return { none: "no_list" };
+  const levels = group.options.find(({ model }) => model === choice?.model)?.efforts ?? [];
+  return levels.length === 0 ? { none: "not_offered" } : { levels };
 }
 
 /** What the picker chooses before the reader does: the first provider, with its model set up. */

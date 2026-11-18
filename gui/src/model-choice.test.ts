@@ -1,8 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import type { ProviderOffer } from "../../src/core/agent-event.ts";
 import type { ModelLists } from "../../src/core/models.ts";
-import { choiceOf, firstChoice, groupsOf, keyOf, startingChoice } from "./model-choice.ts";
-import { listsText, modelOptionText, unlistedText } from "./text.ts";
+import {
+  choiceOf,
+  firstChoice,
+  groupsOf,
+  keyOf,
+  levelsOf,
+  startingChoice,
+} from "./model-choice.ts";
+import { listsText, modelOptionText, noEffortText, unlistedText } from "./text.ts";
 
 const PROVIDERS: readonly ProviderOffer[] = [
   { name: "anthropic", model: "claude-opus-5-5", reasoning: "while_unchanged" },
@@ -15,7 +22,12 @@ const LISTS: ModelLists = new Map([
     {
       models: [
         { id: "claude-fable-5-2", name: "Claude Fable 5.2", reasons: true },
-        { id: "claude-opus-5-5", name: "Claude Opus 5.5", reasons: true },
+        {
+          id: "claude-opus-5-5",
+          name: "Claude Opus 5.5",
+          reasons: true,
+          efforts: ["low", "medium", "high", "xhigh", "max"],
+        },
         { id: "claude-haiku-4-5-20251001", name: "Claude Haiku 4.5", reasons: false },
       ],
       time: 1,
@@ -40,6 +52,7 @@ describe("groupsOf", () => {
       name: "Claude Opus 5.5",
       setUp: true,
       noReasoning: false,
+      efforts: ["low", "medium", "high", "xhigh", "max"],
     });
     expect(anthropic?.options[2]).toMatchObject({ noReasoning: true, setUp: false });
     expect(local).toMatchObject({ listed: undefined, problem: "Not Found" });
@@ -52,6 +65,24 @@ describe("groupsOf", () => {
     const [anthropic] = groupsOf(PROVIDERS, new Map([["anthropic", { asking: true }]]));
     expect(anthropic).toMatchObject({ asking: true, listed: undefined });
     expect(anthropic?.options.map(({ model }) => model)).toEqual(["claude-opus-5-5"]);
+  });
+});
+
+describe("levelsOf", () => {
+  test("gives a model's effort levels, or why it has none: no list yet, or none in it (ADR-0037)", () => {
+    const groups = groupsOf(PROVIDERS, LISTS);
+    expect(levelsOf(groups, { provider: "anthropic", model: "claude-opus-5-5" })).toEqual({
+      levels: ["low", "medium", "high", "xhigh", "max"],
+    });
+    const haiku = levelsOf(groups, { provider: "anthropic", model: "claude-haiku-4-5-20251001" });
+    expect(haiku).toEqual({ none: "not_offered" });
+    const local = levelsOf(groups, { provider: "local", model: "coder" });
+    expect(local).toEqual({ none: "no_list" });
+    expect(levelsOf(groups, undefined)).toEqual({ none: "no_list" });
+    expect([haiku, local].map((none) => ("none" in none ? noEffortText(none.none) : ""))).toEqual([
+      "not offered for this model",
+      "its provider has given no list yet",
+    ]);
   });
 });
 

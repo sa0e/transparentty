@@ -30,6 +30,7 @@ import {
   deskLine,
   durationText,
   editSizeText,
+  effortChangeText,
   elapsedOf,
   endedText,
   fateText,
@@ -1119,5 +1120,15 @@ describe("the Usage panel's cells", () => {
     expect(sideWorkTitle(0, 1, { ...side, requests: 0 })).toBe(
       "0 tool results rationed, 1 summary accepted.",
     );
+  });
+});
+
+describe("effortChangeText", () => {
+  test("says a change of effort writes the conversation again, while the cache holds something to lose", () => {
+    expect(effortChangeText({ read: 38_412, written: 200, expired: false })).toBe(
+      "A new effort makes the next request write this agent's conversation to the cache again, up to about 38,412 tokens (an estimate).",
+    );
+    expect(effortChangeText({ read: 38_412, written: 200, expired: true })).toBeUndefined();
+    expect(effortChangeText({ read: 0, written: 900, expired: false })).toBeUndefined();
   });
 });

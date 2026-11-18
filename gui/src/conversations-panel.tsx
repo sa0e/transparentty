@@ -2,6 +2,7 @@ import { type CSSProperties, useState } from "react";
 import type { Answerer, EventId } from "../../src/core/agent-event.ts";
 import { type CacheLifetime, DEFAULT_LIFETIME } from "../../src/core/cache.ts";
 import type { Command } from "../../src/core/command.ts";
+import { type Effort, effortFor } from "../../src/core/effort.ts";
 import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
 import {
   applyTotalsEvent,
@@ -28,10 +29,11 @@ import {
   shownConversation,
 } from "./conversations.ts";
 import type { DesktopBridge } from "./desktop.ts";
+import { EffortPicker } from "./effort-picker.tsx";
 import { Field, Fields, FoldingSection, Section } from "./field.tsx";
 import { LifetimePicker } from "./lifetime-picker.tsx";
 import { MenuButton } from "./menu-button.tsx";
-import { keyOf, startingChoice } from "./model-choice.ts";
+import { keyOf, levelsOf, startingChoice } from "./model-choice.ts";
 import { ModelPicker, useModelGroups } from "./model-picker.tsx";
 import { ProfilePicker } from "./profile-picker.tsx";
 import { PromptPicker } from "./prompt-picker.tsx";
@@ -50,6 +52,7 @@ import {
   CLOSE_SESSION_MENU_TEXT,
   CONVERSATIONS_HEADING,
   DEFAULT_PROMPT_TEXT,
+  EFFORT_FIELD,
   FOLDER_FIXED_TEXT,
   FOLDER_GONE_TEXT,
   FOLDER_HEADING,
@@ -209,11 +212,15 @@ function NewConversation() {
   const [by, setBy] = useState<Answerer>();
   const [prompt, setPrompt] = useState<string>();
   const [cache, setCache] = useState<CacheLifetime>();
+  const [effort, setEffort] = useState<Effort>();
   const [problem, setProblem] = useState<string>();
   // A profile that went, or stopped fitting, since it was chosen counts as none.
   const profile = agents.find((each) => each.name === chosenProfile && canStartAs(each));
   const starting = startingChoice(groups, profile?.agent ?? {});
   const answerer = by ?? starting.chosen;
+  // Always a level for a model that takes one: the one chosen, as far as the model takes it, else high (ADR-0037).
+  const levels = levelsOf(groups, answerer);
+  const level = "levels" in levels ? effortFor(effort, levels.levels) : undefined;
 
   function chooseProfile(name: string | undefined): void {
     setProfile(name);
@@ -226,6 +233,7 @@ function NewConversation() {
       ...answerer,
       ...(profile !== undefined ? { agent: profile.name } : prompt === undefined ? {} : { prompt }),
       ...(cache === undefined ? {} : { cache }),
+      ...(level === undefined ? {} : { effort: level }),
     });
     if (!result.ok) {
       setProblem(result.problem);
@@ -269,6 +277,7 @@ function NewConversation() {
           </Field>
         )}
         <ModelPicker label={MODEL_FIELD} value={answerer} onChange={setBy} note={note} />
+        <EffortPicker label={EFFORT_FIELD} levels={levels} value={level} onChange={setEffort} />
         <LifetimePicker
           label={LIFETIME_FIELD}
           value={cache ?? DEFAULT_LIFETIME}

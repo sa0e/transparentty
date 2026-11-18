@@ -1143,6 +1143,20 @@ export const START_AGENT_TEXT = "Start agent";
 /** The names of the agent's settings in a form, shorter than beside the desk's choices. */
 export const MODEL_FIELD = "Model";
 export const LIFETIME_FIELD = "Cache";
+/** The effort an agent works at (ADR-0037): beside the desk's choices, and in a form. */
+export const EFFORT_LABEL = "effort";
+export const EFFORT_FIELD = "Effort";
+
+/** Why a model offers no effort level: no list from its provider yet, or none in it for this model. */
+export function noEffortText(why: "no_list" | "not_offered"): string {
+  return why === "no_list" ? "its provider has given no list yet" : "not offered for this model";
+}
+
+/** What a change of effort costs (ADR-0037): the cached messages go, so the next request writes them again. */
+export function effortChangeText(preview: CachePreview): string | undefined {
+  if (preview.expired || preview.read === 0) return undefined;
+  return `A new effort makes the next request write this agent's conversation to the cache again, up to about ${tokenCountText(preview.read)} (an estimate).`;
+}
 
 /** The bar's menu of panels, each ticked while it is open (G2, increment 5). */
 export const PANELS_MENU_TEXT = "Panels";
