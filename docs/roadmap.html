@@ -194,7 +194,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels is built</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed, each agent's row in the Session panel says what it is doing, and Profiles, Prompts, Rules and Tools open from a rail outside the session's frame; each agent's row is now named, not numbered, and a click on a Calls row outlines its call's card in the Agent panel. The Session panel is tidier: rows without counts, New agent folding, This session a menu. After main moves, <code>./update.fish</code> rebuilds. The Usage panel you designed is built: a row per agent with how full its context is, its tokens, cache, rationing and summaries, and the session's sums. Each agent now works at an effort level its model's list gives, high unless chosen in New agent, on the desk or for a split. All of it but the effort setting is on main and pushed. Next, the effort's live check once you approve it; your look at the steps, the rows, the click, the tidier panel and the Usage panel; your try of G2 and G3, their closes, then subagents, O1.</p>
+      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels is built</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed, each agent's row in the Session panel says what it is doing, and Profiles, Prompts, Rules and Tools open from a rail outside the session's frame; each agent's row is now named, not numbered, and a click on a Calls row outlines its call's card in the Agent panel. The Session panel is tidier: rows without counts, New agent folding, This session a menu. After main moves, <code>./update.fish</code> rebuilds. The Usage panel you designed is built: a row per agent with how full its context is, its tokens, cache, rationing and summaries, and the session's sums. Each agent now works at an effort level its model's list gives, high unless chosen in New agent, on the desk or for a split; a live check found a change of level costs nothing in cache writes. All of it but that check is on main and pushed. Next, your look at the steps, the rows, the click, the tidier panel, the Usage panel and the effort picker; your try of G2 and G3, their closes, then subagents, O1.</p>
     </div>
     <p class="next">next: your look,<br>then O1, subagents</p>
   </div>
@@ -423,18 +423,18 @@ footer { color: var(--muted); font-size: 0.8rem; }
         <div class="body">
           <h3>Effort 2: the picker</h3>
           <p class="gets">Effort under Model in New agent, beside the cache's lifetime on the desk, and in a split's choices: only the levels the model takes, one always chosen, or a line saying why there are none. On the desk, what a change would cost in cache writes, while there is something to lose.</p>
-          <p class="how">Tried offline against the stand-in: Opus 5.5, Opus 4.5 and Haiku 4.5 in New agent, a change on the desk, a split at max. The cost note is yours to see with real counts.</p>
+          <p class="how">Tried offline against the stand-in: Opus 5.5, Opus 4.5 and Haiku 4.5 in New agent, a change on the desk, a split at max.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">2c8aa98</span></div>
       </li>
       <li class="step">
         <span class="num">e3</span>
         <div class="body">
           <h3>Effort 3: a live check</h3>
-          <p class="gets">About three billed requests, a few cents, approved by you first: that the API takes the field beside our cache markers, and what a change of effort really costs in cache writes.</p>
-          <p class="how">Not started; waits for your approval.</p>
+          <p class="gets">Four billed requests, about 1.6 cents: the API takes the level beside our cache markers, and a change from high to low lost nothing from the cache, against the documentation. So the desk's warning about the cost of a change was removed, at your word.</p>
+          <p class="how">Dry run against the stand-in, then the live run you approved; the counts are in docs/research. Replies with real reasoning were not tried.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span><span class="ref">next</span></div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
     </ol>
   </section>
@@ -687,5 +687,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-18, with the effort picker, in the same commit; main is at 322fd6d. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-18, with the effort's live check, in the same commit; main is at 2c8aa98. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

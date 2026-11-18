@@ -46,6 +46,8 @@ The increments:
 
 _Increment 2, 2026-11-18, built as briefed. Mine: the picker always shows the level in force, worked out with `effortFor`; a split sends a level only when one was picked, so it otherwise keeps its origin's; the desk's note gives as the cost of a change what the next request would have read from the cache, an upper bound, since the cached start (tools and system prompt) is kept, and shows it only while something is read._
 
+_Increment 3, 2026-11-18, the live check ([2026-11-18-effort-probe.md](../research/2026-11-18-effort-probe.md)), four requests, about 1.6 cents: the API took the level beside the program's markers and thinking; and a change from `high` to `low` lost nothing from the cache: the next request read all 2,373 tokens cached before it and wrote only its new turn. The documentation's warning, which decision 3 and the desk's note rest on, did not hold on that run, whose replies most likely held little reasoning. The desk's note overstated the cost of a change, and the owner chose to remove it ("Remove the note", against checking first with replies that carry reasoning): a change of effort on the desk now says nothing of the cache._
+
 ## Options considered
 
 ### Option A: a level per agent, offered from its model's list (chosen)
@@ -86,6 +88,8 @@ Starting every model at `high` is simpler than a table of each model's documente
 - **Not done:** a level for the local server; a profile's preferred level; the beta that keeps the cache when the level changes; a level for rationing and summary calls.
 
 ## Revisit when
+
+- A change of effort is seen to cost a cache rewrite after all, for instance with replies that carry reasoning: then the desk's note, or the beta that sends the change as a message.
 
 - The owner's server is found to honour `reasoning_effort`, or its list starts to give levels.
 - The cache writes after a change prove costly: then the beta's message in the conversation.

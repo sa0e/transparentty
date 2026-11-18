@@ -726,7 +726,7 @@ On 2026-11-18 the owner asked where model options such as effort come from. Anth
 
 1. **The harness, built:** the levels kept from the list (`ListedModel.efforts`), `effort` on `start` and `fork`, `set_effort` and the `effort_set` event, the level on every request (`effortFor`, `model_call_started.effort`, `output_config`).
 2. **The page, built:** the picker in New agent, in a split's choices and on the desk, only the levels the model's list gives, with what a change costs in cache writes (`gui/src/effort-picker.tsx`, `levelsOf`).
-3. **A live check,** about three requests, approved before it runs.
+3. **A live check, run** on 2026-11-18 (`scripts/probe-effort.ts`, [the note](research/2026-11-18-effort-probe.md)): the API takes the level beside the program's markers, and a change from `high` to `low` lost nothing from the cache, against the documentation; the desk's note on the cost of a change was removed.
 
 ## Direction: a boss and its workers
 

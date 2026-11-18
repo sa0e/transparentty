@@ -57,7 +57,6 @@ import {
   EMPTY_PART_TEXT,
   editedText,
   editSizeText,
-  effortChangeText,
   fateText,
   markersText,
   moreText,
@@ -139,9 +138,6 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
   // Worked out again on every draw, so what is shown follows the log while a change is held.
   const cost = held === undefined ? undefined : costOf(view, held, conversation);
   const fates = held === undefined || cost === undefined ? undefined : fatesOf(held, cost);
-  // What a change of effort would cost in cache writes, while the cache holds something to lose.
-  const effortNote =
-    level === undefined || desk.cache === undefined ? undefined : effortChangeText(desk.cache);
   // Choosing another item closes an editor that was open.
   const pick = (id: EventId | undefined): void => {
     setOpen(id);
@@ -316,7 +312,6 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
           />
         )}
       </div>
-      {effortNote !== undefined && <p className="note pad">{effortNote}</p>}
       {desk.off.length > 0 && (
         <ul className="off">
           <li className="caption">Off the desk</li>
