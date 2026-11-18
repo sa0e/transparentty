@@ -1,6 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
-import { applyCallsEvent, type CallsView, diffLines, NO_CALLS, OUTPUT_LINES } from "./calls.ts";
+import {
+  applyCallsEvent,
+  type CallsView,
+  diffLines,
+  foldedLines,
+  NO_CALLS,
+  OUTPUT_LINES,
+  RESULT_LINES,
+  whatOf,
+} from "./calls.ts";
+import { resultText } from "./text.ts";
 
 let next = 1;
 const at = (body: EventBody, parent?: number): AgentEvent =>
@@ -155,5 +165,43 @@ describe("diffLines", () => {
       "del",
       "add",
     ]);
+  });
+});
+
+describe("whatOf", () => {
+  test("names a call by the target its tool worked out, a command's with its secrets masked", () => {
+    const input = '{"command":"curl -H \'key: sk-1\' x"}';
+    expect(whatOf("command", input, { command: "curl -H 'key: ***' x" })).toBe(
+      "curl -H 'key: ***' x",
+    );
+    expect(whatOf("path", '{"path":"./a/../b.txt"}', { path: "b.txt" })).toBe("b.txt");
+    // Before its target, a command is not read from the input, which holds it unmasked.
+    expect(whatOf("command", input, undefined)).toBeUndefined();
+  });
+
+  test("names a file being written by its path as soon as the path has arrived, before its contents", () => {
+    const arriving = '{"path":"game/index.html","content":"<!doctype html>\\n<p class=\\"';
+    expect(whatOf("path", arriving, undefined)).toBe("game/index.html");
+    expect(whatOf("path", '{"path":"game/ind', undefined)).toBeUndefined();
+    expect(whatOf("path", '{"content":"x","path" : "a \\"b\\".txt"}', undefined)).toBe('a "b".txt');
+    // A "path" inside another value is escaped there, so it is not taken for the key.
+    expect(whatOf("path", '{"content":"{\\"path\\":\\"no\\"}","path":"yes"}', undefined)).toBe(
+      "yes",
+    );
+  });
+
+  test("names nothing for a tool without a main argument", () => {
+    expect(whatOf(undefined, '{"zone":"Europe/Oslo","path":"x"}', undefined)).toBeUndefined();
+  });
+});
+
+describe("foldedLines", () => {
+  test("folds a result longer than a few lines, its last newline aside, and counts its lines", () => {
+    const lines = (count: number) =>
+      Array.from({ length: count }, (_, at) => `line ${at}`).join("\n");
+    expect(foldedLines(`${lines(RESULT_LINES)}\n`)).toBeUndefined();
+    expect(foldedLines("")).toBeUndefined();
+    expect(foldedLines(lines(RESULT_LINES + 1))).toBe(RESULT_LINES + 1);
+    expect(resultText(foldedLines(lines(1412)) ?? 0)).toBe("Result · 1,412 lines");
   });
 });

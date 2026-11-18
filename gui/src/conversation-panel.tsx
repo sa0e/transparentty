@@ -5,7 +5,15 @@ import type { AssistantBlock } from "../../src/core/reply.ts";
 import { type Argument, argumentFromAsk } from "../../src/core/rules.ts";
 import type { Preview } from "../../src/core/tool.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
-import { applyCallsEvent, type CallView, diffLines, NO_CALLS } from "./calls.ts";
+import {
+  applyCallsEvent,
+  type CallsView,
+  type CallView,
+  diffLines,
+  foldedLines,
+  NO_CALLS,
+  whatOf,
+} from "./calls.ts";
 import { sendCommand } from "./connection.ts";
 import {
   applyAgentEvent,
@@ -41,12 +49,14 @@ import {
   NO_CONVERSATION_TEXT,
   notSetUpText,
   reasoningLabel,
+  resultText,
   retryText,
   SHOW_CONVERSATIONS_TEXT,
   START_ONE_TEXT,
   takenOverText,
   toolStateText,
   WAITING_TEXT,
+  WRITING_TEXT,
 } from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
@@ -66,7 +76,7 @@ export function ConversationPanel() {
   // What became of each call, read from core's own history, where the runs and their results are.
   const tools = toolStatesOf(history);
   // And what the page knows of each call beside: the ask it waits on, its change, its output so far.
-  const calls = useFold(store, applyCallsEvent, NO_CALLS).byItem;
+  const calls = useFold(store, applyCallsEvent, NO_CALLS);
   const from = shown === undefined ? undefined : history.conversations.get(shown);
   // Where what was said in this conversation begins: after the last turn it took over.
   const ownFrom = turns.findIndex(({ takenOver }) => !takenOver);
@@ -129,7 +139,7 @@ function TurnView(props: {
   turn: Turn;
   reply: boolean;
   tools: ReadonlyMap<EventId, ToolState>;
-  calls: ReadonlyMap<EventId, CallView>;
+  calls: CallsView;
   /** The call chosen in the Calls panel. */
   chosen: EventId | undefined;
 }) {
@@ -191,7 +201,7 @@ function RoundView(props: {
   round: Round;
   last: boolean;
   tools: ReadonlyMap<EventId, ToolState>;
-  calls: ReadonlyMap<EventId, CallView>;
+  calls: CallsView;
   chosen: EventId | undefined;
 }) {
   const { round, last, tools, calls, chosen } = props;
@@ -209,7 +219,8 @@ function RoundView(props: {
             item={start}
             chosen={start !== undefined && start === chosen}
             tool={start === undefined ? undefined : tools.get(start)}
-            call={start === undefined ? undefined : calls.get(start)}
+            call={start === undefined ? undefined : calls.byItem.get(start)}
+            argument={block.type === "tool_call" ? calls.argumentOf.get(block.name) : undefined}
           />
         );
       })}
@@ -244,8 +255,10 @@ function BlockView(props: {
   chosen: boolean;
   tool: ToolState | undefined;
   call: CallView | undefined;
+  /** What a call's tool is matched by, which says what the call is about. */
+  argument: Argument | undefined;
 }) {
-  const { block, writing, item, chosen, tool, call } = props;
+  const { block, writing, item, chosen, tool, call, argument } = props;
   switch (block.type) {
     case "text":
       return (
@@ -271,6 +284,8 @@ function BlockView(props: {
           chosen={chosen}
           name={block.name}
           input={block.input}
+          argument={argument}
+          writing={writing}
           tool={tool}
           call={call}
         />
@@ -282,40 +297,60 @@ function BlockView(props: {
 
 /**
  * A call and what became of it, together: they are sent together or not at
- * all. No state shows while the call is being written, or when it never ran
- * and has no result. A call that waits for the user shows what it would do,
- * with Allow once, Always allow and Deny; a call a rule decided names the
- * rule; a run shows its output as it arrives; a change to a file is folded
- * under the result. The call chosen in the Calls panel is outlined; the
- * card carries its id so the panel can find it. Text is given to React as
- * text, never as markup, so nothing a tool says can run.
+ * all. Its head is one line: the tool, what the call is about (its path or
+ * its command, as the Calls panel names it), and its state. The input itself
+ * is never drawn here, since a file's whole contents can be in it; the
+ * Inspector and the Context panel show it. While the model writes the input,
+ * and while the tool runs, a highlight moves through the state's words. No
+ * state shows once the input is written and before the call runs, or when it
+ * never ran and has no result. A call that waits for the user shows what it
+ * would do, with Allow once, Always allow and Deny; a call a rule decided
+ * names the rule; a run shows its output as it arrives; a result longer than
+ * a few lines is folded, and so is a change to a file. The call chosen in the
+ * Calls panel is outlined; the card carries its id so the panel can find it.
+ * Text is given to React as text, never as markup, so nothing a tool says
+ * can run.
  */
 function ToolCard(props: {
   item: EventId | undefined;
   chosen: boolean;
   name: string;
   input: string;
+  argument: Argument | undefined;
+  /** Whether the model is writing the call's input now. */
+  writing: boolean;
   tool: ToolState | undefined;
   call: CallView | undefined;
 }) {
-  const { item, chosen, name, input, tool, call } = props;
+  const { item, chosen, name, input, argument, writing, tool, call } = props;
   const ask = call?.ask;
   const waiting = ask?.open === true;
   const asked =
     ask !== undefined && !waiting && call?.change === undefined ? ask.preview : undefined;
   const decided = decisionText(call?.decision, call?.made);
+  const what = whatOf(argument, input, call?.target);
+  const state = waiting
+    ? WAITING_TEXT
+    : tool !== undefined
+      ? toolStateText(tool.state)
+      : writing
+        ? WRITING_TEXT
+        : undefined;
+  const busy = !waiting && (tool === undefined ? writing : tool.state === "running");
   return (
     <div
       className={`toolcard ${waiting ? "waiting" : (tool?.state ?? "asked")}${chosen ? " chosen" : ""}`}
       data-item={item}
     >
       <p className="toolhead">
-        <span>
-          {name} <code>{input}</code>
-        </span>
-        {waiting && <span className="toolstate">{WAITING_TEXT}</span>}
-        {!waiting && tool !== undefined && (
-          <span className="toolstate">{toolStateText(tool.state)}</span>
+        <span className="toolname">{name}</span>
+        {what !== undefined && (
+          <span className="toolwhat" title={what}>
+            {what}
+          </span>
+        )}
+        {state !== undefined && (
+          <span className={busy ? "toolstate busy" : "toolstate"}>{state}</span>
         )}
       </p>
       {decided !== undefined && <p className="ruletag">{decided}</p>}
@@ -329,9 +364,7 @@ function ToolCard(props: {
         />
       )}
       {tool?.state === "running" && call?.output !== undefined && <LiveOutput text={call.output} />}
-      {tool !== undefined && tool.state !== "running" && (
-        <pre className="toolresult">{tool.text}</pre>
-      )}
+      {tool !== undefined && tool.state !== "running" && <ResultView text={tool.text} />}
       {call?.change !== undefined && (
         <details className="change">
           <summary className="changesummary">{changeText(call.change.diff)}</summary>
@@ -442,6 +475,18 @@ function commandOf(input: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** A result of a few lines as it is; a longer one folded under its count of lines, closed. */
+function ResultView({ text }: { text: string }) {
+  const lines = foldedLines(text);
+  if (lines === undefined) return <pre className="toolresult">{text}</pre>;
+  return (
+    <details className="change">
+      <summary className="changesummary">{resultText(lines)}</summary>
+      <pre className="toolresult">{text}</pre>
+    </details>
+  );
 }
 
 /** A diff, a line to a line, each marked as added, removed, a hunk's heading or context. */

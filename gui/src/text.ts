@@ -540,6 +540,14 @@ const ACTIVITY: Record<ActivityStatus, string> = {
 /** A call that waits for the user, on its card. */
 export const WAITING_TEXT = "waiting for you";
 
+/** A call whose input the model is still writing, on its card. */
+export const WRITING_TEXT = "writing…";
+
+/** A call's result, folded on its card when it is longer than a few lines. */
+export function resultText(lines: number): string {
+  return `Result · ${numberText(lines)} lines`;
+}
+
 /** In the bar once the session's file could not be written: the run goes on in memory. */
 export const UNSAVED_TEXT = "Session not saved";
 

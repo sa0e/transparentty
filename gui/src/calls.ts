@@ -168,6 +168,41 @@ function lastLines(text: string): string {
   return lines.length <= OUTPUT_LINES ? text : lines.slice(-OUTPUT_LINES).join("\n");
 }
 
+/**
+ * What a call is about, for the one line of its card: its path or its command
+ * as its tool worked it out (`call_target`). Until then, for a tool that gives
+ * a path, the first whole path in its input so far, so that a file being
+ * written is named while its contents still arrive. A command waits for its
+ * target, which has its secrets masked. Nothing for a tool without a main
+ * argument.
+ */
+export function whatOf(
+  argument: Argument | undefined,
+  input: string,
+  target: Target | undefined,
+): string | undefined {
+  if (target !== undefined) return "path" in target ? target.path : target.command;
+  if (argument !== "path") return undefined;
+  // A key's string value, closed; a quote inside a value is escaped, so this cannot start inside one.
+  const literal = /"path"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(input)?.[1];
+  if (literal === undefined) return undefined;
+  try {
+    const path: unknown = JSON.parse(literal);
+    return typeof path === "string" ? path : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** How many lines a result may have before its card folds it. */
+export const RESULT_LINES = 3;
+
+/** A result's count of lines when its card folds it, its last newline aside; nothing when it is shown whole. */
+export function foldedLines(text: string): number | undefined {
+  const lines = text.trimEnd().split("\n").length;
+  return lines > RESULT_LINES ? lines : undefined;
+}
+
 /** A diff's lines, each with its kind, for drawing: added, removed, a hunk's heading, or context. */
 export function diffLines(
   diff: string,

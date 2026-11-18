@@ -725,8 +725,17 @@ Shown by enclosure: the session strip and everything under it as one frame, the 
 On 2026-11-18 the owner asked where model options such as effort come from. Anthropic's model list says which effort levels each model takes; a request names one as `output_config.effort`; the program sent none. Recorded in [ADR-0037](adr/0037-each-agent-works-at-an-effort-level-its-models-list-gives.md): every agent of a model whose list gives levels works at one, `high` unless chosen, changeable between turns.
 
 1. **The harness, built:** the levels kept from the list (`ListedModel.efforts`), `effort` on `start` and `fork`, `set_effort` and the `effort_set` event, the level on every request (`effortFor`, `model_call_started.effort`, `output_config`).
-2. **The page, built:** the picker in New agent, in a split's choices and on the desk, only the levels the model's list gives, with what a change costs in cache writes (`gui/src/effort-picker.tsx`, `levelsOf`).
+2. **The page, built:** the picker in New agent, in a split's choices and on the desk, only the levels the model's list gives (`gui/src/effort-picker.tsx`, `levelsOf`); the desk's note on what a change costs was removed after the live check.
 3. **A live check, run** on 2026-11-18 (`scripts/probe-effort.ts`, [the note](research/2026-11-18-effort-probe.md)): the API takes the level beside the program's markers, and a change from `high` to `low` lost nothing from the cache, against the documentation; the desk's note on the cost of a change was removed.
+
+## The Agent panel's calls, and questions to the user
+
+On 2026-11-18 the owner found that a `write_file` card printed its whole input, the file's every line, and filled the Agent panel; they asked for one line with a moving highlight while the call works, and for a way for the model to ask them a question with choices and a field for their own answer. The brief's answers are in the handoff notes; nothing here is in an ADR yet.
+
+1. **Compact cards, built:** a call's head is one line, its tool, its path or command (`whatOf` in `gui/src/calls.ts`: the call's target, or a path read from the input while it arrives) and its state, which a highlight sweeps while the input is written or the tool runs; the input is not drawn on the card, only in the Inspector and the Context panel; a result past three lines is folded under its count of lines.
+2. **A question tool, in the harness, designed:** `ask_user`, a question with two to four options and always "Other"; `question_asked` and `question_answered`, the command `answer`; the turn waits as for a permission ask and a stop ends the wait; a run with no window answers "nobody can answer here". With an ADR.
+3. **Its page, designed:** the question above the prompt box, its card in the conversation keeping the question and the answer, the agent's status line saying it waits for a question's answer.
+4. **A short live check,** of the model asking through the tool on Anthropic.
 
 ## Direction: a boss and its workers
 

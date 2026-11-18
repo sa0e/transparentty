@@ -421,22 +421,55 @@ p {
   background: var(--surface-raised);
 }
 
+/* One line: the tool, what the call is about, cut short with an ellipsis, and its state at the right. */
 .toolhead {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
+  align-items: baseline;
   font-size: 13px;
 }
 
-.toolhead code {
+.toolwhat {
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-muted);
   font-family: var(--font-mono);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .toolstate {
+  margin-left: auto;
   color: var(--text-muted);
   white-space: nowrap;
+}
+
+/* While the input is written or the tool runs: a highlight moves through the state's words. */
+.toolstate.busy {
+  background:
+    linear-gradient(90deg, var(--text-muted) 35%, var(--text) 50%, var(--text-muted) 65%) 0 0 / 300%
+    100%;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 1.6s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolstate.busy {
+    background: none;
+    color: var(--text-muted);
+    animation: none;
+  }
 }
 
 .toolcard.done .toolstate {
