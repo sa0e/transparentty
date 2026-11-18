@@ -41,6 +41,7 @@ import type {
   UsageReport,
 } from "./agent-event.ts";
 import { type CacheLifetime, DEFAULT_LIFETIME } from "./cache.ts";
+import type { Effort } from "./effort.ts";
 import type { AssistantBlock, StopKind } from "./reply.ts";
 
 /**
@@ -171,6 +172,8 @@ export type History = {
   readonly agents: ReadonlyMap<EventId, Agent>;
   /** The cache lifetime each conversation was given, by its id, where one was (ADR-0031); see `lifetimeOf`. */
   readonly lifetimes: ReadonlyMap<EventId, CacheLifetime>;
+  /** The effort each conversation was given, by its id, where one was (ADR-0037); see `effortOf`. */
+  readonly efforts: ReadonlyMap<EventId, Effort>;
   /** Each conversation's rationing, by its id, where it was set (ADR-0032); see `rationingOf`. */
   readonly rationing: ReadonlyMap<EventId, Rationing>;
 };
@@ -208,6 +211,7 @@ export const EMPTY_HISTORY: History = {
   systemAt: new Map(),
   agents: new Map(),
   lifetimes: new Map(),
+  efforts: new Map(),
   rationing: new Map(),
 };
 
@@ -247,6 +251,21 @@ export function lifetimeOf(history: History, conversation: EventId | undefined):
     at = history.conversations.get(at)?.conversation;
   }
   return DEFAULT_LIFETIME;
+}
+
+/**
+ * The effort a conversation was given (ADR-0037): its own, else its
+ * origin's; `undefined` when none was, and `effortFor` then chooses.
+ */
+export function effortOf(history: History, conversation: EventId | undefined): Effort | undefined {
+  const seen = new Set<EventId>();
+  for (let at = conversation; at !== undefined && !seen.has(at); ) {
+    seen.add(at);
+    const own = history.efforts.get(at);
+    if (own !== undefined) return own;
+    at = history.conversations.get(at)?.conversation;
+  }
+  return undefined;
 }
 
 /** A conversation's rationing (ADR-0032, decision 5): its own, else its origin's, else none. */
@@ -337,6 +356,11 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
         ...history,
         lifetimes: new Map(history.lifetimes).set(conversation, event.lifetime),
       };
+    }
+    case "effort_set": {
+      const conversation = event.parent;
+      if (conversation === undefined) return history;
+      return { ...history, efforts: new Map(history.efforts).set(conversation, event.effort) };
     }
     case "agent_set": {
       const conversation = event.parent;

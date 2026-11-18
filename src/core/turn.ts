@@ -50,9 +50,11 @@ import {
   replyCompleted,
 } from "./agent-event.ts";
 import { type CacheLifetime, cacheMarkersOf } from "./cache.ts";
+import { type Effort, effortFor } from "./effort.ts";
 import type { EventLog } from "./event-log.ts";
 import {
   applyHistoryEvent,
+  effortOf,
   firstConversation,
   type HistoryBlock,
   hasMemory,
@@ -173,6 +175,7 @@ export type Fork =
    * `unknown_model`: the model named is neither the one set up for its
    * provider nor one the provider's newest list in the log holds.
    * `provider_not_set_up`: none is named, and the conversation's own is not set up.
+   * `unknown_effort`: the model's newest list does not give the effort named (ADR-0037).
    */
   | {
       readonly refused:
@@ -181,6 +184,7 @@ export type Fork =
         | "unknown_conversation"
         | "unknown_provider"
         | "unknown_model"
+        | "unknown_effort"
         | "provider_not_set_up"
         | "unknown_prompt"
         | AgentRefusal;
@@ -214,6 +218,8 @@ export type Turns = {
     prompt?: string,
     /** A profile, whose prompt is taken, and its preferred provider and model when neither is named. */
     agent?: string,
+    /** The effort it works at; without it, its origin's, as far as its model takes it (ADR-0037). */
+    effort?: Effort,
   ): Fork;
   /**
    * Starts a conversation from nothing, answered by the provider named, or
@@ -221,7 +227,7 @@ export type Turns = {
    * or as the profile named, by its prompt, and by its preferred provider
    * and model when neither is named.
    */
-  start(provider?: string, model?: string, prompt?: string, agent?: string): Start;
+  start(provider?: string, model?: string, prompt?: string, agent?: string, effort?: Effort): Start;
   /**
    * Takes an item out of what the conversation named, or else the first,
    * sends, or puts it back, and records that. It shapes that conversation's
@@ -237,6 +243,17 @@ export type Turns = {
     lifetime: CacheLifetime,
     conversation?: EventId,
   ): { readonly accepted: EventId } | { readonly refused: "unknown_conversation" | "no_change" };
+  /**
+   * Sets the effort a conversation works at, the first one when none is
+   * named (ADR-0037), from its next request on: a level its model's newest
+   * list gives.
+   */
+  setEffort(
+    effort: Effort,
+    conversation?: EventId,
+  ):
+    | { readonly accepted: EventId }
+    | { readonly refused: "unknown_conversation" | "unknown_effort" | "no_change" };
   /**
    * Switches a conversation's rationing on or off, the first one when none is
    * named (ADR-0032), by the provider and model named, or else its own.
@@ -304,8 +321,15 @@ type Answer =
 export type Start =
   /** The id of the `conversation_started` event: the new conversation. */
   | { readonly accepted: EventId }
-  /** `unknown_provider` and `unknown_model` as for a split. */
-  | { readonly refused: "unknown_provider" | "unknown_model" | "unknown_prompt" | AgentRefusal };
+  /** `unknown_provider`, `unknown_model` and `unknown_effort` as for a split. */
+  | {
+      readonly refused:
+        | "unknown_provider"
+        | "unknown_model"
+        | "unknown_effort"
+        | "unknown_prompt"
+        | AgentRefusal;
+    };
 
 /**
  * `unknown_agent`: neither agents folder holds one of that name.
@@ -516,11 +540,18 @@ export function createTurns(options: TurnsOptions): Turns {
     started: Extract<EventBody, { kind: "conversation_started" }>,
     system: SystemPrompt | undefined,
     agent?: Agent,
+    effort?: Effort,
   ): EventId {
     const { id } = log.append(started);
     if (agent !== undefined) log.append({ kind: "agent_set", agent }, id);
     if (system !== undefined) log.append({ kind: "system_prompt_set", ...system }, id);
+    if (effort !== undefined) log.append({ kind: "effort_set", effort }, id);
     return id;
+  }
+
+  /** The effort levels a provider's model takes, as its newest list gives them (ADR-0037). */
+  function levelsOf(choice: ProviderChoice): readonly Effort[] | undefined {
+    return listedModel(lists, choice.provider.name, choice.model)?.efforts;
   }
 
   /** The memory file a conversation's system prompt recorded, for its memory tool to write. */
@@ -881,9 +912,13 @@ export function createTurns(options: TurnsOptions): Turns {
   async function ask(
     turn: RunningTurn,
   ): Promise<{ readonly end: TurnEnd; readonly call: EventId }> {
-    const { provider, model, silence } = choiceFor(turn.conversation);
+    const answering = choiceFor(turn.conversation);
+    const { provider, model, silence } = answering;
     const { maxTokens } = settings;
     const { name, settings: adapterSettings, reasoning } = provider;
+    // The level chosen, or the default, as far as the model's newest list takes it (ADR-0037).
+    const effort = effortFor(effortOf(history, turn.conversation), levelsOf(answering));
+    const level = effort === undefined ? {} : { effort };
     const started = log.append(
       {
         kind: "model_call_started",
@@ -892,6 +927,7 @@ export function createTurns(options: TurnsOptions): Turns {
         maxTokens,
         settings: adapterSettings,
         reasoning,
+        ...level,
       },
       turn.prompt,
     );
@@ -931,6 +967,7 @@ export function createTurns(options: TurnsOptions): Turns {
       ...(spoken.length === 0 ? {} : { system: spoken }),
       ...(reasons === false ? { noReasoning: true as const } : {}),
       ...(provider.cacheMarkers === true ? { cache: lifetime } : {}),
+      ...level,
     };
     const stop = turn.controller.signal;
     const observer = options.observe?.(call, name);
@@ -1039,7 +1076,7 @@ export function createTurns(options: TurnsOptions): Turns {
       for (const turn of toStop) turn.controller.abort();
       return { accepted };
     },
-    fork(after, named, wanted, model, prompt, agentName) {
+    fork(after, named, wanted, model, prompt, agentName, effort) {
       if (named !== undefined && !history.conversations.has(named)) {
         return { refused: "unknown_conversation" };
       }
@@ -1062,6 +1099,9 @@ export function createTurns(options: TurnsOptions): Turns {
       if (choice === undefined) return { refused: "unknown_provider" };
       const answerer = withModel(choice, model);
       if (answerer === undefined) return { refused: "unknown_model" };
+      if (effort !== undefined && !levelsOf(answerer)?.includes(effort)) {
+        return { refused: "unknown_effort" };
+      }
       const line = lineOf(history, conversation).messages;
       const message = holderOf(line, after);
       if (message === undefined) return { refused: "unknown_item" };
@@ -1088,9 +1128,9 @@ export function createTurns(options: TurnsOptions): Turns {
         ...(edited.length === 0 ? {} : { edited }),
         ...answererOf(answerer),
       } as const;
-      return { accepted: begin(started, system, answeredAs) };
+      return { accepted: begin(started, system, answeredAs, effort) };
     },
-    start(wanted, model, prompt, agentName) {
+    start(wanted, model, prompt, agentName, effort) {
       const agent = agentName === undefined ? undefined : agentFor(agentName);
       if (typeof agent === "string") return { refused: agent };
       if (agent !== undefined) {
@@ -1105,10 +1145,13 @@ export function createTurns(options: TurnsOptions): Turns {
       if (choice === undefined) return { refused: "unknown_provider" };
       const answerer = withModel(choice, model);
       if (answerer === undefined) return { refused: "unknown_model" };
+      if (effort !== undefined && !levelsOf(answerer)?.includes(effort)) {
+        return { refused: "unknown_effort" };
+      }
       const system = systemFor(prompt, agent);
       if (system === "unknown_prompt") return { refused: "unknown_prompt" };
       const started = { kind: "conversation_started", ...answererOf(answerer) } as const;
-      return { accepted: begin(started, system, agent) };
+      return { accepted: begin(started, system, agent, effort) };
     },
     summarize(from, to, conversation = first()) {
       if (conversation === undefined || !history.conversations.has(conversation)) {
@@ -1216,6 +1259,17 @@ export function createTurns(options: TurnsOptions): Turns {
       }
       if (lifetimeOf(history, conversation) === lifetime) return { refused: "no_change" };
       return { accepted: log.append({ kind: "cache_lifetime_set", lifetime }, conversation).id };
+    },
+    setEffort(effort, conversation = first()) {
+      if (conversation === undefined || !history.conversations.has(conversation)) {
+        return { refused: "unknown_conversation" };
+      }
+      const levels = levelsOf(choiceFor(conversation));
+      if (!levels?.includes(effort)) return { refused: "unknown_effort" };
+      if (effortFor(effortOf(history, conversation), levels) === effort) {
+        return { refused: "no_change" };
+      }
+      return { accepted: log.append({ kind: "effort_set", effort }, conversation).id };
     },
     remove(item, conversation = first()) {
       const refused = cannotEdit(item, conversation);

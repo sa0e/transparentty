@@ -373,6 +373,23 @@ describe("parseCommand", () => {
     expect(parseCommand({ kind: "set_cache" })).toMatchObject({ ok: false });
   });
 
+  test("accepts an effort level on a start, a split and set_effort, and refuses any other word (ADR-0037)", () => {
+    expect(parseCommand({ kind: "start", effort: "low" })).toStrictEqual({
+      ok: true,
+      command: { kind: "start", effort: "low" },
+    });
+    expect(parseCommand({ kind: "fork", after: 3, effort: "max" })).toMatchObject({
+      ok: true,
+      command: { effort: "max" },
+    });
+    expect(parseCommand({ kind: "set_effort", effort: "xhigh", conversation: 4 })).toStrictEqual({
+      ok: true,
+      command: { kind: "set_effort", effort: "xhigh", conversation: 4 },
+    });
+    expect(parseCommand({ kind: "start", effort: "extreme" })).toMatchObject({ ok: false });
+    expect(parseCommand({ kind: "set_effort" })).toMatchObject({ ok: false });
+  });
+
   test("accepts saving an agent from its fields, deleting one, and saving a memory whole, each by an agent's name", () => {
     expect(
       parseCommand({ kind: "save_agent", name: "reviewer", description: "R", prompt: "review" }),

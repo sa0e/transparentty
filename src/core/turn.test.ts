@@ -1422,6 +1422,79 @@ describe("createTurns, with more than one provider", () => {
   });
 });
 
+describe("createTurns, with an effort (ADR-0037)", () => {
+  /** One provider whose list gives `m1` three levels and `m1-small` none. */
+  function listed() {
+    const log = createEventLog(() => 0);
+    const answers = standIn([REPLY, REPLY, REPLY, REPLY]);
+    const turns = createTurns({
+      log,
+      providers: [{ provider: { ...answers.provider, name: "p" }, model: "m1" }],
+      settings: SETTINGS,
+    });
+    log.append({
+      kind: "models_listed",
+      provider: "p",
+      models: [{ id: "m1", efforts: ["low", "medium", "high"] }, { id: "m1-small" }],
+    });
+    return { log, turns, asked: answers.asked };
+  }
+  const levelOf = (log: ReturnType<typeof createEventLog>, call: number) =>
+    log.since().filter((event) => event.kind === "model_call_started")[call];
+
+  test("records the effort a start names, sends it, and refuses one the model's list does not give", async () => {
+    const { log, turns, asked } = listed();
+    const low = turns.start("p", "m1", undefined, undefined, "low");
+    if (!("accepted" in low)) throw new Error("expected the start to be taken");
+    await accepted(turns.submit("hi", "client", low.accepted)).finished;
+
+    expect(log.since().find((event) => event.kind === "effort_set")).toMatchObject({
+      effort: "low",
+      parent: low.accepted,
+    });
+    expect(asked[0]?.request.effort).toBe("low");
+    expect(levelOf(log, 0)).toMatchObject({ effort: "low" });
+    expect(turns.start("p", "m1", undefined, undefined, "max")).toEqual({
+      refused: "unknown_effort",
+    });
+    expect(turns.start("p", "m1-small", undefined, undefined, "low")).toEqual({
+      refused: "unknown_effort",
+    });
+  });
+
+  test("sends high when none was chosen, and nothing to a model whose list gives no levels", async () => {
+    const { log, turns, asked } = listed();
+    const plain = turns.start("p", "m1");
+    const small = turns.start("p", "m1-small");
+    if (!("accepted" in plain) || !("accepted" in small)) throw new Error("expected both starts");
+    await accepted(turns.submit("hi", "client", plain.accepted)).finished;
+    await accepted(turns.submit("hi", "client", small.accepted)).finished;
+
+    expect(asked[0]?.request.effort).toBe("high");
+    expect(asked[1]?.request).not.toHaveProperty("effort");
+    expect(levelOf(log, 1)).not.toHaveProperty("effort");
+  });
+
+  test("changes it between turns, refuses no change and a level not given, and a split keeps its origin's", async () => {
+    const { log, turns, asked } = listed();
+    const agent = turns.start("p", "m1");
+    if (!("accepted" in agent)) throw new Error("expected the start to be taken");
+    const conversation = agent.accepted;
+
+    expect(turns.setEffort("high", conversation)).toEqual({ refused: "no_change" });
+    expect(turns.setEffort("max", conversation)).toEqual({ refused: "unknown_effort" });
+    expect(turns.setEffort("medium", 999)).toEqual({ refused: "unknown_conversation" });
+    expect(turns.setEffort("medium", conversation)).toHaveProperty("accepted");
+    await accepted(turns.submit("one", "client", conversation)).finished;
+
+    const split = turns.fork(newestReplyBlock(log), conversation);
+    if (!("accepted" in split)) throw new Error("expected the split to be taken");
+    await accepted(turns.submit("two", "client", split.accepted)).finished;
+
+    expect(asked.map(({ request }) => request.effort)).toEqual(["medium", "medium"]);
+  });
+});
+
 describe("createTurns, with a system prompt", () => {
   const PROMPTS: Record<string, string> = {
     "system-prompt": "Be brief.",

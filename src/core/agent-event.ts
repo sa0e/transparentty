@@ -9,6 +9,7 @@
 
 import type { CacheLifetime, CacheMarker } from "./cache.ts";
 import type { RequestOutline } from "./context.ts";
+import type { Effort } from "./effort.ts";
 import { ApiError } from "./errors.ts";
 import type { ListedModel, ToolOffer } from "./provider.ts";
 import type { ReasoningPolicy } from "./reasoning.ts";
@@ -241,6 +242,8 @@ export type EventBody =
       readonly settings: Readonly<Record<string, string>>;
       /** How the provider asked treats reasoning that is sent back, as its adapter said. */
       readonly reasoning: ReasoningPolicy;
+      /** The effort level the request names, when the model's list gives levels (ADR-0037). */
+      readonly effort?: Effort;
     }
   /** A request exactly as sent, credentials redacted, so it can be shown or built again. */
   | { readonly kind: "wire_request_sent"; readonly request: WireRequest }
@@ -388,6 +391,12 @@ export type EventBody =
    * with none takes its origin's, or 5 minutes.
    */
   | { readonly kind: "cache_lifetime_set"; readonly lifetime: CacheLifetime }
+  /**
+   * The effort level a conversation, its parent, is chosen to work at, from
+   * its next request on (ADR-0037). A conversation with none takes its
+   * origin's, or `high`, as far as its model takes it.
+   */
+  | { readonly kind: "effort_set"; readonly effort: Effort }
   /**
    * Whether a conversation's tool results are rationed when each turn ends,
    * and by which provider and model (ADR-0032). Its parent is the

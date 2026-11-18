@@ -214,11 +214,12 @@ describe("listModels", () => {
       name: "Claude Opus 5.5",
       reasons: true,
       inputLimit: 1_000_000,
+      efforts: ["low", "medium", "high", "xhigh", "max"],
     });
-    expect(models.find(({ id }) => id === "claude-haiku-4-5-20251001")).toMatchObject({
-      reasons: false,
-      inputLimit: 200_000,
-    });
+    const haiku = models.find(({ id }) => id === "claude-haiku-4-5-20251001");
+    expect(haiku).toMatchObject({ reasons: false, inputLimit: 200_000 });
+    // Its list says it takes no effort level, so it has none.
+    expect(haiku).not.toHaveProperty("efforts");
     expect(names(reports)).toEqual(["sent", "started", "chunk", "ended"]);
     expect(reports[0]?.request).toMatchObject({ method: "GET", body: "" });
     expect(reports[0]?.request.headers["x-api-key"]).toBe(REDACTED);

@@ -7,6 +7,7 @@
  */
 
 import type { CacheLifetime } from "./cache.ts";
+import type { Effort } from "./effort.ts";
 import type { ReasoningPolicy } from "./reasoning.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { WireObserver } from "./wire-observer.ts";
@@ -82,6 +83,8 @@ export type ModelRequest = {
    * last block. Only a provider that takes markers is asked.
    */
   readonly cache?: CacheLifetime;
+  /** How hard the model is to work on the reply (ADR-0037); absent, the request names no level. */
+  readonly effort?: Effort;
 };
 
 /** A model a provider offers, as its list gave it (ADR-0029). */
@@ -101,6 +104,8 @@ export type ListedModel = {
    * local server's does not.
    */
   readonly inputLimit?: number;
+  /** The effort levels it takes, lowest first (ADR-0037); absent when the list gives none. */
+  readonly efforts?: readonly Effort[];
 };
 
 /** What belongs to one call and not to the request it sends. */

@@ -60,6 +60,11 @@ describe("toMessagesRequest", () => {
     );
   });
 
+  test("names the effort in output_config when the request has one, and nothing otherwise (ADR-0037)", () => {
+    expect(build({ ...PROMPT, effort: "xhigh" }).output_config).toEqual({ effort: "xhigh" });
+    expect(Object.keys(build(PROMPT))).not.toContain("output_config");
+  });
+
   test("sends an earlier reply back as blocks, its thinking block unchanged and signed", () => {
     const body = build({
       ...PROMPT,

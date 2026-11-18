@@ -66,6 +66,11 @@ export function formatCacheLifetime(conversation: number | undefined, lifetime: 
   return `[conversation ${conversation ?? "?"}: the provider is asked to keep its start for ${how}, from its next request]\n`;
 }
 
+/** Says the effort a conversation works at from its next request (ADR-0037). */
+export function formatEffortSet(conversation: number | undefined, effort: string): string {
+  return `[conversation ${conversation ?? "?"}: the model is asked to work at ${effort} effort, from its next request]\n`;
+}
+
 /** Says whether a conversation's tool results are now rationed, and by whom (ADR-0032). */
 export function formatRationingSet(
   conversation: number | undefined,

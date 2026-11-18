@@ -331,6 +331,7 @@ describe("createTerminalView and the protocol server", () => {
     log.append({ kind: "prompt_file_written", file: "/p/ration.md" });
     log.append({ kind: "agent_deleted", name: "old", file: "/a/old.json" });
     log.append({ kind: "cache_lifetime_set", lifetime: "1h" }, 2);
+    log.append({ kind: "effort_set", effort: "xhigh" }, 2);
     log.append({ kind: "memory_saved", name: "reviewer", file: "/m/reviewer.md", text: "" });
     log.append({
       kind: "agent_set",
@@ -356,6 +357,7 @@ describe("createTerminalView and the protocol server", () => {
         "[wrote /p/ration.md from the stock template; edit it to change what each rationing of a tool result is told]\n" +
         "[deleted your agent old, /a/old.json; its memory is kept]\n" +
         "[conversation 2: the provider is asked to keep its start for an hour, from its next request]\n" +
+        "[conversation 2: the model is asked to work at xhigh effort, from its next request]\n" +
         "[saved the memory of reviewer in /m/reviewer.md; its next conversations read it]\n" +
         "[agent reviewer from /a/reviewer.json: Reviews]\n" +
         "[system prompt: system-prompt from /p/system-prompt.md; AGENTS.md from /w/AGENTS.md]\n",

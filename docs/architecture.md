@@ -720,6 +720,14 @@ Shown by enclosure: the session strip and everything under it as one frame, the 
 4. **A tidier Session panel, built.** At the owner's ask: an agent's row keeps its name, number, status line and model, its prompts and tokens on hover; the session's totals line and the note about Events are gone; New agent folds, starting open; This session is a menu button like the bar's Panels (`gui/src/menu-button.tsx`).
 5. **A Usage panel, designed ([ADR-0036](adr/0036-the-usage-panel-sums-the-log-per-agent-against-the-models-listed-limit.md)); its increment 1, the limit in core, and 2, the panel, built.** A panel at the session level, beside Calls and Events: a row per agent and the session's sum last, with the context window's use (the newest request's input as the provider counted it, against the limit the model list gives), requests, tokens in and out, cache read and written, and rationing and summaries; a click on a row chooses that agent. The limit is `max_input_tokens` in Anthropic's model list, which the program drops today; the local server's list gives none. Its increments: the limit kept in core, with an ADR; the panel; later, the chosen agent's gauge beside the prompt box.
 
+## Model options: effort per agent
+
+On 2026-11-18 the owner asked where model options such as effort come from. Anthropic's model list says which effort levels each model takes; a request names one as `output_config.effort`; the program sent none. Recorded in [ADR-0037](adr/0037-each-agent-works-at-an-effort-level-its-models-list-gives.md): every agent of a model whose list gives levels works at one, `high` unless chosen, changeable between turns.
+
+1. **The harness, built:** the levels kept from the list (`ListedModel.efforts`), `effort` on `start` and `fork`, `set_effort` and the `effort_set` event, the level on every request (`effortFor`, `model_call_started.effort`, `output_config`).
+2. **The page:** the picker in New agent, in a split's choices and on the desk, with what a change costs in cache writes.
+3. **A live check,** about three requests, approved before it runs.
+
 ## Direction: a boss and its workers
 
 On 2026-11-12, after C1 closed, the owner wrote an idea into [`investigate.md`](investigate.md) and asked for it to be considered: orchestration, in a "Managed Session or whatever we want to call it". In their words: "The main chat is a discussion with a specific agent that is designated as the 'boss'." "The boss can spawn additional agents under a different 'provider'." "it's responsible for keeping those agents on task, compiling their results, reissuing directives etc." Their example is Anthropic as the boss and the local OpenAI-compatible endpoint for the agents it starts.

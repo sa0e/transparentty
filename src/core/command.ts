@@ -8,6 +8,7 @@
 
 import type { EventId } from "./agent-event.ts";
 import type { CacheLifetime } from "./cache.ts";
+import { type Effort, isEffort } from "./effort.ts";
 import type { NoRule } from "./rules.ts";
 import { PROMPT_NAME } from "./system-prompt.ts";
 
@@ -52,6 +53,8 @@ export type Command =
       readonly agent?: string;
       /** How long its start is kept in the cache; without it, its origin's (ADR-0031). */
       readonly cache?: CacheLifetime;
+      /** The effort it works at; without it, its origin's, as far as its model takes it (ADR-0037). */
+      readonly effort?: Effort;
     }
   /**
    * Start a conversation from nothing, answered by the provider named, or else
@@ -67,6 +70,14 @@ export type Command =
       readonly agent?: string;
       /** How long its start is kept in the cache; without it, 5 minutes (ADR-0031). */
       readonly cache?: CacheLifetime;
+      /** The effort it works at; without it, `high`, as far as its model takes it (ADR-0037). */
+      readonly effort?: Effort;
+    }
+  /** Set the effort a conversation works at (ADR-0037); the first when none is named. */
+  | {
+      readonly kind: "set_effort";
+      readonly effort: Effort;
+      readonly conversation?: EventId;
     }
   /** Set how long a conversation's start is kept in the provider's cache (ADR-0031); the first when none is named. */
   | {
@@ -198,6 +209,7 @@ export type CommandOutcome =
  * - `unreadable_session`: that session's file cannot be read back: a line in its middle is not an event.
  * - `already_new`: the open session has not begun: it holds no conversation, so a new one would be the same.
  * - `unknown_model`: the model named is neither the one set up for its provider nor one the provider's newest list holds.
+ * - `unknown_effort`: the model's newest list does not give that effort level, or gives none (ADR-0037).
  * - `provider_not_set_up`: the conversation is answered by a provider this run has not set up; a split that names one goes on.
  * - `unknown_prompt`: neither prompts folder holds a prompt of that name that can be read, or, to delete, the user's holds none.
  * - `unwritable_prompt`: the user's prompts folder cannot be written.
@@ -228,6 +240,7 @@ export type Refusal =
   | "unreadable_session"
   | "already_new"
   | "unknown_model"
+  | "unknown_effort"
   | "provider_not_set_up"
   | "unknown_prompt"
   | "unwritable_prompt"
@@ -260,12 +273,14 @@ export function parseCommand(value: unknown): ParsedCommand {
     prompt,
     agent,
     cache,
+    effort,
     lifetime,
     ask,
     command,
     session,
   } = value as {
     readonly cache?: unknown;
+    readonly effort?: unknown;
     readonly lifetime?: unknown;
     readonly prompt?: unknown;
     readonly agent?: unknown;
@@ -363,6 +378,16 @@ export function parseCommand(value: unknown): ParsedCommand {
       },
     };
   }
+  if (kind === "set_effort") {
+    if (!isEffort(effort)) {
+      return {
+        ok: false,
+        problem:
+          'A set_effort command needs an "effort": "low", "medium", "high", "xhigh" or "max"',
+      };
+    }
+    return { ok: true, command: { kind, effort, ...where } };
+  }
   if (kind === "set_cache") {
     if (!isLifetime(lifetime)) {
       return { ok: false, problem: 'A set_cache command needs a "lifetime": "5m" or "1h"' };
@@ -455,6 +480,7 @@ export function parseCommand(value: unknown): ParsedCommand {
     ...(typeof prompt === "string" ? { prompt } : {}),
     ...(typeof agent === "string" ? { agent } : {}),
     ...(isLifetime(cache) ? { cache } : {}),
+    ...(isEffort(effort) ? { effort } : {}),
   };
   if (kind === "start" || kind === "fork") {
     for (const [field, given] of [
@@ -485,6 +511,12 @@ export function parseCommand(value: unknown): ParsedCommand {
       return {
         ok: false,
         problem: `A ${kind} command's "cache", when given, must be "5m" or "1h"`,
+      };
+    }
+    if (effort !== undefined && !isEffort(effort)) {
+      return {
+        ok: false,
+        problem: `A ${kind} command's "effort", when given, must be "low", "medium", "high", "xhigh" or "max"`,
       };
     }
     // A profile's prompt is its purpose, so none is taken beside it; a model beside it replaces its preferred one.

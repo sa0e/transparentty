@@ -8,6 +8,7 @@
  * the adapter's job is to translate between the two.
  */
 
+import { EFFORTS, type Effort } from "../../core/effort.ts";
 import type { ListedModel, ModelBlock, ModelMessage, ModelRequest } from "../../core/provider.ts";
 import { hourOf, type UsageUpdate } from "../../core/usage.ts";
 import { isRecord, type JsonObject } from "../json.ts";
@@ -51,6 +52,8 @@ export type MessagesRequest = {
   /** One text block per part of the system prompt (ADR-0030); the last may carry a cache marker. */
   system?: Array<{ type: "text"; text: string; cache_control?: CacheControl }>;
   thinking?: typeof SUMMARIZED_THINKING;
+  /** How hard the model works on the reply (ADR-0037). */
+  output_config?: { effort: Effort };
   tools?: WireTool[];
   messages: WireRequestMessage[];
   /** Asks for the reply as a server-sent event stream. The client sets it; callers leave it out. */
@@ -109,6 +112,7 @@ export function toMessagesRequest(
     ...(settings.thinking === "summarized" && request.noReasoning !== true
       ? { thinking: SUMMARIZED_THINKING }
       : {}),
+    ...(request.effort === undefined ? {} : { output_config: { effort: request.effort } }),
     ...(tools.length === 0
       ? {}
       : {
@@ -335,7 +339,8 @@ function optionalString(value: unknown): string | undefined {
  * `reasons` when its capabilities say it takes adaptive thinking, the only
  * kind this adapter asks for. Its `max_input_tokens` is its `inputLimit`
  * (ADR-0036), kept only when it is a whole number above nought, so that an
- * odd one costs the limit and not the list.
+ * odd one costs the limit and not the list; its `efforts` are the levels
+ * `capabilities.effort` says it supports (ADR-0037).
  *
  * @throws {MalformedResponseError} if the page is not a list of models with ids.
  */
@@ -359,11 +364,13 @@ export function readModelsPage(body: unknown): {
     }
     const adaptive = supported(capabilities, ["thinking", "types", "adaptive"]);
     const inputLimit = positiveCount(limit);
+    const efforts = EFFORTS.filter((level) => supported(capabilities, ["effort", level]) === true);
     return {
       id,
       ...(typeof name === "string" ? { name } : {}),
       ...(adaptive === undefined ? {} : { reasons: adaptive }),
       ...(inputLimit === undefined ? {} : { inputLimit }),
+      ...(efforts.length === 0 ? {} : { efforts }),
     };
   });
   return { models, next: more === true && typeof last === "string" ? last : undefined };

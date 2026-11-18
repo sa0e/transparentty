@@ -339,6 +339,8 @@ const REFUSALS: Record<Refusal, string> = {
     "That agent is answered by a provider this run has not set up; split it to go on with another",
   unknown_model:
     "That provider has no such model: it is neither the one set up for it nor one its newest list holds",
+  unknown_effort:
+    "That model does not take that effort level: its provider's newest list does not give it, or gives none",
   needs_words:
     'A rule for a command needs "command": the words it allows, which begin the command that waits',
   not_its_words:

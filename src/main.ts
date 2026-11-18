@@ -730,6 +730,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
                 command.model,
                 command.prompt,
                 command.agent,
+                command.effort,
               ),
               command.cache,
             );
@@ -737,11 +738,19 @@ async function main(argv: string[], env: Environment): Promise<number> {
             if (open.workspace === undefined) return { refused: "folder_gone" };
             beginSession();
             return withLifetime(
-              open.turns.start(command.provider, command.model, command.prompt, command.agent),
+              open.turns.start(
+                command.provider,
+                command.model,
+                command.prompt,
+                command.agent,
+                command.effort,
+              ),
               command.cache,
             );
           case "set_cache":
             return turns.setCache(command.lifetime, command.conversation);
+          case "set_effort":
+            return turns.setEffort(command.effort, command.conversation);
           case "summarize":
             if (open.workspace === undefined) return { refused: "folder_gone" };
             return turns.summarize(command.from, command.to, command.conversation);
