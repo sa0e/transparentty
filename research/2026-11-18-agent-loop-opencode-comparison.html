@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agent Loop Comparison</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column; the two loops drawn side by side as lanes, then a three-column comparison that stacks on a phone. */
+/* Always dark, like docs/roadmap.html, by the owner's choice for that page. */
+:root {
+  --bg: #111614;
+  --panel: #18201d;
+  --fg: #e3eae7;
+  --muted: #9aa8a2;
+  --line: #2c3733;
+  --tty: #62c2b0;
+  --tty-soft: #163a34;
+  --oc: #8fb3e8;
+  --oc-soft: #1a2638;
+  --gap: #f0b45e;
+  --gap-soft: #3b2a10;
+  --same: #a9b5b0;
+  --same-soft: #232d2a;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+
+html { background: var(--bg); }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.55 var(--font-body);
+}
+.wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+}
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+h1 { font-size: 1.9rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+h2 { font-size: 1.25rem; font-weight: 600; }
+h3 { font-size: 1rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+ul, ol { margin: 0; }
+code { font-family: var(--font-mono); font-size: 0.84em; overflow-wrap: anywhere; }
+a { color: var(--tty); }
+a:focus-visible { outline: 2px solid var(--tty); outline-offset: 2px; }
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+section { display: flex; flex-direction: column; gap: 16px; }
+.lede { color: var(--muted); }
+.tty { color: var(--tty); }
+.oc { color: var(--oc); }
+
+/* Header */
+header.top { display: flex; flex-direction: column; gap: 14px; }
+.meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+.meta div { background: var(--panel); padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.meta .k { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.meta .v { font-size: 0.9rem; }
+
+/* The short answer */
+.answer {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.answer p { max-width: 78ch; }
+.answer strong { font-weight: 600; }
+
+/* Pills */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill.tty { background: var(--tty-soft); color: var(--tty); }
+.pill.oc { background: var(--oc-soft); color: var(--oc); }
+.pill.same { background: var(--same-soft); color: var(--same); }
+.pill.gap { background: var(--gap-soft); color: var(--gap); }
+
+/* The two loops as lanes */
+.lanes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .lanes { grid-template-columns: minmax(0, 1fr); } }
+.lane { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--tty); min-width: 0; }
+.lane.is-oc { border-top-color: var(--oc); }
+.lane > .head { padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.lane > .head .name { font-weight: 600; }
+.lane > .head .where { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+.flow { list-style: none; padding: 0; margin: 0; }
+.flow li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+.flow .n { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); padding-top: 1px; font-variant-numeric: tabular-nums; }
+.flow .body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.flow .what { font-weight: 500; }
+.flow .how { font-size: 0.86rem; color: var(--muted); }
+.flow .ev { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); overflow-wrap: anywhere; }
+.flow li.only-oc { background: var(--oc-soft); }
+.flow li.only-tty { background: var(--tty-soft); }
+.flow li.end .what { color: var(--muted); }
+.flow li.loop { grid-template-columns: minmax(0, 1fr); font-family: var(--font-mono); font-size: 0.8rem; }
+.lane:not(.is-oc) .flow li.loop { color: var(--tty); }
+.lane.is-oc .flow li.loop { color: var(--oc); }
+.key { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.82rem; color: var(--muted); align-items: center; }
+.swatch { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; margin-right: 6px; border: 1px solid var(--line); }
+.swatch.oc { background: var(--oc-soft); }
+.swatch.tty { background: var(--tty-soft); }
+
+/* Tables: real tables on a wide screen, each row a stacked card on a phone. */
+.grid { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1px solid var(--line); }
+.grid th, .grid td { padding: 12px 14px; text-align: left; vertical-align: top; font-weight: 400; font-size: 0.9rem; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.grid thead th { background: var(--panel); border-top: 0; font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.grid tbody th { font-weight: 600; }
+
+/* The comparison, row by row */
+.cmp thead th:first-child { width: 170px; }
+.cmp thead .t { color: var(--tty); }
+.cmp thead .o { color: var(--oc); }
+.cmp tbody th { font-size: 0.92rem; }
+.cmp .pill { margin-left: 6px; }
+.cmp tr.both td { color: var(--muted); }
+
+/* The texts opencode adds */
+.added thead th:first-child { width: 170px; }
+.added thead th:last-child { width: 240px; }
+.added .src { font-family: var(--font-mono); font-size: 0.76rem; color: var(--muted); overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .grid, .grid tbody, .grid tr, .grid th, .grid td { display: block; width: auto; }
+  .grid thead { display: none; }
+  .grid tr + tr { border-top: 1px solid var(--line); }
+  .grid th, .grid td { border: 0; }
+  .grid tbody th { background: var(--panel); }
+  .cmp td { border-top: 1px dashed var(--line); }
+  .cmp td::before {
+    display: block;
+    margin-bottom: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .cmp td.t::before { content: "transparentty"; color: var(--tty); }
+  .cmp td.o::before { content: "opencode"; color: var(--oc); }
+  .added td.src { padding-top: 0; }
+}
+
+/* Where transparentty stops short */
+.gaps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .gaps { grid-template-columns: minmax(0, 1fr); } }
+.gaps > li {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 16px 18px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.gaps .rank { font-family: var(--font-mono); font-size: 1.4rem; line-height: 1.1; color: var(--gap); font-variant-numeric: tabular-nums; }
+.gaps .body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.gaps dl { margin: 0; display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px 12px; font-size: 0.88rem; }
+.gaps dt { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+.gaps dd { margin: 0; min-width: 0; }
+@media (max-width: 420px) { .gaps dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } .gaps dd { margin-bottom: 6px; } }
+
+.idea {
+  background: var(--tty-soft);
+  border: 1px solid var(--line);
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.idea .eyebrow { color: var(--tty); }
+
+/* Lists */
+.plain { padding-left: 1.1em; display: flex; flex-direction: column; gap: 6px; max-width: 78ch; }
+.plain li::marker { color: var(--muted); }
+
+/* Sources */
+.sources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .sources { grid-template-columns: minmax(0, 1fr); } }
+.sources > div { background: var(--panel); border: 1px solid var(--line); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sources .who { font-weight: 600; }
+.sources .root { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); overflow-wrap: anywhere; }
+.sources ul { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.sources li { display: flex; flex-direction: column; gap: 1px; font-size: 0.86rem; min-width: 0; }
+.sources li code { color: var(--fg); }
+.sources li span { color: var(--muted); }
+
+/* Certainty */
+.certainty { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; max-width: 86ch; }
+.certainty li { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.certainty .pill { justify-self: start; }
+@media (max-width: 520px) { .certainty li { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+
+footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="eyebrow">Research · 2026-11-18</div>
+  <h1>How each harness takes a model from a prompt to a finished task</h1>
+  <p class="lede">You give the model Task A. This page follows what happens next in transparentty and in opencode, step by step, and where transparentty stops short today.</p>
+  <div class="meta">
+    <div><span class="k">transparentty</span><span class="v"><code>bb8b164</code>, the same as <code>main</code></span></div>
+    <div><span class="k">opencode</span><span class="v"><code>dev</code> at <code>fc30827099</code></span></div>
+    <div><span class="k">How it was read</span><span class="v">Two read-only explorers, one per codebase; the main claims read again in the source</span></div>
+    <div><span class="k">Earlier note</span><span class="v"><code>docs/research/2026-11-15-opencode-comparison.md</code> covers tools, permissions and storage</span></div>
+  </div>
+</header>
+
+<section aria-labelledby="short">
+  <h2 id="short">The short answer</h2>
+  <div class="answer">
+    <p><strong>The loop is the same in both.</strong> Send a request, run the tools the model asked for, send the results back, and repeat until the model asks for nothing more. Neither uses an SDK's built-in loop.</p>
+    <p><strong>What differs is everything around it.</strong> opencode surrounds the loop with machinery that keeps the model working: no round limit, a nudge after the output limit, compaction mid-turn, prompts that steer in while it works, and a judge that can send it back to work. transparentty keeps the loop bare. It stops early, and everything it does is an event you can see.</p>
+  </div>
+</section>
+
+<section aria-labelledby="lanes">
+  <h2 id="lanes">The two loops, one prompt each</h2>
+  <p class="lede">Each lane lists the steps of one prompt in order. A shaded step is one the other harness does not have.</p>
+  <div class="key">
+    <span><span class="swatch tty"></span>Only transparentty</span>
+    <span><span class="swatch oc"></span>Only opencode</span>
+  </div>
+  <div class="lanes">
+    <div class="lane">
+      <div class="head"><span class="name tty">transparentty</span><span class="where">answer() · src/core/turn.ts:627</span></div>
+      <ol class="flow">
+        <li class="only-tty"><span class="n">1</span><div class="body"><span class="what">The prompt arrives</span><span class="how">Refused as busy if this agent is already answering. There is no queue.</span><span class="ev">prompt_submitted</span></div></li>
+        <li><span class="n">2</span><div class="body"><span class="what">Build the request from the log</span><span class="how">The system prompt fixed when the agent started, and the agent's line of the history.</span><span class="ev">model_call_started</span></div></li>
+        <li class="only-tty"><span class="n">3</span><div class="body"><span class="what">Record what is sent and what is left out</span><span class="how">Every item left out names its reason: removed, summarized, unsigned, other model, and so on.</span><span class="ev">context_selected</span></div></li>
+        <li><span class="n">4</span><div class="body"><span class="what">Call the model</span><span class="how">Up to 3 tries, only before the reply starts. A minute of silence on the wire ends an attempt (Anthropic).</span><span class="ev">reply_completed · retry_scheduled</span></div></li>
+        <li><span class="n">5</span><div class="body"><span class="what">Did the reply stop to ask for tools?</span><span class="how">If not, the turn ends here. Any other stop, an output limit included, ends it.</span></div></li>
+        <li><span class="n">6</span><div class="body"><span class="what">Is this the 10th model call?</span><span class="how">If so, the calls are skipped and the turn ends. The model is not asked to sum up.</span><span class="ev">round_limit_reached</span></div></li>
+        <li><span class="n">7</span><div class="body"><span class="what">Run the calls once the reply has ended</span><span class="how">Reads side by side. A write or a command alone, after you allow it or a rule does.</span><span class="ev">permission_asked · tool_run_finished</span></div></li>
+        <li class="loop">Back to step 2</li>
+        <li class="end only-tty"><span class="n">8</span><div class="body"><span class="what">At the end: ration results, if switched on</span><span class="how">Off by default. Cuts each long result down with a model call, as an edit you can undo.</span><span class="ev">ration_started</span></div></li>
+      </ol>
+    </div>
+
+    <div class="lane is-oc">
+      <div class="head"><span class="name oc">opencode</span><span class="where">drain() · core/src/session/runner/llm.ts:216</span></div>
+      <ol class="flow">
+        <li class="only-oc"><span class="n">1</span><div class="body"><span class="what">The prompt goes into an inbox</span><span class="how">Never refused. While a run is going it joins at the next step ("steer", the default) or waits for the turn to end.</span><span class="ev">inbox.enqueued</span></div></li>
+        <li><span class="n">2</span><div class="body"><span class="what">Rebuild the context</span><span class="how">Agent, instructions and tools are read again every step. Prompts waiting in the inbox join here.</span><span class="ev">inbox.delivered</span></div></li>
+        <li class="only-oc"><span class="n">3</span><div class="body"><span class="what">Compact if the window is nearly full</span><span class="how">When the room left is under 15% of the window or 16k tokens, whichever is larger.</span><span class="ev">compaction.started</span></div></li>
+        <li class="only-oc"><span class="n">4</span><div class="body"><span class="what">Is this the agent's last step?</span><span class="how">Only if the agent sets <code>steps</code>. If so, the model is told to summarize, and tools are switched off.</span></div></li>
+        <li><span class="n">5</span><div class="body"><span class="what">Call the model; tools start while it writes</span><span class="how">Each call runs as soon as its input is complete. 10 tries, even after output has started.</span><span class="ev">step.started · tool.called</span></div></li>
+        <li class="only-oc"><span class="n">6</span><div class="body"><span class="what">Did it hit the output limit?</span><span class="how">If so, tell it to go on in smaller pieces, and try again, up to 3 times.</span></div></li>
+        <li><span class="n">7</span><div class="body"><span class="what">Was any local tool called?</span><span class="how">If so, go round again. Writes and commands are allowed by default.</span><span class="ev">step.ended</span></div></li>
+        <li class="loop">Back to step 2</li>
+        <li class="only-oc"><span class="n">8</span><div class="body"><span class="what">Nothing left: ask the idle hook</span><span class="how">With <code>/goal</code> set, a judge model may decide the goal is not met and send the model back to work, up to 50 rounds.</span><span class="ev">experimental.idle</span></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="table">
+  <h2 id="table">Task A, step by step</h2>
+  <table class="grid cmp" aria-labelledby="table">
+    <thead>
+      <tr><th scope="col">Step</th><th scope="col" class="t">transparentty</th><th scope="col" class="o">opencode</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">You send the prompt</th>
+        <td class="t">Recorded as <code>prompt_submitted</code> under the agent. Refused as busy if that agent is already answering.</td>
+        <td class="o">Goes into a durable inbox. During a run it joins at the next step, or waits for the turn to end if sent as "queue".</td>
+      </tr>
+      <tr>
+        <th scope="row">What the model is told</th>
+        <td class="t">Your <code>system-prompt.md</code> (four short paragraphs, with folder, date and platform filled in), the root <code>AGENTS.md</code>, and a profile's memory. Fixed when the agent starts.</td>
+        <td class="o">A short base prompt with tool guidance and, for Claude, a note on code comments: about 1,770 characters against our 682. Some model families get a longer prompt in its place, up to 8,700 characters for Kimi. Then an environment block and every <code>AGENTS.md</code> from the folder upward; nested ones join as files beside them are read. Rebuilt every step; a change is sent as a diff. All of them are in <code>research/opencode_prompts/</code>.</td>
+      </tr>
+      <tr class="both">
+        <th scope="row">The loop <span class="pill same">same</span></th>
+        <td class="t"><code>answer()</code>: ask, run the calls, ask again while the reply stops on <code>tool</code>.</td>
+        <td class="o"><code>drain()</code>: ask, run the calls, ask again while any local tool was called.</td>
+      </tr>
+      <tr>
+        <th scope="row">When tools run</th>
+        <td class="t">After the reply ends. Reads side by side; anything else alone, in the reply's order.</td>
+        <td class="o">Each call as soon as its input is complete, while the model is still writing. No cap on how many at once.</td>
+      </tr>
+      <tr>
+        <th scope="row">A write or a command</th>
+        <td class="t">Asks you, with the diff. Without the window it is denied. The loop waits for the answer, with no time limit.</td>
+        <td class="o">Allowed by default; only <code>.env</code> asks. A refusal without words ends the turn; with words it is a correction the model reads.</td>
+      </tr>
+      <tr>
+        <th scope="row">Bad tool input</th>
+        <td class="t">An error result naming each problem. The model tries again.</td>
+        <td class="o">A repair step fixes small mistakes first (<code>"20"</code> to 20, <code>bash</code> to <code>shell</code>), then an error result asking it to call again.</td>
+      </tr>
+      <tr>
+        <th scope="row">The reply hits its output limit</th>
+        <td class="t">The turn ends, stop kind <code>length</code>. The limit is fixed at 16,000 tokens.</td>
+        <td class="o">Tells the model to break the rest into smaller pieces and goes on, up to 3 times. The limit comes from the model's catalog, up to 256k, fitted to the room left.</td>
+      </tr>
+      <tr>
+        <th scope="row">A provider error</th>
+        <td class="t">3 tries, only before the reply starts. Then <code>reply_failed</code> and the turn ends.</td>
+        <td class="o">10 tries, 2 to 10 seconds apart, also after output has started. A network outage is retried for up to an hour.</td>
+      </tr>
+      <tr>
+        <th scope="row">The context fills up</th>
+        <td class="t">Nothing automatic. Rationing (off by default) runs when a turn ends; a summary only when you ask for one and accept it.</td>
+        <td class="o">Before every model call, mid-turn too, it compacts once the room left is under 15% of the window or 16k tokens. The summary is prepared in the background ahead of time.</td>
+      </tr>
+      <tr>
+        <th scope="row">How long it may run</th>
+        <td class="t">10 model calls per prompt. At the limit the calls are not run and the turn ends. The model is not asked to sum up.</td>
+        <td class="o">No limit unless an agent sets <code>steps</code>. On the last step it is told to summarize, and tools are switched off in a way that keeps the cache.</td>
+      </tr>
+      <tr>
+        <th scope="row">Staying on track</th>
+        <td class="t">Nothing added: no todo list, plan mode or reminders. On purpose: the program adds no hidden text.</td>
+        <td class="o">A todo tool (off by default), a plan agent whose reminder is put back each step, <code>/goal</code> with a judge model, and subagents that report into the inbox.</td>
+      </tr>
+      <tr>
+        <th scope="row">You stop it</th>
+        <td class="t">The turn's one stop signal ends the call or the running tools. <code>reply_cancelled</code>; calls not run are <code>stopped</code>.</td>
+        <td class="o">The run is interrupted. Tools get 5 seconds to stop on their own.</td>
+      </tr>
+      <tr>
+        <th scope="row">The harness restarts mid-task</th>
+        <td class="t">Open calls are closed as <code>program_stopped</code>. A new prompt is needed.</td>
+        <td class="o">The turn resumes, with a note to the model that the server restarted, up to 10 times.</td>
+      </tr>
+      <tr class="both">
+        <th scope="row">The same call, again and again <span class="pill same">same</span></th>
+        <td class="t">No check. The round limit is the only bound.</td>
+        <td class="o">No check. Only an old config key is left of one.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section aria-labelledby="gaps">
+  <h2 id="gaps">Where transparentty stops short today</h2>
+  <p class="lede">Ranked by how soon a real coding task would hit each one.</p>
+  <ol class="gaps">
+    <li>
+      <span class="rank">1</span>
+      <div class="body">
+        <h3>The 10-round limit ends the work with no summary</h3>
+        <p>A coding task often takes more than 10 model calls. At the limit the calls the model asked for are skipped and the turn ends. The model reads "Not run: this prompt reached its limit of 10 rounds." only with your next prompt.</p>
+        <dl>
+          <dt>opencode</dt><dd>No limit by default. With one, a last call with tools switched off that asks what is done, what is left and what comes next.</dd>
+          <dt>To borrow</dt><dd>A last round without tools that asks for a summary. Today you can raise the limit with <code>TRANSPARENTTY_MAX_ROUNDS</code>, up to 9999.</dd>
+          <dt>Touches</dt><dd>ADR-0023, decision 2; <code>src/core/turn.ts:638</code></dd>
+        </dl>
+      </div>
+    </li>
+    <li>
+      <span class="rank">2</span>
+      <div class="body">
+        <h3>The output limit ends the turn</h3>
+        <p><code>max_tokens</code> is 16,000 for every model. Anthropic counts thinking toward it, so long reasoning before a large <code>write_file</code> can reach it. The reply stops as <code>length</code>, and the turn ends without a word to the model.</p>
+        <dl>
+          <dt>opencode</dt><dd>The limit comes from the model's catalog, fitted to the room left. At the limit it tells the model to go on in smaller pieces, up to three times.</dd>
+          <dt>To borrow</dt><dd>The limit from the model's list, as ADR-0036 already keeps input limits. A continuation written as a prompt file.</dd>
+          <dt>Touches</dt><dd><code>src/config/config.ts:12</code>; <code>callsAskedIn</code> in <code>src/core/turn.ts:985</code></dd>
+        </dl>
+      </div>
+    </li>
+    <li>
+      <span class="rank">3</span>
+      <div class="body">
+        <h3>Nothing frees context during a long turn</h3>
+        <p>Rationing runs only once a turn has ended, and summaries only when you ask. A turn that reads many large files sends every result in every later request. <span class="pill gap">guess</span> Once the window overflows, the provider refuses the request, the error is not retried, and the turn fails. Not tried.</p>
+        <dl>
+          <dt>opencode</dt><dd>Compacts before any call once the room left falls below 15% or 16k tokens, mid-turn. On a "too long" refusal it compacts and tries the step again.</dd>
+          <dt>To borrow</dt><dd>A threshold that offers a summary or a ration between rounds, shown on the desk first. ADR-0032 lists compaction on a size threshold as not covered.</dd>
+          <dt>Touches</dt><dd>ADR-0032; ADR-0036, whose Usage panel already knows each model's input limit</dd>
+        </dl>
+      </div>
+    </li>
+    <li>
+      <span class="rank">4</span>
+      <div class="body">
+        <h3>Every write and command waits for you</h3>
+        <p>This is the safety ADR-0025 chose. On a long task it means an ask for each edit, unless you use Always allow or a rule. From the command line, with no window, every write is denied.</p>
+        <dl>
+          <dt>opencode</dt><dd>Allows everything by default and asks only before reading <code>.env</code>.</dd>
+          <dt>To borrow</dt><dd>Not the default. Splitting a shell chain, so <code>bun test &amp;&amp; bun run lint</code> can match allow rules, would cut the asks.</dd>
+          <dt>Touches</dt><dd>ADR-0025; ADR-0026</dd>
+        </dl>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<section aria-labelledby="principle">
+  <h2 id="principle">A principle, not a gap</h2>
+  <p>opencode adds texts of its own to the conversation that the user never wrote. transparentty's rule is that the program adds no hidden text: everything it says to the model is a tool result in the log. These are the ones found, paraphrased.</p>
+  <table class="grid added" aria-labelledby="principle">
+    <thead>
+      <tr><th scope="col">What it adds</th><th scope="col">What it tells the model</th><th scope="col">Where, under core/src/</th></tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">Last-step notice</th><td>Tools are off; summarize what is done, what is left and what to do next. Sent as an assistant message.</td><td class="src">session/runner/max-steps.ts; session/runner/llm.ts:276</td></tr>
+      <tr><th scope="row">Output-limit notice</th><td>Do not apologize or repeat yourself; break the rest of the work into smaller pieces. Sent as a user message.</td><td class="src">session/runner/llm.ts:38</td></tr>
+      <tr><th scope="row">Plan reminder</th><td>You are in plan mode; change no file but the plan. Put back on each request if a compaction or a revert removed it.</td><td class="src">plugin/plan.ts:14-73</td></tr>
+      <tr><th scope="row">Goal continuation</th><td>After a judge model decides the goal is not met, a message that sends the model back to work.</td><td class="src">plugin/goal.ts</td></tr>
+      <tr><th scope="row">Restart notice</th><td>The server restarted; go on without repeating finished work.</td><td class="src">session/execution/restart.ts:25</td></tr>
+      <tr><th scope="row">Subagent report</th><td>A subagent's last answer, in a tagged wrapper, arrives in the parent's inbox as a message.</td><td class="src">session/subagent-completion.ts:56</td></tr>
+    </tbody>
+  </table>
+  <div class="idea">
+    <span class="eyebrow">An idea for a design discussion, not a decision</span>
+    <p>Each could fit transparentty the way <code>ration.md</code> and <code>summary.md</code> already do: a prompt file in your prompts folder, written from a stock draft when missing, editable from the page, and sent only when an event records it. For example, a <code>round_limit_reached</code> followed by one last call that names its file.</p>
+  </div>
+</section>
+
+<section aria-labelledby="ahead">
+  <h2 id="ahead">Where transparentty is ahead</h2>
+  <ul class="plain">
+    <li>The log is kept whole: every delta, every request body and every decision. opencode keeps its events only when <code>persist</code> is set, and it is off by default.</li>
+    <li>The request as it was sent can be seen, on the desk and in the Inspector.</li>
+    <li>Each request records what it sent and what it left out, with a reason for each item.</li>
+    <li>An edit needs a fresh read of the file, checked by SHA-256.</li>
+    <li>Keys are masked in results and kept out of commands' environment.</li>
+    <li>Every decision names who made it: the built-in list, a rule by its id, or you.</li>
+    <li><code>ask_user</code>, a question tool whose run waits for your answers, is built and tested but not yet offered to the model. Its page is increment 2 (ADR-0038).</li>
+  </ul>
+</section>
+
+<section aria-labelledby="sources">
+  <h2 id="sources">Sources</h2>
+  <div class="sources">
+    <div>
+      <span class="who tty">transparentty</span>
+      <span class="root">paths from the repository root</span>
+      <ul>
+        <li><code>src/core/turn.ts:627-743</code><span>answer(), the loop</span></li>
+        <li><code>src/core/turn.ts:122</code><span>DEFAULT_MAX_ROUNDS = 10</span></li>
+        <li><code>src/core/turn.ts:1122-1146</code><span>submit(), and the busy refusal</span></li>
+        <li><code>src/core/turn.ts:999-1119</code><span>ask(), one model call</span></li>
+        <li><code>src/core/turn.ts:1432-1444</code><span>batchesOf(), reads side by side</span></li>
+        <li><code>src/core/turn.ts:905-983</code><span>ration(), at the end of a turn</span></li>
+        <li><code>src/core/history.ts:447-486</code><span>the texts of skipped calls</span></li>
+        <li><code>src/core/retry.ts:33-38</code><span>the retry policy</span></li>
+        <li><code>src/core/system-prompt.ts:46-53</code><span>the stock system prompt</span></li>
+        <li><code>src/config/config.ts:12</code><span>DEFAULT_MAX_TOKENS = 16,000</span></li>
+        <li><code>src/tools/ask-user.ts</code><span>ask_user, built, not offered</span></li>
+      </ul>
+    </div>
+    <div>
+      <span class="who oc">opencode</span>
+      <span class="root">paths under packages/</span>
+      <ul>
+        <li><code>core/src/session/runner/llm.ts:216-224</code><span>drain(), the loop</span></li>
+        <li><code>core/src/session/runner/llm.ts:261-280</code><span>the last step: the notice, tools off</span></li>
+        <li><code>core/src/session/runner/llm.ts:346-376</code><span>going on after the output limit</span></li>
+        <li><code>core/src/session/runner/publish-llm-event.ts:615-618</code><span>needsContinuation</span></li>
+        <li><code>core/src/session/runner/step.ts:135-163</code><span>tools start while the model writes</span></li>
+        <li><code>core/src/session/inbox.ts:567-589</code><span>steering prompts in at a step</span></li>
+        <li><code>core/src/session/compaction.ts:126-132</code><span>when compaction starts</span></li>
+        <li><code>core/src/model-retry.ts:22-61</code><span>the retry budgets</span></li>
+        <li><code>core/src/plugin/goal.ts:15-19</code><span>/goal and its limits</span></li>
+        <li><code>core/src/tool/plugin/subagent.ts:118-216</code><span>starting a subagent</span></li>
+        <li><code>core/src/config/plugin/instruction.ts</code><span>finding AGENTS.md files</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="certainty">
+  <h2 id="certainty">How sure this is</h2>
+  <ul class="certainty">
+    <li><span class="pill tty">read myself</span><span>transparentty's loop (<code>turn.ts:627-743</code>), its stock prompt and its output limit. opencode's loop, its last step, its notice text, the test for going round again, the compaction constants and steering as the default.</span></li>
+    <li><span class="pill same">from explorers</span><span>The rest, from two read-only explorers, one per codebase, each with file and line references: retry budgets, the plugin texts, subagents, instruction discovery.</span></li>
+    <li><span class="pill same">earlier note</span><span>opencode allows every tool by default: checked for the 2026-11-15 note.</span></li>
+    <li><span class="pill gap">guess</span><span>That a transparentty turn whose context overflows the window ends as failed. Not tried.</span></li>
+    <li><span class="pill gap">corrected</span><span>The first version called opencode's base prompt long, as an explorer reported. Measured once the prompts were extracted, it is short: about 1,770 characters for a Claude model.</span></li>
+  </ul>
+</section>
+
+<footer>Kept in <code>research/</code>. Compared on 2026-11-18; both codebases move, so check the commits above before relying on a detail.</footer>
+
+</div>
+</body>
+</html>
