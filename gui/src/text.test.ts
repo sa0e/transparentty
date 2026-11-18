@@ -68,7 +68,6 @@ import {
   tabTitle,
   tallyText,
   tileText,
-  tokensText,
   toolStateText,
   toolsSummaryText,
   toolUseText,
@@ -884,7 +883,6 @@ describe("the cache's words on the page", () => {
     expect(totalsText(totals)).toBe(
       "2 requests · 2,348 read from the cache · 2,371 written to it · 8 at full price · 20 out",
     );
-    expect(tokensText(totals)).toBe("4,727 in · 20 out");
   });
 });
 
@@ -1057,7 +1055,6 @@ describe("an agent's row in the Session panel", () => {
     writtenHour: 0,
     generated: 21,
   };
-  const none = { ...totals, requests: 0, sent: 0, written: 0, generated: 0 };
   const agent = {
     id: 18,
     from: undefined,
@@ -1072,17 +1069,17 @@ describe("an agent's row in the Session panel", () => {
     expect(agentNameText({})).toBe("New agent");
   });
 
-  test("says its model, prompts and tokens in one line, and the rest when the pointer rests on it", () => {
-    expect(agentFactsText(agent, totals)).toBe("claude-opus-5-5 · 1 prompt · 2,533 in · 21 out");
-    expect(agentFactsText({ ...agent, answerer: undefined, prompts: 0 }, none)).toBe("0 prompts");
+  test("says only its model in one line, and its prompts and tokens when the pointer rests on it", () => {
+    expect(agentFactsText(agent)).toBe("claude-opus-5-5");
+    expect(agentFactsText({ ...agent, answerer: undefined })).toBe("");
     expect(agentFactsTitle({ ...agent, agent: "test1" }, totals)).toBe(
-      "anthropic · claude-opus-5-5\nprofile test1\n1 request · 0 read from the cache · 2,529 written to it · 4 at full price · 21 out",
+      "anthropic · claude-opus-5-5\nprofile test1\n1 prompt\n1 request · 0 read from the cache · 2,529 written to it · 4 at full price · 21 out",
     );
   });
 
   test("begins with where a split began", () => {
-    expect(
-      agentFactsText({ ...agent, from: { conversation: 15, after: 31 }, depth: 1 }, none),
-    ).toBe("split after item 31 · claude-opus-5-5 · 1 prompt");
+    expect(agentFactsText({ ...agent, from: { conversation: 15, after: 31 }, depth: 1 })).toBe(
+      "split after item 31 · claude-opus-5-5",
+    );
   });
 });

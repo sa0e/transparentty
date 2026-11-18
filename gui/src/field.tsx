@@ -47,3 +47,16 @@ export function Section({ name, children }: { name: ReactNode; children: ReactNo
     </div>
   );
 }
+
+/**
+ * A section whose name folds it away and back on a click, or Enter or Space
+ * (WPF: an Expander). It starts open, and the browser keeps whether it is.
+ */
+export function FoldingSection({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <details className="section" open>
+      <summary className="sectionname">{name}</summary>
+      {children}
+    </details>
+  );
+}

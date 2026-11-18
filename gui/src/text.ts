@@ -387,22 +387,21 @@ export function splitText({ from, depth }: ConversationRow): string | undefined 
   return `split after item ${from.after}${of}`;
 }
 
-/** The grey line under an agent's status: where it split, its model, its prompts, and tokens in and out. */
-export function agentFactsText(row: ConversationRow, totals: TokenTotals): string {
+/** The grey line under an agent's status: where it split, and its model; empty when neither is known. */
+export function agentFactsText(row: ConversationRow): string {
   const split = splitText(row);
   return [
     ...(split === undefined ? [] : [split]),
     ...(row.answerer === undefined ? [] : [row.answerer.model]),
-    countOf(row.prompts, "prompt"),
-    ...(totals.requests === 0 ? [] : [tokensText(totals)]),
   ].join(" · ");
 }
 
-/** What that line holds when the pointer rests on it: who answers, the profile, and the whole count. */
+/** What that line holds when the pointer rests on it: who answers, the profile, its prompts, and the whole count. */
 export function agentFactsTitle(row: ConversationRow, totals: TokenTotals): string {
   return [
     ...(row.answerer === undefined ? [] : [answererText(row.answerer)]),
     ...(row.agent === undefined ? [] : [`profile ${row.agent}`]),
+    countOf(row.prompts, "prompt"),
     totalsText(totals),
   ].join("\n");
 }
@@ -973,9 +972,6 @@ export function deskLine(
     : `${held} The provider counted ${counted} for the last request it answered.`;
 }
 
-/** What heads the session's totals in the Conversations panel. */
-export const SESSION_TOTALS_TEXT = "This session:";
-
 /** The label of the cache's lifetime, beside the model (ADR-0031). */
 export const LIFETIME_LABEL = "kept in the cache";
 
@@ -1002,16 +998,6 @@ export function markersText(after: readonly (number | "system")[], lifetime: "5m
 export function totalsText(totals: TokenTotals): string {
   const { requests, read, written, sent, generated } = totals;
   return `${countOf(requests, "request")} · ${numberText(read)} read from the cache · ${numberText(written)} written to it · ${numberText(sent)} at full price · ${numberText(generated)} out`;
-}
-
-/** Tokens in, whether read from the cache, written to it or sent at full price, and tokens out. */
-export function tokensText({ read, written, sent, generated }: TokenTotals): string {
-  return `${numberText(read + written + sent)} in · ${numberText(generated)} out`;
-}
-
-/** The session's line under its agents: its requests and its tokens in and out. */
-export function sessionTotalsText(totals: TokenTotals): string {
-  return `${SESSION_TOTALS_TEXT} ${countOf(totals.requests, "request")} · ${tokensText(totals)}`;
 }
 
 /** A count with its thousands set apart, as in 2,529. */
@@ -1084,7 +1070,8 @@ export const FOLDER_FIXED_TEXT =
 export const FOLDER_GONE_TEXT =
   "This folder can't be opened: the session can be read, and nothing new runs in it.";
 export const CONVERSATIONS_HEADING = "Agents";
-export const THIS_SESSION_HEADING = "This session";
+/** The Session panel's menu of what can be done with the session as a whole. */
+export const THIS_SESSION_MENU_TEXT = "This session";
 export const NEW_AGENT_HEADING = "New agent";
 export const START_AGENT_TEXT = "Start agent";
 /** The names of the agent's settings in a form, shorter than beside the desk's choices. */

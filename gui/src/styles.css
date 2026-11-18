@@ -1398,6 +1398,26 @@ button:disabled {
   text-transform: none;
 }
 
+/* A section that folds: its name is the button, after the browser's own triangle. */
+details.section > .sectionname {
+  cursor: pointer;
+}
+
+details.section:not([open]) > .sectionname {
+  margin-bottom: 0;
+}
+
+/* The session's menu stands under a rule, as a section's name does, its button as small as the bar's. */
+.session-menu {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.session-menu > .toggle {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
 /* The agents of a session reach the section's edges; their words line up with its name. */
 .section > .conversations {
   margin-inline: -12px;

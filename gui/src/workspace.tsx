@@ -5,10 +5,9 @@ import {
   type SerializedDockview,
   themeLight,
 } from "dockview-react";
-import { type FunctionComponent, type ReactNode, useRef, useState } from "react";
+import { type FunctionComponent, type ReactNode, useState } from "react";
 import { CallsPanel } from "./calls-panel.tsx";
-import type { MenuItem, Point } from "./context-menu.ts";
-import { ContextMenu } from "./context-menu.tsx";
+import type { MenuItem } from "./context-menu.ts";
 import { ContextPanel } from "./context-panel.tsx";
 import { ConversationPanel } from "./conversation-panel.tsx";
 import { ConversationsPanel } from "./conversations-panel.tsx";
@@ -27,6 +26,7 @@ import {
   saveLayout,
   withoutPanels,
 } from "./layout.ts";
+import { MenuButton } from "./menu-button.tsx";
 import { type RailState, savedRail, saveRail } from "./rail.ts";
 import { Rail, Sheet } from "./rail-view.tsx";
 import { ShowPanelContext } from "./show-panel.ts";
@@ -67,10 +67,6 @@ export function Workspace(props: {
     saveRail(preferences, next);
   };
   const [open, setOpen] = useState<readonly string[]>([]);
-  /** The Panels menu while it is open: where, and the button that opened it. */
-  const [panels, setPanels] = useState<{ readonly at: Point; readonly opener: HTMLElement }>();
-  // A click on the button while the menu is open first closes it, as a click elsewhere; it must not open it again.
-  const closedAt = useRef(0);
 
   /** Called once by the docking library, when its area is in the page. */
   function onReady(event: DockviewReadyEvent): void {
@@ -104,12 +100,6 @@ export function Workspace(props: {
     else shown.api.setActive();
   }
 
-  function openPanels(button: HTMLElement): void {
-    if (Date.now() - closedAt.current < 300) return;
-    const box = button.getBoundingClientRect();
-    setPanels({ at: { x: box.right, y: box.bottom }, opener: button });
-  }
-
   /** One ticked item a panel, which leaves the menu open, then Reset layout. */
   const panelItems: MenuItem[] = [
     ...PANELS.map((panel) => ({
@@ -133,28 +123,10 @@ export function Workspace(props: {
         <h1>transparentty</h1>
         {props.status}
         <div className="tools">
-          <button
-            type="button"
-            className="toggle"
-            aria-haspopup="menu"
-            aria-expanded={panels !== undefined}
-            aria-pressed={panels !== undefined}
-            onClick={(event) => openPanels(event.currentTarget)}
-          >
-            {PANELS_MENU_TEXT} {"\u25be"}
-          </button>
+          <MenuButton label={PANELS_MENU_TEXT} items={panelItems} edge="right" />
         </div>
         {props.desktop !== undefined && <WindowButtons desktop={props.desktop} />}
       </header>
-      {panels !== undefined && (
-        <ContextMenu
-          menu={{ ...panels, label: PANELS_MENU_TEXT, items: panelItems }}
-          onClose={() => {
-            closedAt.current = Date.now();
-            setPanels(undefined);
-          }}
-        />
-      )}
       <div className="levels">
         <Rail rail={rail} change={changeRail} />
         <Sheet rail={rail} change={changeRail} />

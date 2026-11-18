@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { itemAfterKey, menuOrigin, menuPlace, nextItem } from "./context-menu.ts";
+import { itemAfterKey, menuOrigin, menuPlace, nextItem, underButton } from "./context-menu.ts";
 
 const TAB = { left: 100, top: 10, right: 260, bottom: 50 };
 const ROOM = { width: 800, height: 600 };
@@ -12,6 +12,13 @@ describe("menuOrigin", () => {
 
   test("opens under the element's left edge when the keyboard asked, the pointer elsewhere", () => {
     expect(menuOrigin({ x: 0, y: 0 }, TAB)).toEqual({ x: 100, y: 50 });
+  });
+});
+
+describe("underButton", () => {
+  test("starts a button's menu under it, at the edge it lines up with", () => {
+    expect(underButton(TAB, "left")).toEqual({ x: 100, y: 50 });
+    expect(underButton(TAB, "right")).toEqual({ x: 260, y: 50 });
   });
 });
 

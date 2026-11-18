@@ -43,6 +43,15 @@ export function menuOrigin(pointer: Point, element: Box): Point {
 }
 
 /**
+ * Where a menu opened by a button starts: under the button, at the edge it
+ * lines up with. From the right edge it opens to the left when the window
+ * has no room, as `menuPlace` decides.
+ */
+export function underButton(button: Box, edge: "left" | "right"): Point {
+  return { x: edge === "left" ? button.left : button.right, y: button.bottom };
+}
+
+/**
  * The menu's top left: at `origin`, moved to the other side of it when it
  * would run past the window's right or bottom edge, and never off its top or
  * left.

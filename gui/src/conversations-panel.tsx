@@ -28,8 +28,9 @@ import {
   shownConversation,
 } from "./conversations.ts";
 import type { DesktopBridge } from "./desktop.ts";
-import { Field, Fields, Section } from "./field.tsx";
+import { Field, Fields, FoldingSection, Section } from "./field.tsx";
 import { LifetimePicker } from "./lifetime-picker.tsx";
+import { MenuButton } from "./menu-button.tsx";
 import { keyOf, startingChoice } from "./model-choice.ts";
 import { ModelPicker, useModelGroups } from "./model-picker.tsx";
 import { ProfilePicker } from "./profile-picker.tsx";
@@ -59,9 +60,7 @@ import {
   preferenceText,
   SHOW_IN_FILE_MANAGER_TEXT,
   START_AGENT_TEXT,
-  sessionTotalsText,
-  THIS_SESSION_HEADING,
-  totalsText,
+  THIS_SESSION_MENU_TEXT,
 } from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
@@ -69,9 +68,9 @@ import { useFold } from "./use-fold.ts";
  * The Session panel (ADR-0034): the session's own. At the top the folder it
  * works in, with Change… while the session is new; then every conversation
  * of the log as a small tree, a split under the one it was split from, where
- * choosing one moves every other panel but Events to it; then a conversation
- * started from nothing, the one place to start one; then the session's own
- * actions.
+ * choosing one moves every other panel but Events to it; then a new agent,
+ * the one place to start one, in a section that folds; then the session's
+ * own actions, in a menu.
  */
 export function ConversationsPanel() {
   const { store, token, desktop, chosenConversation, chooseConversation } = useSession();
@@ -87,7 +86,7 @@ export function ConversationsPanel() {
   const callRows = callRowsOf(history, calls);
   const statusOf = (conversation: EventId): AgentStatus =>
     agentStatusOf(conversation, history, activity, callRows, side);
-  // What each conversation and the session were counted for, in tokens (ADR-0031).
+  // What each conversation was counted for, in tokens (ADR-0031).
   const totals = useFold(store, applyTotalsEvent, EMPTY_TOTALS_STATE);
   const shown = shownConversation(history, chosenConversation);
 
@@ -111,15 +110,9 @@ export function ConversationsPanel() {
             ))}
           </ul>
         )}
-        {rows.length > 0 && (
-          <p className="note" title={totalsText(totalsOf(totals))}>
-            {sessionTotalsText(totalsOf(totals))}
-          </p>
-        )}
       </Section>
       {providers.length > 0 && <NewConversation />}
       {opened.session !== undefined && <SessionActions session={opened.session} token={token} />}
-      <p className="note pad">The Events panel shows every agent at once.</p>
     </section>
   );
 }
@@ -176,7 +169,7 @@ function FolderView({
   );
 }
 
-/** What can be done with the session as a whole, once it has begun and has a file. */
+/** What can be done with the session as a whole, once it has begun and has a file: a menu, like the bar's Panels. */
 function SessionActions({ session, token }: { session: string; token: string }) {
   const [problem, setProblem] = useState<string>();
 
@@ -185,29 +178,28 @@ function SessionActions({ session, token }: { session: string; token: string }) 
     setProblem(result.ok ? undefined : result.problem);
   }
 
+  const items = [
+    {
+      label: SHOW_IN_FILE_MANAGER_TEXT,
+      choose: () => void send({ kind: "show_in_file_manager", session }),
+    },
+    { label: CLOSE_SESSION_MENU_TEXT, choose: () => void send({ kind: "close_session", session }) },
+  ];
   return (
-    <Section name={THIS_SESSION_HEADING}>
-      <div className="row">
-        <button type="button" onClick={() => void send({ kind: "show_in_file_manager", session })}>
-          {SHOW_IN_FILE_MANAGER_TEXT}
-        </button>
-        <button type="button" onClick={() => void send({ kind: "close_session", session })}>
-          {CLOSE_SESSION_MENU_TEXT}
-        </button>
+    <div className="section">
+      <div className="session-menu">
+        <MenuButton label={THIS_SESSION_MENU_TEXT} items={items} edge="left" />
       </div>
       {problem !== undefined && <p className="problem">{problem}</p>}
-    </Section>
+    </div>
   );
 }
 
 /**
- * Starts a conversation from nothing, answered by the model chosen, and
- * shows it once its event has arrived.
- */
-/**
  * A new agent, from nothing or from a profile (ADR-0030, decision 6): a
  * profile's prompt is its own, and its preferred model is chosen first, or
- * the first provider's when the run does not offer it, which is said.
+ * the first provider's when the run does not offer it, which is said. It
+ * starts open and folds to its name.
  */
 function NewConversation() {
   const { token, chooseConversation } = useSession();
@@ -264,7 +256,7 @@ function NewConversation() {
     );
 
   return (
-    <Section name={NEW_AGENT_HEADING}>
+    <FoldingSection name={NEW_AGENT_HEADING}>
       <Fields>
         <ProfilePicker profiles={agents} value={profile?.name} onChange={chooseProfile} />
         {profile?.agent === undefined ? (
@@ -289,7 +281,7 @@ function NewConversation() {
         </button>
       </div>
       {problem !== undefined && <p className="problem">{problem}</p>}
-    </Section>
+    </FoldingSection>
   );
 }
 
@@ -307,6 +299,7 @@ function Row({
   totals: TokenTotals;
 }) {
   const line = agentStatusText(status);
+  const facts = agentFactsText(row);
   return (
     // The depth is a number of steps, so it is set as a property the stylesheet multiplies.
     <li style={{ "--depth": row.depth } as CSSProperties}>
@@ -316,9 +309,11 @@ function Row({
         <span className={`agentstatus ${toneOf(status)}`} title={line}>
           {line}
         </span>
-        <span className="agentfacts" title={agentFactsTitle(row, totals)}>
-          {agentFactsText(row, totals)}
-        </span>
+        {facts !== "" && (
+          <span className="agentfacts" title={agentFactsTitle(row, totals)}>
+            {facts}
+          </span>
+        )}
       </button>
     </li>
   );

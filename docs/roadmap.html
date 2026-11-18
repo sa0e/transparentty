@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels is built</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed, each agent's row in the Session panel says what it is doing, and Profiles, Prompts, Rules and Tools open from a rail outside the session's frame; each agent's row is now named, not numbered, and a click on a Calls row outlines its call's card in the Agent panel. After main moves, <code>./update.fish</code> rebuilds. All of it but the clickable rows is on main and pushed. Next, your look at the steps, the row and the click; your try of G2 and G3, their closes, then subagents, O1.</p>
+      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels is built</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed, each agent's row in the Session panel says what it is doing, and Profiles, Prompts, Rules and Tools open from a rail outside the session's frame; each agent's row is now named, not numbered, and a click on a Calls row outlines its call's card in the Agent panel. The Session panel is tidier: rows without counts, New agent folding, This session a menu. After main moves, <code>./update.fish</code> rebuilds. All of it but the tidier Session panel is on main and pushed. Next, the Usage panel you designed, then your look at the steps, the rows, the click and the panel; your try of G2 and G3, their closes, then subagents, O1.</p>
     </div>
-    <p class="next">next: your look,<br>then O1, subagents</p>
+    <p class="next">next: the Usage panel,<br>then O1, subagents</p>
   </div>
 
   <section aria-labelledby="map">
@@ -371,7 +371,25 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">A click on a row chooses its agent, brings the Agent panel forward (opening it if closed), and scrolls to the call's card and outlines it until something else is chosen; the tool's name takes Tab and Enter.</p>
           <p class="how">Tried in the window offline: the Agent panel hidden and closed, a short panel scrolled both ways, the same row again, the mark cleared, the keyboard. Your own arrangement is yours to try.</p>
         </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">ae981c1</span></div>
+      </li>
+      <li class="step">
+        <span class="num">r6</span>
+        <div class="body">
+          <h3>A tidier Session panel</h3>
+          <p class="gets">An agent's row keeps its name, number, status line and model, its prompts and tokens on hover; the session's totals line and the note about Events are gone; New agent folds, starting open; This session is a menu button like Panels.</p>
+          <p class="how">Tried in the window offline: the menu opened, closed by Escape and by a second click, New agent folded, Panels unchanged. Choosing from the new menu is yours to try.</p>
+        </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
+      </li>
+      <li class="step">
+        <span class="num">u1–u3</span>
+        <div class="body">
+          <h3>The Usage panel</h3>
+          <p class="gets">Your design: a panel at the session level, a row per agent and the session's sum last, with each agent's context window in use (its newest counted request against the limit the model list gives), requests, tokens in and out, cache read and written, rationing and summaries. u1 keeps the limit in core, with an ADR; u2 is the panel; u3, later, a gauge beside the prompt box.</p>
+          <p class="how">Designed with a mockup of three places; you chose the panel. Not built.</p>
+        </div>
+        <div class="meta"><span class="pill plan">planned</span><span class="ref">next</span></div>
       </li>
     </ol>
   </section>
@@ -624,5 +642,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-17, with the clickable Calls rows, in the same commit; main is at 2bb7cc8. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-17, with the tidier Session panel and the Usage panel's design, in the same commit; main is at ae981c1. Line counts and dates of later milestones are not estimated here.</footer>
 </div>
