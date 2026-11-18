@@ -33,6 +33,8 @@ export type ConversationRow = {
   readonly agent?: string;
   /** The text of the first prompt said in it, not one it took over: what names it when no profile does. */
   readonly prompt?: string;
+  /** The agent that started it, for a subagent (ADR-0039). */
+  readonly boss?: EventId;
 };
 
 /** Each conversation's first prompt said in it, by the conversation's id: one pass over the history. */
@@ -58,16 +60,17 @@ function agentOf(agent: { readonly name: string } | undefined): { readonly agent
 
 /**
  * The conversations as a tree laid out in rows: each one, then the splits of
- * it under it, oldest first.
+ * it and the subagents it started under it (ADR-0039), oldest first.
  */
 export function rowsOf(history: History): readonly ConversationRow[] {
-  const { conversations, messages, answeredBy, agents } = history;
+  const { conversations, messages, answeredBy, agents, bosses } = history;
   const firstPrompts = firstPromptsOf(history);
   const rows: ConversationRow[] = [];
   const add = (id: EventId, from: ConversationOrigin | undefined, depth: number): void => {
     const prompts = messages.filter(
       (message) => message.role === "user" && message.conversation === id,
     );
+    const boss = bosses.get(id);
     rows.push({
       id,
       from,
@@ -76,15 +79,17 @@ export function rowsOf(history: History): readonly ConversationRow[] {
       answerer: answeredBy.get(id),
       ...agentOf(agents.get(id)),
       ...promptOf(firstPrompts.get(id)),
+      ...(boss === undefined ? {} : { boss }),
     });
-    for (const [split, origin] of conversations) {
-      if (origin?.conversation === id && split > id) add(split, origin, depth + 1);
+    for (const [under, origin] of conversations) {
+      const of = origin?.conversation ?? bosses.get(under);
+      if (of === id && under > id) add(under, origin, depth + 1);
     }
   };
-  // An origin the log does not hold, or a later one, leaves a conversation at the top.
+  // An origin or a boss the log does not hold, or a later one, leaves a conversation at the top.
   for (const [id, from] of conversations) {
-    const held =
-      from !== undefined && conversations.has(from.conversation) && from.conversation < id;
+    const of = from?.conversation ?? bosses.get(id);
+    const held = of !== undefined && conversations.has(of) && of < id;
     if (!held) add(id, from, 0);
   }
   return rows;

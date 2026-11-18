@@ -44,6 +44,7 @@ import type { ModelGroup, ModelOption } from "./model-choice.ts";
 import type { RulesView } from "./rules.ts";
 import { folderName } from "./session-folder.ts";
 import type { SessionTab } from "./session-tabs.ts";
+import type { SubagentView, WorkLine } from "./subagents.ts";
 import type { InputField, ToolUse } from "./tools.ts";
 
 /** A request as it went out: request line, headers, a blank line, the body. */
@@ -556,6 +557,43 @@ export function questionsWhatText(questions: readonly Question[]): string {
   return `${first?.question ?? ""}${more > 0 ? ` +${more}` : ""}`;
 }
 
+/** A subagent, on its boss's `delegate` card (ADR-0039). */
+export function subagentIdText(id: number): string {
+  return `Subagent ${id}`;
+}
+
+/** What a subagent runs as, and what it is doing, after its id on the card. */
+export function subagentFactsText({ profile, model, status }: SubagentView): string {
+  return [profile, model, agentStatusText(status)].filter((part) => part !== undefined).join(" · ");
+}
+
+export const OPEN_TEXT = "Open";
+
+/** The fold on a `delegate` card that holds the subagent's work. */
+export const WORK_TEXT = "Its work";
+
+export const NO_WORK_TEXT = "Nothing yet.";
+
+/** One line of a subagent's work: what it wrote, on one line, or a call with its path or command and its state. */
+export function workLineText(line: WorkLine): string {
+  if (line.kind === "text") return line.text.replace(/\s+/g, " ");
+  const what = line.what === undefined ? "" : ` ${line.what}`;
+  const state = line.state === undefined ? "not run yet" : toolStateText(line.state);
+  return `${line.name}${what} · ${state}`;
+}
+
+/** At the top of a subagent's own view: the agent that started it. */
+export function subagentOfText(boss: number, name: string): string {
+  return `Subagent of ${agentIdText(boss)} · ${name}`;
+}
+
+export const OPEN_BOSS_TEXT = "Open its boss";
+
+/** How a prompt its boss gave a subagent is labelled, where the user's is "You". */
+export function bossLabelText(boss: number): string {
+  return `${agentIdText(boss)}, its boss`;
+}
+
 /** On a card whose questions wait: where they are answered. */
 export const ANSWER_ABOVE_TEXT = "Answer above the prompt box.";
 
@@ -671,6 +709,8 @@ export function agentStatusText(status: AgentStatus): string {
       return "waiting to try again";
     case "running":
       return `running ${status.call.name} · ${status.call.what}${besideText(status.more)}`;
+    case "delegating":
+      return `waits for ${status.subagents} ${status.subagents === 1 ? "subagent" : "subagents"}`;
     case "writing":
       return WRITING[status.block].replace("{tool}", status.tool ?? "a tool");
     case "rationing":

@@ -48,6 +48,8 @@ The increments:
 
 _Increment 1, 2026-11-18, built as briefed, both answers the recommended ones: the boss reads a line naming the subagent's id, profile and model, then its last reply; a call that names no profile runs like its boss. Mine: a subagent the user stops directly ends its call as stopped, a failed result; an empty task starts nothing; the wait for a place is `subagent_waiting {running}` under the run; a profile is unusable when what it runs on is not set up or its prompt cannot be read. Tried in the terminal with a stand-in: two subagents, one as a profile, both answered and came back with their lines; neither was offered `delegate`._
 
+_Increment 2, 2026-11-18, the page, from a mockup the owner took as drawn once its third part was drawn in place: subagents under their boss in the Session panel, the boss's line saying it waits for them; the `delegate` card naming its task and its subagent, with Open, and "Its work", the subagent's replies and calls in a box of about six lines that scrolls, open while the subagent runs and folded once it is done (the owner's choice, against mine, folded until opened); a subagent's own view, the Agent panel as for any agent, naming its boss with Open its boss, its boss's prompts labelled as its boss's, and its prompt box kept (the owner's choice). Tried in the window offline with a stand-in boss and two subagents._
+
 ## Options considered
 
 ### Option A: a subagent is an agent a tool call starts, and its last reply is the result (chosen)

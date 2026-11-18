@@ -40,6 +40,8 @@ export type CallRow = {
   readonly at?: number;
   /** How long its run took, once it ended, in milliseconds. */
   readonly took?: number;
+  /** The subagent its run started (ADR-0039). */
+  readonly subagent?: EventId;
 };
 
 export function callRowsOf(history: History, calls: CallsView): readonly CallRow[] {
@@ -59,8 +61,14 @@ export function callRowsOf(history: History, calls: CallsView): readonly CallRow
       const input = block.input.replace(/\s+/g, " ").trim();
       // A question's call is named by its first question, once it is put (ADR-0038).
       const asking = call.question?.questions[0]?.question;
+      // A call that started a subagent is named by the task it gave it (ADR-0039).
+      const tasked = call.subagent === undefined ? undefined : firstPrompts.get(call.subagent);
       const what =
-        target === undefined ? (asking ?? input) : "path" in target ? target.path : target.command;
+        target === undefined
+          ? (asking ?? tasked ?? input)
+          : "path" in target
+            ? target.path
+            : target.command;
       rows.push({
         item: block.id,
         conversation,
@@ -79,6 +87,7 @@ export function callRowsOf(history: History, calls: CallsView): readonly CallRow
             : (states.get(block.id)?.state ?? (call.ask?.open === true ? "waiting" : "pending")),
         ...(at === undefined ? {} : { at }),
         ...(startedAt === undefined || endedAt === undefined ? {} : { took: endedAt - startedAt }),
+        ...(call.subagent === undefined ? {} : { subagent: call.subagent }),
       });
     }
   }

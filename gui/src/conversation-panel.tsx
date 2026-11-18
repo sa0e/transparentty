@@ -5,6 +5,8 @@ import type { AssistantBlock } from "../../src/core/reply.ts";
 import { type Argument, argumentFromAsk } from "../../src/core/rules.ts";
 import type { Preview } from "../../src/core/tool.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
+import { agentStatusOf, applySideCallsEvent, NO_SIDE_CALLS } from "./agent-status.ts";
+import { type CallRow, callRowsOf } from "./call-feed.ts";
 import {
   applyCallsEvent,
   type CallsView,
@@ -30,6 +32,7 @@ import {
 import {
   answererNotSetUp,
   applyProvidersEvent,
+  firstPromptsOf,
   inConversation,
   NO_PROVIDERS,
   shownConversation,
@@ -40,23 +43,30 @@ import { waitingQuestionsIn } from "./questions.ts";
 import { AnswersList, QuestionsBox } from "./questions-box.tsx";
 import { useSession } from "./session.ts";
 import { ShowPanelContext } from "./show-panel.ts";
+import { SubagentLine, SubagentsContext } from "./subagent-view.tsx";
+import { NO_SUBAGENTS, subagentsOf } from "./subagents.ts";
 import {
   ALWAYS_WORDS_HINT,
   ALWAYS_WORDS_LABEL,
   ANSWER_ABOVE_TEXT,
+  agentNameText,
   alwaysFileText,
   askedText,
+  bossLabelText,
   changeText,
   DENY_WORDS_PLACEHOLDER,
   decisionText,
+  firstLine,
   NO_CONVERSATION_TEXT,
   notSetUpText,
+  OPEN_BOSS_TEXT,
   questionsWhatText,
   reasoningLabel,
   resultText,
   retryText,
   SHOW_CONVERSATIONS_TEXT,
   START_ONE_TEXT,
+  subagentOfText,
   takenOverText,
   toolStateText,
   WAITING_TEXT,
@@ -69,7 +79,7 @@ import { useFold } from "./use-fold.ts";
  * else, and the box that adds to it.
  */
 export function ConversationPanel() {
-  const { store, token, chosenConversation, chosenCall } = useSession();
+  const { store, token, chosenConversation, chosenCall, chooseConversation } = useSession();
   const showPanel = useContext(ShowPanelContext);
   const conversation = useFold(store, applyAgentEvent, EMPTY_CONVERSATION);
   const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
@@ -89,6 +99,30 @@ export function ConversationPanel() {
   const here = statusOf(activityOf(activity, inConversation(history, shown)));
   // A conversation whose provider this run has not set up takes no prompt; the page says so first.
   const gone = answererNotSetUp(history, providers, shown);
+  // The subagents this agent started, for their delegate cards, each with what it is doing (ADR-0039).
+  const side = useFold(store, applySideCallsEvent, NO_SIDE_CALLS);
+  let callRows: readonly CallRow[] | undefined;
+  const subagents =
+    shown === undefined
+      ? NO_SUBAGENTS
+      : subagentsOf(history, calls, shown, (id) => {
+          callRows ??= callRowsOf(history, calls);
+          return agentStatusOf(id, history, activity, callRows, side);
+        });
+  // A subagent names its boss at the top, and its boss's prompts are labelled so.
+  const boss = shown === undefined ? undefined : history.bosses.get(shown);
+  const bossName =
+    boss === undefined
+      ? undefined
+      : agentNameText({
+          agent: history.agents.get(boss)?.name,
+          prompt: firstPromptsOf(history).get(boss),
+        });
+  const fromBoss = new Set(
+    history.messages.flatMap((message) =>
+      message.role === "user" && message.source === "agent" ? [message.id] : [],
+    ),
+  );
   // The questions this agent's calls wait on, answered above the prompt box (ADR-0038).
   const waitingQuestions =
     shown === undefined ? undefined : waitingQuestionsIn(history, shown, calls);
@@ -113,23 +147,34 @@ export function ConversationPanel() {
             </button>
           </div>
         )}
+        {boss !== undefined && bossName !== undefined && (
+          <p className="note split">
+            {subagentOfText(boss, bossName)}{" "}
+            <button type="button" className="subagentopen" onClick={() => chooseConversation(boss)}>
+              {OPEN_BOSS_TEXT}
+            </button>
+          </p>
+        )}
         {shown !== undefined && turns.length === 0 && from === undefined && gone === undefined && (
           <p className="empty">Send a prompt to start.</p>
         )}
-        {turns.map(({ turn, reply }, at) => (
-          <Fragment key={turn.id}>
-            {at === splitAt && from !== undefined && (
-              <p className="note split">{takenOverText(from)}</p>
-            )}
-            <TurnView
-              turn={turn}
-              reply={reply}
-              tools={tools}
-              calls={calls}
-              chosen={chosenCall?.item}
-            />
-          </Fragment>
-        ))}
+        <SubagentsContext.Provider value={subagents}>
+          {turns.map(({ turn, reply }, at) => (
+            <Fragment key={turn.id}>
+              {at === splitAt && from !== undefined && (
+                <p className="note split">{takenOverText(from)}</p>
+              )}
+              <TurnView
+                turn={turn}
+                reply={reply}
+                label={boss !== undefined && fromBoss.has(turn.id) ? bossLabelText(boss) : "You"}
+                tools={tools}
+                calls={calls}
+                chosen={chosenCall?.item}
+              />
+            </Fragment>
+          ))}
+        </SubagentsContext.Provider>
         {splitAt === turns.length && from !== undefined && (
           <p className="note split">{takenOverText(from)}</p>
         )}
@@ -148,17 +193,19 @@ export function ConversationPanel() {
 function TurnView(props: {
   turn: Turn;
   reply: boolean;
+  /** Who said its prompt: "You", or a subagent's boss (ADR-0039). */
+  label: string;
   tools: ReadonlyMap<EventId, ToolState>;
   calls: CallsView;
   /** The call chosen in the Calls panel. */
   chosen: EventId | undefined;
 }) {
-  const { turn, reply, tools, calls, chosen } = props;
+  const { turn, reply, label, tools, calls, chosen } = props;
   const { outcome } = turn;
   if (!reply) {
     return (
       <article className="turn">
-        <Part label="You">
+        <Part label={label}>
           <p className="text">{turn.prompt}</p>
         </Part>
       </article>
@@ -167,7 +214,7 @@ function TurnView(props: {
   const rounds = roundsOf(turn);
   return (
     <article className="turn">
-      <Part label="You">
+      <Part label={label}>
         {turn.prompt === undefined ? (
           <p className="note">The log holds no prompt for this reply.</p>
         ) : (
@@ -337,13 +384,17 @@ function ToolCard(props: {
   const { item, chosen, name, input, argument, writing, tool, call } = props;
   const ask = call?.ask;
   const questions = call?.question;
+  // The subagent a delegate call started, when the agent shown is its boss (ADR-0039).
+  const subagents = useContext(SubagentsContext);
+  const subagent = call?.subagent === undefined ? undefined : subagents.get(call.subagent);
   const waiting = ask?.open === true || questions?.open === true;
   const asked =
     ask !== undefined && !waiting && call?.change === undefined ? ask.preview : undefined;
   const decided = decisionText(call?.decision, call?.made);
   const what =
     whatOf(argument, input, call?.target) ??
-    (questions === undefined ? undefined : questionsWhatText(questions.questions));
+    (questions === undefined ? undefined : questionsWhatText(questions.questions)) ??
+    (subagent?.task === undefined ? undefined : firstLine(subagent.task));
   const state = waiting
     ? WAITING_TEXT
     : tool !== undefined
@@ -369,6 +420,7 @@ function ToolCard(props: {
         )}
       </p>
       {decided !== undefined && <p className="ruletag">{decided}</p>}
+      {subagent !== undefined && <SubagentLine subagent={subagent} />}
       {ask?.open === true && (
         <AskView
           id={ask.id}

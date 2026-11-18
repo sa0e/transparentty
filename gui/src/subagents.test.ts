@@ -1,0 +1,124 @@
+import { describe, expect, test } from "bun:test";
+import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
+import { historyOf } from "../../src/core/history.ts";
+import { numbered, toolRoundBodies } from "../../test/fixtures/tool-round.ts";
+import { applyActivityEvent, NO_ACTIVITY } from "./activity.ts";
+import { agentStatusOf, applySideCallsEvent, NO_SIDE_CALLS } from "./agent-status.ts";
+import { callRowsOf } from "./call-feed.ts";
+import { applyCallsEvent, NO_CALLS } from "./calls.ts";
+import { rowsOf } from "./conversations.ts";
+import { subagentsOf } from "./subagents.ts";
+
+type Linked = EventBody & { readonly parent?: number };
+
+const reply = (event: Extract<EventBody, { kind: "reply" }>["event"]): Linked => ({
+  kind: "reply",
+  event,
+  parent: 16,
+});
+/**
+ * The boss, conversation 1, whose reply asked for calls 5 and 8 (`tool-round.ts`); call 5's run,
+ * 13, starts subagent 14, given its task 15; its model call 16 writes a line and calls
+ * list_files, block 21, whose run starts at 27.
+ */
+const bodies: Linked[] = [
+  ...toolRoundBodies().slice(0, 12),
+  { kind: "tool_run_started", item: 5, name: "delegate", parent: 3 },
+  { kind: "conversation_started", provider: "local", model: "qwen3", boss: 1, parent: 13 },
+  { kind: "prompt_submitted", text: "Count the files\nunder src.", source: "agent", parent: 14 },
+  {
+    kind: "model_call_started",
+    model: "qwen3",
+    maxTokens: 1,
+    provider: "local",
+    settings: {},
+    reasoning: "never",
+    parent: 15,
+  },
+  reply({ type: "message_start", id: "msg_s", model: "qwen3", usage: {} }),
+  reply({ type: "block_start", index: 0, block: { type: "text", text: "" } }),
+  reply({ type: "text_delta", index: 0, text: "I'll list them." }),
+  reply({ type: "block_stop", index: 0 }),
+  reply({
+    type: "block_start",
+    index: 1,
+    block: { type: "tool_call", callId: "c9", name: "list_files", input: "" },
+  }),
+  reply({ type: "tool_input_delta", index: 1, text: '{"path": "src"}' }),
+  reply({ type: "block_stop", index: 1 }),
+  reply({ type: "message_end" }),
+  {
+    kind: "reply_completed",
+    stop: "tool",
+    stopReason: "tool_use",
+    model: "qwen3",
+    usage: {},
+    parent: 16,
+  },
+  { kind: "call_target", item: 21, name: "list_files", target: { path: "src" }, parent: 16 },
+  { kind: "tool_run_started", item: 21, name: "list_files", parent: 16 },
+];
+
+function viewOf(events: readonly AgentEvent[]) {
+  const history = historyOf(events);
+  const calls = events.reduce(applyCallsEvent, NO_CALLS);
+  const rows = callRowsOf(history, calls);
+  const activity = events.reduce(applyActivityEvent, NO_ACTIVITY);
+  const side = events.reduce(applySideCallsEvent, NO_SIDE_CALLS);
+  const statusOf = (id: number) => agentStatusOf(id, history, activity, rows, side);
+  return { history, calls, rows, statusOf };
+}
+
+describe("a boss's subagents on the page (ADR-0039)", () => {
+  test("ties a call to the subagent its run started, names the call by its task, and puts the subagent under its boss", () => {
+    const { history, calls, rows } = viewOf(numbered(bodies));
+
+    expect(calls.byItem.get(5)?.subagent).toBe(14);
+    expect(rows.find(({ item }) => item === 5)).toMatchObject({
+      what: "Count the files\nunder src.",
+      subagent: 14,
+    });
+    expect(rowsOf(history).map(({ id, depth, boss }) => [id, depth, boss])).toEqual([
+      [1, 0, undefined],
+      [14, 1, 1],
+    ]);
+  });
+
+  test("says the boss waits for its subagents while only they run, and what the subagent does", () => {
+    const { statusOf } = viewOf(numbered(bodies));
+    expect(statusOf(1)).toEqual({ kind: "delegating", subagents: 1 });
+    expect(statusOf(14)).toMatchObject({
+      kind: "running",
+      call: { name: "list_files", what: "src" },
+    });
+
+    // A call of the boss's own that runs beside the subagent is what it is doing.
+    const own = viewOf(
+      numbered([...bodies, { kind: "tool_run_started", item: 8, name: "clock", parent: 3 }]),
+    );
+    expect(own.statusOf(1)).toMatchObject({ kind: "running", call: { item: 8 } });
+  });
+
+  test("gives each subagent of the boss its task, what it runs as, and its work as lines", () => {
+    const { history, calls, statusOf } = viewOf(numbered(bodies));
+
+    expect(subagentsOf(history, calls, 1, statusOf)).toEqual(
+      new Map([
+        [
+          14,
+          {
+            id: 14,
+            task: "Count the files\nunder src.",
+            model: "qwen3",
+            status: statusOf(14),
+            lines: [
+              { kind: "text", text: "I'll list them." },
+              { kind: "call", name: "list_files", what: "src", state: "running" },
+            ],
+          },
+        ],
+      ]),
+    );
+    expect(subagentsOf(history, calls, 14, statusOf).size).toBe(0);
+  });
+});

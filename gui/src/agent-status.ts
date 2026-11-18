@@ -2,9 +2,9 @@
  * What each agent is doing now, for its line in the Session panel: read from
  * the activity of its own model calls, its tool calls, the reply it is
  * writing, and its rationing and summary calls. One state per agent, the
- * most urgent first: waiting for you, stopping, waiting to try again, running
- * a tool, writing a reply, rationing or summarizing, then idle with how its
- * last reply ended. Like the other view models it is read from the log alone
+ * most urgent first: waiting for you, stopping, waiting to try again, waiting
+ * for its subagents, running a tool, writing a reply, rationing or
+ * summarizing, then idle with how its last reply ended. Like the other view models it is read from the log alone
  * and holds no display text.
  */
 
@@ -28,6 +28,8 @@ export type AgentStatus =
   | { readonly kind: "retrying" }
   /** A tool runs; `more` counts the others running beside it. */
   | { readonly kind: "running"; readonly call: CallRow; readonly more: number }
+  /** Every call that runs started a subagent, and waits for it (ADR-0039). */
+  | { readonly kind: "delegating"; readonly subagents: number }
   /** A reply is awaited or written: the kind of its newest block, `none` before the first. */
   | {
       readonly kind: "writing";
@@ -99,6 +101,11 @@ export function agentStatusOf(
   if (status === "stopping" || status === "retrying") return { kind: status };
   if (status === "waiting" || status === "working") {
     const calls = rows.filter((row) => row.conversation === conversation);
+    const running = calls.filter((row) => row.end === "running");
+    const waiting = calls.some((row) => row.end === "waiting");
+    if (!waiting && running.length > 0 && running.every((row) => row.subagent !== undefined)) {
+      return { kind: "delegating", subagents: running.length };
+    }
     for (const kind of ["waiting", "running"] as const) {
       const [call, ...others] = calls.filter((row) => row.end === kind);
       if (call !== undefined) return { kind, call, more: others.length };

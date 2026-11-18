@@ -46,6 +46,8 @@ export type CallView = {
    * answer names, whether they still wait, and the answers once given, or
    * that nobody could answer. A stop ends the wait with no answers.
    */
+  /** The subagent its run started, for a call that starts one (ADR-0039). */
+  readonly subagent?: EventId;
   readonly question?: {
     readonly id: EventId;
     readonly questions: readonly Question[];
@@ -168,6 +170,16 @@ export function applyCallsEvent(view: CallsView, event: AgentEvent): CallsView {
         ...(change === undefined ? {} : { change }),
         endedAt,
       }));
+    }
+    case "conversation_started": {
+      // A subagent hangs under the run of the call that started it (ADR-0039, decision 6).
+      const item =
+        event.boss === undefined || event.parent === undefined
+          ? undefined
+          : view.itemOfRun.get(event.parent);
+      return item === undefined
+        ? view
+        : updated(view, item, (call) => ({ ...call, subagent: event.id }));
     }
     case "question_asked": {
       const item = event.parent === undefined ? undefined : view.itemOfRun.get(event.parent);

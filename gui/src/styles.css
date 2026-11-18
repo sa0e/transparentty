@@ -531,6 +531,64 @@ p {
   font-family: var(--font-mono);
 }
 
+/* The subagent a delegate call started: its line, Open, and its work in a box of about six lines that scrolls (ADR-0039). */
+.subagent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.subagenthead {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 13px;
+}
+
+.subagentid {
+  flex: none;
+  white-space: nowrap;
+}
+
+.subagentfacts {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subagentopen {
+  margin-left: auto;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.work {
+  max-height: 9.5em;
+  margin-top: 4px;
+  padding: 4px 8px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.worktext {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.workcall {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
 /* The questions an agent waits on, above its prompt box, set off in the waiting colour (ADR-0038). */
 .questions {
   display: flex;
