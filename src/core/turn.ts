@@ -70,6 +70,13 @@ import {
 import { mask, maskable, type Secret } from "./mask.ts";
 import { applyModelsEvent, listedModel, NO_MODEL_LISTS } from "./models.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
+import {
+  type Answered,
+  type AnswerProblem,
+  problemOfAnswers,
+  type Question,
+  type QuestionAnswer,
+} from "./question.ts";
 import { decideRetry, type RetryPolicy } from "./retry.ts";
 import {
   argumentFromAsk,
@@ -294,7 +301,14 @@ export type Turns = {
    */
   allow(ask: EventId): Answering;
   deny(ask: EventId, text?: string): Answering;
-  /** Whether any conversation is answering a prompt, a wait for permission included. */
+  /**
+   * Answers the questions an `ask_user` run waits on, named by their
+   * `question_asked` event, one answer per question, and records them
+   * (ADR-0038). Refused as `not_waiting` when no such wait is open, or as
+   * the first way the answers do not fit their questions.
+   */
+  answer(question: EventId, answers: readonly QuestionAnswer[]): QuestionAnswering;
+  /** Whether any conversation is answering a prompt, a wait for permission or for answers included. */
   busy(): boolean;
   /**
    * Allows the call that waits, and makes a rule from it for the rest of the
@@ -309,6 +323,11 @@ export type Turns = {
 export type Answering =
   | { readonly accepted: EventId }
   | { readonly refused: "not_waiting" | NoRule };
+
+/** What became of answers to questions: the id of their `question_answered`, or why they were refused. */
+export type QuestionAnswering =
+  | { readonly accepted: EventId }
+  | { readonly refused: "not_waiting" | AnswerProblem };
 
 /** How a wait for permission ended. */
 type Answer =
@@ -384,6 +403,8 @@ type RunningTurn = {
   readonly controller: AbortController;
   /** The id of the `cancel_requested` event, once the turn was asked to stop. */
   stop: EventId | undefined;
+  /** Settles when the turn's last questions are answered or stopped, so the next call's wait after them. */
+  asking: Promise<unknown>;
 };
 
 export type TurnsOptions = {
@@ -464,6 +485,14 @@ export function createTurns(options: TurnsOptions): Turns {
       readonly settle: (answer: Answer) => void;
       readonly name: string;
       readonly target: Target | undefined;
+    }
+  >();
+  // The questions that wait for answers, by the id of their `question_asked` event (ADR-0038).
+  const questions = new Map<
+    EventId,
+    {
+      readonly asked: readonly Question[];
+      readonly settle: (answers: readonly QuestionAnswer[] | undefined) => void;
     }
   >();
   // What every request says about the tools: the same list each time, so a request's bytes stay stable.
@@ -701,6 +730,7 @@ export function createTurns(options: TurnsOptions): Turns {
               ? await runPreparedCall(prepared.call, turn.controller.signal, {
                   ...context,
                   output: live.write,
+                  ask: (asked) => questionsOf(turn, started.id, asked),
                 })
               : { outcome: prepared.outcome };
             live.flush();
@@ -773,6 +803,63 @@ export function createTurns(options: TurnsOptions): Turns {
       ask,
     );
     wait.settle(answer);
+    return { accepted: answered.id };
+  }
+
+  /**
+   * Puts an `ask_user` run's questions to the user, under the run, once the
+   * turn's earlier questions are settled, and waits for the answers or for
+   * the turn's stop, which rejects (ADR-0038).
+   */
+  function questionsOf(
+    turn: RunningTurn,
+    run: EventId,
+    asked: readonly Question[],
+  ): Promise<Answered> {
+    const answered = turn.asking.then(() => waitForAnswers(turn, run, asked));
+    // The next call's questions wait for these, whatever becomes of them.
+    turn.asking = answered.catch(() => undefined);
+    return answered;
+  }
+
+  /** Records the questions and waits. With nobody to ask, nobody answers at once, and that is recorded. */
+  function waitForAnswers(
+    turn: RunningTurn,
+    run: EventId,
+    asked: readonly Question[],
+  ): Promise<Answered> {
+    const { signal } = turn.controller;
+    // Questions that waited behind a wait the stop ended are never put.
+    if (signal.aborted) return Promise.reject(signal.reason);
+    const put = log.append({ kind: "question_asked", questions: asked }, run);
+    if (!canAsk) {
+      log.append({ kind: "question_answered", by: "nobody" }, put.id);
+      return Promise.resolve({ by: "nobody" });
+    }
+    return new Promise((resolve, reject) => {
+      const settle = (answers: readonly QuestionAnswer[] | undefined): void => {
+        questions.delete(put.id);
+        signal.removeEventListener("abort", stopped);
+        if (answers === undefined) reject(signal.reason);
+        else resolve({ by: "client", answers });
+      };
+      const stopped = (): void => settle(undefined);
+      signal.addEventListener("abort", stopped, { once: true });
+      questions.set(put.id, { asked, settle });
+    });
+  }
+
+  /** Records a client's answers to an open question, then lets its run go on. */
+  function answerQuestions(
+    question: EventId,
+    answers: readonly QuestionAnswer[],
+  ): QuestionAnswering {
+    const open = questions.get(question);
+    if (open === undefined) return { refused: "not_waiting" };
+    const problem = problemOfAnswers(open.asked, answers);
+    if (problem !== undefined) return { refused: problem };
+    const answered = log.append({ kind: "question_answered", by: "client", answers }, question);
+    open.settle(answers);
     return { accepted: answered.id };
   }
 
@@ -1049,6 +1136,7 @@ export function createTurns(options: TurnsOptions): Turns {
         conversation,
         controller: new AbortController(),
         stop: undefined,
+        asking: Promise.resolve(),
       };
       running.set(conversation, turn);
       const finished = answer(turn).finally(() => {
@@ -1303,6 +1391,7 @@ export function createTurns(options: TurnsOptions): Turns {
     deny: (ask, text) =>
       answerWait(ask, { answer: "deny", by: "client", ...(text === undefined ? {} : { text }) }),
     alwaysAllow,
+    answer: answerQuestions,
   };
 
   /**

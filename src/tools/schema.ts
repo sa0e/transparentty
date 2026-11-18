@@ -46,6 +46,7 @@ export type Infer<S> = S extends Schema<infer T> ? T : never;
 
 type Described = { readonly description?: string };
 type Bounds = Described & { readonly minimum?: number; readonly maximum?: number };
+type Counted = Described & { readonly minItems?: number; readonly maxItems?: number };
 type Fields = { readonly [name: string]: Schema<unknown> };
 
 /**
@@ -121,11 +122,24 @@ function oneOf<const W extends readonly [string, ...string[]]>(
   };
 }
 
-function array<T>(items: Schema<T>, options: Described = {}): Schema<readonly T[]> {
+function array<T>(items: Schema<T>, options: Counted = {}): Schema<readonly T[]> {
+  const { minItems, maxItems } = options;
   return {
-    json: { type: "array", items: items.json, ...descriptionOf(options) },
+    json: {
+      type: "array",
+      items: items.json,
+      ...(minItems === undefined ? {} : { minItems }),
+      ...(maxItems === undefined ? {} : { maxItems }),
+      ...descriptionOf(options),
+    },
     check(value, path = "") {
       if (!Array.isArray(value)) return fail(path, `must be an array, and it is ${kindOf(value)}`);
+      if (minItems !== undefined && value.length < minItems) {
+        return fail(path, `must hold at least ${minItems} items, and it holds ${value.length}`);
+      }
+      if (maxItems !== undefined && value.length > maxItems) {
+        return fail(path, `must hold at most ${maxItems} items, and it holds ${value.length}`);
+      }
       const checked: T[] = [];
       const problems: string[] = [];
       value.forEach((item: unknown, index) => {

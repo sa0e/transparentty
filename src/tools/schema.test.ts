@@ -174,6 +174,23 @@ describe("the check", () => {
     ]);
   });
 
+  test("sends an array's bounds on its count, and checks them before its items", () => {
+    const options = s.array(s.string(), { minItems: 2, maxItems: 4 });
+    expect(options.json).toEqual({
+      type: "array",
+      items: { type: "string" },
+      minItems: 2,
+      maxItems: 4,
+    });
+    expect(options.check(["a", "b"])).toEqual({ ok: true, value: ["a", "b"] });
+    expect(problemsOf(options.check([1]))).toEqual([
+      "the input must hold at least 2 items, and it holds 1",
+    ]);
+    expect(problemsOf(options.check(["a", "b", "c", "d", "e"]))).toEqual([
+      "the input must hold at most 4 items, and it holds 5",
+    ]);
+  });
+
   test("names a field inside an array by its path", () => {
     const input = { edits: [{ path: "a.ts", line: 3 }, { path: 4, line: 0, note: "" }, {}] };
     expect(problemsOf(edits.check(input))).toEqual([

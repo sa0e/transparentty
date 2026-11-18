@@ -12,6 +12,7 @@ import type { RequestOutline } from "./context.ts";
 import type { Effort } from "./effort.ts";
 import { ApiError } from "./errors.ts";
 import type { ListedModel, ToolOffer } from "./provider.ts";
+import type { Question, QuestionAnswer } from "./question.ts";
 import type { ReasoningPolicy } from "./reasoning.ts";
 import type { AssistantReply, StopKind } from "./reply.ts";
 import type { Argument, Rule, Target } from "./rules.ts";
@@ -360,11 +361,6 @@ export type EventBody =
       readonly capped?: true;
     }
   /**
-   * The loop waits for the user before running a call whose tool does not
-   * only read (ADR-0004, ADR-0025). Its parent is the model call whose reply
-   * asked; `item` is the call. Its id is what an `allow` or `deny` names.
-   */
-  /**
    * The system prompt of a conversation, its parent, put together when the
    * conversation started and fixed for it (ADR-0030, decision 9): the prompt
    * named, then the project's `AGENTS.md`, each part as it was sent.
@@ -492,6 +488,11 @@ export type EventBody =
       readonly name: string;
       readonly target: Target;
     }
+  /**
+   * The loop waits for the user before running a call whose tool does not
+   * only read (ADR-0004, ADR-0025). Its parent is the model call whose reply
+   * asked; `item` is the call. Its id is what an `allow` or `deny` names.
+   */
   | {
       readonly kind: "permission_asked";
       readonly item: EventId;
@@ -519,6 +520,22 @@ export type EventBody =
       readonly rule?: string;
       readonly text?: string;
       readonly always?: true;
+    }
+  /**
+   * An `ask_user` run puts its questions to the user and waits (ADR-0038).
+   * Its parent is the run's `tool_run_started`; its id is what an `answer`
+   * names. A turn's questions wait one call after another.
+   */
+  | { readonly kind: "question_asked"; readonly questions: readonly Question[] }
+  /**
+   * The answers to a `question_asked`, its parent: from a client, one per
+   * question in its order, or none because nobody can answer in this run. A
+   * wait that a stop ended has no answers; the run ends cancelled.
+   */
+  | {
+      readonly kind: "question_answered";
+      readonly by: "client" | "nobody";
+      readonly answers?: readonly QuestionAnswer[];
     }
   /**
    * A rule made by Always allow, which holds for every conversation until the

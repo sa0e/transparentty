@@ -172,6 +172,45 @@ describe("parseCommand", () => {
     });
   });
 
+  test("accepts an answer that names its question, one answer each, picks as given and words trimmed", () => {
+    const answers = [
+      { chosen: ["React"] },
+      { text: "  Port 8080 " },
+      { chosen: ["A"], text: "  " },
+    ];
+    expect(parseCommand({ kind: "answer", question: 42, answers })).toStrictEqual({
+      ok: true,
+      command: {
+        kind: "answer",
+        question: 42,
+        answers: [{ chosen: ["React"] }, { chosen: [], text: "Port 8080" }, { chosen: ["A"] }],
+      },
+    });
+  });
+
+  test("refuses an answer without its question, or with answers that are not answers", () => {
+    expect(parseCommand({ kind: "answer", answers: [{ chosen: ["A"] }] })).toStrictEqual({
+      ok: false,
+      problem: 'An answer command needs a "question": the id of a question_asked event',
+    });
+    const refused = {
+      ok: false as const,
+      problem:
+        'An answer command needs "answers", one per question: each with "chosen", the labels picked, and "text", the user\'s own words, as it has them',
+    };
+    for (const answers of [
+      undefined,
+      [],
+      "A",
+      [{ chosen: "A" }],
+      [{ chosen: [1] }],
+      [{}, { text: 5 }],
+      [null],
+    ]) {
+      expect(parseCommand({ kind: "answer", question: 42, answers })).toStrictEqual(refused);
+    }
+  });
+
   test("accepts an always_allow that names its ask, with the words for a command trimmed", () => {
     expect(parseCommand({ kind: "always_allow", ask: 31 })).toStrictEqual({
       ok: true,

@@ -10,6 +10,7 @@
 
 import type { ToolListing } from "./agent-event.ts";
 import type { ToolOffer } from "./provider.ts";
+import type { Answered, Question } from "./question.ts";
 import type { ParsedInput } from "./reply.ts";
 import type { Argument, Hiding, Target } from "./rules.ts";
 
@@ -49,6 +50,12 @@ export type RunContext = {
   readonly hiding?: readonly Hiding[];
   /** The file of the conversation's memory, as its system prompt recorded it; absent outside an agent's conversation. */
   readonly memory?: string;
+  /**
+   * Puts questions to the user and waits for the answers (ADR-0038), which
+   * the turn records; rejects when the turn is stopped. Absent outside a
+   * conversation, where nobody can be asked.
+   */
+  readonly ask?: (questions: readonly Question[]) => Promise<Answered>;
 };
 
 /**

@@ -9,6 +9,7 @@
 import type { EventId } from "./agent-event.ts";
 import type { CacheLifetime } from "./cache.ts";
 import { type Effort, isEffort } from "./effort.ts";
+import type { AnswerProblem, QuestionAnswer } from "./question.ts";
 import type { NoRule } from "./rules.ts";
 import { PROMPT_NAME } from "./system-prompt.ts";
 
@@ -143,6 +144,16 @@ export type Command =
    */
   | { readonly kind: "always_allow"; readonly ask: EventId; readonly command?: string }
   /**
+   * Answer the questions an `ask_user` call waits on, named by its
+   * `question_asked` event (ADR-0038): one answer per question, in order,
+   * each the labels picked and the user's own words, at least one of the two.
+   */
+  | {
+      readonly kind: "answer";
+      readonly question: EventId;
+      readonly answers: readonly QuestionAnswer[];
+    }
+  /**
    * Close the session open in this run and open the saved one named, which
    * goes on where it stopped (ADR-0028). Refused while a reply is being
    * written or an ask waits.
@@ -200,7 +211,8 @@ export type CommandOutcome =
  * - `not_editable`: the item is reasoning, which is signed, or a call, which already ran.
  * - `unknown_conversation`: the log holds no conversation with that id.
  * - `arriving`: the reply that holds the item is still arriving, so a split after it would have no fixed beginning.
- * - `not_waiting`: no ask with that id is waiting for an answer: it was answered, its turn was stopped, or there is none.
+ * - `not_waiting`: no ask or question with that id is waiting for an answer: it was answered, its turn was stopped, or there is none.
+ * - `wrong_count`, `unknown_option`, `repeated_option`, `one_only`, `no_answer`: the answers do not fit their questions (see `AnswerProblem`); they stay open.
  * - `needs_words`, `not_its_words`, `not_simple`, `no_rule`: no rule can be made from that ask (see `NoRule`); it stays open.
  * - `unknown_session`: no saved session, of any folder, has that name.
  * - `already_open`: that session is the one open.
@@ -252,7 +264,8 @@ export type Refusal =
   | "unusable_folder"
   | "folder_gone"
   | "no_conversation_named"
-  | NoRule;
+  | NoRule
+  | AnswerProblem;
 
 /** Takes a command; one that reads the disk first, as choosing a folder does, answers when it has. */
 export type CommandHandler = (command: Command) => CommandOutcome | Promise<CommandOutcome>;
@@ -425,6 +438,7 @@ export function parseCommand(value: unknown): ParsedCommand {
     }
     return { ok: true, command: { kind, session } };
   }
+  if (kind === "answer") return answerCommand(value);
   if (kind === "allow" || kind === "deny" || kind === "always_allow") {
     if (!isEventId(ask)) {
       return {
@@ -547,6 +561,43 @@ export function parseCommand(value: unknown): ParsedCommand {
 }
 
 /** Checks the commands that write an agent or its memory: names that lead nowhere else, fields of text. */
+/** An `answer` command, as a client sent it (ADR-0038). */
+function answerCommand(value: object): ParsedCommand {
+  const { question, answers } = value as {
+    readonly question?: unknown;
+    readonly answers?: unknown;
+  };
+  if (!isEventId(question)) {
+    return {
+      ok: false,
+      problem: 'An answer command needs a "question": the id of a question_asked event',
+    };
+  }
+  const read = Array.isArray(answers) ? answers.map(answerOf) : [];
+  const fit = read.filter((each) => each !== undefined);
+  if (fit.length === 0 || fit.length !== read.length) {
+    return {
+      ok: false,
+      problem:
+        'An answer command needs "answers", one per question: each with "chosen", the labels picked, and "text", the user\'s own words, as it has them',
+    };
+  }
+  return { ok: true, command: { kind: "answer", question, answers: fit } };
+}
+
+/** One answer as a client sent it, its words trimmed; `undefined` when it is not one. */
+function answerOf(value: unknown): QuestionAnswer | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const { chosen = [], text } = value as { readonly chosen?: unknown; readonly text?: unknown };
+  if (!Array.isArray(chosen)) return undefined;
+  const labels = chosen.filter((label): label is string => typeof label === "string");
+  if (labels.length !== chosen.length) return undefined;
+  if (text !== undefined && typeof text !== "string") return undefined;
+  // Words that say nothing are no words, as with a denial.
+  const said = typeof text === "string" && text.trim() !== "" ? { text: text.trim() } : {};
+  return { chosen: labels, ...said };
+}
+
 function agentCommand(
   kind: "save_agent" | "delete_agent" | "save_memory",
   value: object,

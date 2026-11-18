@@ -5,6 +5,7 @@ import { ApiError, NetworkError, SilenceError } from "./errors.ts";
 import { createEventLog } from "./event-log.ts";
 import { maskable, type Secret } from "./mask.ts";
 import type { CallOptions, ModelRequest, Provider } from "./provider.ts";
+import type { Question } from "./question.ts";
 import type { Rule } from "./rules.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { Tool } from "./tool.ts";
@@ -2914,6 +2915,156 @@ describe("createTurns, with tools", () => {
       ["Not run: this prompt reached its limit of 1 rounds."],
       ["Again."],
     ]);
+  });
+
+  describe("asking the user (ADR-0038)", () => {
+    const question: Question = {
+      question: "Which?",
+      options: [{ label: "A" }, { label: "B" }],
+      multiple: false,
+    };
+    /** Puts the questions it is given to the user, and gives back what came of it. */
+    const askUser = fakeTool("ask_user", async (input, _signal, { ask }) => {
+      if (ask === undefined) return { text: "nothing can ask", failed: true };
+      const answered = await ask((input as { readonly questions: Question[] }).questions);
+      return { text: JSON.stringify(answered), failed: false };
+    });
+    const asks = (count = 1) =>
+      JSON.stringify({ questions: Array.from({ length: count }, () => question) });
+    const kinds = (log: ReturnType<typeof createEventLog>, kind: string) =>
+      log.since().filter((event) => event.kind === kind);
+
+    /** The id of the newest `question_asked` after `after`, once the turn has put it. */
+    async function waitingQuestion(log: ReturnType<typeof createEventLog>, after = 0) {
+      for (;;) {
+        const put = log.since().findLast(({ id, kind }) => kind === "question_asked" && id > after);
+        if (put !== undefined) return put.id;
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+    }
+
+    test("puts the questions under the run, waits, records the answers under them, and the run goes on", async () => {
+      const { log, asked, turns } = loop(
+        [asking(["ask_user", asks()]), REPLY],
+        [askUser],
+        undefined,
+        undefined,
+        true,
+      );
+      const finished = accepted(turns.submit("Choose", "client")).finished;
+      const put = await waitingQuestion(log);
+
+      expect(log.since()[put - 2]).toMatchObject({ id: put - 1, kind: "tool_run_started" });
+      expect(log.since()[put - 1]).toMatchObject({ questions: [question], parent: put - 1 });
+      const answered = turns.answer(put, [{ chosen: ["B"] }]);
+      await finished;
+
+      expect(answered).toEqual({ accepted: put + 1 });
+      expect(log.since()[put]).toMatchObject({
+        kind: "question_answered",
+        by: "client",
+        answers: [{ chosen: ["B"] }],
+        parent: put,
+      });
+      expect(asked[1]?.request.messages[2]?.blocks).toMatchObject([
+        { text: '{"by":"client","answers":[{"chosen":["B"]}]}', failed: false },
+      ]);
+      expect(turns.answer(put, [{ chosen: ["B"] }])).toEqual({ refused: "not_waiting" });
+    });
+
+    test("refuses answers that do not fit, records nothing for them, and leaves the questions open", async () => {
+      const { log, turns } = loop(
+        [asking(["ask_user", asks()]), REPLY],
+        [askUser],
+        undefined,
+        undefined,
+        true,
+      );
+      const finished = accepted(turns.submit("Choose", "client")).finished;
+      const put = await waitingQuestion(log);
+
+      expect(turns.answer(put, [])).toEqual({ refused: "wrong_count" });
+      expect(turns.answer(put, [{ chosen: ["C"] }])).toEqual({ refused: "unknown_option" });
+      expect(turns.answer(put, [{ chosen: ["A"], text: "or B" }])).toEqual({ refused: "one_only" });
+      expect(turns.answer(999, [{ chosen: ["A"] }])).toEqual({ refused: "not_waiting" });
+      expect(kinds(log, "question_answered")).toEqual([]);
+      expect(turns.answer(put, [{ chosen: [], text: "Neither" }])).toEqual({ accepted: put + 1 });
+      await finished;
+    });
+
+    test("with nobody to ask, records the questions and that nobody answered, at once", async () => {
+      const { log, asked, turns } = loop([asking(["ask_user", asks()]), REPLY], [askUser]);
+
+      await accepted(turns.submit("Choose", "client")).finished;
+
+      const put = kinds(log, "question_asked")[0]?.id ?? 0;
+      expect(kinds(log, "question_answered")).toEqual([
+        {
+          id: put + 1,
+          time: 0,
+          kind: "question_answered",
+          by: "nobody",
+          parent: put,
+        },
+      ]);
+      expect(asked[1]?.request.messages[2]?.blocks).toMatchObject([{ text: '{"by":"nobody"}' }]);
+    });
+
+    test("a stop ends the wait with no answer, the run ends cancelled, and a late answer is refused", async () => {
+      const { log, turns } = loop(
+        [asking(["ask_user", asks()])],
+        [askUser],
+        undefined,
+        undefined,
+        true,
+      );
+      const finished = accepted(turns.submit("Choose", "client")).finished;
+      const put = await waitingQuestion(log);
+
+      turns.cancel("client");
+      const end = await finished;
+
+      expect(end).toMatchObject({ completed: false });
+      expect(kinds(log, "tool_run_finished")).toMatchObject([{ outcome: { kind: "cancelled" } }]);
+      expect(kinds(log, "question_answered")).toEqual([]);
+      expect(turns.answer(put, [{ chosen: ["A"] }])).toEqual({ refused: "not_waiting" });
+    });
+
+    test("puts a second call's questions once the first call's are answered, and none after a stop", async () => {
+      const twice = asking(["ask_user", asks()], ["ask_user", asks(2)]);
+      const answering = loop([twice, REPLY], [askUser], undefined, undefined, true);
+      const finished = accepted(answering.turns.submit("Choose", "client")).finished;
+      const first = await waitingQuestion(answering.log);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(kinds(answering.log, "question_asked")).toHaveLength(1);
+
+      answering.turns.answer(first, [{ chosen: ["A"] }]);
+      const second = await waitingQuestion(answering.log, first);
+      expect(answering.turns.answer(second, [{ chosen: ["B"] }, { chosen: ["A"] }])).toMatchObject({
+        accepted: expect.any(Number),
+      });
+      await finished;
+      expect(kinds(answering.log, "question_answered").map(({ parent }) => parent)).toEqual([
+        first,
+        second,
+      ]);
+      const [one, two] = kinds(answering.log, "tool_run_started").map(({ id }) => id);
+      expect(kinds(answering.log, "question_asked").map(({ parent }) => parent)).toEqual([
+        one,
+        two,
+      ]);
+
+      const stopping = loop([twice], [askUser], undefined, undefined, true);
+      const ended = accepted(stopping.turns.submit("Choose", "client")).finished;
+      await waitingQuestion(stopping.log);
+      stopping.turns.cancel("client");
+      await ended;
+      expect(kinds(stopping.log, "question_asked")).toHaveLength(1);
+      expect(kinds(stopping.log, "tool_run_finished")).toMatchObject([
+        { outcome: { kind: "cancelled" } },
+        { outcome: { kind: "cancelled" } },
+      ]);
+    });
   });
 });
 

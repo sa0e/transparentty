@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { UsageReport } from "../core/agent-event.ts";
 import {
   formatFailure,
+  formatQuestionAsked,
   formatRetry,
   formatStopReason,
   formatTotals,
@@ -161,6 +162,28 @@ describe("formatTotals", () => {
     );
     expect(formatTotals(2, { ...totals, requests: 1, uncounted: 0, writtenHour: 0 })).toBe(
       "[conversation 2 so far: 1 request · 12 sent at full price · 4696 read from the cache · 2382 written to it · 30 generated]\n",
+    );
+  });
+});
+
+describe("formatQuestionAsked", () => {
+  test("gives each question a line with its options, and the user's own words last", () => {
+    expect(
+      formatQuestionAsked([
+        {
+          question: "Which framework?",
+          options: [{ label: "React" }, { label: "Plain HTML" }],
+          multiple: false,
+        },
+        {
+          question: "Which checks?",
+          options: [{ label: "Types" }, { label: "Tests" }],
+          multiple: true,
+        },
+      ]),
+    ).toBe(
+      "[ask_user asks: Which framework? React · Plain HTML · or in your own words]\n" +
+        "[ask_user asks: Which checks? Types · Tests · or in your own words]\n",
     );
   });
 });

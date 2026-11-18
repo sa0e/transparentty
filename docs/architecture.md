@@ -730,11 +730,11 @@ On 2026-11-18 the owner asked where model options such as effort come from. Anth
 
 ## The Agent panel's calls, and questions to the user
 
-On 2026-11-18 the owner found that a `write_file` card printed its whole input, the file's every line, and filled the Agent panel; they asked for one line with a moving highlight while the call works, and for a way for the model to ask them a question with choices and a field for their own answer. The brief's answers are in the handoff notes; nothing here is in an ADR yet.
+On 2026-11-18 the owner found that a `write_file` card printed its whole input, the file's every line, and filled the Agent panel; they asked for one line with a moving highlight while the call works, and for a way for the model to ask them a question with choices and a field for their own answer. The brief's answers are in the handoff notes; the question tool is [ADR-0038](adr/0038-the-model-asks-the-user-through-a-tool-whose-run-waits-for-the-answers.md).
 
 1. **Compact cards, built:** a call's head is one line, its tool, its path or command (`whatOf` in `gui/src/calls.ts`: the call's target, or a path read from the input while it arrives) and its state, which a highlight sweeps while the input is written or the tool runs; the input is not drawn on the card, only in the Inspector and the Context panel; a result past three lines is folded under its count of lines.
-2. **A question tool, in the harness, designed:** `ask_user`, a question with two to four options and always "Other"; `question_asked` and `question_answered`, the command `answer`; the turn waits as for a permission ask and a stop ends the wait; a run with no window answers "nobody can answer here". With an ADR.
-3. **Its page, designed:** the question above the prompt box, its card in the conversation keeping the question and the answer, the agent's status line saying it waits for a question's answer.
+2. **A question tool, in the harness, built:** `ask_user` (`src/tools/ask-user.ts`), one to five questions of two to four options each, the user's own words always one more pick; its run waits through `RunContext.ask`, which the turn gives every run: `question_asked` under the run, then `question_answered` from the command `answer`, every answer of a call at once, checked by `problemOfAnswers` (`src/core/question.ts`). A turn's calls put their questions one after another; a stop ends the wait and the run is cancelled; a run with no window records that nobody answered, and the model reads that it should ask in its reply. Not yet offered to the model.
+3. **Its page, designed:** the questions above the prompt box, one after another with Back, sent together; the call's card keeping the questions and the answers; the agent's status line saying it waits for your answers. This increment adds `ask_user` to `createTools`.
 4. **A short live check,** of the model asking through the tool on Anthropic.
 
 ## Direction: a boss and its workers

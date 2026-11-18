@@ -15,6 +15,7 @@ import {
   formatFailure,
   formatPermissionAnswered,
   formatPermissionAsked,
+  formatQuestionAsked,
   formatRetry,
   formatRoundLimit,
   formatRuleAdded,
@@ -153,6 +154,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
       case "permission_answered":
         return event.parent === undefined ? NONE : (asks.get(event.parent)?.call ?? NONE);
       case "tool_run_finished":
+      case "question_asked":
         return event.parent === undefined ? NONE : (runs.get(event.parent)?.call ?? NONE);
       case "round_limit_reached":
         return (event.parent === undefined ? undefined : callFor.get(event.parent)) ?? NONE;
@@ -331,6 +333,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           waiting.add(event.item);
           notes(formatPermissionAsked(event.name, event.preview));
           return;
+        case "question_asked":
+          notes(formatQuestionAsked(event.questions));
+          return;
         case "permission_answered": {
           const ask = event.parent === undefined ? undefined : asks.get(event.parent);
           if (ask !== undefined && event.answer === "allow") waiting.delete(ask.item);
@@ -496,6 +501,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "call_target":
           // The decision that follows is the line; the main argument is for trying rules later.
+          return;
+        case "question_answered":
+          // The answers are in the run's own line, its result.
           return;
         case "models_asked":
           // What came of it is the line; the request itself shows with `--wire`.

@@ -1,4 +1,5 @@
 import type { AgentEvent, ErrorDescription, EventId, UsageReport } from "../core/agent-event.ts";
+import type { Question } from "../core/question.ts";
 import type { Rule } from "../core/rules.ts";
 import type { ToolOutcome } from "../core/tool.ts";
 import type { TokenTotals } from "../core/totals.ts";
@@ -132,6 +133,19 @@ export function formatPermissionAnswered(
   if (by === "nobody") return `[${name} denied: nobody can answer in this run]\n`;
   const said = text === undefined ? "" : `: ${JSON.stringify(text)}`;
   return `[${name} denied${ruled}${said}]\n`;
+}
+
+/**
+ * One line per question an `ask_user` run puts, with its options (ADR-0038).
+ * The answers are in the run's own line, its result.
+ */
+export function formatQuestionAsked(questions: readonly Question[]): string {
+  return questions
+    .map(({ question, options }) => {
+      const labels = options.map(({ label }) => label).join(" · ");
+      return `[ask_user asks: ${question} ${labels} · or in your own words]\n`;
+    })
+    .join("");
 }
 
 /** Says that a prompt made as many model calls as it may, and the turn ended there. */

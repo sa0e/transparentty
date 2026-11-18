@@ -791,6 +791,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return turns.deny(command.ask, command.text);
           case "always_allow":
             return turns.alwaysAllow(command.ask, command.command);
+          case "answer":
+            return turns.answer(command.question, command.answers);
           case "open_session":
             return openSession(command.session);
           case "new_session":
