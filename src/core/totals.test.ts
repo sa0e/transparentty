@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { EventBody, EventId } from "./agent-event.ts";
 import { createEventLog } from "./event-log.ts";
-import { applyTotalsEvent, EMPTY_TOTALS_STATE, NO_TOTALS, totalsOf } from "./totals.ts";
+import { applyTotalsEvent, contextOf, EMPTY_TOTALS_STATE, NO_TOTALS, totalsOf } from "./totals.ts";
 
 const CALL: EventBody = {
   kind: "model_call_started",
@@ -104,5 +104,42 @@ describe("totalsOf, with rationing", () => {
 
     const state = log.since().reduce(applyTotalsEvent, EMPTY_TOTALS_STATE);
     expect(totalsOf(state, conversation)).toMatchObject({ requests: 1, sent: 1600, generated: 40 });
+  });
+});
+
+describe("contextOf, and totalsOf by kind", () => {
+  test("is the newest counted turn's input, passing over a rationing call and a call not yet counted", () => {
+    const log = createEventLog(() => 0);
+    const add = (body: EventBody, parent?: EventId) => log.append(body, parent).id;
+    const counted = (call: EventId, usage: { inputTokens: number; cacheReadTokens?: number }) =>
+      add({ kind: "reply", event: { type: "message_start", id: "x", model: "m", usage } }, call);
+    const conversation = add({ kind: "conversation_started" });
+    const other = add({ kind: "conversation_started" });
+    const prompt = add({ kind: "prompt_submitted", text: "p", source: "client" }, conversation);
+
+    const state = () => log.since().reduce(applyTotalsEvent, EMPTY_TOTALS_STATE);
+    expect(contextOf(state(), conversation)).toBeUndefined();
+
+    counted(add(CALL, prompt), { inputTokens: 10, cacheReadTokens: 2000 });
+    const ration = add({ kind: "ration_started", item: 9, provider: "p", model: "m" }, prompt);
+    add(
+      {
+        kind: "ration_finished",
+        item: 9,
+        text: "gist",
+        applied: true,
+        usage: { inputTokens: 1600, outputTokens: 40 },
+      },
+      ration,
+    );
+    add(CALL, prompt);
+    expect(contextOf(state(), conversation)).toBe(2010);
+    expect(contextOf(state(), other)).toBeUndefined();
+    expect(totalsOf(state(), conversation, ["ration", "summary"])).toMatchObject({
+      requests: 1,
+      sent: 1600,
+      generated: 40,
+    });
+    expect(totalsOf(state(), undefined, ["turn"])).toMatchObject({ requests: 2, sent: 10 });
   });
 });

@@ -2018,6 +2018,44 @@ details.section:not([open]) > .sectionname {
   text-decoration: underline;
 }
 
+/* The Usage panel (ADR-0036): columns as wide as what they hold, the counts to the right, the session's sums last. */
+.feed.usage table {
+  min-width: 0;
+  table-layout: auto;
+}
+
+.feed.usage :is(th, td):nth-child(n + 3) {
+  text-align: right;
+}
+
+.feed.usage tr.total td {
+  color: var(--text-muted);
+  border-bottom: 0;
+}
+
+/* How full an agent's context is: a bar the width of its share, in the waiting colour past 80%. */
+.gauge {
+  display: inline-block;
+  width: 6ch;
+  height: 6px;
+  margin-right: 1ch;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--border);
+  vertical-align: middle;
+}
+
+.gauge .share {
+  display: block;
+  width: calc(var(--share) * 100%);
+  height: 100%;
+  background: var(--focus);
+}
+
+.gauge.near .share {
+  background: var(--waiting-text);
+}
+
 .feed tr.waiting {
   background: var(--waiting-surface);
   color: var(--waiting-text);

@@ -40,6 +40,8 @@ The increments:
 2. **The panel:** its fold, the table, the session's row, the click; in the Panels menu and the default arrangement. If it runs past about 150 lines, the rationing and summaries columns are a step of their own.
 3. **Later:** the chosen agent's gauge beside the prompt box.
 
+_Increment 2, 2026-11-18. The owner's answers in its brief: the context cell is a bar and a whole percent, the counts on hover ("Bar and percent", against my recommendation of a bar and the count); a click on a row chooses the agent and brings no panel forward (recommended); every column in one step (against my recommendation of two). Mine: the note on a model with no listed limit is the same for every provider, "no limit listed", with the caution about a provider that keeps its own cache on hover, rather than the page naming the local server; the bar is drawn in the waiting colour past 80%; core's totals record each call's kind (`CallKind`) for `contextOf` and the rationing and summaries columns._
+
 ## Options considered
 
 ### Option A: a Usage panel at the session level (chosen)

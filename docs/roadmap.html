@@ -194,9 +194,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels is built</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed, each agent's row in the Session panel says what it is doing, and Profiles, Prompts, Rules and Tools open from a rail outside the session's frame; each agent's row is now named, not numbered, and a click on a Calls row outlines its call's card in the Agent panel. The Session panel is tidier: rows without counts, New agent folding, This session a menu. After main moves, <code>./update.fish</code> rebuilds. The Usage panel you designed has its first step, each model's input limit kept. All of it but that step is on main and pushed. Next, the Usage panel itself, then your look at the steps, the rows, the click and the panel; your try of G2 and G3, their closes, then subagents, O1.</p>
+      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels is built</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed, each agent's row in the Session panel says what it is doing, and Profiles, Prompts, Rules and Tools open from a rail outside the session's frame; each agent's row is now named, not numbered, and a click on a Calls row outlines its call's card in the Agent panel. The Session panel is tidier: rows without counts, New agent folding, This session a menu. After main moves, <code>./update.fish</code> rebuilds. The Usage panel you designed is built: a row per agent with how full its context is, its tokens, cache, rationing and summaries, and the session's sums. All of it but the panel itself is on main and pushed. Next, your look at the steps, the rows, the click, the tidier panel and the Usage panel; your try of G2 and G3, their closes, then subagents, O1.</p>
     </div>
-    <p class="next">next: the Usage panel,<br>then O1, subagents</p>
+    <p class="next">next: your look,<br>then O1, subagents</p>
   </div>
 
   <section aria-labelledby="map">
@@ -389,16 +389,25 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <p class="gets">The first step of the Usage panel you designed (ADR-0036): Anthropic's model list already says how much input each model holds, 1,000,000 for Opus 5.5, and the harness now keeps it in the list it logs. Nothing on the page shows it yet.</p>
           <p class="how">Tested on the recorded list; tried offline against the stand-in, the limit in the session's log.</p>
         </div>
+        <div class="meta"><span class="pill done">done</span><span class="ref">c17e0f6</span></div>
+      </li>
+      <li class="step">
+        <span class="num">u2</span>
+        <div class="body">
+          <h3>Usage 2: the panel</h3>
+          <p class="gets">A Usage panel beside Calls (Panels ▾, Usage): a row per agent with how full its context is, a bar and a percent against its model's limit (amber past 80%), its requests, tokens in and out, cache read and written, results rationed and summaries accepted and what those calls cost; the session's sums last. A click on a row chooses the agent.</p>
+          <p class="how">Tried in the window offline with a session written for it: an empty agent, 4%, 86% amber, a model with no listed limit, a rationing and a summary, the click and Enter. Your own window is yours to try.</p>
+        </div>
         <div class="meta"><span class="pill done">done</span><span class="ref">this commit</span></div>
       </li>
       <li class="step">
-        <span class="num">u2–u3</span>
+        <span class="num">u3</span>
         <div class="body">
-          <h3>Usage 2 and 3: the panel, then a gauge</h3>
-          <p class="gets">u2: a panel at the session level, a row per agent and the session's sum last, with each agent's context window in use (its newest counted request against its model's limit), requests, tokens in and out, cache read and written, rationing and summaries; a click on a row chooses the agent. u3, later: the chosen agent's gauge beside the prompt box.</p>
-          <p class="how">Designed with a mockup of three places; you chose the panel. Not built.</p>
+          <h3>Usage 3: a gauge beside the prompt box</h3>
+          <p class="gets">The chosen agent's context, small, beside where you write to it. Later, when you want it.</p>
+          <p class="how">Not started.</p>
         </div>
-        <div class="meta"><span class="pill plan">planned</span><span class="ref">next</span></div>
+        <div class="meta"><span class="pill plan">planned</span><span class="ref">later</span></div>
       </li>
     </ol>
   </section>
@@ -651,5 +660,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-17, with the Usage panel's first step, in the same commit; main is at 12f147d. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-18, with the Usage panel, in the same commit; main is at c17e0f6. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

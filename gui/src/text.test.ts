@@ -20,6 +20,7 @@ import {
   chainHeading,
   clock,
   closedSessionsText,
+  contextTitle,
   costText,
   countOf,
   decidedText,
@@ -60,7 +61,10 @@ import {
   retryText,
   ruleMatchText,
   rulesSummaryText,
+  shareText,
   showShortfallText,
+  sideTokensText,
+  sideWorkTitle,
   sizeText,
   startedText,
   summaryWritingText,
@@ -72,6 +76,7 @@ import {
   toolsSummaryText,
   toolUseText,
   totalsText,
+  unlimitedText,
   whoText,
 } from "./text.ts";
 
@@ -1080,6 +1085,39 @@ describe("an agent's row in the Session panel", () => {
   test("begins with where a split began", () => {
     expect(agentFactsText({ ...agent, from: { conversation: 15, after: 31 }, depth: 1 })).toBe(
       "split after item 31 · claude-opus-5-5",
+    );
+  });
+});
+
+describe("the Usage panel's cells", () => {
+  const side = {
+    requests: 2,
+    uncounted: 0,
+    sent: 3200,
+    read: 0,
+    written: 0,
+    writtenHour: 0,
+    generated: 85,
+  };
+
+  test("say a context's share in whole percent, a little above nought as under one", () => {
+    expect(shareText(38_412, 1_000_000)).toBe("4%");
+    expect(shareText(1200, 1_000_000)).toBe("<1%");
+    expect(shareText(0, 1_000_000)).toBe("0%");
+    expect(contextTitle(38_412, 1_000_000)).toBe(
+      "Its newest request held 38,412 tokens of the 1,000,000 its model takes (4%).",
+    );
+    expect(unlimitedText(21_300)).toBe("21,300 · no limit listed");
+  });
+
+  test("say what rationing and summaries did, and what their calls cost", () => {
+    expect(sideTokensText(side)).toBe("3,285");
+    expect(sideTokensText({ ...side, requests: 0 })).toBe("—");
+    expect(sideWorkTitle(1, 2, side)).toBe(
+      "1 tool result rationed, 2 summaries accepted. Their calls: 2 requests · 0 read from the cache · 0 written to it · 3,200 at full price · 85 out. Counted in In and Out too.",
+    );
+    expect(sideWorkTitle(0, 1, { ...side, requests: 0 })).toBe(
+      "0 tool results rationed, 1 summary accepted.",
     );
   });
 });

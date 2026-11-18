@@ -31,6 +31,7 @@ import { type RailState, savedRail, saveRail } from "./rail.ts";
 import { Rail, Sheet } from "./rail-view.tsx";
 import { ShowPanelContext } from "./show-panel.ts";
 import { PANELS_MENU_TEXT, RESET_LAYOUT_TEXT } from "./text.ts";
+import { UsagePanel } from "./usage-panel.tsx";
 import { WindowButtons } from "./window-buttons.tsx";
 
 /** The component behind each panel id. The docking library looks a panel up here by name. */
@@ -39,6 +40,7 @@ const COMPONENTS: Record<PanelId, FunctionComponent> = {
   inspector: InspectorPanel,
   events: EventsPanel,
   calls: CallsPanel,
+  usage: UsagePanel,
   context: ContextPanel,
   history: HistoryPanel,
   conversations: ConversationsPanel,

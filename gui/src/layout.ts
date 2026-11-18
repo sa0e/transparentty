@@ -13,6 +13,7 @@ export type PanelId =
   | "inspector"
   | "events"
   | "calls"
+  | "usage"
   | "context"
   | "history"
   | "conversations";
@@ -46,6 +47,8 @@ export const PANELS: readonly PanelDescription[] = [
   { id: "events", title: "Events", opensAt: { beside: "inspector", direction: "within" } },
   // Every tool call of every agent in the session, beside the log it is read from.
   { id: "calls", title: "Calls", opensAt: { beside: "events", direction: "within" } },
+  // What each agent and the session were counted for, and how full each context is (ADR-0036).
+  { id: "usage", title: "Usage", opensAt: { beside: "calls", direction: "within" } },
   { id: "context", title: "Context", opensAt: { beside: "inspector", direction: "within" } },
   // Behind the conversation, so that it can stand beside the context: what was said, and what was sent.
   { id: "history", title: "History", opensAt: { beside: "conversation", direction: "within" } },

@@ -676,6 +676,72 @@ export const NO_CALLS_TEXT = "No agent in this session has called a tool yet.";
 export const CALL_COLUMNS = ["When", "Agent", "Tool", "What", "Decided by", "Ended"] as const;
 export const SHOW_CALL_TEXT = "Show this call in the Agent panel";
 
+/** The Usage panel (ADR-0036): its columns, and what its cells say. */
+export const USAGE_LABEL = "Usage";
+export const USAGE_COLUMNS = [
+  "Agent",
+  "Context",
+  "Requests",
+  "In",
+  "Out",
+  "Cache read · written",
+  "Rationed · summaries",
+  "Their tokens",
+] as const;
+export const SESSION_ROW_TEXT = "This session";
+export const NO_REQUEST_TEXT = "no request yet";
+export const CHOOSE_AGENT_TEXT = "Choose this agent";
+
+/** A context's share of its model's limit, in whole percent; "<1%" for a little above nought. */
+export function shareText(held: number, limit: number): string {
+  const percent = Math.round((held / limit) * 100);
+  return percent === 0 && held > 0 ? "<1%" : `${percent}%`;
+}
+
+/** What a context's cell says when the pointer rests on it: the counts behind its share. */
+export function contextTitle(held: number, limit: number): string {
+  return `Its newest request held ${tokenCountText(held)} of the ${numberText(limit)} its model takes (${shareText(held, limit)}).`;
+}
+
+/** A context whose model has no limit in its provider's list. */
+export function unlimitedText(held: number): string {
+  return `${numberText(held)} · no limit listed`;
+}
+
+export function unlimitedTitle(held: number, model: string | undefined): string {
+  return `Its newest request held ${tokenCountText(held)}. Its provider's list gives no limit for ${model ?? "its model"}. A provider that keeps its own cache may count only what it did not already hold, so this can be less than what the agent was given.`;
+}
+
+/** A count of tokens with its thousands set apart, as in "38,412 tokens" and "1 token". */
+function tokenCountText(count: number): string {
+  return `${numberText(count)} ${count === 1 ? "token" : "tokens"}`;
+}
+
+/** Tokens in: sent at the full price, read from the cache and written to it. */
+export function inText({ sent, read, written }: TokenTotals): string {
+  return numberText(sent + read + written);
+}
+
+/** What the cache read, then what it wrote. */
+export function cacheCellText({ read, written }: TokenTotals): string {
+  return `${numberText(read)} · ${numberText(written)}`;
+}
+
+/** What rationing and summarizing calls were counted for, in and out together; a dash when none was made. */
+export function sideTokensText(side: TokenTotals): string {
+  return side.requests === 0
+    ? "—"
+    : numberText(side.sent + side.read + side.written + side.generated);
+}
+
+/** The results rationed and the summaries accepted, and their calls' whole count. */
+export function sideWorkTitle(rationed: number, summarized: number, side: TokenTotals): string {
+  const done = `${countOf(rationed, "tool result")} rationed, ${summarized} ${summarized === 1 ? "summary" : "summaries"} accepted.`;
+  return side.requests === 0
+    ? done
+    : `${done} Their calls: ${totalsText(side)}. Counted in In and Out too.`;
+}
+
 /** Which agent made a call: its conversation, and the profile it was started as. */
 export function calledByText(row: CallRow): string {
   const { conversation } = row;

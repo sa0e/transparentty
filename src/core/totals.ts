@@ -35,15 +35,23 @@ export const NO_TOTALS: TokenTotals = {
   generated: 0,
 };
 
-/** What the fold keeps: each call's counts so far, and the conversation each call and prompt belongs to. */
+/** What a model call was: one of its conversation's own turns, or a rationing or summarizing call made for it (ADR-0032). */
+export type CallKind = "turn" | "ration" | "summary";
+
+/** Every kind of call: what the totals count unless told otherwise. */
+const ALL_KINDS: readonly CallKind[] = ["turn", "ration", "summary"];
+
+/** What the fold keeps: each call's counts so far and its kind, and the conversation each call and prompt belongs to. */
 export type TotalsState = {
   readonly counts: ReadonlyMap<EventId, UsageUpdate>;
+  readonly kinds: ReadonlyMap<EventId, CallKind>;
   readonly callIn: ReadonlyMap<EventId, EventId | undefined>;
   readonly promptIn: ReadonlyMap<EventId, EventId | undefined>;
 };
 
 export const EMPTY_TOTALS_STATE: TotalsState = {
   counts: new Map(),
+  kinds: new Map(),
   callIn: new Map(),
   promptIn: new Map(),
 };
@@ -59,6 +67,7 @@ export function applyTotalsEvent(state: TotalsState, event: AgentEvent): TotalsS
         ...state,
         callIn: new Map(state.callIn).set(event.id, conversation),
         counts: new Map(state.counts).set(event.id, {}),
+        kinds: new Map(state.kinds).set(event.id, "turn"),
       };
     }
     case "reply": {
@@ -81,6 +90,7 @@ export function applyTotalsEvent(state: TotalsState, event: AgentEvent): TotalsS
         ...state,
         callIn: new Map(state.callIn).set(event.id, event.parent),
         counts: new Map(state.counts).set(event.id, {}),
+        kinds: new Map(state.kinds).set(event.id, "summary"),
       };
     case "summary_proposed": {
       const call = event.parent;
@@ -95,6 +105,7 @@ export function applyTotalsEvent(state: TotalsState, event: AgentEvent): TotalsS
         ...state,
         callIn: new Map(state.callIn).set(event.id, conversation),
         counts: new Map(state.counts).set(event.id, {}),
+        kinds: new Map(state.kinds).set(event.id, "ration"),
       };
     }
     case "ration_finished": {
@@ -117,14 +128,40 @@ export function applyTotalsEvent(state: TotalsState, event: AgentEvent): TotalsS
   }
 }
 
-/** The totals of one conversation's own calls, or of every call when none is named. */
-export function totalsOf(state: TotalsState, conversation?: EventId): TokenTotals {
+/**
+ * The totals of one conversation's own calls, or of every call when none is
+ * named; of every kind of call, or of the kinds named.
+ */
+export function totalsOf(
+  state: TotalsState,
+  conversation?: EventId,
+  of: readonly CallKind[] = ALL_KINDS,
+): TokenTotals {
   let totals = NO_TOTALS;
   for (const [call, usage] of state.counts) {
     if (conversation !== undefined && state.callIn.get(call) !== conversation) continue;
+    const kind = state.kinds.get(call);
+    if (kind !== undefined && !of.includes(kind)) continue;
     totals = add(totals, usage);
   }
   return totals;
+}
+
+/**
+ * What a conversation's newest counted request held, in tokens: sent at the
+ * full price, read from the cache and written to it (ADR-0036). Only its own
+ * turns count: a rationing or summarizing call holds a result or old turns,
+ * not the conversation. `undefined` until a request of it is counted.
+ */
+export function contextOf(state: TotalsState, conversation: EventId): number | undefined {
+  let held: number | undefined;
+  // In the order the calls started: a later count of an earlier call does not move it.
+  for (const [call, usage] of state.counts) {
+    if (state.callIn.get(call) !== conversation || state.kinds.get(call) !== "turn") continue;
+    if (usage.inputTokens === undefined) continue;
+    held = usage.inputTokens + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0);
+  }
+  return held;
 }
 
 /** The conversation a model call was made in, as far as the log says. */
