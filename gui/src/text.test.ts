@@ -11,6 +11,7 @@ import {
   agentStatusText,
   alwaysFileText,
   answererText,
+  answerText,
   blockLabel,
   blockText,
   cacheChangeText,
@@ -53,6 +54,7 @@ import {
   ownLifetimeText,
   pileText,
   promptChoiceText,
+  questionsWhatText,
   readableBody,
   reasoningLabel,
   refusedText,
@@ -99,6 +101,22 @@ function exchange(end: Exchange["end"]): Exchange {
     end,
   };
 }
+
+describe("the question tool's words (ADR-0038)", () => {
+  test("puts an answer on one line, the picks then the user's own words, quoted", () => {
+    expect(answerText({ chosen: ["React"] })).toBe("React");
+    expect(answerText({ chosen: ["Types", "Tests"], text: "and a build" })).toBe(
+      "Types, Tests · “and a build”",
+    );
+    expect(answerText({ chosen: [], text: "Svelte" })).toBe("“Svelte”");
+  });
+
+  test("names a call by its first question, and how many follow", () => {
+    const question = { question: "Which?", options: [], multiple: false };
+    expect(questionsWhatText([question])).toBe("Which?");
+    expect(questionsWhatText([question, question, question])).toBe("Which? +2");
+  });
+});
 
 describe("requestText", () => {
   test("shows the request line, the headers as sent, and the body re-indented", () => {

@@ -26,6 +26,54 @@ const PREVIEW = {
   },
 };
 
+describe("applyCallsEvent, with questions (ADR-0038)", () => {
+  const question = {
+    question: "Which?",
+    options: [{ label: "A" }, { label: "B" }],
+    multiple: false,
+  };
+
+  test("keeps a run's questions open under its call until they are answered, then the answers", () => {
+    next = 200;
+    const started = at({ kind: "tool_run_started", item: 7, name: "ask_user" }, 3);
+    const asked = at({ kind: "question_asked", questions: [question] }, started.id);
+    const waiting = fold(started, asked);
+    const answers = [{ chosen: [], text: "Neither" }];
+    const answered = applyCallsEvent(
+      waiting,
+      at({ kind: "question_answered", by: "client", answers }, asked.id),
+    );
+
+    expect(waiting.byItem.get(7)?.question).toEqual({
+      id: asked.id,
+      questions: [question],
+      open: true,
+    });
+    expect(answered.byItem.get(7)?.question).toEqual({
+      id: asked.id,
+      questions: [question],
+      open: false,
+      answers,
+    });
+  });
+
+  test("says when nobody could answer, and closes questions whose run ended unanswered", () => {
+    next = 220;
+    const started = at({ kind: "tool_run_started", item: 7, name: "ask_user" }, 3);
+    const asked = at({ kind: "question_asked", questions: [question] }, started.id);
+    const nobody = fold(started, asked, at({ kind: "question_answered", by: "nobody" }, asked.id));
+    const stopped = fold(
+      started,
+      asked,
+      at({ kind: "tool_run_finished", outcome: { kind: "cancelled" } }, started.id),
+    );
+
+    expect(nobody.byItem.get(7)?.question).toMatchObject({ open: false, nobody: true });
+    expect(stopped.byItem.get(7)?.question).toMatchObject({ open: false });
+    expect(stopped.byItem.get(7)?.question?.answers).toBeUndefined();
+  });
+});
+
 describe("applyCallsEvent", () => {
   test("keeps a call's ask open with its preview until it is answered", () => {
     next = 10;

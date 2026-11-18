@@ -1,4 +1,5 @@
 import type { Tool } from "../core/tool.ts";
+import { createAskUser } from "./ask-user.ts";
 import { createClock } from "./clock.ts";
 import { createEditFile } from "./edit-file.ts";
 import type { Folder } from "./folder.ts";
@@ -48,5 +49,6 @@ export function createTools(needs: ToolNeeds): readonly Tool[] {
       resultChars,
     }),
     createRemember(),
+    createAskUser(),
   ];
 }

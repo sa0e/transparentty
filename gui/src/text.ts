@@ -9,6 +9,7 @@ import type { AgentEvent, Answerer, ShowTry, UsageReport } from "../../src/core/
 import type { CachePreview } from "../../src/core/cache.ts";
 import type { ContextItem } from "../../src/core/context.ts";
 import type { Message, ToolResultBlock } from "../../src/core/history.ts";
+import type { Question, QuestionAnswer } from "../../src/core/question.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { Rule } from "../../src/core/rules.ts";
 import type { OmissionReason } from "../../src/core/selection.ts";
@@ -546,6 +547,39 @@ export const WRITING_TEXT = "writing…";
 /** A call's result, folded on its card when it is longer than a few lines. */
 export function resultText(lines: number): string {
   return `Result · ${numberText(lines)} lines`;
+}
+
+/** What a question's call is about, on its card: its first question, and how many follow (ADR-0038). */
+export function questionsWhatText(questions: readonly Question[]): string {
+  const [first] = questions;
+  const more = questions.length - 1;
+  return `${first?.question ?? ""}${more > 0 ? ` +${more}` : ""}`;
+}
+
+/** On a card whose questions wait: where they are answered. */
+export const ANSWER_ABOVE_TEXT = "Answer above the prompt box.";
+
+/** Above the prompt box, which question is shown. */
+export function questionCountText(at: number, count: number): string {
+  return `Question ${at + 1} of ${count}`;
+}
+
+/** After the last question: what will be sent. */
+export const YOUR_ANSWERS_TEXT = "Your answers";
+
+/** Beside a question that takes more than one pick. */
+export const SEVERAL_TEXT = "pick any";
+
+/** The field for an answer in the user's own words. */
+export const OWN_WORDS_TEXT = "Or in your own words";
+
+export const SEND_ANSWERS_TEXT = "Send answers";
+
+/** An answer on one line: the labels picked, then the user's own words, quoted. */
+export function answerText(answer: QuestionAnswer | undefined): string {
+  const said = answer?.text === undefined ? [] : [`“${answer.text}”`];
+  const chosen = answer?.chosen ?? [];
+  return [...(chosen.length === 0 ? [] : [chosen.join(", ")]), ...said].join(" · ");
 }
 
 /** In the bar once the session's file could not be written: the run goes on in memory. */

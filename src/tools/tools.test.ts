@@ -177,9 +177,10 @@ describe("createTools", () => {
       ["write_file", false],
       ["run_command", false],
       ["remember", false],
+      ["ask_user", true],
     ]);
     expect(await call(tools, "stopwatch", {})).toMatchObject({
-      text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file, list_files, search, edit_file, write_file, run_command, remember.',
+      text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file, list_files, search, edit_file, write_file, run_command, remember, ask_user.',
     });
   });
 
@@ -210,6 +211,7 @@ describe("createTools", () => {
         ["write_file", "path"],
         ["run_command", "command"],
         ["remember", undefined],
+        ["ask_user", undefined],
       ]);
       expect(await targetOf("read_file", { path: "code/a.ts" })).toEqual({ path: "src/a.ts" });
       expect(await targetOf("read_file", { path: "missing.ts" })).toBeUndefined();

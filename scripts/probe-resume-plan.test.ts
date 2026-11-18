@@ -73,7 +73,7 @@ describe("the tools a probe offers", () => {
     const usual = await offers(120);
     const changed = await offers(OTHER_COMMAND_SECONDS);
 
-    expect(usual).toHaveLength(8);
+    expect(usual).toHaveLength(9);
     expect(differing(usual, changed)).toEqual(["run_command"]);
     expect(changed.find(({ name }) => name === "run_command")?.description).toContain("300");
     expect(toolsOf("same", usual, changed)).toBe(usual);

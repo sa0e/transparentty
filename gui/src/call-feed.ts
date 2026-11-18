@@ -57,7 +57,10 @@ export function callRowsOf(history: History, calls: CallsView): readonly CallRow
       const { target, change, decision, made, askedAt, startedAt, endedAt } = call;
       const at = askedAt ?? startedAt ?? endedAt;
       const input = block.input.replace(/\s+/g, " ").trim();
-      const what = target === undefined ? input : "path" in target ? target.path : target.command;
+      // A question's call is named by its first question, once it is put (ADR-0038).
+      const asking = call.question?.questions[0]?.question;
+      const what =
+        target === undefined ? (asking ?? input) : "path" in target ? target.path : target.command;
       rows.push({
         item: block.id,
         conversation,
@@ -70,7 +73,10 @@ export function callRowsOf(history: History, calls: CallsView): readonly CallRow
         ...(decision === undefined ? {} : { decision }),
         asked: call.ask !== undefined,
         ...(made === undefined ? {} : { made }),
-        end: states.get(block.id)?.state ?? (call.ask?.open === true ? "waiting" : "pending"),
+        end:
+          call.question?.open === true
+            ? "waiting"
+            : (states.get(block.id)?.state ?? (call.ask?.open === true ? "waiting" : "pending")),
         ...(at === undefined ? {} : { at }),
         ...(startedAt === undefined || endedAt === undefined ? {} : { took: endedAt - startedAt }),
       });

@@ -92,6 +92,28 @@ describe("callRowsOf", () => {
     expect(rows[0]?.at).toBeUndefined();
   });
 
+  test("names a call that put questions by its first question, and marks it waiting until they are answered", () => {
+    const question = {
+      question: "Which?",
+      options: [{ label: "A" }, { label: "B" }],
+      multiple: false,
+    };
+    const put: Linked[] = [
+      ...asked(),
+      { kind: "tool_run_started", item: 5, name: "clock", parent: 3 },
+      { kind: "question_asked", questions: [question], parent: 13 },
+    ];
+    const answered: Linked = {
+      kind: "question_answered",
+      by: "client",
+      answers: [{ chosen: ["B"] }],
+      parent: 14,
+    };
+
+    expect(rowsOf(numbered(put))[1]).toMatchObject({ item: 5, what: "Which?", end: "waiting" });
+    expect(rowsOf(numbered([...put, answered]))[1]).toMatchObject({ end: "running" });
+  });
+
   test("keeps the diff of what a run wrote", () => {
     const change = { path: "n.txt", after: "h", diff: "--- a/n.txt\n+++ b/n.txt\n-1\n+2" };
     const events = timed(toolRound()).map((event) =>

@@ -261,4 +261,27 @@ describe("statusOf, while tools run", () => {
       ),
     ).toBe("idle");
   });
+
+  test("is waiting while a run's questions wait, and working once they are answered or the run ended (ADR-0038)", () => {
+    const question = {
+      question: "Which?",
+      options: [{ label: "A" }, { label: "B" }],
+      multiple: false,
+    };
+    // 1 prompt, 2 call, 3 and 4 its reply, 5 the run, 6 its questions.
+    const put = [PROMPT, call(1), under(2, ASKS), under(2, ASKED), run(2)];
+    const asked = under(5, { kind: "question_asked", questions: [question] });
+    const waiting = after(...put, asked);
+
+    expect(statusOf(waiting)).toBe("waiting");
+    expect(statusOf(activityOf(waiting, (each) => each !== 2))).toBe("idle");
+    const answer = under(6, {
+      kind: "question_answered",
+      by: "client",
+      answers: [{ chosen: ["A"] }],
+    });
+    expect(statusOf(after(...put, asked, answer))).toBe("working");
+    // Ended with no answer, as when the program stopped while they waited.
+    expect(statusOf(after(...put, asked, ran(5, { kind: "cancelled" })))).toBe("working");
+  });
 });

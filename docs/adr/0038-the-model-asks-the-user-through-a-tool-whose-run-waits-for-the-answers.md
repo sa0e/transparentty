@@ -46,6 +46,8 @@ The increments:
 2. **The page:** the questions above the prompt box, one after another with Back, the card keeping questions and answers, the status line saying the agent waits for answers; the tool offered.
 3. **A live check,** a few requests, approved before it runs: that a model calls the tool when it should, and reads the answers.
 
+_Increment 2, 2026-11-18, built as briefed, every answer the recommended one: the box above the prompt box, a click picking (or toggling) and Next moving on, the answers listed before Send answers, the prompt box kept below with Stop. Mine: the picks wait in the page until sent and are on no record before; an open question makes the agent "waiting" wherever a permission ask does (the bar, its Calls row, its status line); the call's card shows each question with its answer in place of its result. `ask_user` is offered from this increment, last of the tools. Tried offline with a stand-in that asks; a real model has not called it yet._
+
 ## Options considered
 
 ### Option A: the tool's run waits, through its context (chosen)

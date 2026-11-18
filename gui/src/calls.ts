@@ -2,11 +2,13 @@
  * What the page knows of each tool call beyond its run and its result, which
  * come from core's history: the ask a call waited on, with what it would have
  * done; who answered it, a rule by its id (ADR-0026); its main argument; the
- * change it made to a file; its output while it runs; and when it was asked
- * about, started and ended. Read from the log alone, a fold like the others.
+ * change it made to a file; its output while it runs; the questions an
+ * `ask_user` run put and their answers; and when it was asked about, started
+ * and ended. Read from the log alone, a fold like the others.
  */
 
 import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
+import type { Question, QuestionAnswer } from "../../src/core/question.ts";
 import type { Argument, Target } from "../../src/core/rules.ts";
 import type { FileChange, Preview } from "../../src/core/tool.ts";
 
@@ -39,6 +41,18 @@ export type CallView = {
   readonly change?: FileChange;
   /** Its output as it arrived, its last lines only, while it runs. */
   readonly output?: string;
+  /**
+   * The questions its run put to the user (ADR-0038): their id, which an
+   * answer names, whether they still wait, and the answers once given, or
+   * that nobody could answer. A stop ends the wait with no answers.
+   */
+  readonly question?: {
+    readonly id: EventId;
+    readonly questions: readonly Question[];
+    readonly open: boolean;
+    readonly answers?: readonly QuestionAnswer[];
+    readonly nobody?: true;
+  };
   /** When its ask, its run, and its run's end or its skip were recorded, in the log's time. */
   readonly askedAt?: number;
   readonly startedAt?: number;
@@ -53,6 +67,8 @@ export type CallsView = {
   readonly itemOfAsk: ReadonlyMap<EventId, EventId>;
   /** Each answer's call, by its `permission_answered`, for the rule an Always allow made. */
   readonly itemOfAnswer: ReadonlyMap<EventId, EventId>;
+  /** Each call's questions, by their `question_asked`. */
+  readonly itemOfQuestion: ReadonlyMap<EventId, EventId>;
   /** What each tool is matched by, from `tools_available`. */
   readonly argumentOf: ReadonlyMap<string, Argument>;
   /** Where each rule came from, by id. */
@@ -64,6 +80,7 @@ export const NO_CALLS: CallsView = {
   itemOfRun: new Map(),
   itemOfAsk: new Map(),
   itemOfAnswer: new Map(),
+  itemOfQuestion: new Map(),
   argumentOf: new Map(),
   ruleFrom: new Map(),
 };
@@ -144,9 +161,39 @@ export function applyCallsEvent(view: CallsView, event: AgentEvent): CallsView {
       const item = event.parent === undefined ? undefined : view.itemOfRun.get(event.parent);
       if (item === undefined) return view;
       const { change, time: endedAt } = event;
-      return updated(view, item, ({ output: _, ...call }) =>
-        change === undefined ? { ...call, endedAt } : { ...call, change, endedAt },
-      );
+      return updated(view, item, ({ output: _, question, ...call }) => ({
+        ...call,
+        // A run that ends while its questions wait was stopped: they wait no more.
+        ...(question === undefined ? {} : { question: { ...question, open: false } }),
+        ...(change === undefined ? {} : { change }),
+        endedAt,
+      }));
+    }
+    case "question_asked": {
+      const item = event.parent === undefined ? undefined : view.itemOfRun.get(event.parent);
+      if (item === undefined) return view;
+      const question = { id: event.id, questions: event.questions, open: true };
+      const itemOfQuestion = new Map(view.itemOfQuestion).set(event.id, item);
+      return { ...updated(view, item, (call) => ({ ...call, question })), itemOfQuestion };
+    }
+    case "question_answered": {
+      const item = event.parent === undefined ? undefined : view.itemOfQuestion.get(event.parent);
+      const { answers } = event;
+      return item === undefined
+        ? view
+        : updated(view, item, ({ question, ...call }) =>
+            question === undefined
+              ? call
+              : {
+                  ...call,
+                  question: {
+                    ...question,
+                    open: false,
+                    ...(answers === undefined ? {} : { answers }),
+                    ...(event.by === "nobody" ? { nobody: true as const } : {}),
+                  },
+                },
+          );
     }
     default:
       return view;

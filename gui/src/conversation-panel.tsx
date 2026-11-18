@@ -36,11 +36,14 @@ import {
 } from "./conversations.ts";
 import { useFollow } from "./follow.ts";
 import { PromptBox } from "./prompt-box.tsx";
+import { waitingQuestionsIn } from "./questions.ts";
+import { AnswersList, QuestionsBox } from "./questions-box.tsx";
 import { useSession } from "./session.ts";
 import { ShowPanelContext } from "./show-panel.ts";
 import {
   ALWAYS_WORDS_HINT,
   ALWAYS_WORDS_LABEL,
+  ANSWER_ABOVE_TEXT,
   alwaysFileText,
   askedText,
   changeText,
@@ -48,6 +51,7 @@ import {
   decisionText,
   NO_CONVERSATION_TEXT,
   notSetUpText,
+  questionsWhatText,
   reasoningLabel,
   resultText,
   retryText,
@@ -85,6 +89,9 @@ export function ConversationPanel() {
   const here = statusOf(activityOf(activity, inConversation(history, shown)));
   // A conversation whose provider this run has not set up takes no prompt; the page says so first.
   const gone = answererNotSetUp(history, providers, shown);
+  // The questions this agent's calls wait on, answered above the prompt box (ADR-0038).
+  const waitingQuestions =
+    shown === undefined ? undefined : waitingQuestionsIn(history, shown, calls);
   // Keeps the newest text in view until the reader scrolls up to read something
   // earlier, or chooses a call in the Calls panel, whose card it then shows.
   const { ref, onScroll } = useFollow<HTMLDivElement>(
@@ -129,6 +136,9 @@ export function ConversationPanel() {
       </div>
       {gone !== undefined && <p className="problem pad-x">{notSetUpText(gone)}</p>}
       {/* A conversation is started in the Conversations panel; until there is one, there is nothing to send to. */}
+      {waitingQuestions !== undefined && (
+        <QuestionsBox key={waitingQuestions.id} waiting={waitingQuestions} />
+      )}
       {shown !== undefined && <PromptBox token={token} activity={here} conversation={shown} />}
     </section>
   );
@@ -306,7 +316,9 @@ function BlockView(props: {
  * never ran and has no result. A call that waits for the user shows what it
  * would do, with Allow once, Always allow and Deny; a call a rule decided
  * names the rule; a run shows its output as it arrives; a result longer than
- * a few lines is folded, and so is a change to a file. The call chosen in the
+ * a few lines is folded, and so is a change to a file. A call that put
+ * questions to the user says where they are answered while they wait, and
+ * shows each with its answer once they are answered (ADR-0038). The call chosen in the
  * Calls panel is outlined; the card carries its id so the panel can find it.
  * Text is given to React as text, never as markup, so nothing a tool says
  * can run.
@@ -324,11 +336,14 @@ function ToolCard(props: {
 }) {
   const { item, chosen, name, input, argument, writing, tool, call } = props;
   const ask = call?.ask;
-  const waiting = ask?.open === true;
+  const questions = call?.question;
+  const waiting = ask?.open === true || questions?.open === true;
   const asked =
     ask !== undefined && !waiting && call?.change === undefined ? ask.preview : undefined;
   const decided = decisionText(call?.decision, call?.made);
-  const what = whatOf(argument, input, call?.target);
+  const what =
+    whatOf(argument, input, call?.target) ??
+    (questions === undefined ? undefined : questionsWhatText(questions.questions));
   const state = waiting
     ? WAITING_TEXT
     : tool !== undefined
@@ -354,7 +369,7 @@ function ToolCard(props: {
         )}
       </p>
       {decided !== undefined && <p className="ruletag">{decided}</p>}
-      {waiting && (
+      {ask?.open === true && (
         <AskView
           id={ask.id}
           name={name}
@@ -363,8 +378,14 @@ function ToolCard(props: {
           argument={ask.argument}
         />
       )}
+      {questions?.open === true && <p className="note">{ANSWER_ABOVE_TEXT}</p>}
+      {questions?.answers !== undefined && (
+        <AnswersList questions={questions.questions} answers={questions.answers} />
+      )}
       {tool?.state === "running" && call?.output !== undefined && <LiveOutput text={call.output} />}
-      {tool !== undefined && tool.state !== "running" && <ResultView text={tool.text} />}
+      {tool !== undefined && tool.state !== "running" && questions?.answers === undefined && (
+        <ResultView text={tool.text} />
+      )}
       {call?.change !== undefined && (
         <details className="change">
           <summary className="changesummary">{changeText(call.change.diff)}</summary>

@@ -31,6 +31,8 @@ export type Activity = {
   readonly runs: ReadonlyMap<EventId, EventId>;
   /** Each wait for the user that is open, by its `permission_asked` event, to the call whose reply asked. */
   readonly asks: ReadonlyMap<EventId, EventId>;
+  /** Each wait for answers that is open, by its `question_asked` event: its run, and the call whose reply asked. */
+  readonly questions: ReadonlyMap<EventId, { readonly run: EventId; readonly call: EventId }>;
 };
 
 export const NO_ACTIVITY: Activity = {
@@ -41,6 +43,7 @@ export const NO_ACTIVITY: Activity = {
   asking: new Set(),
   runs: new Map(),
   asks: new Map(),
+  questions: new Map(),
 };
 
 /** The activity after one more event. An event that says nothing new returns the activity it was given. */
@@ -73,14 +76,31 @@ export function applyActivityEvent(activity: Activity, event: AgentEvent): Activ
       return event.parent === undefined || !activity.asks.has(event.parent)
         ? activity
         : { ...activity, asks: withoutKey(activity.asks, event.parent) };
+    case "question_asked": {
+      const run = event.parent;
+      const call = run === undefined ? undefined : activity.runs.get(run);
+      return run === undefined || call === undefined
+        ? activity
+        : { ...activity, questions: new Map(activity.questions).set(event.id, { run, call }) };
+    }
+    case "question_answered":
+      return event.parent === undefined || !activity.questions.has(event.parent)
+        ? activity
+        : { ...activity, questions: withoutKey(activity.questions, event.parent) };
     case "tool_run_started":
       return event.parent === undefined
         ? activity
         : { ...activity, runs: new Map(activity.runs).set(event.id, event.parent) };
     case "tool_run_finished": {
+      // A run that ends while its questions wait ends the wait, as a stop or the program's end does.
+      const questions = new Map(
+        [...activity.questions].filter(([, { run }]) => run !== event.parent),
+      );
+      const after =
+        questions.size === activity.questions.size ? activity : { ...activity, questions };
       // A run that ends after a stop ends its turn; any other is followed by the next.
       const call = event.parent === undefined ? undefined : activity.runs.get(event.parent);
-      return call !== undefined && activity.stopping.has(call) ? closed(activity, call) : activity;
+      return call !== undefined && activity.stopping.has(call) ? closed(after, call) : after;
     }
     case "tool_run_skipped": {
       // A stop ends a wait with no answer; the call's skip says so.
@@ -140,6 +160,7 @@ function closed(activity: Activity, call: EventId): Activity {
     waiting: without(activity.waiting, call),
     asking: without(activity.asking, call),
     asks: new Map([...activity.asks].filter(([, asked]) => asked !== call)),
+    questions: new Map([...activity.questions].filter(([, asked]) => asked.call !== call)),
     promptOf,
   };
 }
@@ -150,14 +171,15 @@ function closed(activity: Activity, call: EventId): Activity {
  * - `retrying`: an attempt failed and the call is waiting to be sent again.
  *   Nothing is arriving. It can be stopped.
  * - `stopping`: every open call was asked to stop, and none has its outcome in the log yet.
- * - `waiting`: a call waits for the user to allow or deny it. Nothing else moves until they do.
+ * - `waiting`: a call waits for the user to allow or deny it, or to answer its
+ *   questions (ADR-0038). Nothing else moves until they do.
  */
 export type ActivityStatus = "idle" | "working" | "retrying" | "stopping" | "waiting";
 
 export function statusOf(activity: Activity): ActivityStatus {
   if (activity.open.size === 0) return "idle";
   if (activity.stopping.size === activity.open.size) return "stopping";
-  if (activity.asks.size > 0) return "waiting";
+  if (activity.asks.size > 0 || activity.questions.size > 0) return "waiting";
   // With several calls open, one that is on the wire makes the agent working.
   return activity.waiting.size === activity.open.size ? "retrying" : "working";
 }
@@ -173,6 +195,7 @@ export function activityOf(activity: Activity, keep: (call: EventId) => boolean)
     asking: only(activity.asking),
     runs: new Map([...activity.runs].filter(([, call]) => keep(call))),
     asks: new Map([...activity.asks].filter(([, call]) => keep(call))),
+    questions: new Map([...activity.questions].filter(([, { call }]) => keep(call))),
   };
 }
 
