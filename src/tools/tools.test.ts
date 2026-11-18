@@ -179,9 +179,10 @@ describe("createTools", () => {
       ["remember", false],
       ["ask_user", true],
       ["delegate", true],
+      ["message_subagent", true],
     ]);
     expect(await call(tools, "stopwatch", {})).toMatchObject({
-      text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file, list_files, search, edit_file, write_file, run_command, remember, ask_user, delegate.',
+      text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file, list_files, search, edit_file, write_file, run_command, remember, ask_user, delegate, message_subagent.',
     });
   });
 
@@ -214,6 +215,7 @@ describe("createTools", () => {
         ["remember", undefined],
         ["ask_user", undefined],
         ["delegate", undefined],
+        ["message_subagent", undefined],
       ]);
       expect(await targetOf("read_file", { path: "code/a.ts" })).toEqual({ path: "src/a.ts" });
       expect(await targetOf("read_file", { path: "missing.ts" })).toBeUndefined();

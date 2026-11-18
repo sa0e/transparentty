@@ -5,6 +5,7 @@ import { createDelegate, type ListedProfile } from "./delegate.ts";
 import { createEditFile } from "./edit-file.ts";
 import type { Folder } from "./folder.ts";
 import { createListFiles } from "./list-files.ts";
+import { createMessageSubagent } from "./message-subagent.ts";
 import { createReadFile } from "./read-file.ts";
 import { createRemember } from "./remember.ts";
 import { createRunCommand } from "./run-command.ts";
@@ -54,5 +55,6 @@ export function createTools(needs: ToolNeeds): readonly Tool[] {
     createRemember(),
     createAskUser(),
     createDelegate(profiles),
+    createMessageSubagent(),
   ];
 }

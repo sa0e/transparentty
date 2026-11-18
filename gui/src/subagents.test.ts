@@ -25,7 +25,13 @@ const bodies: Linked[] = [
   ...toolRoundBodies().slice(0, 12),
   { kind: "tool_run_started", item: 5, name: "delegate", parent: 3 },
   { kind: "conversation_started", provider: "local", model: "qwen3", boss: 1, parent: 13 },
-  { kind: "prompt_submitted", text: "Count the files\nunder src.", source: "agent", parent: 14 },
+  {
+    kind: "prompt_submitted",
+    text: "Count the files\nunder src.",
+    source: "agent",
+    run: 13,
+    parent: 14,
+  },
   {
     kind: "model_call_started",
     model: "qwen3",
@@ -73,7 +79,7 @@ describe("a boss's subagents on the page (ADR-0039)", () => {
   test("ties a call to the subagent its run started, names the call by its task, and puts the subagent under its boss", () => {
     const { history, calls, rows } = viewOf(numbered(bodies));
 
-    expect(calls.byItem.get(5)?.subagent).toBe(14);
+    expect(calls.byItem.get(5)).toMatchObject({ subagent: 14, subagentPrompt: 15 });
     expect(rows.find(({ item }) => item === 5)).toMatchObject({
       what: "Count the files\nunder src.",
       subagent: 14,
@@ -82,6 +88,19 @@ describe("a boss's subagents on the page (ADR-0039)", () => {
       [1, 0, undefined],
       [14, 1, 1],
     ]);
+  });
+
+  test("ties a later message to the same subagent, and names it by the prompt it sent", () => {
+    // Call 8's run, 28, speaks to subagent 14 again: its prompt is 29.
+    const again: Linked[] = [
+      ...bodies,
+      { kind: "tool_run_started", item: 8, name: "message_subagent", parent: 3 },
+      { kind: "prompt_submitted", text: "Now the biggest.", source: "agent", run: 28, parent: 14 },
+    ];
+    const { calls, rows } = viewOf(numbered(again));
+
+    expect(calls.byItem.get(8)).toMatchObject({ subagent: 14, subagentPrompt: 29 });
+    expect(rows.find(({ item }) => item === 8)?.what).toBe("Now the biggest.");
   });
 
   test("says the boss waits for its subagents while only they run, and what the subagent does", () => {
@@ -99,10 +118,11 @@ describe("a boss's subagents on the page (ADR-0039)", () => {
     expect(own.statusOf(1)).toMatchObject({ kind: "running", call: { item: 8 } });
   });
 
-  test("gives each subagent of the boss its task, what it runs as, and its work as lines", () => {
+  test("gives each subagent of the boss its task, what it runs as, and its work as lines, each with its prompt", () => {
     const { history, calls, statusOf } = viewOf(numbered(bodies));
+    const promptOfCall = new Map([[16, 15]]);
 
-    expect(subagentsOf(history, calls, 1, statusOf)).toEqual(
+    expect(subagentsOf(history, calls, 1, statusOf, promptOfCall)).toEqual(
       new Map([
         [
           14,
@@ -111,9 +131,10 @@ describe("a boss's subagents on the page (ADR-0039)", () => {
             task: "Count the files\nunder src.",
             model: "qwen3",
             status: statusOf(14),
+            prompts: new Map([[15, "Count the files\nunder src."]]),
             lines: [
-              { kind: "text", text: "I'll list them." },
-              { kind: "call", name: "list_files", what: "src", state: "running" },
+              { kind: "text", text: "I'll list them.", prompt: 15 },
+              { kind: "call", name: "list_files", what: "src", state: "running", prompt: 15 },
             ],
           },
         ],

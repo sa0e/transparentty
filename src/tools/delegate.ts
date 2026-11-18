@@ -59,8 +59,11 @@ function descriptionOf(profiles: readonly ListedProfile[]): string {
   return `${about} Name a profile to choose what it runs as; without one, it runs as you do:\n${lines.join("\n")}`;
 }
 
-/** What the boss reads: a line naming the subagent, then its last reply; or what went wrong. */
-function resultOf(delegated: Delegated, profiles: readonly ListedProfile[]): ToolResult {
+/**
+ * What the boss reads, from `delegate` or `message_subagent`: a line naming
+ * the subagent, then its last reply; or what went wrong.
+ */
+export function resultOf(delegated: Delegated, profiles: readonly ListedProfile[]): ToolResult {
   const names = profiles.map(({ name }) => name).join(", ");
   const listed = profiles.length === 0 ? "There are no profiles." : `The profiles are: ${names}.`;
   switch (delegated.ended) {
@@ -72,6 +75,21 @@ function resultOf(delegated: Delegated, profiles: readonly ListedProfile[]): Too
     case "unusable_profile":
       return {
         text: `The profile ${JSON.stringify(delegated.profile)} cannot be used: its definition does not fit, or what it runs on is not set up. ${listed}`,
+        failed: true,
+      };
+    case "unknown_subagent":
+    case "not_yours": {
+      const { subagent, yours } = delegated;
+      const own = yours.length === 0 ? "You have started none." : `Yours are: ${yours.join(", ")}.`;
+      const what =
+        delegated.ended === "unknown_subagent"
+          ? `There is no subagent ${subagent}.`
+          : `Subagent ${subagent} is not one you started.`;
+      return { text: `${what} ${own}`, failed: true };
+    }
+    case "busy":
+      return {
+        text: `Subagent ${delegated.subagent} is busy: it is answering a prompt already, perhaps the user's. Try again later.`,
         failed: true,
       };
     default: {

@@ -739,6 +739,8 @@ export function createTurns(options: TurnsOptions): Turns {
                     : {
                         delegate: (task: string, profile: string | undefined) =>
                           delegate(turn, started.id, task, profile),
+                        message: (subagent: EventId, text: string) =>
+                          message(turn, started.id, subagent, text),
                       }),
                 })
               : { outcome: prepared.outcome };
@@ -905,46 +907,136 @@ export function createTurns(options: TurnsOptions): Turns {
     if (answerer === undefined || system === "unknown_prompt") {
       return { ended: "unusable_profile", profile: profile ?? "" };
     }
-    const { signal } = boss.controller;
-    await placeFor(boss.conversation, run, signal);
-    try {
-      signal.throwIfAborted();
+    return withPlace(boss, run, () => {
       const { id: subagent } = log.append(
         { kind: "conversation_started", boss: boss.conversation, ...answererOf(answerer) },
         run,
       );
       if (agent !== undefined) log.append({ kind: "agent_set", agent }, subagent);
       if (system !== undefined) log.append({ kind: "system_prompt_set", ...system }, subagent);
-      const named = {
-        subagent,
-        model: answerer.model,
-        ...(profile === undefined ? {} : { profile }),
-      };
-      const submitted = self.submit(task, "agent", subagent);
-      if ("refused" in submitted) return { ended: "failed", ...named, text: submitted.refused };
-      const stop = (): void => void self.cancel("boss", subagent);
-      signal.addEventListener("abort", stop, { once: true });
-      const end = await submitted.finished.finally(() => signal.removeEventListener("abort", stop));
+      return speak(boss, run, subagent, task);
+    });
+  }
+
+  /**
+   * Sends one of a boss's subagents a new prompt, once the boss has a place
+   * for it, and waits for its turn to end (ADR-0039, increment 3); refused
+   * when there is no such subagent, another boss started it, or it is
+   * answering a prompt already.
+   */
+  async function message(
+    boss: RunningTurn,
+    run: EventId,
+    subagent: EventId,
+    text: string,
+  ): Promise<Delegated> {
+    const yours = [...history.bosses]
+      .filter(([, of]) => of === boss.conversation)
+      .map(([id]) => id);
+    if (!history.conversations.has(subagent)) return { ended: "unknown_subagent", subagent, yours };
+    if (history.bosses.get(subagent) !== boss.conversation) {
+      return { ended: "not_yours", subagent, yours };
+    }
+    if (running.has(subagent)) return { ended: "busy", subagent };
+    return withPlace(boss, run, () => speak(boss, run, subagent, text));
+  }
+
+  /** Does `work` in one of a boss's places, which it frees after, however the work ends. */
+  async function withPlace(
+    boss: RunningTurn,
+    run: EventId,
+    work: () => Promise<Delegated>,
+  ): Promise<Delegated> {
+    const { signal } = boss.controller;
+    await placeFor(boss.conversation, run, signal);
+    try {
       signal.throwIfAborted();
-      if (!end.completed) {
-        if ("cancelled" in end) return { ended: "stopped", ...named, text: "" };
-        return { ended: "failed", ...named, text: describeError(end.error).message };
-      }
-      // Its last reply: one that still asks for tools reached its limit of rounds.
-      const reply = history.messages.findLast(
-        (message) => message.role === "assistant" && message.conversation === subagent,
-      );
-      const text =
-        reply?.blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("") ??
-        "";
-      const asking =
-        reply?.role === "assistant" &&
-        reply.outcome.status === "completed" &&
-        reply.outcome.stop === "tool";
-      return { ended: asking ? "unfinished" : "answered", ...named, text };
+      return await work();
     } finally {
       freePlace(boss.conversation);
     }
+  }
+
+  /**
+   * Gives a subagent a prompt from its boss's call and waits for its turn to
+   * end: the boss's stop stops it too, and rejects; its last reply, or what
+   * became of it, is the outcome.
+   */
+  async function speak(
+    boss: RunningTurn,
+    run: EventId,
+    subagent: EventId,
+    text: string,
+  ): Promise<Delegated> {
+    const { signal } = boss.controller;
+    const profile = history.agents.get(subagent)?.name;
+    const named = {
+      subagent,
+      model: history.answeredBy.get(subagent)?.model ?? choiceFor(subagent).model,
+      ...(profile === undefined ? {} : { profile }),
+    };
+    const submitted = submitTurn(text, "agent", subagent, run);
+    if ("refused" in submitted) {
+      if (submitted.refused === "busy") return { ended: "busy", subagent };
+      return { ended: "failed", ...named, text: submitted.refused };
+    }
+    const stop = (): void => void self.cancel("boss", subagent);
+    signal.addEventListener("abort", stop, { once: true });
+    const end = await submitted.finished.finally(() => signal.removeEventListener("abort", stop));
+    signal.throwIfAborted();
+    if (!end.completed) {
+      if ("cancelled" in end) return { ended: "stopped", ...named, text: "" };
+      return { ended: "failed", ...named, text: describeError(end.error).message };
+    }
+    // Its last reply: one that still asks for tools reached its limit of rounds.
+    const reply = history.messages.findLast(
+      (message) => message.role === "assistant" && message.conversation === subagent,
+    );
+    const said =
+      reply?.blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("") ?? "";
+    const asking =
+      reply?.role === "assistant" &&
+      reply.outcome.status === "completed" &&
+      reply.outcome.stop === "tool";
+    return { ended: asking ? "unfinished" : "answered", ...named, text: said };
+  }
+
+  /**
+   * Takes a prompt for a conversation and answers it; `run` is the boss's
+   * call that sent it, for a subagent's prompt (ADR-0039).
+   */
+  function submitTurn(
+    text: string,
+    source: PromptSource,
+    named: EventId | undefined,
+    run?: EventId,
+  ): Submission {
+    // A prompt that names none, with no conversation yet, starts one with the first provider (ADR-0028).
+    let conversation = named ?? firstConversation(history);
+    if (conversation === undefined) {
+      const system = systemFor(undefined);
+      if (system === "unknown_prompt") return { refused: "unknown_prompt" };
+      conversation = begin({ kind: "conversation_started", ...answererOf(providers[0]) }, system);
+    }
+    if (!history.conversations.has(conversation)) return { refused: "unknown_conversation" };
+    if (running.has(conversation)) return { refused: "busy" };
+    if (providerGone(conversation)) return { refused: "provider_not_set_up" };
+    const { id } = log.append(
+      { kind: "prompt_submitted", text, source, ...(run === undefined ? {} : { run }) },
+      conversation,
+    );
+    const turn: RunningTurn = {
+      prompt: id,
+      conversation,
+      controller: new AbortController(),
+      stop: undefined,
+      asking: Promise.resolve(),
+    };
+    running.set(conversation, turn);
+    const finished = answer(turn).finally(() => {
+      running.delete(conversation);
+    });
+    return { accepted: id, finished };
   }
 
   /** Takes one of a boss's places for a subagent, waiting, on the record, while every place is taken. */
@@ -1249,31 +1341,7 @@ export function createTurns(options: TurnsOptions): Turns {
   }
 
   const self: Turns = {
-    submit(text, source, named) {
-      // A prompt that names none, with no conversation yet, starts one with the first provider (ADR-0028).
-      let conversation = named ?? firstConversation(history);
-      if (conversation === undefined) {
-        const system = systemFor(undefined);
-        if (system === "unknown_prompt") return { refused: "unknown_prompt" };
-        conversation = begin({ kind: "conversation_started", ...answererOf(providers[0]) }, system);
-      }
-      if (!history.conversations.has(conversation)) return { refused: "unknown_conversation" };
-      if (running.has(conversation)) return { refused: "busy" };
-      if (providerGone(conversation)) return { refused: "provider_not_set_up" };
-      const { id } = log.append({ kind: "prompt_submitted", text, source }, conversation);
-      const turn: RunningTurn = {
-        prompt: id,
-        conversation,
-        controller: new AbortController(),
-        stop: undefined,
-        asking: Promise.resolve(),
-      };
-      running.set(conversation, turn);
-      const finished = answer(turn).finally(() => {
-        running.delete(conversation);
-      });
-      return { accepted: id, finished };
-    },
+    submit: (text, source, named) => submitTurn(text, source, named),
     cancel(source, conversation) {
       if (conversation !== undefined && !history.conversations.has(conversation)) {
         return { refused: "unknown_conversation" };

@@ -3078,6 +3078,15 @@ describe("createTurns, with tools", () => {
       }),
       delegates: true,
     };
+    /** Speaks to the subagent it is given again, and gives back what came of it, as JSON. */
+    const messaging: Tool = {
+      ...fakeTool("message_subagent", async (input, _signal, { message }) => {
+        if (message === undefined) return { text: "nothing can message", failed: true };
+        const { subagent, text } = input as { readonly subagent: number; readonly text: string };
+        return { text: JSON.stringify(await message(subagent, text)), failed: false };
+      }),
+      delegates: true,
+    };
     const task = (text: string, profile?: string) =>
       JSON.stringify({ task: text, ...(profile === undefined ? {} : { profile }) });
     const reader = {
@@ -3105,15 +3114,27 @@ describe("createTurns, with tools", () => {
         reasoning: "while_unchanged",
         async *stream(request, options) {
           asked.push(request);
-          const first = request.messages[0]?.blocks[0];
-          const said = first?.type === "text" ? first.text : "";
+          const textOf = (at: number) => {
+            const block = request.messages.at(at)?.blocks[0];
+            return block?.type === "text" ? block.text : "";
+          };
+          const said = textOf(0);
+          const latest = textOf(-1);
           const last = request.messages.at(-1);
           if (last?.role === "tool") return yield* REPLY;
+          if (latest === "Hold") {
+            await stopped(options?.signal);
+            throw options?.signal?.reason;
+          }
           if (said === "Task: nest") return yield* asking(["delegate", task("Task: deeper")]);
           if (said.startsWith("Task:")) {
             await Promise.race([held, stopped(options?.signal)]);
             options?.signal?.throwIfAborted();
-            return yield* saying(`Done: ${said}`);
+            return yield* saying(`Done: ${latest}`);
+          }
+          if (latest.startsWith("Again ")) {
+            const subagent = Number(latest.slice("Again ".length));
+            return yield* asking(["message_subagent", JSON.stringify({ subagent, text: "More" })]);
           }
           return yield* asking(...calls);
         },
@@ -3123,7 +3144,7 @@ describe("createTurns, with tools", () => {
         log,
         providers: only(provider),
         settings: SETTINGS,
-        tools: [delegating],
+        tools: [delegating, messaging],
         canAsk: true,
         agent: (name) =>
           name === "reader" ? reader : name === "broken" ? "unusable_agent" : undefined,
@@ -3172,7 +3193,8 @@ describe("createTurns, with tools", () => {
       });
       // The boss is offered delegate; its subagent is not.
       const offered = asked.map(({ tools }) => tools?.map(({ name }) => name));
-      expect(offered).toEqual([["delegate"], undefined, ["delegate"]]);
+      const both = ["delegate", "message_subagent"];
+      expect(offered).toEqual([both, undefined, both]);
     });
 
     test("refuses a profile that is not there or does not fit, and starts nothing", async () => {
@@ -3225,6 +3247,62 @@ describe("createTurns, with tools", () => {
       ]);
       expect(kinds(log, "tool_run_finished")).toMatchObject([{ outcome: { kind: "cancelled" } }]);
       expect(turns.busy()).toBe(false);
+    });
+
+    test("speaks to its subagent again, which keeps its history, and the boss reads its new reply", async () => {
+      const { log, asked, turns } = boss([["delegate", task("Task: count")]]);
+      await accepted(turns.submit("Do it", "client")).finished;
+      const [first, subagent] = kinds(log, "conversation_started");
+
+      await accepted(turns.submit(`Again ${subagent?.id}`, "client", first?.id)).finished;
+
+      const runs = kinds(log, "tool_run_started").map(({ id }) => id);
+      expect(
+        log
+          .since()
+          .filter(({ kind, parent }) => kind === "prompt_submitted" && parent === subagent?.id),
+      ).toMatchObject([
+        { text: "Task: count", source: "agent", run: runs[0] },
+        { text: "More", source: "agent", run: runs[1] },
+      ]);
+      expect(kinds(log, "conversation_started")).toHaveLength(2);
+      const again = asked.findLast((request) => said(request)?.at(-1)?.[0] === "More");
+      expect(said(again)).toEqual([["Task: count"], ["Done: Task: count"], ["More"]]);
+      const result = asked.at(-1)?.messages.at(-1)?.blocks[0];
+      expect(JSON.parse(result?.type === "tool_result" ? result.text : "")).toEqual({
+        ended: "answered",
+        subagent: subagent?.id,
+        model: "m",
+        text: "Done: More",
+      });
+    });
+
+    test("refuses a subagent that is not there, that another boss started, or that is busy", async () => {
+      const { log, asked, turns } = boss([["delegate", task("Task: count")]]);
+      await accepted(turns.submit("Do it", "client")).finished;
+      const [first, subagent] = kinds(log, "conversation_started");
+      const other = turns.start();
+      if (!("accepted" in other)) throw new Error("expected the start to be taken");
+      const resultOf = () => {
+        const block = asked.at(-1)?.messages.at(-1)?.blocks[0];
+        return JSON.parse(block?.type === "tool_result" ? block.text : "");
+      };
+
+      await accepted(turns.submit("Again 999", "client", first?.id)).finished;
+      expect(resultOf()).toEqual({
+        ended: "unknown_subagent",
+        subagent: 999,
+        yours: [subagent?.id],
+      });
+      await accepted(turns.submit(`Again ${subagent?.id}`, "client", other.accepted)).finished;
+      expect(resultOf()).toEqual({ ended: "not_yours", subagent: subagent?.id, yours: [] });
+
+      // The user speaks to the subagent, and it is still answering when its boss would.
+      const held = accepted(turns.submit("Hold", "client", subagent?.id)).finished;
+      await accepted(turns.submit(`Again ${subagent?.id}`, "client", first?.id)).finished;
+      expect(resultOf()).toEqual({ ended: "busy", subagent: subagent?.id });
+      turns.cancel("client", subagent?.id);
+      await held;
     });
 
     test("runs four at once for a boss, and starts a fifth once one ends, after recording its wait", async () => {

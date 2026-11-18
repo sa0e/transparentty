@@ -50,6 +50,8 @@ _Increment 1, 2026-11-18, built as briefed, both answers the recommended ones: t
 
 _Increment 2, 2026-11-18, the page, from a mockup the owner took as drawn once its third part was drawn in place: subagents under their boss in the Session panel, the boss's line saying it waits for them; the `delegate` card naming its task and its subagent, with Open, and "Its work", the subagent's replies and calls in a box of about six lines that scrolls, open while the subagent runs and folded once it is done (the owner's choice, against mine, folded until opened); a subagent's own view, the Agent panel as for any agent, naming its boss with Open its boss, its boss's prompts labelled as its boss's, and its prompt box kept (the owner's choice). Tried in the window offline with a stand-in boss and two subagents._
 
+_Increment 3, 2026-11-18, speaking to a subagent again, both answers the recommended ones: a second tool, `message_subagent {subagent, text}`, offered where `delegate` is; a subagent that is answering a prompt already, perhaps the user's, is refused at once as busy. A subagent that is not there, or that another boss started, is refused, each listing the boss's own. A subagent's every prompt from its boss records the call that sent it (`prompt_submitted.run`), so the page shows on each card the work of its own prompt. Tried in the terminal and the window with a stand-in: the subagent answered its second prompt with its first exchange in view._
+
 ## Options considered
 
 ### Option A: a subagent is an agent a tool call starts, and its last reply is the result (chosen)

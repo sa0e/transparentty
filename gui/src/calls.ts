@@ -46,8 +46,10 @@ export type CallView = {
    * answer names, whether they still wait, and the answers once given, or
    * that nobody could answer. A stop ends the wait with no answers.
    */
-  /** The subagent its run started, for a call that starts one (ADR-0039). */
+  /** The subagent its run started or spoke to, for a call that does (ADR-0039). */
   readonly subagent?: EventId;
+  /** The prompt its run gave that subagent, whose work is this call's. */
+  readonly subagentPrompt?: EventId;
   readonly question?: {
     readonly id: EventId;
     readonly questions: readonly Question[];
@@ -180,6 +182,14 @@ export function applyCallsEvent(view: CallsView, event: AgentEvent): CallsView {
       return item === undefined
         ? view
         : updated(view, item, (call) => ({ ...call, subagent: event.id }));
+    }
+    case "prompt_submitted": {
+      // A boss's prompt to its subagent names the run of the call that sent it (ADR-0039).
+      const item = event.run === undefined ? undefined : view.itemOfRun.get(event.run);
+      const { parent } = event;
+      return item === undefined || parent === undefined
+        ? view
+        : updated(view, item, (call) => ({ ...call, subagent: parent, subagentPrompt: event.id }));
     }
     case "question_asked": {
       const item = event.parent === undefined ? undefined : view.itemOfRun.get(event.parent);

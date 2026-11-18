@@ -13,19 +13,25 @@ import { type ToolState, toolStatesOf } from "./conversation.ts";
 import { firstPromptsOf } from "./conversations.ts";
 
 /** One line of a subagent's work: what it wrote, or a call it made, with its path or command and how it stands. */
-export type WorkLine =
+export type WorkLine = (
   | { readonly kind: "text"; readonly text: string }
   | {
       readonly kind: "call";
       readonly name: string;
       readonly what?: string;
       readonly state?: ToolState["state"];
-    };
+    }
+) & {
+  /** The prompt it answers, so a call's card shows the work of its own prompt only. */
+  readonly prompt?: EventId;
+};
 
 export type SubagentView = {
   readonly id: EventId;
   /** Its first prompt: the task its boss gave it. */
   readonly task?: string;
+  /** Each of its prompts' text, by id: what each call of its boss told it. */
+  readonly prompts: ReadonlyMap<EventId, string>;
   /** The profile it runs as, when it was started as one. */
   readonly profile?: string;
   readonly model?: string;
@@ -35,12 +41,16 @@ export type SubagentView = {
 
 export const NO_SUBAGENTS: ReadonlyMap<EventId, SubagentView> = new Map();
 
-/** The subagents `boss` started, by id; `statusOf` says what each is doing. */
+/**
+ * The subagents `boss` started, by id; `statusOf` says what each is doing,
+ * and `promptOfCall` which prompt each model call answers.
+ */
 export function subagentsOf(
   history: History,
   calls: CallsView,
   boss: EventId,
   statusOf: (subagent: EventId) => AgentStatus,
+  promptOfCall: ReadonlyMap<EventId, EventId> = new Map(),
 ): ReadonlyMap<EventId, SubagentView> {
   const own = [...history.bosses].filter(([, of]) => of === boss).map(([id]) => id);
   if (own.length === 0) return NO_SUBAGENTS;
@@ -49,11 +59,18 @@ export function subagentsOf(
   const views = new Map<EventId, SubagentView>();
   for (const id of own) {
     const lines: WorkLine[] = [];
+    const prompts = new Map<EventId, string>();
     for (const message of history.messages) {
+      if (message.role === "user" && message.conversation === id) {
+        const [block] = message.blocks;
+        if (block?.type === "text") prompts.set(message.id, block.text);
+      }
       if (message.role !== "assistant" || message.conversation !== id) continue;
+      const answers = message.call === undefined ? undefined : promptOfCall.get(message.call);
+      const prompt = answers === undefined ? {} : { prompt: answers };
       for (const block of message.blocks) {
         if (block.type === "text" && block.text.trim() !== "") {
-          lines.push({ kind: "text", text: block.text.trim() });
+          lines.push({ kind: "text", text: block.text.trim(), ...prompt });
         }
         if (block.type !== "tool_call") continue;
         const target = calls.byItem.get(block.id)?.target;
@@ -65,6 +82,7 @@ export function subagentsOf(
             ? {}
             : { what: "path" in target ? target.path : target.command }),
           ...(state === undefined ? {} : { state }),
+          ...prompt,
         });
       }
     }
@@ -77,6 +95,7 @@ export function subagentsOf(
       ...(profile === undefined ? {} : { profile }),
       ...(model === undefined ? {} : { model }),
       status: statusOf(id),
+      prompts,
       lines,
     });
   }

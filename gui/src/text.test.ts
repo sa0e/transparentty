@@ -133,7 +133,14 @@ describe("a boss's subagents' words (ADR-0039)", () => {
     expect(workLineText({ kind: "call", name: "clock" })).toBe("clock · not run yet");
     const status = { kind: "delegating", subagents: 2 } as const;
     expect(
-      subagentFactsText({ id: 27, profile: "reader", model: "qwen3", status, lines: [] }),
+      subagentFactsText({
+        id: 27,
+        profile: "reader",
+        model: "qwen3",
+        status,
+        prompts: new Map(),
+        lines: [],
+      }),
     ).toBe("reader · qwen3 · waits for 2 subagents");
     expect(subagentOfText(12, "Set up the page")).toBe("Subagent of Agent 12 · Set up the page");
     expect(bossLabelText(12)).toBe("Agent 12, its boss");

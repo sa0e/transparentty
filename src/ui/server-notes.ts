@@ -189,9 +189,9 @@ export function formatClientPrompt(text: string, conversation?: EventId): string
   return `[prompt from a client${where}] ${text}\n`;
 }
 
-/** The task a boss gave a subagent it started (ADR-0039). */
+/** A prompt a boss gave a subagent: its task, or a later message (ADR-0039). */
 export function formatSubagentTask(text: string, subagent: EventId | undefined): string {
-  return `[subagent ${subagent ?? "?"} is given its task] ${text}\n`;
+  return `[to subagent ${subagent ?? "?"} from its boss] ${text}\n`;
 }
 
 /** A `delegate` call that waits for one of its boss's places (ADR-0039, decision 8). */

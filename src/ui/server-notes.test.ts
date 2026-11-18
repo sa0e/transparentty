@@ -180,7 +180,7 @@ describe("a session's folder (ADR-0034)", () => {
 describe("a boss's subagents (ADR-0039)", () => {
   test("names the subagent given its task, and a call that waits for a place", () => {
     expect(formatSubagentTask("Count the tests.", 41)).toBe(
-      "[subagent 41 is given its task] Count the tests.\n",
+      "[to subagent 41 from its boss] Count the tests.\n",
     );
     expect(formatStarted({ id: 28, provider: "openai", model: "qwen3", boss: 12 })).toBe(
       "[conversation 12 started subagent 28, answered by openai · qwen3]\n",

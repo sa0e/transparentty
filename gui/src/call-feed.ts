@@ -47,6 +47,13 @@ export type CallRow = {
 export function callRowsOf(history: History, calls: CallsView): readonly CallRow[] {
   const states = toolStatesOf(history);
   const firstPrompts = firstPromptsOf(history);
+  // Each prompt's text, by id, for a call that gave a subagent one (ADR-0039).
+  const promptTexts = new Map(
+    history.messages.flatMap((message) => {
+      const [block] = message.role === "user" ? message.blocks : [];
+      return block?.type === "text" ? [[message.id, block.text] as const] : [];
+    }),
+  );
   const rows: CallRow[] = [];
   for (const message of history.messages) {
     if (message.role !== "assistant") continue;
@@ -61,8 +68,9 @@ export function callRowsOf(history: History, calls: CallsView): readonly CallRow
       const input = block.input.replace(/\s+/g, " ").trim();
       // A question's call is named by its first question, once it is put (ADR-0038).
       const asking = call.question?.questions[0]?.question;
-      // A call that started a subagent is named by the task it gave it (ADR-0039).
-      const tasked = call.subagent === undefined ? undefined : firstPrompts.get(call.subagent);
+      // A call that started or spoke to a subagent is named by the prompt it gave it (ADR-0039).
+      const tasked =
+        call.subagentPrompt === undefined ? undefined : promptTexts.get(call.subagentPrompt);
       const what =
         target === undefined
           ? (asking ?? tasked ?? input)

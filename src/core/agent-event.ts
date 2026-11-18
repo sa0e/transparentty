@@ -558,9 +558,16 @@ export type EventBody =
   | { readonly kind: "round_limit_reached"; readonly rounds: number }
   /**
    * A prompt was taken for a model call, from the command line or from a
-   * protocol client. Its parent is the conversation it was said in.
+   * protocol client, or from a boss to its subagent. Its parent is the
+   * conversation it was said in. `run` is the boss's call that sent it, the
+   * `tool_run_started` of its `delegate` or `message_subagent` (ADR-0039).
    */
-  | { readonly kind: "prompt_submitted"; readonly text: string; readonly source: PromptSource }
+  | {
+      readonly kind: "prompt_submitted";
+      readonly text: string;
+      readonly source: PromptSource;
+      readonly run?: EventId;
+    }
   /**
    * What of the history was chosen for the request about to be made: the ids
    * of the blocks sent, in order, and what was left out, with the reason.

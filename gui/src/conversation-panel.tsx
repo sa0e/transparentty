@@ -105,10 +105,16 @@ export function ConversationPanel() {
   const subagents =
     shown === undefined
       ? NO_SUBAGENTS
-      : subagentsOf(history, calls, shown, (id) => {
-          callRows ??= callRowsOf(history, calls);
-          return agentStatusOf(id, history, activity, callRows, side);
-        });
+      : subagentsOf(
+          history,
+          calls,
+          shown,
+          (id) => {
+            callRows ??= callRowsOf(history, calls);
+            return agentStatusOf(id, history, activity, callRows, side);
+          },
+          conversation.turnOfCall,
+        );
   // A subagent names its boss at the top, and its boss's prompts are labelled so.
   const boss = shown === undefined ? undefined : history.bosses.get(shown);
   const bossName =
@@ -394,7 +400,15 @@ function ToolCard(props: {
   const what =
     whatOf(argument, input, call?.target) ??
     (questions === undefined ? undefined : questionsWhatText(questions.questions)) ??
-    (subagent?.task === undefined ? undefined : firstLine(subagent.task));
+    (subagent === undefined
+      ? undefined
+      : firstLine(
+          (call?.subagentPrompt === undefined
+            ? undefined
+            : subagent.prompts.get(call.subagentPrompt)) ??
+            subagent.task ??
+            "",
+        ));
   const state = waiting
     ? WAITING_TEXT
     : tool !== undefined
@@ -420,7 +434,13 @@ function ToolCard(props: {
         )}
       </p>
       {decided !== undefined && <p className="ruletag">{decided}</p>}
-      {subagent !== undefined && <SubagentLine subagent={subagent} />}
+      {subagent !== undefined && (
+        <SubagentLine
+          subagent={subagent}
+          prompt={call?.subagentPrompt}
+          running={tool?.state === "running"}
+        />
+      )}
       {ask?.open === true && (
         <AskView
           id={ask.id}

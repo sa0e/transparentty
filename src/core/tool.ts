@@ -62,6 +62,12 @@ export type RunContext = {
    * stopped. Absent outside a conversation, and for a subagent.
    */
   readonly delegate?: (task: string, profile: string | undefined) => Promise<Delegated>;
+  /**
+   * Sends one of the boss's subagents a new prompt and waits for its turn to
+   * end (ADR-0039, increment 3); rejects when the boss is stopped. Absent
+   * where `delegate` is.
+   */
+  readonly message?: (subagent: EventId, text: string) => Promise<Delegated>;
 };
 
 /**
@@ -78,7 +84,18 @@ export type Delegated =
       readonly model: string;
       readonly text: string;
     }
-  | { readonly ended: "unknown_profile" | "unusable_profile"; readonly profile: string };
+  | { readonly ended: "unknown_profile" | "unusable_profile"; readonly profile: string }
+  /**
+   * For a message: no subagent of that number, or one another agent started,
+   * each with the subagents this boss started; or one that is answering a
+   * prompt already.
+   */
+  | {
+      readonly ended: "unknown_subagent" | "not_yours";
+      readonly subagent: EventId;
+      readonly yours: readonly EventId[];
+    }
+  | { readonly ended: "busy"; readonly subagent: EventId };
 
 /**
  * What a tool would do, worked out before the user is asked (ADR-0025,

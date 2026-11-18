@@ -19,16 +19,25 @@ export const SubagentsContext = createContext<ReadonlyMap<EventId, SubagentView>
  * On a boss's `delegate` card, the subagent its call started (ADR-0039): its
  * id, what it runs as and what it is doing, Open, which shows it in the Agent
  * panel, and its work, a line each for what it wrote and each call it made,
- * in a box of about six lines that scrolls and keeps the newest in view. The
- * box is open while the subagent works and folds when it is done (the
- * owner's choice); the reader can open or fold it at any time.
+ * in a box of about six lines that scrolls and keeps the newest in view: the
+ * work of the prompt this call gave it, when it says. The box is open while
+ * the call runs and folds when it ends (the owner's choice); the reader can
+ * open or fold it at any time.
  */
-export function SubagentLine({ subagent }: { subagent: SubagentView }) {
+export function SubagentLine(props: {
+  subagent: SubagentView;
+  /** The prompt this call gave the subagent; its work alone is shown. */
+  prompt: EventId | undefined;
+  /** Whether this call still runs: the box is open while it does. */
+  running: boolean;
+}) {
+  const { subagent, prompt, running } = props;
   const { chooseConversation } = useSession();
-  const working = subagent.status.kind !== "idle";
-  const [open, setOpen] = useState(working);
-  useEffect(() => setOpen(working), [working]);
-  const { ref, onScroll } = useFollow<HTMLDivElement>(subagent.lines);
+  const [open, setOpen] = useState(running);
+  useEffect(() => setOpen(running), [running]);
+  const lines =
+    prompt === undefined ? subagent.lines : subagent.lines.filter((line) => line.prompt === prompt);
+  const { ref, onScroll } = useFollow<HTMLDivElement>(lines);
   const facts = subagentFactsText(subagent);
   return (
     <div className="subagent">
@@ -52,10 +61,10 @@ export function SubagentLine({ subagent }: { subagent: SubagentView }) {
       >
         <summary className="changesummary">{WORK_TEXT}</summary>
         <div className="work" ref={ref} onScroll={onScroll}>
-          {subagent.lines.length === 0 ? (
+          {lines.length === 0 ? (
             <p className="note">{NO_WORK_TEXT}</p>
           ) : (
-            subagent.lines.map((line, at) => (
+            lines.map((line, at) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: a subagent's work only grows at its end, so a line's place identifies it.
               <p key={at} className={line.kind === "call" ? "workcall" : "worktext"}>
                 {workLineText(line)}
