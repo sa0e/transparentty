@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SDK Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* One reading column of sections and tables. Always dark, like docs/roadmap.html. */
+:root {
+  --bg: #111614;
+  --panel: #18201d;
+  --fg: #e3eae7;
+  --muted: #9aa8a2;
+  --line: #2c3733;
+  --tty: #62c2b0;
+  --sdk: #8fb3e8;
+  --chosen: #f0b45e;
+  --chosen-soft: #3b2a10;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+html { background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font-body); }
+.wrap {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding-block: 32px 64px;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+h1, h2 { margin: 0; text-wrap: balance; }
+h1 { font-size: 1.9rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+h2 { font-size: 1.25rem; font-weight: 600; }
+p { margin: 0; max-width: 70ch; }
+ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; max-width: 75ch; }
+code { font-family: var(--font-mono); font-size: 0.84em; overflow-wrap: anywhere; }
+a { color: var(--tty); }
+section, header { display: flex; flex-direction: column; gap: 14px; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { color: var(--muted); }
+.ours { color: var(--tty); }
+.sdk { color: var(--sdk); }
+.meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.meta div { background: var(--panel); padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
+.k { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.answer { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--chosen); padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 0.92rem; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+thead th { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tbody th { font-weight: 500; }
+tr.chosen { background: var(--chosen-soft); }
+.pill { font-family: var(--font-mono); font-size: 0.7rem; padding: 1px 6px; border: 1px solid var(--chosen); color: var(--chosen); margin-left: 6px; white-space: nowrap; }
+footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <span class="eyebrow">Milestone 12 · the review · 2026-11-19</span>
+    <h1>The SDK review: what the official SDK changed, and what you chose</h1>
+    <p class="lede">Milestone 12 put the official SDK behind the same port as our hand-written Anthropic client to test the port and cross-check our reading of the wire. Three increments built it, let you pick it, and compared the two live. This page is the fourth: what was found, and your decision.</p>
+    <div class="meta">
+      <div><span class="k">SDK</span><span><code>@anthropic-ai/sdk</code> 1.5.0, pinned</span></div>
+      <div><span class="k">Live comparison</span><span>6 billed requests, about 2.4 cents</span></div>
+      <div><span class="k">Port changes needed</span><span>none in <code>src/core/</code></span></div>
+      <div><span class="k">Your decision</span><span>the SDK alone, named <code>anthropic</code></span></div>
+    </div>
+  </header>
+
+  <section class="answer">
+    <span class="k">The short answer</span>
+    <p>The port held: the SDK fit it as it was, and with our own <code>fetch</code> underneath, every request and reply still shows in the log. Live, both clients sent the same bytes and read the same replies into the same events; only the headers differ. You chose to make the SDK Anthropic's only client, keep the name <code>anthropic</code> so your sessions and profiles keep working, and leave its headers as it sends them.</p>
+  </section>
+
+  <section>
+    <h2>What the port could not express</h2>
+    <p>Nothing. The SDK adapter implements <code>stream</code>, <code>listModels</code>, an observer per call and a stop signal as the port has them. What changed was outside the core:</p>
+    <ul>
+      <li>Two contract checks were stricter than their purpose, and now say what they mean for every adapter: stopping a call sets off the signal <code>fetch</code> was given, and a call stopped before it starts may report nothing.</li>
+      <li>Two helpers became shared: the reading of a mid-stream error, and the "abandoned" message.</li>
+      <li>The observing <code>fetch</code> was added beside the adapters, so the SDK's traffic reaches the log.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What differed</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th scope="col">Aspect</th><th scope="col" class="ours">Hand-written</th><th scope="col" class="sdk">Official SDK</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Request body</th><td>built by <code>toMessagesRequest</code></td><td>the same bytes, from the same builder</td></tr>
+          <tr><th scope="row">Reading replies</th><td>our SSE parser</td><td>the same events on the same bytes; the same errors</td></tr>
+          <tr><th scope="row">Key header</th><td><code>x-api-key</code></td><td><code>authorization: Bearer</code></td></tr>
+          <tr><th scope="row">Other headers it sets</th><td><code>anthropic-version</code>, <code>content-type</code></td><td>those two, <code>accept</code>, <code>user-agent: Anthropic/JS 1.5.0</code>, eight <code>x-stainless-*</code> (OS, processor, runtime, versions, timeout, retry count)</td></tr>
+          <tr><th scope="row">By itself, it would</th><td>do nothing</td><td>retry twice, time out after 10 minutes, read environment variables; all switched off or refused</td></tr>
+          <tr><th scope="row">Records with no <code>event:</code> line</th><td>read as <code>message</code></td><td>skipped; none came live</td></tr>
+          <tr><th scope="row">Shown in the log</th><td>yes</td><td>yes, through our own <code>fetch</code></td></tr>
+          <tr><th scope="row">Weight</th><td>about 85 lines of HTTP client</td><td>26 MB, seven packages</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>The live comparison</h2>
+    <p>Each case went through both clients from the same request. Then each client's received bytes, in the pieces they arrived in, went offline through the other's parser. <a href="../docs/research/2026-11-19-sdk-comparison.md">The full note</a>.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th scope="col">Case</th><th scope="col">Bodies</th><th scope="col">Replies</th><th scope="col">Cross-replays</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Text</th><td>identical</td><td>"Hi there, happy to help!" from both</td><td>same, 8 events</td></tr>
+          <tr><th scope="row">Tool call</th><td>identical</td><td>a <code>clock</code> call from both</td><td>same, 6 events</td></tr>
+          <tr><th scope="row">Reasoning</th><td>identical</td><td>a summary, then "391 is not prime" from both</td><td>same, 19 events</td></tr>
+          <tr><th scope="row">Unknown model</th><td>identical</td><td>the same 404 error, field for field</td><td>the same error</td></tr>
+          <tr><th scope="row">Model list</th><td>—</td><td>the same 14 models</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>The choice</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th scope="col">Option</th><th scope="col">For</th><th scope="col">Against</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Keep both, ours the default</th><td>A standing cross-check; our own client answers</td><td>A 26 MB dependency for an opt-in; two clients to keep up</td></tr>
+          <tr><th scope="row">Remove the SDK</th><td>No run-time dependency in <code>src/</code></td><td>No cross-check left</td></tr>
+          <tr><th scope="row">SDK first, ours second</th><td>The SDK answers; ours is a way back</td><td>Two Anthropic groups in every picker</td></tr>
+          <tr class="chosen"><th scope="row">SDK alone, ours removed<span class="pill">chosen</span></th><td>One client, kept up by its vendor; about 85 lines gone</td><td>Every request carries the SDK's headers; no cross-check</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Also chosen: the name stays <code>anthropic</code>; <code>ANTHROPIC_SDK</code> is retired and refused at start; the SDK's headers stay, shown in the log; the three old probes that used our client move to the SDK; the log's own gap gets an increment next. Recorded in <a href="../docs/adr/0041-anthropic-is-reached-through-the-official-sdk-alone.md">ADR-0041</a>.</p>
+  </section>
+
+  <section>
+    <h2>What it means</h2>
+    <ul>
+      <li>Every Anthropic request goes through <code>@anthropic-ai/sdk</code> 1.5.0. Updating it changes what is sent, and the log is where to see what changed.</li>
+      <li>The request body and the reading of Anthropic's events stay ours; hand-written HTTP and SSE remain for the OpenAI-compatible endpoint.</li>
+      <li>The harness refuses to start with <code>ANTHROPIC_CUSTOM_HEADERS</code> set, since the SDK would add it to every request.</li>
+      <li>An agent answered by <code>anthropic-sdk</code> while that setting existed can go on only by splitting it.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Next</h2>
+    <ul>
+      <li><strong>The removal:</strong> the hand-written client, its tests and the comparison scripts go; the SDK adapter moves into <code>src/providers/anthropic/</code>; <code>CLAUDE.md</code>'s rules follow.</li>
+      <li><strong>The log's gap:</strong> the headers the runtime's <code>fetch</code> adds (<code>accept-encoding</code>, <code>connection</code>, <code>host</code>, and for the OpenAI-compatible endpoint <code>user-agent</code> and <code>accept</code>) never reach the log. Its own increment.</li>
+    </ul>
+  </section>
+
+  <footer>Written from ADR-0040, ADR-0041, the comparison's note and the code at the switch. Kept in <code>research/</code> beside the other reports.</footer>
+</main>
+</body>
+</html>

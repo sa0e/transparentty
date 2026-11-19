@@ -1,12 +1,12 @@
 /**
  * Anthropic's Messages API through the official SDK, behind the core's
- * `Provider` port (ADR-0040): a second implementation beside the
- * hand-written client, to test the port and to cross-check our HTTP and
- * stream reading. It shares what is not the SDK's job with the hand-written
- * adapter: the request body (`toMessagesRequest`), the mapping of events
- * (`toStreamEvents`) and of the model list (`readModelsPage`). What is the
- * SDK's own is HTTP, the parsing of the stream, and its errors, which are
- * mapped to the core's here. This folder is the only place that imports it.
+ * `Provider` port: built beside the hand-written client to test the port
+ * (ADR-0040), and Anthropic's only client since the review (ADR-0041). What
+ * is not the SDK's job is ours, in `../anthropic/`: the request body
+ * (`toMessagesRequest`), the mapping of events (`toStreamEvents`) and of the
+ * model list (`readModelsPage`). What is the SDK's own is HTTP, the parsing
+ * of the stream, and its errors, which are mapped to the core's here. This
+ * folder is the only place that imports it.
  */
 
 import Anthropic, { APIConnectionError, APIError, APIUserAbortError } from "@anthropic-ai/sdk";
@@ -41,8 +41,8 @@ export type AnthropicSdkOptions = {
 };
 
 export class AnthropicSdkProvider implements Provider {
-  readonly name = "anthropic-sdk";
-  /** The same provider as `anthropic`, so the same rule for its signed reasoning. */
+  readonly name = "anthropic";
+  /** Anthropic's rule for its signed reasoning. */
   readonly reasoning = "while_unchanged";
   readonly cacheMarkers = true;
   readonly settings: AnthropicSettings;

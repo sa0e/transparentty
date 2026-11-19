@@ -28,10 +28,10 @@ const build = (respond: Parameters<typeof fakeFetch>[0]) => {
 };
 
 describe("AnthropicSdkProvider", () => {
-  test("is anthropic-sdk, with Anthropic's rule for reasoning and its cache markers", () => {
+  test("is anthropic, with Anthropic's rule for reasoning and its cache markers", () => {
     const { provider } = build(() => jsonResponse({}));
     expect([provider.name, provider.reasoning, provider.cacheMarkers]).toEqual([
-      "anthropic-sdk",
+      "anthropic",
       "while_unchanged",
       true,
     ]);

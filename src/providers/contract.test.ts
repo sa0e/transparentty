@@ -28,9 +28,7 @@ import type { ContextItem, RequestReader } from "../core/context.ts";
 import { ApiError, NetworkError } from "../core/errors.ts";
 import type { ModelBlock, ModelMessage, ModelRequest, Provider } from "../core/provider.ts";
 import type { WireRequest } from "../core/wire-observer.ts";
-import { AnthropicClient } from "./anthropic/client.ts";
 import { outlineMessagesRequest } from "./anthropic/outline.ts";
-import { AnthropicProvider } from "./anthropic/provider.ts";
 import { AnthropicSdkProvider } from "./anthropic-sdk/provider.ts";
 import { OpenAiCompatibleClient } from "./openai-compatible/client.ts";
 import { outlineChatRequest } from "./openai-compatible/outline.ts";
@@ -59,22 +57,8 @@ type Adapter = {
 
 const ADAPTERS: readonly Adapter[] = [
   {
+    // Anthropic through the official SDK, its only client since ADR-0041.
     name: "anthropic",
-    build: (fetch, key) =>
-      new AnthropicProvider(new AnthropicClient({ apiKey: key, fetch }), {
-        thinking: "summarized",
-      }),
-    recording: "anthropic/stream-thinking-summarized.sse",
-    toolRecording: "anthropic/stream-tool-calls-two-cities.sse",
-    reader: outlineMessagesRequest,
-    itemFields: ["tools", "system", "messages"],
-    reasoningMetadata: { signature: "c2lnbmVkIGJ5IHRoZSBwcm92aWRlcg==" },
-    resultRole: "user",
-    joinsSystem: false,
-  },
-  {
-    // The same provider through the official SDK (ADR-0040): the same recordings, the same contract.
-    name: "anthropic-sdk",
     build: (fetch, key) =>
       new AnthropicSdkProvider({ apiKey: key, fetch }, { thinking: "summarized" }),
     recording: "anthropic/stream-thinking-summarized.sse",

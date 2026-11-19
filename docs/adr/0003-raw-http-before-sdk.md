@@ -1,6 +1,6 @@
 # ADR-0003: Hand-written HTTP and SSE first, official SDK later
 
-**Status:** Accepted
+**Status:** Accepted, amended by [ADR-0041](0041-anthropic-is-reached-through-the-official-sdk-alone.md) (Anthropic is reached through the official SDK alone; hand-written HTTP and SSE remain for the OpenAI-compatible endpoint)
 **Date:** 2026-11-10
 **Deciders:** Project owner
 
@@ -16,7 +16,7 @@ Implement the provider adapters directly on `fetch`:
 - a small HTTP wrapper with retry, backoff and cancellation,
 - per-provider request building and stream-event mapping.
 
-In Milestone 12, add a second Anthropic adapter backed by `@anthropic-ai/sdk` behind the same `Provider` port and run the same contract suite against both. _Designed on 2026-11-18 in [ADR-0040](0040-a-second-anthropic-adapter-on-the-official-sdk-behind-the-same-port.md): a provider of its own, `anthropic-sdk`, sharing the request body and the event mapping, sending through the harness's observing `fetch` with its own retries off._
+In Milestone 12, add a second Anthropic adapter backed by `@anthropic-ai/sdk` behind the same `Provider` port and run the same contract suite against both. _Designed on 2026-11-18 in [ADR-0040](0040-a-second-anthropic-adapter-on-the-official-sdk-behind-the-same-port.md): a provider of its own, `anthropic-sdk`, sharing the request body and the event mapping, sending through the harness's observing `fetch` with its own retries off. Reviewed on 2026-11-19 in [ADR-0041](0041-anthropic-is-reached-through-the-official-sdk-alone.md): the port expressed everything and the two agreed live; by the owner's choice the SDK became Anthropic's only client, the hand-written HTTP client removed._
 
 ## Options considered
 

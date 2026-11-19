@@ -1,6 +1,6 @@
 # ADR-0040: A second Anthropic adapter on the official SDK, behind the same port
 
-**Status:** Accepted
+**Status:** Accepted, decisions 2 and 3 superseded by [ADR-0041](0041-anthropic-is-reached-through-the-official-sdk-alone.md) (the SDK is Anthropic's only client, named `anthropic`; the hand-written client is removed)
 **Date:** 2026-11-18
 **Deciders:** Project owner
 
@@ -52,6 +52,8 @@ _Increment 1, 2026-11-18, the adapter, with `@anthropic-ai/sdk` 1.5.0 installed 
 _Increment 2, 2026-11-19, choosing it: `ANTHROPIC_SDK=on` in `.env`, the owner's choice against always on with the key and a switch in the page, offers Anthropic a second time as `anthropic-sdk`, right after `anthropic` and with its settings; the page needed nothing, since the model picker draws a group for each provider offered. Reading the SDK's constructor showed it reads two variables whatever it is given: `ANTHROPIC_WEBHOOK_SIGNING_KEY`, which `webhookKey: null` now stops, and `ANTHROPIC_CUSTOM_HEADERS`, which it adds to every request and no option stops; so, by the owner's choice, the harness refuses to start while that variable is set and the SDK is on. Decision 8 had covered only the key and the base URL; with these two measures, nothing the SDK reads from the environment can change a request. Tried offline in the window, both adapters answering in one session._
 
 _Increment 3, 2026-11-19, the live comparison ([the note](../research/2026-11-19-sdk-comparison.md)): a text reply, a tool call and reasoning, each through both adapters, about 2.4 cents, and each adapter's received bytes replayed offline through the other's parser, as the owner chose. The bodies were identical, all six replays gave the same events, an unknown model's 404 became the same `ApiError` through either, and the model lists matched; only the request headers differ. The port expressed everything the SDK needed. Found for the review: the log shows only the headers an adapter's own code sets, so those the runtime's `fetch` adds are never shown, for both adapters._
+
+_Increment 4, 2026-11-19, the review, in [ADR-0041](0041-anthropic-is-reached-through-the-official-sdk-alone.md) and [its page](../../research/2026-11-19-sdk-review.html): the port expressed everything the SDK needed, and the visibility ADR-0003 asked for held. The brief recommended keeping both with ours the default; the owner chose the SDK as Anthropic's only client, under the name `anthropic`, with its headers left as it sends them. Built in two steps, the switch and then the removal._
 
 ## Options considered
 

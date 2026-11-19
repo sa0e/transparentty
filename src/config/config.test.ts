@@ -145,60 +145,29 @@ describe("loadConfig", () => {
     expect(() => loadConfig(env)).toThrow('must be "summarized" or "omitted", not "verbose"');
   });
 
-  test("offers Anthropic a second time through the SDK when ANTHROPIC_SDK is on, right after it, set up the same", () => {
-    const config = loadConfig({
-      ANTHROPIC_API_KEY: "test-key",
-      ANTHROPIC_BASE_URL: "http://proxy.test",
-      ANTHROPIC_MODEL: "claude-haiku-5-5",
-      ANTHROPIC_THINKING: "omitted",
-      ANTHROPIC_SDK: "on",
-      OPENAI_BASE_URL: "http://endpoint.test/v1",
-      OPENAI_MODEL: "local",
-    });
-
-    expect(config.providers.map(({ kind }) => kind)).toEqual([
-      "anthropic",
-      "anthropic-sdk",
-      "openai-compatible",
-    ]);
-    expect(config.providers[1]).toEqual({ ...anthropicOf(config), kind: "anthropic-sdk" });
-  });
-
-  test.each([{}, { ANTHROPIC_SDK: "off" }, { ANTHROPIC_SDK: " " }])(
-    "offers Anthropic once when ANTHROPIC_SDK is not on: %p",
-    (sdk) => {
-      const config = loadConfig({ ANTHROPIC_API_KEY: "test-key", ...sdk });
-      expect(config.providers.map(({ kind }) => kind)).toEqual(["anthropic"]);
-    },
-  );
-
-  test.each(["yes", "true", "1", "ON"])(
-    "rejects an ANTHROPIC_SDK of %p, naming the allowed values",
+  test.each(["on", "off"])(
+    "refuses ANTHROPIC_SDK, now retired, whatever its value: %p",
     (value) => {
       expect(() => loadConfig({ ANTHROPIC_API_KEY: "k", ANTHROPIC_SDK: value })).toThrow(
-        `ANTHROPIC_SDK must be "on" or "off", not "${value}".`,
+        "ANTHROPIC_SDK is no longer read: Anthropic is always reached through the official SDK now (ADR-0041). Remove it.",
       );
+      // Blank is the same as absent, as for every setting.
+      expect(loadConfig({ ANTHROPIC_API_KEY: "k", ANTHROPIC_SDK: " " }).providers).toHaveLength(1);
     },
   );
 
-  test("does not read ANTHROPIC_SDK when Anthropic's key is not set", () => {
-    const config = loadConfig({
-      ANTHROPIC_SDK: "on",
-      OPENAI_BASE_URL: "http://endpoint.test/v1",
-      OPENAI_MODEL: "local",
-    });
-    expect(config.providers.map(({ kind }) => kind)).toEqual(["openai-compatible"]);
-  });
+  test("refuses ANTHROPIC_CUSTOM_HEADERS with Anthropic set up, since the SDK would add it to every request", () => {
+    const headers = { ANTHROPIC_CUSTOM_HEADERS: "x-extra: 1" };
 
-  test("refuses ANTHROPIC_CUSTOM_HEADERS while the SDK is on, which would add it to every request", () => {
-    const headers = { ANTHROPIC_API_KEY: "k", ANTHROPIC_CUSTOM_HEADERS: "x-extra: 1" };
-
-    expect(() => loadConfig({ ...headers, ANTHROPIC_SDK: "on" })).toThrow(ConfigError);
-    expect(() => loadConfig({ ...headers, ANTHROPIC_SDK: "on" })).toThrow(
+    expect(() => loadConfig({ ...headers, ANTHROPIC_API_KEY: "k" })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...headers, ANTHROPIC_API_KEY: "k" })).toThrow(
       "ANTHROPIC_CUSTOM_HEADERS is set",
     );
-    // The hand-written client never reads it, so with the SDK off it changes nothing.
-    expect(loadConfig(headers).providers).toHaveLength(1);
+    // Without Anthropic no SDK is made, so it changes nothing.
+    const endpoint = { OPENAI_BASE_URL: "http://endpoint.test/v1", OPENAI_MODEL: "local" };
+    expect(loadConfig({ ...headers, ...endpoint }).providers.map(({ kind }) => kind)).toEqual([
+      "openai-compatible",
+    ]);
   });
 
   test("takes Anthropic's model and base URL from the environment when given", () => {
