@@ -1,0 +1,1074 @@
+{
+  "ranAt": "2026-11-19T05:39:54.515Z",
+  "model": "claude-opus-5-5",
+  "tools": 11,
+  "billedRequests": 6,
+  "freeRequests": 4,
+  "usage": {
+    "inputTokens": 24,
+    "cacheReadTokens": 16041,
+    "cacheWriteTokens": 3409,
+    "outputTokens": 170
+  },
+  "cents": 2.4,
+  "cases": [
+    {
+      "case": "text",
+      "prompt": "Say hi in five words.",
+      "maxTokens": 16000,
+      "bodiesIdentical": true,
+      "bodyCharacters": [8667, 8667],
+      "urls": ["https://api.anthropic.com/v1/messages", "https://api.anthropic.com/v1/messages"],
+      "requestHeaders": {
+        "same": ["anthropic-version", "content-type"],
+        "differ": [],
+        "onlyOurs": {
+          "x-api-key": "[redacted]"
+        },
+        "onlySdk": {
+          "accept": "application/json",
+          "authorization": "[redacted]",
+          "user-agent": "Anthropic/JS 1.5.0",
+          "x-stainless-arch": "x64",
+          "x-stainless-lang": "js",
+          "x-stainless-os": "Linux",
+          "x-stainless-package-version": "1.5.0",
+          "x-stainless-retry-count": "0",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v26.3.0",
+          "x-stainless-timeout": "2147483"
+        }
+      },
+      "ours": {
+        "status": 200,
+        "responseHeaderNames": [
+          "anthropic-organization-id",
+          "anthropic-ratelimit-input-tokens-limit",
+          "anthropic-ratelimit-input-tokens-remaining",
+          "anthropic-ratelimit-input-tokens-reset",
+          "anthropic-ratelimit-output-tokens-limit",
+          "anthropic-ratelimit-output-tokens-remaining",
+          "anthropic-ratelimit-output-tokens-reset",
+          "anthropic-ratelimit-requests-limit",
+          "anthropic-ratelimit-requests-remaining",
+          "anthropic-ratelimit-requests-reset",
+          "anthropic-ratelimit-tokens-limit",
+          "anthropic-ratelimit-tokens-remaining",
+          "anthropic-ratelimit-tokens-reset",
+          "anthropic-workspace-id",
+          "cache-control",
+          "cf-cache-status",
+          "cf-ray",
+          "connection",
+          "content-encoding",
+          "content-security-policy",
+          "content-type",
+          "date",
+          "request-id",
+          "server",
+          "server-timing",
+          "strict-transport-security",
+          "traceresponse",
+          "transfer-encoding",
+          "vary",
+          "x-robots-tag"
+        ],
+        "chunks": 2,
+        "characters": 1542,
+        "end": "ended",
+        "firstChunkMs": 744,
+        "endMs": 1085,
+        "shape": {
+          "blocks": ["text"],
+          "stop": "end_turn",
+          "usage": {
+            "inputTokens": 4,
+            "outputTokens": 12,
+            "thinkingTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 3237,
+            "cacheWrite1hTokens": 0
+          }
+        },
+        "events": [
+          {
+            "type": "message_start",
+            "id": "msg_<redacted>",
+            "model": "claude-opus-5-5",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 5,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 3237,
+              "cacheWrite1hTokens": 0
+            }
+          },
+          {
+            "type": "block_start",
+            "index": 0,
+            "block": {
+              "type": "text",
+              "text": ""
+            }
+          },
+          {
+            "type": "text_delta",
+            "index": 0,
+            "text": "Hi there,"
+          },
+          {
+            "type": "text_delta",
+            "index": 0,
+            "text": " happ"
+          },
+          {
+            "type": "text_delta",
+            "index": 0,
+            "text": "y to help!"
+          },
+          {
+            "type": "block_stop",
+            "index": 0
+          },
+          {
+            "type": "message_delta",
+            "stop": "end",
+            "stopReason": "end_turn",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 12,
+              "thinkingTokens": 0,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 3237
+            }
+          },
+          {
+            "type": "message_end"
+          }
+        ]
+      },
+      "sdk": {
+        "status": 200,
+        "responseHeaderNames": [
+          "anthropic-organization-id",
+          "anthropic-ratelimit-input-tokens-limit",
+          "anthropic-ratelimit-input-tokens-remaining",
+          "anthropic-ratelimit-input-tokens-reset",
+          "anthropic-ratelimit-output-tokens-limit",
+          "anthropic-ratelimit-output-tokens-remaining",
+          "anthropic-ratelimit-output-tokens-reset",
+          "anthropic-ratelimit-requests-limit",
+          "anthropic-ratelimit-requests-remaining",
+          "anthropic-ratelimit-requests-reset",
+          "anthropic-ratelimit-tokens-limit",
+          "anthropic-ratelimit-tokens-remaining",
+          "anthropic-ratelimit-tokens-reset",
+          "anthropic-workspace-id",
+          "cache-control",
+          "cf-cache-status",
+          "cf-ray",
+          "connection",
+          "content-encoding",
+          "content-security-policy",
+          "content-type",
+          "date",
+          "request-id",
+          "server",
+          "server-timing",
+          "strict-transport-security",
+          "traceresponse",
+          "transfer-encoding",
+          "vary",
+          "x-robots-tag"
+        ],
+        "chunks": 2,
+        "characters": 1522,
+        "end": "ended",
+        "firstChunkMs": 604,
+        "endMs": 948,
+        "shape": {
+          "blocks": ["text"],
+          "stop": "end_turn",
+          "usage": {
+            "inputTokens": 4,
+            "outputTokens": 12,
+            "thinkingTokens": 0,
+            "cacheReadTokens": 3237,
+            "cacheWriteTokens": 0,
+            "cacheWrite1hTokens": 0
+          }
+        },
+        "events": [
+          {
+            "type": "message_start",
+            "id": "msg_<redacted>",
+            "model": "claude-opus-5-5",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 5,
+              "cacheReadTokens": 3237,
+              "cacheWriteTokens": 0,
+              "cacheWrite1hTokens": 0
+            }
+          },
+          {
+            "type": "block_start",
+            "index": 0,
+            "block": {
+              "type": "text",
+              "text": ""
+            }
+          },
+          {
+            "type": "text_delta",
+            "index": 0,
+            "text": "Hi there,"
+          },
+          {
+            "type": "text_delta",
+            "index": 0,
+            "text": " happ"
+          },
+          {
+            "type": "text_delta",
+            "index": 0,
+            "text": "y to help!"
+          },
+          {
+            "type": "block_stop",
+            "index": 0
+          },
+          {
+            "type": "message_delta",
+            "stop": "end",
+            "stopReason": "end_turn",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 12,
+              "thinkingTokens": 0,
+              "cacheReadTokens": 3237,
+              "cacheWriteTokens": 0
+            }
+          },
+          {
+            "type": "message_end"
+          }
+        ]
+      },
+      "oursThroughSdk": {
+        "replayed": true,
+        "events": {
+          "same": true,
+          "events": 8
+        },
+        "sameError": true
+      },
+      "sdkThroughOurs": {
+        "replayed": true,
+        "events": {
+          "same": true,
+          "events": 8
+        },
+        "sameError": true
+      }
+    },
+    {
+      "case": "tool_call",
+      "prompt": "What time is it? Use the clock.",
+      "maxTokens": 16000,
+      "bodiesIdentical": true,
+      "bodyCharacters": [8677, 8677],
+      "urls": ["https://api.anthropic.com/v1/messages", "https://api.anthropic.com/v1/messages"],
+      "requestHeaders": {
+        "same": ["anthropic-version", "content-type"],
+        "differ": [],
+        "onlyOurs": {
+          "x-api-key": "[redacted]"
+        },
+        "onlySdk": {
+          "accept": "application/json",
+          "authorization": "[redacted]",
+          "user-agent": "Anthropic/JS 1.5.0",
+          "x-stainless-arch": "x64",
+          "x-stainless-lang": "js",
+          "x-stainless-os": "Linux",
+          "x-stainless-package-version": "1.5.0",
+          "x-stainless-retry-count": "0",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v26.3.0",
+          "x-stainless-timeout": "2147483"
+        }
+      },
+      "ours": {
+        "status": 200,
+        "responseHeaderNames": [
+          "anthropic-organization-id",
+          "anthropic-ratelimit-input-tokens-limit",
+          "anthropic-ratelimit-input-tokens-remaining",
+          "anthropic-ratelimit-input-tokens-reset",
+          "anthropic-ratelimit-output-tokens-limit",
+          "anthropic-ratelimit-output-tokens-remaining",
+          "anthropic-ratelimit-output-tokens-reset",
+          "anthropic-ratelimit-requests-limit",
+          "anthropic-ratelimit-requests-remaining",
+          "anthropic-ratelimit-requests-reset",
+          "anthropic-ratelimit-tokens-limit",
+          "anthropic-ratelimit-tokens-remaining",
+          "anthropic-ratelimit-tokens-reset",
+          "anthropic-workspace-id",
+          "cache-control",
+          "cf-cache-status",
+          "cf-ray",
+          "connection",
+          "content-encoding",
+          "content-security-policy",
+          "content-type",
+          "date",
+          "request-id",
+          "server",
+          "server-timing",
+          "strict-transport-security",
+          "traceresponse",
+          "transfer-encoding",
+          "vary",
+          "x-robots-tag"
+        ],
+        "chunks": 3,
+        "characters": 1364,
+        "end": "ended",
+        "firstChunkMs": 649,
+        "endMs": 1032,
+        "shape": {
+          "blocks": ["tool_call clock"],
+          "stop": "tool_use",
+          "usage": {
+            "inputTokens": 4,
+            "outputTokens": 25,
+            "thinkingTokens": 0,
+            "cacheReadTokens": 3158,
+            "cacheWriteTokens": 82,
+            "cacheWrite1hTokens": 0
+          }
+        },
+        "events": [
+          {
+            "type": "message_start",
+            "id": "msg_<redacted>",
+            "model": "claude-opus-5-5",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 16,
+              "cacheReadTokens": 3158,
+              "cacheWriteTokens": 82,
+              "cacheWrite1hTokens": 0
+            }
+          },
+          {
+            "type": "block_start",
+            "index": 0,
+            "block": {
+              "type": "tool_call",
+              "callId": "toolu_<1>",
+              "name": "clock",
+              "input": "",
+              "providerMetadata": {
+                "caller": {
+                  "type": "direct"
+                }
+              }
+            }
+          },
+          {
+            "type": "tool_input_delta",
+            "index": 0,
+            "text": ""
+          },
+          {
+            "type": "block_stop",
+            "index": 0
+          },
+          {
+            "type": "message_delta",
+            "stop": "tool",
+            "stopReason": "tool_use",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 25,
+              "thinkingTokens": 0,
+              "cacheReadTokens": 3158,
+              "cacheWriteTokens": 82
+            }
+          },
+          {
+            "type": "message_end"
+          }
+        ]
+      },
+      "sdk": {
+        "status": 200,
+        "responseHeaderNames": [
+          "anthropic-organization-id",
+          "anthropic-ratelimit-input-tokens-limit",
+          "anthropic-ratelimit-input-tokens-remaining",
+          "anthropic-ratelimit-input-tokens-reset",
+          "anthropic-ratelimit-output-tokens-limit",
+          "anthropic-ratelimit-output-tokens-remaining",
+          "anthropic-ratelimit-output-tokens-reset",
+          "anthropic-ratelimit-requests-limit",
+          "anthropic-ratelimit-requests-remaining",
+          "anthropic-ratelimit-requests-reset",
+          "anthropic-ratelimit-tokens-limit",
+          "anthropic-ratelimit-tokens-remaining",
+          "anthropic-ratelimit-tokens-reset",
+          "anthropic-workspace-id",
+          "cache-control",
+          "cf-cache-status",
+          "cf-ray",
+          "connection",
+          "content-encoding",
+          "content-security-policy",
+          "content-type",
+          "date",
+          "request-id",
+          "server",
+          "server-timing",
+          "strict-transport-security",
+          "traceresponse",
+          "transfer-encoding",
+          "vary",
+          "x-robots-tag"
+        ],
+        "chunks": 3,
+        "characters": 1354,
+        "end": "ended",
+        "firstChunkMs": 580,
+        "endMs": 977,
+        "shape": {
+          "blocks": ["tool_call clock"],
+          "stop": "tool_use",
+          "usage": {
+            "inputTokens": 4,
+            "outputTokens": 25,
+            "thinkingTokens": 0,
+            "cacheReadTokens": 3240,
+            "cacheWriteTokens": 0,
+            "cacheWrite1hTokens": 0
+          }
+        },
+        "events": [
+          {
+            "type": "message_start",
+            "id": "msg_<redacted>",
+            "model": "claude-opus-5-5",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 16,
+              "cacheReadTokens": 3240,
+              "cacheWriteTokens": 0,
+              "cacheWrite1hTokens": 0
+            }
+          },
+          {
+            "type": "block_start",
+            "index": 0,
+            "block": {
+              "type": "tool_call",
+              "callId": "toolu_<2>",
+              "name": "clock",
+              "input": "",
+              "providerMetadata": {
+                "caller": {
+                  "type": "direct"
+                }
+              }
+            }
+          },
+          {
+            "type": "tool_input_delta",
+            "index": 0,
+            "text": ""
+          },
+          {
+            "type": "block_stop",
+            "index": 0
+          },
+          {
+            "type": "message_delta",
+            "stop": "tool",
+            "stopReason": "tool_use",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 25,
+              "thinkingTokens": 0,
+              "cacheReadTokens": 3240,
+              "cacheWriteTokens": 0
+            }
+          },
+          {
+            "type": "message_end"
+          }
+        ]
+      },
+      "oursThroughSdk": {
+        "replayed": true,
+        "events": {
+          "same": true,
+          "events": 6
+        },
+        "sameError": true
+      },
+      "sdkThroughOurs": {
+        "replayed": true,
+        "events": {
+          "same": true,
+          "events": 6
+        },
+        "sameError": true
+      }
+    },
+    {
+      "case": "reasoning",
+      "prompt": "Is 391 a prime number? Answer in one sentence.",
+      "maxTokens": 2000,
+      "bodiesIdentical": true,
+      "bodyCharacters": [8691, 8691],
+      "urls": ["https://api.anthropic.com/v1/messages", "https://api.anthropic.com/v1/messages"],
+      "requestHeaders": {
+        "same": ["anthropic-version", "content-type"],
+        "differ": [],
+        "onlyOurs": {
+          "x-api-key": "[redacted]"
+        },
+        "onlySdk": {
+          "accept": "application/json",
+          "authorization": "[redacted]",
+          "user-agent": "Anthropic/JS 1.5.0",
+          "x-stainless-arch": "x64",
+          "x-stainless-lang": "js",
+          "x-stainless-os": "Linux",
+          "x-stainless-package-version": "1.5.0",
+          "x-stainless-retry-count": "0",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v26.3.0",
+          "x-stainless-timeout": "2147483"
+        }
+      },
+      "ours": {
+        "status": 200,
+        "responseHeaderNames": [
+          "anthropic-organization-id",
+          "anthropic-ratelimit-input-tokens-limit",
+          "anthropic-ratelimit-input-tokens-remaining",
+          "anthropic-ratelimit-input-tokens-reset",
+          "anthropic-ratelimit-output-tokens-limit",
+          "anthropic-ratelimit-output-tokens-remaining",
+          "anthropic-ratelimit-output-tokens-reset",
+          "anthropic-ratelimit-requests-limit",
+          "anthropic-ratelimit-requests-remaining",
+          "anthropic-ratelimit-requests-reset",
+          "anthropic-ratelimit-tokens-limit",
+          "anthropic-ratelimit-tokens-remaining",
+          "anthropic-ratelimit-tokens-reset",
+          "anthropic-workspace-id",
+          "cache-control",
+          "cf-cache-status",
+          "cf-ray",
+          "connection",
+          "content-encoding",
+          "content-security-policy",
+          "content-type",
+          "date",
+          "request-id",
+          "server",
+          "server-timing",
+          "strict-transport-security",
+          "traceresponse",
+          "transfer-encoding",
+          "vary",
+          "x-robots-tag"
+        ],
+        "chunks": 4,
+        "characters": 3910,
+        "end": "ended",
+        "firstChunkMs": 534,
+        "endMs": 1363,
+        "shape": {
+          "blocks": ["thinking", "text"],
+          "stop": "end_turn",
+          "usage": {
+            "inputTokens": 4,
+            "outputTokens": 51,
+            "thinkingTokens": 27,
+            "cacheReadTokens": 3158,
+            "cacheWriteTokens": 90,
+            "cacheWrite1hTokens": 0
+          }
+        },
+        "events": [
+          {
+            "type": "message_start",
+            "id": "msg_<redacted>",
+            "model": "claude-opus-5-5",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 7,
+              "cacheReadTokens": 3158,
+              "cacheWriteTokens": 90,
+              "cacheWrite1hTokens": 0
+            }
+          },
+          {
+            "type": "block_start",
+            "index": 0,
+            "block": {
+              "type": "thinking",
+              "text": ""
+            }
+          },
+          {
+            "type": "thinking_delta",
+            "index": 0,
+            "text": "I'm chec"
+          },
+          {
+            "type": "thinking_delta",
+            "index": 0,
+            "text": "king the"
+          },
+          {
+            "type": "thinking_delta",
+            "index": 0,
+            "text": " factorization: 17 times"
+          },
+          {
+            "type": "thinking_delta",
+            "index": 0,
+            "text": " 23 does"
+          },
+          {
+            "type": "thinking_delta",
+            "index": 0,
+            "text": " come"
+          },
+          {
+            "type": "thinking_delta",
+            "index": 0,
+            "text": " out to 391."
+          },
+          {
+            "type": "thinking_delta",
+            "index": 0,
+            "text": "\n\n"
+          },
+          {
+            "type": "block_metadata",
+            "index": 0,
+            "providerMetadata": {
+              "signature": "<signature, 892 characters>"
+            }
+          },
+          {
+            "type": "block_stop",
+            "index": 0
+          },
+          {
+            "type": "block_start",
+            "index": 1,
+            "block": {
+              "type": "text",
+              "text": ""
+            }
+          },
+          {
+            "type": "text_delta",
+            "index": 1,
+            "text": "No, 391 is not pr"
+          },
+          {
+            "type": "text_delta",
+            "index": 1,
+            "text": "ime,"
+          },
+          {
+            "type": "text_delta",
+            "index": 1,
+            "text": " because 17 × 23 "
+          },
+          {
+            "type": "text_delta",
+            "index": 1,
+            "text": "= 391."
+          },
+          {
+            "type": "block_stop",
+            "index": 1
+          },
+          {
+            "type": "message_delta",
+            "stop": "end",
+            "stopReason": "end_turn",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 51,
+              "thinkingTokens": 27,
+              "cacheReadTokens": 3158,
+              "cacheWriteTokens": 90
+            }
+          },
+          {
+            "type": "message_end"
+          }
+        ]
+      },
+      "sdk": {
+        "status": 200,
+        "responseHeaderNames": [
+          "anthropic-organization-id",
+          "anthropic-ratelimit-input-tokens-limit",
+          "anthropic-ratelimit-input-tokens-remaining",
+          "anthropic-ratelimit-input-tokens-reset",
+          "anthropic-ratelimit-output-tokens-limit",
+          "anthropic-ratelimit-output-tokens-remaining",
+          "anthropic-ratelimit-output-tokens-reset",
+          "anthropic-ratelimit-requests-limit",
+          "anthropic-ratelimit-requests-remaining",
+          "anthropic-ratelimit-requests-reset",
+          "anthropic-ratelimit-tokens-limit",
+          "anthropic-ratelimit-tokens-remaining",
+          "anthropic-ratelimit-tokens-reset",
+          "anthropic-workspace-id",
+          "cache-control",
+          "cf-cache-status",
+          "cf-ray",
+          "connection",
+          "content-encoding",
+          "content-security-policy",
+          "content-type",
+          "date",
+          "request-id",
+          "server",
+          "server-timing",
+          "strict-transport-security",
+          "traceresponse",
+          "transfer-encoding",
+          "vary",
+          "x-robots-tag"
+        ],
+        "chunks": 2,
+        "characters": 3887,
+        "end": "ended",
+        "firstChunkMs": 826,
+        "endMs": 1297,
+        "shape": {
+          "blocks": ["thinking", "text"],
+          "stop": "end_turn",
+          "usage": {
+            "inputTokens": 4,
+            "outputTokens": 45,
+            "thinkingTokens": 20,
+            "cacheReadTokens": 3248,
+            "cacheWriteTokens": 0,
+            "cacheWrite1hTokens": 0
+          }
+        },
+        "events": [
+          {
+            "type": "message_start",
+            "id": "msg_<redacted>",
+            "model": "claude-opus-5-5",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 9,
+              "cacheReadTokens": 3248,
+              "cacheWriteTokens": 0,
+              "cacheWrite1hTokens": 0
+            }
+          },
+          {
+            "type": "block_start",
+            "index": 0,
+            "block": {
+              "type": "thinking",
+              "text": ""
+            }
+          },
+          {
+            "type": "thinking_delta",
+            "index": 0,
+            "text": "I'm checking that 391"
+          },
+          {
+            "type": "thinking_delta",
+            "index": 0,
+            "text": " factors as 17 times"
+          },
+          {
+            "type": "thinking_delta",
+            "index": 0,
+            "text": " 23, and"
+          },
+          {
+            "type": "thinking_delta",
+            "index": 0,
+            "text": " it"
+          },
+          {
+            "type": "thinking_delta",
+            "index": 0,
+            "text": " does."
+          },
+          {
+            "type": "thinking_delta",
+            "index": 0,
+            "text": "\n\n"
+          },
+          {
+            "type": "block_metadata",
+            "index": 0,
+            "providerMetadata": {
+              "signature": "<signature, 880 characters>"
+            }
+          },
+          {
+            "type": "block_stop",
+            "index": 0
+          },
+          {
+            "type": "block_start",
+            "index": 1,
+            "block": {
+              "type": "text",
+              "text": ""
+            }
+          },
+          {
+            "type": "text_delta",
+            "index": 1,
+            "text": "No, 391 "
+          },
+          {
+            "type": "text_delta",
+            "index": 1,
+            "text": "isn't prime,"
+          },
+          {
+            "type": "text_delta",
+            "index": 1,
+            "text": " because 391"
+          },
+          {
+            "type": "text_delta",
+            "index": 1,
+            "text": " = 17 × 23"
+          },
+          {
+            "type": "text_delta",
+            "index": 1,
+            "text": "."
+          },
+          {
+            "type": "block_stop",
+            "index": 1
+          },
+          {
+            "type": "message_delta",
+            "stop": "end",
+            "stopReason": "end_turn",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 45,
+              "thinkingTokens": 20,
+              "cacheReadTokens": 3248,
+              "cacheWriteTokens": 0
+            }
+          },
+          {
+            "type": "message_end"
+          }
+        ]
+      },
+      "oursThroughSdk": {
+        "replayed": true,
+        "events": {
+          "same": true,
+          "events": 19
+        },
+        "sameError": true
+      },
+      "sdkThroughOurs": {
+        "replayed": true,
+        "events": {
+          "same": true,
+          "events": 19
+        },
+        "sameError": true
+      }
+    }
+  ],
+  "noSuchModel": {
+    "bodiesIdentical": true,
+    "bodyCharacters": [8655, 8655],
+    "urls": ["https://api.anthropic.com/v1/messages", "https://api.anthropic.com/v1/messages"],
+    "requestHeaders": {
+      "same": ["anthropic-version", "content-type"],
+      "differ": [],
+      "onlyOurs": {
+        "x-api-key": "[redacted]"
+      },
+      "onlySdk": {
+        "accept": "application/json",
+        "authorization": "[redacted]",
+        "user-agent": "Anthropic/JS 1.5.0",
+        "x-stainless-arch": "x64",
+        "x-stainless-lang": "js",
+        "x-stainless-os": "Linux",
+        "x-stainless-package-version": "1.5.0",
+        "x-stainless-retry-count": "0",
+        "x-stainless-runtime": "node",
+        "x-stainless-runtime-version": "v26.3.0",
+        "x-stainless-timeout": "2147483"
+      }
+    },
+    "ours": {
+      "status": 404,
+      "responseHeaderNames": [
+        "anthropic-organization-id",
+        "anthropic-workspace-id",
+        "cf-cache-status",
+        "cf-ray",
+        "connection",
+        "content-encoding",
+        "content-security-policy",
+        "content-type",
+        "date",
+        "request-id",
+        "server",
+        "server-timing",
+        "strict-transport-security",
+        "traceresponse",
+        "transfer-encoding",
+        "vary",
+        "x-robots-tag",
+        "x-should-retry"
+      ],
+      "chunks": 1,
+      "characters": 135,
+      "end": "ended",
+      "firstChunkMs": 163,
+      "endMs": 163,
+      "shape": {
+        "blocks": [],
+        "usage": {}
+      },
+      "error": {
+        "name": "ApiError",
+        "status": 404,
+        "errorType": "not_found_error",
+        "requestId": "req_<redacted>",
+        "retryable": false,
+        "message": "Anthropic API error 404: model: claude-no-such-model"
+      },
+      "events": []
+    },
+    "sdk": {
+      "status": 404,
+      "responseHeaderNames": [
+        "anthropic-organization-id",
+        "anthropic-workspace-id",
+        "cf-cache-status",
+        "cf-ray",
+        "connection",
+        "content-encoding",
+        "content-security-policy",
+        "content-type",
+        "date",
+        "request-id",
+        "server",
+        "server-timing",
+        "strict-transport-security",
+        "traceresponse",
+        "transfer-encoding",
+        "vary",
+        "x-robots-tag",
+        "x-should-retry"
+      ],
+      "chunks": 1,
+      "characters": 135,
+      "end": "ended",
+      "firstChunkMs": 155,
+      "endMs": 155,
+      "shape": {
+        "blocks": [],
+        "usage": {}
+      },
+      "error": {
+        "name": "ApiError",
+        "status": 404,
+        "errorType": "not_found_error",
+        "requestId": "req_<redacted>",
+        "retryable": false,
+        "message": "Anthropic API error 404: model: claude-no-such-model"
+      },
+      "events": []
+    },
+    "oursThroughSdk": {
+      "replayed": true,
+      "events": {
+        "same": true,
+        "events": 0
+      },
+      "sameError": true,
+      "error": {
+        "name": "ApiError",
+        "status": 404,
+        "errorType": "not_found_error",
+        "requestId": "req_<redacted>",
+        "retryable": false,
+        "message": "Anthropic API error 404: model: claude-no-such-model"
+      }
+    },
+    "sdkThroughOurs": {
+      "replayed": true,
+      "events": {
+        "same": true,
+        "events": 0
+      },
+      "sameError": true,
+      "error": {
+        "name": "ApiError",
+        "status": 404,
+        "errorType": "not_found_error",
+        "requestId": "req_<redacted>",
+        "retryable": false,
+        "message": "Anthropic API error 404: model: claude-no-such-model"
+      }
+    }
+  },
+  "modelLists": {
+    "counts": [14, 14],
+    "same": {
+      "same": true,
+      "events": 14
+    },
+    "requestHeaders": {
+      "same": ["anthropic-version"],
+      "differ": [],
+      "onlyOurs": {
+        "x-api-key": "[redacted]"
+      },
+      "onlySdk": {
+        "accept": "application/json",
+        "authorization": "[redacted]",
+        "user-agent": "Anthropic/JS 1.5.0",
+        "x-stainless-arch": "x64",
+        "x-stainless-lang": "js",
+        "x-stainless-os": "Linux",
+        "x-stainless-package-version": "1.5.0",
+        "x-stainless-retry-count": "0",
+        "x-stainless-runtime": "node",
+        "x-stainless-runtime-version": "v26.3.0",
+        "x-stainless-timeout": "2147483"
+      }
+    }
+  }
+}

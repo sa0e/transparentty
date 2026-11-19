@@ -1,0 +1,33 @@
+# The two Anthropic adapters, compared live
+
+One run on 2026-11-19, Milestone 12's third increment ([ADR-0040](../adr/0040-a-second-anthropic-adapter-on-the-official-sdk-behind-the-same-port.md)), approved by the owner beforehand to follow a clean free rehearsal, with both free extras and the cross-replay. `scripts/sdk-compare.ts` sent each case through the hand-written adapter (`anthropic`) and then through the one on the official SDK (`anthropic-sdk`, `@anthropic-ai/sdk` 1.5.0), the same `ModelRequest` both times, built as a new agent's first prompt (`requestOf` in `scripts/sdk-compare-plan.ts`): the stock template filled as the system prompt, the program's eleven tools, adaptive thinking summarized, the program's two cache markers for 5 minutes, and effort `high`. Each adapter's observer kept its exchange whole; afterwards each exchange's bytes, in the pieces they arrived in, were replayed offline through the other adapter. Nothing ran a tool.
+
+- **Model:** `claude-opus-5-5`, API version as the program sends it. 6 billed requests: 24 tokens sent at the full price, 16,041 read from the cache, 3,409 written, 170 generated; about 2.4 cents at Opus 5.5's prices of the same day (the script's own sum), against the brief's estimate of about 4. Four more requests were free: each adapter's model list, and each one's request for a model that does not exist.
+- **Raw results:** [`2026-11-19-sdk-comparison.json`](2026-11-19-sdk-comparison.json): for each case, both adapters' request headers compared, the body's length and whether the two were identical, each response's status, header names (never their values, one of which names the account), pieces, timings and events, and both replays' verdicts; the same for the unknown model; the two model lists compared.
+- **Rehearsal:** the same script against a throwaway stand-in in the scratchpad (not committed) that answered from the recordings in `test/fixtures/anthropic/`, in pieces of 120 characters, with a made-up key: all ten requests sent, every comparison the same, the file written, no key, signature, provider id or response header value in it.
+
+## What each case did
+
+| Case      | Sent                                             | Body, both adapters    | Reply through `anthropic`                                      | Reply through `anthropic-sdk`                                 | Replays, both ways  |
+| --------- | ------------------------------------------------ | ---------------------- | -------------------------------------------------------------- | ------------------------------------------------------------- | ------------------- |
+| text      | "Say hi in five words."                          | identical, 8,667 chars | "Hi there, happy to help!" (`end_turn`)                        | "Hi there, happy to help!" (`end_turn`)                       | same, 8 events each |
+| tool_call | "What time is it? Use the clock."                | identical, 8,677 chars | a `clock` call, no text (`tool_use`)                           | a `clock` call, no text (`tool_use`)                          | same, 6 events each |
+| reasoning | "Is 391 a prime number? Answer in one sentence." | identical, 8,691 chars | a summary, then "No, 391 is not prime, because 17 × 23 = 391." | a summary, then "No, 391 isn't prime, because 391 = 17 × 23." | same, 19 events     |
+| (free)    | the same, to `claude-no-such-model`              | identical              | `ApiError` 404 `not_found_error`, not to be tried again        | the same, field for field, message included                   | same error          |
+| (free)    | the model list                                   | —                      | 14 models                                                      | 14 models, the same after mapping                             | —                   |
+
+## What it shows
+
+- **The SDK sends our body unchanged.** In every case the two bodies were the same bytes: the request is built once, by the shared `toMessagesRequest`, and the SDK serialises it as the hand-written client does. The cache agrees: the first request wrote 3,237 tokens and the SDK's identical request read all 3,237; in the later cases the hand-written request wrote its new prompt (82 and 90 tokens) and the SDK's read it.
+- **The two parsers read the same bytes the same way.** All six replays gave exactly the events the live call had given, a thinking block with its signature, a tool call and a mid-sentence split of text among them, though the pieces fell differently: the reasoning reply came in four pieces to the hand-written client and two to the SDK. So did the 404: the same `ApiError` from either parser, from either side's bytes.
+- **Only the headers differ, as increment 1 found.** Both send `anthropic-version` and `content-type` alike. The hand-written client sends the key as `x-api-key`; the SDK as `authorization` (a bearer token), with `accept: application/json`, `user-agent: Anthropic/JS 1.5.0` and eight `x-stainless-*` headers: `arch` x64, `lang` js, `os` Linux, `package-version` 1.5.0, `retry-count` 0, `runtime` node, `runtime-version` v26.3.0 (under Bun), `timeout` 2147483 (seconds). The responses carried the same 30 header names to both.
+- **The model list is the same through either.** 14 models, equal field for field after `readModelsPage`; the SDK paged by itself and needed one page.
+- **Neither was faster in a way one sample can show.** First piece after 744, 649 and 534 ms through the hand-written client, 604, 580 and 826 ms through the SDK; the whole reply after 1,085, 1,032 and 1,363 ms against 948, 977 and 1,297 ms. Making the SDK's client for each call cost nothing visible.
+- **A gap in our own log, not the SDK's.** Each adapter's observer reports the headers its code sets. The hand-written client sets three, so the log shows three; the runtime's `fetch` adds `user-agent: Bun/1.4.4`, `accept: */*`, `accept-encoding`, `connection` and `host` beneath it, which a stand-in saw in increment 2 and the log never shows. The SDK sets its own `user-agent` and `accept`, so more of what it sends is in the log; the runtime adds the rest to its requests too.
+
+## Not tried
+
+- A long reply arriving in many pieces: the longest here came in four.
+- An error in the middle of a stream (`overloaded_error` as an event), and a call stopped while it streams; the contract suite covers both from recordings, not live.
+- A record with no `event:` line, which the SDK skips and the hand-written parser reads as `message`: none came in these replies, or the replays would have differed.
+- A conversation longer than one prompt, and a tool's result sent back.
