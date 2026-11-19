@@ -16,7 +16,7 @@ Implement the provider adapters directly on `fetch`:
 - a small HTTP wrapper with retry, backoff and cancellation,
 - per-provider request building and stream-event mapping.
 
-In Milestone 12, add a second Anthropic adapter backed by `@anthropic-ai/sdk` behind the same `Provider` port and run the same contract suite against both.
+In Milestone 12, add a second Anthropic adapter backed by `@anthropic-ai/sdk` behind the same `Provider` port and run the same contract suite against both. _Designed on 2026-11-18 in [ADR-0040](0040-a-second-anthropic-adapter-on-the-official-sdk-behind-the-same-port.md): a provider of its own, `anthropic-sdk`, sharing the request body and the event mapping, sending through the harness's observing `fetch` with its own retries off._
 
 ## Options considered
 
