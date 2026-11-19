@@ -7,6 +7,8 @@ import { isAbsolute, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+// The program's name and version, for the `user-agent` it sends (ADR-0042).
+import program from "../package.json" with { type: "json" };
 import {
   deleteAgent,
   listAgents,
@@ -943,6 +945,7 @@ function build(config: ProviderConfig): { provider: Provider; reader: RequestRea
       const client = new OpenAiCompatibleClient({
         baseUrl,
         ...(apiKey === undefined ? {} : { apiKey }),
+        userAgent: `${program.name}/${program.version}`,
       });
       return { provider: new OpenAiCompatibleProvider(client), reader: outlineChatRequest };
     }

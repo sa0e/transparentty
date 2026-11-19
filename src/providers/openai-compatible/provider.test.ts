@@ -36,6 +36,7 @@ function setup(body = RECORDING, status = 200, apiKey?: string) {
   };
   const client = new OpenAiCompatibleClient({
     baseUrl: "http://192.0.2.1:8080/v1/",
+    userAgent: "transparentty/test",
     fetch,
     ...(apiKey === undefined ? {} : { apiKey }),
   });
@@ -66,9 +67,12 @@ describe("OpenAiCompatibleProvider", () => {
 
     expect(events.at(-1)).toEqual({ type: "message_end" });
     expect(calls[0]?.url).toBe("http://192.0.2.1:8080/v1/chat/completions");
-    expect(calls[0]?.init.headers).toEqual({
-      "content-type": "application/json",
+    // Its own headers; those the runtime would add are `sentHeaders`'s, checked in its tests.
+    expect(calls[0]?.init.headers).toMatchObject({
+      accept: "text/event-stream",
       authorization: "Bearer local-key",
+      "content-type": "application/json",
+      "user-agent": "transparentty/test",
     });
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
       ...toChatRequest(REQUEST),
@@ -81,7 +85,7 @@ describe("OpenAiCompatibleProvider", () => {
 
     await collect(provider.stream(REQUEST));
 
-    expect(calls[0]?.init.headers).toEqual({ "content-type": "application/json" });
+    expect(new Headers(calls[0]?.init.headers).has("authorization")).toBe(false);
   });
 
   test("turns an error response into an ApiError that says whether to try again", async () => {
@@ -248,7 +252,11 @@ describe("listModels", () => {
     expect(calls[0]?.url).toBe("http://192.0.2.1:8080/v1/models");
     expect(calls[0]?.init).toMatchObject({
       method: "GET",
-      headers: { authorization: "Bearer local-key" },
+      headers: {
+        accept: "application/json",
+        authorization: "Bearer local-key",
+        "user-agent": "transparentty/test",
+      },
     });
   });
 

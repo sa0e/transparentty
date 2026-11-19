@@ -18,6 +18,8 @@ export type OpenAiCompatibleClientOptions = {
   baseUrl: string;
   /** Sent as a bearer token when given. A local server may need none. */
   apiKey?: string;
+  /** What the harness calls itself in `user-agent`, `transparentty/<version>`, given by `main.ts` (ADR-0042). */
+  userAgent: string;
   fetch?: FetchLike;
 };
 
@@ -30,11 +32,13 @@ export type OpenAiCompatibleClientOptions = {
 export class OpenAiCompatibleClient {
   readonly #baseUrl: string;
   readonly #apiKey: string | undefined;
+  readonly #userAgent: string;
   readonly #fetch: FetchLike;
 
   constructor(options: OpenAiCompatibleClientOptions) {
     this.#baseUrl = options.baseUrl.replace(/\/+$/, "");
     this.#apiKey = options.apiKey;
+    this.#userAgent = options.userAgent;
     this.#fetch = options.fetch ?? fetch;
   }
 
@@ -50,10 +54,7 @@ export class OpenAiCompatibleClient {
     yield* streamServerSentEvents({
       fetch: this.#fetch,
       url: `${this.#baseUrl}/chat/completions`,
-      headers: {
-        "content-type": "application/json",
-        ...(this.#apiKey === undefined ? {} : { authorization: `Bearer ${this.#apiKey}` }),
-      },
+      headers: { ...this.#headers("text/event-stream"), "content-type": "application/json" },
       body: JSON.stringify({ ...request, stream: true }),
       signal: options.signal,
       observer: options.observer ?? silentWireObserver,
@@ -73,12 +74,21 @@ export class OpenAiCompatibleClient {
     const text = await getWhole({
       fetch: this.#fetch,
       url: `${this.#baseUrl}/models`,
-      headers: this.#apiKey === undefined ? {} : { authorization: `Bearer ${this.#apiKey}` },
+      headers: this.#headers("application/json"),
       signal: options.signal,
       observer: options.observer ?? silentWireObserver,
       toError: toApiError,
     });
     return readModelList(jsonOrUndefined(text));
+  }
+
+  /** What every request says: who sends it, what it wants back, and the key when there is one. */
+  #headers(accept: string): Record<string, string> {
+    return {
+      accept,
+      "user-agent": this.#userAgent,
+      ...(this.#apiKey === undefined ? {} : { authorization: `Bearer ${this.#apiKey}` }),
+    };
   }
 }
 

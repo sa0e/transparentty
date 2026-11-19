@@ -13,6 +13,7 @@
 import { type ApiError, NetworkError } from "../core/errors.ts";
 import { createSseParser, type SseRecord } from "../core/sse.ts";
 import { redactHeaders, type WireObserver, type WireRequest } from "../core/wire-observer.ts";
+import { sentHeaders } from "./sent-headers.ts";
 
 /** The part of the global `fetch` a client uses; injected so tests need no network. */
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
@@ -21,7 +22,7 @@ export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 export type SseCall<Event> = {
   readonly fetch: FetchLike;
   readonly url: string;
-  /** Sent as they are and reported redacted. */
+  /** Sent with those the runtime would add (`sentHeaders`), and reported so, redacted. */
   readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
   readonly signal: AbortSignal | undefined;
@@ -90,7 +91,7 @@ export async function* streamServerSentEvents<Event>(call: SseCall<Event>): Asyn
 export type WholeCall = {
   readonly fetch: FetchLike;
   readonly url: string;
-  /** Sent as they are and reported redacted. */
+  /** Sent with those the runtime would add (`sentHeaders`), and reported so, redacted. */
   readonly headers: Readonly<Record<string, string>>;
   readonly signal: AbortSignal | undefined;
   readonly observer: WireObserver;
@@ -106,16 +107,16 @@ export type WholeCall = {
  * @throws {ApiError} from `toError`, if the response had an error status.
  */
 export async function getWhole(call: WholeCall): Promise<string> {
-  const { url, headers, signal, observer } = call;
-  const sent: WireRequest = {
-    method: "GET",
-    url,
-    headers: redactHeaders(Object.entries(headers)),
-    body: "",
-  };
+  const { url, signal, observer } = call;
+  const headers = sentHeaders(url, call.headers, undefined);
+  const sent: WireRequest = { method: "GET", url, headers: redactHeaders(headers), body: "" };
   observer.requestSent(sent);
   const response = await attempt(sent, observer, () =>
-    call.fetch(url, { method: "GET", headers: { ...headers }, signal: signal ?? null }),
+    call.fetch(url, {
+      method: "GET",
+      headers: Object.fromEntries(headers),
+      signal: signal ?? null,
+    }),
   );
   observer.responseStarted(sent, {
     status: response.status,
@@ -159,17 +160,18 @@ export function jsonOrUndefined(text: string): unknown {
 async function open<Event>(
   call: SseCall<Event>,
 ): Promise<{ sent: WireRequest; response: Response }> {
-  const { url, headers, body, signal, observer } = call;
-  const sent: WireRequest = {
-    method: "POST",
-    url,
-    headers: redactHeaders(Object.entries(headers)),
-    body,
-  };
+  const { url, body, signal, observer } = call;
+  const headers = sentHeaders(url, call.headers, body);
+  const sent: WireRequest = { method: "POST", url, headers: redactHeaders(headers), body };
   observer.requestSent(sent);
 
   const response = await attempt(sent, observer, () =>
-    call.fetch(url, { method: "POST", headers: { ...headers }, body, signal: signal ?? null }),
+    call.fetch(url, {
+      method: "POST",
+      headers: Object.fromEntries(headers),
+      body,
+      signal: signal ?? null,
+    }),
   );
   observer.responseStarted(sent, {
     status: response.status,

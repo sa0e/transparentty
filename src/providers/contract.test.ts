@@ -27,7 +27,7 @@ import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "../core/accumulato
 import type { ContextItem, RequestReader } from "../core/context.ts";
 import { ApiError, NetworkError } from "../core/errors.ts";
 import type { ModelBlock, ModelMessage, ModelRequest, Provider } from "../core/provider.ts";
-import type { WireRequest } from "../core/wire-observer.ts";
+import { redactHeaders, type WireRequest } from "../core/wire-observer.ts";
 import { outlineMessagesRequest } from "./anthropic/outline.ts";
 import { AnthropicSdkProvider } from "./anthropic/provider.ts";
 import { OpenAiCompatibleClient } from "./openai-compatible/client.ts";
@@ -73,7 +73,12 @@ const ADAPTERS: readonly Adapter[] = [
     name: "openai-compatible",
     build: (fetch, key) =>
       new OpenAiCompatibleProvider(
-        new OpenAiCompatibleClient({ baseUrl: "http://192.0.2.1:8080/v1", apiKey: key, fetch }),
+        new OpenAiCompatibleClient({
+          baseUrl: "http://192.0.2.1:8080/v1",
+          apiKey: key,
+          userAgent: "transparentty/test",
+          fetch,
+        }),
       ),
     recording: "openai-compatible/stream-reasoning.sse",
     toolRecording: "openai-compatible/stream-tool-calls-two-cities.sse",
@@ -82,6 +87,16 @@ const ADAPTERS: readonly Adapter[] = [
     resultRole: "tool",
     joinsSystem: true,
   },
+];
+
+/** The headers Bun's `fetch` adds beneath a request with a body when they are not set (ADR-0042). */
+const RUNTIME_ADDS = [
+  "host",
+  "connection",
+  "user-agent",
+  "accept",
+  "accept-encoding",
+  "content-length",
 ];
 
 /** A credential no adapter would make up, so finding its text anywhere means it leaked. */
@@ -353,6 +368,19 @@ describe.each(ADAPTERS)("the $name adapter keeps the contract", (adapter) => {
     const chunks = reports.flatMap((report) => (report.event === "chunk" ? [report.text] : []));
     expect(chunks.join("")).toBe(served);
     expect(reports[0]?.request).toMatchObject({ url: calls[0]?.url, body: calls[0]?.init.body });
+  });
+
+  test("reports every header it hands fetch, among them each the runtime would add (ADR-0042)", async () => {
+    const { provider, calls } = setup();
+    const { observer, reports } = recordingObserver();
+
+    await collect(provider.stream(PROMPT, { observer }));
+
+    const given = new Headers(calls[0]?.init.headers);
+    expect(reports[0]?.request.headers).toEqual(redactHeaders(given));
+    for (const name of RUNTIME_ADDS) expect(given.has(name)).toBe(true);
+    const bytes = new TextEncoder().encode(String(calls[0]?.init.body)).byteLength;
+    expect(given.get("content-length")).toBe(String(bytes));
   });
 
   test("reports an error response in full before it throws", async () => {

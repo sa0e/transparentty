@@ -4,10 +4,12 @@
  * redacted; the response's status and headers; each piece of its body as it
  * is read; and its end, or the failure. It is handed to a client the harness
  * did not write, the SDK (ADR-0040, decision 5), so nothing that client
- * sends or receives goes unseen.
+ * sends or receives goes unseen. The headers the runtime's `fetch` would add
+ * beneath are set first (`sentHeaders`, ADR-0042), so they are reported too.
  */
 
 import { redactHeaders, type WireObserver, type WireRequest } from "../core/wire-observer.ts";
+import { sentHeaders } from "./sent-headers.ts";
 import { ABANDONED, type FetchLike } from "./sse-stream.ts";
 
 /** The signature a client such as the SDK calls `fetch` with. */
@@ -18,9 +20,10 @@ export function observedFetch(fetch: FetchLike, observer: WireObserver): FetchIn
     const request = input instanceof Request ? input : undefined;
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const method = init.method ?? request?.method ?? "GET";
-    const headers = new Headers(init.headers ?? request?.headers);
     const { body } = init;
-    const text = typeof body === "string" ? body : body == null ? "" : "[a body that is not text]";
+    const isText = typeof body === "string";
+    const headers = sentHeaders(url, init.headers ?? request?.headers, isText ? body : undefined);
+    const text = isText ? body : body == null ? "" : "[a body that is not text]";
     const sent: WireRequest = { method, url, headers: redactHeaders(headers), body: text };
     observer.requestSent(sent);
     let response: Response;

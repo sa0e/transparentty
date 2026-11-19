@@ -1,6 +1,6 @@
 # ADR-0041: Anthropic is reached through the official SDK alone
 
-**Status:** Accepted
+**Status:** Accepted; decision 5 done by [ADR-0042](0042-the-harness-sets-every-request-header-so-the-log-shows-them-all.md) (the harness sets every request header, so the log shows them all)
 **Date:** 2026-11-19
 **Deciders:** Project owner
 

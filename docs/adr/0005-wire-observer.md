@@ -1,6 +1,6 @@
 # ADR-0005: Wire observer for HTTP transparency
 
-**Status:** Accepted, amended by [ADR-0006](0006-wire-observer-streaming.md) (how a response is reported) and [ADR-0008](0008-agent-event-envelope-and-event-log.md) (the printer in decision 4 now reads from the event log and no longer implements the port)
+**Status:** Accepted, amended by [ADR-0006](0006-wire-observer-streaming.md) (how a response is reported) and [ADR-0008](0008-agent-event-envelope-and-event-log.md) (the printer in decision 4 now reads from the event log and no longer implements the port) and [ADR-0042](0042-the-harness-sets-every-request-header-so-the-log-shows-them-all.md) (the headers reported are all those sent: the harness sets those the runtime's `fetch` would add)
 **Date:** 2026-11-10
 **Deciders:** Project owner
 
@@ -37,6 +37,7 @@ The observer-in-adapter design gives up automatic coverage in exchange for riche
 - Redaction covers headers only. Request and response bodies are shown as they are, including anything sensitive the user or a tool put in a prompt.
 - Response headers include account identifiers (workspace and organization IDs). They are not credentials and are shown, but must be stripped from anything committed, such as test fixtures.
 - Bodies are reported whole, which assumes they are fully buffered.
+- ~~The headers reported are those the adapter sets; the runtime's `fetch` adds more beneath.~~ Found by Milestone 12's live comparison and closed by [ADR-0042](0042-the-harness-sets-every-request-header-so-the-log-shows-them-all.md): the harness sets them itself.
 
 ## Revisit when
 
