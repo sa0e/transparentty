@@ -54,4 +54,4 @@ Mine:
 
 - An SDK release does something by itself that the harness cannot switch off or show.
 - The SDK cannot express something the port needs, such as a beta flow the request builder sends.
-- The owner wants the cross-check back: the comparison script and the hand-written client are in the history, at the commit before the removal.
+- The owner wants the cross-check back: the comparison script and the hand-written client are in the history, at `7018cd7`, the switch, the last commit that has them.

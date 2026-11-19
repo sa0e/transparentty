@@ -21,8 +21,8 @@ import { anthropicOf, loadConfig } from "../src/config/config.ts";
 import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "../src/core/accumulator.ts";
 import type { ModelBlock, ModelMessage } from "../src/core/provider.ts";
 import { offersOf } from "../src/core/tool.ts";
-import { ANTHROPIC_VERSION, AnthropicClient } from "../src/providers/anthropic/client.ts";
-import { toMessagesRequest } from "../src/providers/anthropic/wire.ts";
+import { AnthropicSdkProvider } from "../src/providers/anthropic/provider.ts";
+import { ANTHROPIC_VERSION } from "../src/providers/anthropic/wire.ts";
 import { createClock } from "../src/tools/clock.ts";
 import { createTimer } from "../src/tools/timer.ts";
 import {
@@ -58,7 +58,7 @@ const output: string = outputPath;
 
 const loaded = loadConfig(process.env);
 const { apiKey, baseUrl = DEFAULT_BASE_URL, model } = anthropicOf(loaded);
-const client = new AnthropicClient({ apiKey, baseUrl });
+const anthropic = new AnthropicSdkProvider({ apiKey, baseUrl }, { thinking: "summarized" });
 // Nothing here runs a tool, so the wait is never called.
 const tools = offersOf(
   // The tools the program offered when this probe ran (2026-11-14): the clock and the timer.
@@ -96,12 +96,9 @@ async function finish(): Promise<void> {
  * reply lacks what the probes need.
  */
 async function answer(turn: string, messages: readonly ModelMessage[], want: Want) {
-  const request = toMessagesRequest(
-    { model, maxTokens: loaded.maxTokens, tools, messages },
-    { thinking: "summarized" },
-  );
+  const request = { model, maxTokens: loaded.maxTokens, tools, messages };
   let draft = EMPTY_DRAFT;
-  for await (const event of client.streamMessage(request, {
+  for await (const event of anthropic.stream(request, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })) {
     draft = applyStreamEvent(draft, event);

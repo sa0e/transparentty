@@ -22,8 +22,8 @@ import { anthropicOf, loadConfig, MAX_COMMAND_SECONDS } from "../src/config/conf
 import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "../src/core/accumulator.ts";
 import type { ModelMessage, ToolOffer } from "../src/core/provider.ts";
 import { offersOf } from "../src/core/tool.ts";
-import { ANTHROPIC_VERSION, AnthropicClient } from "../src/providers/anthropic/client.ts";
-import { toMessagesRequest } from "../src/providers/anthropic/wire.ts";
+import { AnthropicSdkProvider } from "../src/providers/anthropic/provider.ts";
+import { ANTHROPIC_VERSION } from "../src/providers/anthropic/wire.ts";
 import { openFolder } from "../src/tools/folder.ts";
 import { createTools } from "../src/tools/tools.ts";
 import { modelBlocksOf, PROMPTS, problemsOf, requestOf, user, WANTS } from "./probe-edits-plan.ts";
@@ -53,7 +53,7 @@ const output: string = outputPath;
 
 const loaded = loadConfig(process.env);
 const { apiKey, baseUrl = DEFAULT_BASE_URL, model } = anthropicOf(loaded);
-const client = new AnthropicClient({ apiKey, baseUrl });
+const anthropic = new AnthropicSdkProvider({ apiKey, baseUrl }, { thinking: "summarized" });
 const folder = await openFolder(process.cwd());
 
 /**
@@ -119,12 +119,9 @@ async function finish(): Promise<void> {
 
 // One real reply through the client the program uses, offering the program's tools.
 const messages: ModelMessage[] = [user(PROMPTS.first)];
-const request = toMessagesRequest(
-  { model, maxTokens: loaded.maxTokens, tools: usual, messages },
-  { thinking: "summarized" },
-);
+const request = { model, maxTokens: loaded.maxTokens, tools: usual, messages };
 let draft = EMPTY_DRAFT;
-for await (const event of client.streamMessage(request, {
+for await (const event of anthropic.stream(request, {
   signal: AbortSignal.timeout(TIMEOUT_MS),
 })) {
   draft = applyStreamEvent(draft, event);

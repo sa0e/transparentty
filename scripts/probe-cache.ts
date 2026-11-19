@@ -21,9 +21,8 @@ import type { ModelBlock, ModelMessage } from "../src/core/provider.ts";
 import { createSseParser } from "../src/core/sse.ts";
 import { dateText, fillPlaceholders, STOCK_TEMPLATE } from "../src/core/system-prompt.ts";
 import { offersOf } from "../src/core/tool.ts";
-import { ANTHROPIC_VERSION } from "../src/providers/anthropic/client.ts";
 import { toStreamEvents } from "../src/providers/anthropic/stream.ts";
-import { toMessagesRequest } from "../src/providers/anthropic/wire.ts";
+import { ANTHROPIC_VERSION, toMessagesRequest } from "../src/providers/anthropic/wire.ts";
 import { openFolder } from "../src/tools/folder.ts";
 import { createTools } from "../src/tools/tools.ts";
 import {

@@ -18,8 +18,8 @@ import { writeFile } from "node:fs/promises";
 import { anthropicOf, loadConfig } from "../src/config/config.ts";
 import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "../src/core/accumulator.ts";
 import type { ModelMessage } from "../src/core/provider.ts";
-import { ANTHROPIC_VERSION, AnthropicClient } from "../src/providers/anthropic/client.ts";
-import { toMessagesRequest } from "../src/providers/anthropic/wire.ts";
+import { AnthropicSdkProvider } from "../src/providers/anthropic/provider.ts";
+import { ANTHROPIC_VERSION } from "../src/providers/anthropic/wire.ts";
 import {
   type Outcome,
   PROMPTS,
@@ -47,7 +47,10 @@ const loaded = loadConfig(process.env);
 // These scripts only ever talk to Anthropic.
 const config = { ...anthropicOf(loaded), maxTokens: loaded.maxTokens };
 const baseUrl = config.baseUrl ?? DEFAULT_BASE_URL;
-const client = new AnthropicClient({ apiKey: config.apiKey, baseUrl });
+const anthropic = new AnthropicSdkProvider(
+  { apiKey: config.apiKey, baseUrl },
+  { thinking: "summarized" },
+);
 log(`sending to ${baseUrl}, model ${config.model}`);
 
 /** A turn, the reply as the harness holds it, and what the provider counted for the call. */
@@ -65,12 +68,9 @@ async function answer(messages: ModelMessage[], prompt: string): Promise<Answere
     ...messages,
     { role: "user", blocks: [{ type: "text", text: prompt }] },
   ];
-  const request = toMessagesRequest(
-    { model: config.model, maxTokens: config.maxTokens, messages: asked },
-    { thinking: "summarized" },
-  );
+  const request = { model: config.model, maxTokens: config.maxTokens, messages: asked };
   let draft = EMPTY_DRAFT;
-  for await (const event of client.streamMessage(request, {
+  for await (const event of anthropic.stream(request, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })) {
     draft = applyStreamEvent(draft, event);

@@ -29,7 +29,7 @@ import { ApiError, NetworkError } from "../core/errors.ts";
 import type { ModelBlock, ModelMessage, ModelRequest, Provider } from "../core/provider.ts";
 import type { WireRequest } from "../core/wire-observer.ts";
 import { outlineMessagesRequest } from "./anthropic/outline.ts";
-import { AnthropicSdkProvider } from "./anthropic-sdk/provider.ts";
+import { AnthropicSdkProvider } from "./anthropic/provider.ts";
 import { OpenAiCompatibleClient } from "./openai-compatible/client.ts";
 import { outlineChatRequest } from "./openai-compatible/outline.ts";
 import { OpenAiCompatibleProvider } from "./openai-compatible/provider.ts";

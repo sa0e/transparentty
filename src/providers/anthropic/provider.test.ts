@@ -1,89 +1,131 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { APIConnectionError, APIError, APIUserAbortError } from "@anthropic-ai/sdk";
+import {
+  collect,
+  fakeFetch,
+  jsonResponse,
+  names,
+  recording,
+  recordingObserver,
+  rejection,
+} from "../../../test/fixtures/wire.ts";
+import { ApiError, NetworkError } from "../../core/errors.ts";
 import type { ModelRequest } from "../../core/provider.ts";
-import type { StreamEvent } from "../../core/stream-event.ts";
-import { AnthropicClient, type FetchLike } from "./client.ts";
-import { AnthropicProvider } from "./provider.ts";
-import { UnsendableRequestError } from "./wire.ts";
+import { AnthropicSdkProvider, toCoreError } from "./provider.ts";
+import { ANTHROPIC_VERSION } from "./wire.ts";
 
-const RECORDING = readFileSync(
-  new URL("../../../test/fixtures/anthropic/stream-thinking-summarized.sse", import.meta.url),
-  "utf8",
-);
-
-const REQUEST: ModelRequest = {
+const PROMPT: ModelRequest = {
   model: "claude-opus-5-5",
-  maxTokens: 1024,
-  messages: [{ role: "user", blocks: [{ type: "text", text: "Say hi" }] }],
+  maxTokens: 100,
+  messages: [{ role: "user", blocks: [{ type: "text", text: "Say hi." }] }],
 };
-
-/** A provider whose client answers every request with the recording, and what it was asked. */
-function setup() {
-  const calls: RequestInit[] = [];
-  const fetch: FetchLike = async (_url, init) => {
-    calls.push(init);
-    return new Response(RECORDING, { headers: { "content-type": "text/event-stream" } });
-  };
+const KEY = "sdk-test-key-58c1e0d2a4b9";
+const build = (respond: Parameters<typeof fakeFetch>[0]) => {
+  const { fetch, calls } = fakeFetch(respond);
   return {
-    provider: new AnthropicProvider(new AnthropicClient({ apiKey: "k", fetch }), {
-      thinking: "summarized",
-    }),
+    provider: new AnthropicSdkProvider({ apiKey: KEY, fetch }, { thinking: "summarized" }),
     calls,
   };
-}
+};
 
-async function collect(events: AsyncIterable<StreamEvent>): Promise<StreamEvent[]> {
-  const collected: StreamEvent[] = [];
-  for await (const event of events) collected.push(event);
-  return collected;
-}
-
-describe("AnthropicProvider", () => {
-  test("says that its provider binds reasoning to the conversation it was written in", () => {
-    expect(setup().provider.reasoning).toBe("while_unchanged");
+describe("AnthropicSdkProvider", () => {
+  test("is anthropic, with Anthropic's rule for reasoning and its cache markers", () => {
+    const { provider } = build(() => jsonResponse({}));
+    expect([provider.name, provider.reasoning, provider.cacheMarkers]).toEqual([
+      "anthropic",
+      "while_unchanged",
+      true,
+    ]);
   });
 
-  test("sends the request in the wire format and yields the reply's events", async () => {
-    const { provider, calls } = setup();
+  test("tries once: an overloaded answer is the core's to try again, not the SDK's", async () => {
+    const { provider, calls } = build(() =>
+      jsonResponse(
+        { type: "error", error: { type: "overloaded_error", message: "Overloaded" } },
+        { status: 529, headers: { "retry-after": "3", "content-type": "application/json" } },
+      ),
+    );
 
-    const events = await collect(provider.stream(REQUEST));
+    const error = await rejection(collect(provider.stream(PROMPT)));
 
     expect(calls).toHaveLength(1);
-    expect(JSON.parse(String(calls[0]?.body))).toEqual({
-      model: "claude-opus-5-5",
-      max_tokens: 1024,
-      thinking: { type: "adaptive", display: "summarized" },
-      messages: [{ role: "user", content: "Say hi" }],
-      stream: true,
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 529,
+      errorType: "overloaded_error",
+      retryable: true,
+      retryAfterMs: 3000,
+      message: "Anthropic API error 529: Overloaded",
     });
-    expect(events[0]?.type).toBe("message_start");
+  });
+
+  test("sends to the base URL it is given, with the key, and reports the exchange with the key redacted", async () => {
+    const { fetch, calls } = fakeFetch(
+      () =>
+        new Response(recording("anthropic/stream-thinking-summarized.sse"), {
+          headers: { "content-type": "text/event-stream" },
+        }),
+    );
+    const provider = new AnthropicSdkProvider(
+      { apiKey: KEY, baseUrl: "http://127.0.0.1:9", fetch },
+      { thinking: "summarized" },
+    );
+    const { observer, reports } = recordingObserver();
+
+    const events = await collect(provider.stream(PROMPT, { observer }));
+
+    expect(calls[0]?.url).toBe("http://127.0.0.1:9/v1/messages");
+    // The SDK sends the key as a bearer token, which the report redacts as it does x-api-key.
+    expect(new Headers(calls[0]?.init.headers).get("authorization")).toBe(`Bearer ${KEY}`);
+    // The SDK fixes the API version in its code: an update that moves it fails here.
+    expect(new Headers(calls[0]?.init.headers).get("anthropic-version")).toBe(ANTHROPIC_VERSION);
+    expect(names(reports).at(0)).toBe("sent");
+    expect(names(reports).at(-1)).toBe("ended");
+    expect(JSON.stringify(reports)).not.toContain(KEY);
     expect(events.at(-1)).toEqual({ type: "message_end" });
   });
 
-  test("sends nothing until the first event is asked for", () => {
-    const { provider, calls } = setup();
+  test("reads the model list through the SDK, as the hand-written client reads it", async () => {
+    const { provider } = build(() => jsonResponse(JSON.parse(recording("anthropic/models.json"))));
 
-    provider.stream(REQUEST);
+    const models = await provider.listModels();
 
-    expect(calls).toHaveLength(0);
+    expect(models.length).toBeGreaterThan(0);
+    expect(models.find(({ id }) => id === "claude-opus-5-5")).toMatchObject({
+      inputLimit: expect.any(Number),
+    });
+  });
+});
+
+describe("toCoreError", () => {
+  test("keeps an abort the runtime's, with the call's own reason", () => {
+    const controller = new AbortController();
+    controller.abort();
+    expect(toCoreError(new APIUserAbortError(), controller.signal)).toBe(controller.signal.reason);
+    expect(toCoreError(new APIUserAbortError(), undefined)).toMatchObject({ name: "AbortError" });
   });
 
-  test("hands the signal to the request", async () => {
-    const { provider, calls } = setup();
-    const { signal } = new AbortController();
-
-    await collect(provider.stream(REQUEST, { signal }));
-
-    expect(calls[0]?.signal).toBe(signal);
+  test("makes a failed connection a NetworkError that keeps what fetch threw", () => {
+    const cause = new TypeError("fetch failed");
+    const error = toCoreError(new APIConnectionError({ cause }), undefined);
+    expect(error).toBeInstanceOf(NetworkError);
+    expect((error as NetworkError).cause).toBe(cause);
   });
 
-  test("throws from the iteration, and sends nothing, when the request cannot be put on the wire", async () => {
-    const { provider, calls } = setup();
-    const unsigned = { role: "assistant", blocks: [{ type: "thinking", text: "x" }] } as const;
+  test("makes an error reported mid-stream the one the hand-written client throws for it", () => {
+    const body = { type: "error", error: { type: "overloaded_error", message: "Overloaded" } };
+    const error = toCoreError(new APIError(undefined, body, undefined, undefined), undefined);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: undefined,
+      errorType: "overloaded_error",
+      retryable: true,
+      message: "Anthropic API error during the stream: Overloaded",
+    });
+  });
 
-    const events = provider.stream({ ...REQUEST, messages: [unsigned] });
-
-    await expect(collect(events)).rejects.toBeInstanceOf(UnsendableRequestError);
-    expect(calls).toHaveLength(0);
+  test("passes any other error as it is", () => {
+    const mine = new Error("our own mapping's");
+    expect(toCoreError(mine, undefined)).toBe(mine);
   });
 });

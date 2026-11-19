@@ -1,38 +1,145 @@
+/**
+ * Anthropic's Messages API through the official SDK, behind the core's
+ * `Provider` port: built beside the hand-written client to test the port
+ * (ADR-0040), and Anthropic's only client since the review (ADR-0041). What
+ * is not the SDK's job is ours, beside it in this folder: the request body
+ * (`toMessagesRequest`), the mapping of events (`toStreamEvents`) and of the
+ * model list (`readModelsPage`). What is the SDK's own is HTTP, the parsing
+ * of the stream, and its errors, which are mapped to the core's here. This
+ * file is the only place that imports it.
+ */
+
+import Anthropic, { APIConnectionError, APIError, APIUserAbortError } from "@anthropic-ai/sdk";
+import type { MessageCreateParamsStreaming } from "@anthropic-ai/sdk/resources/messages/messages";
+import { ApiError, NetworkError } from "../../core/errors.ts";
 import type { CallOptions, ListedModel, ModelRequest, Provider } from "../../core/provider.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
-import type { AnthropicClient } from "./client.ts";
-import { type AnthropicSettings, toMessagesRequest } from "./wire.ts";
+import { silentWireObserver, type WireObserver } from "../../core/wire-observer.ts";
+import { observedFetch } from "../observed-fetch.ts";
+import { type FetchLike, isPassingStatus, readRetryAfter } from "../sse-stream.ts";
+import { streamErrorOf, toStreamEvents } from "./stream.ts";
+import {
+  type AnthropicSettings,
+  readErrorEnvelope,
+  readModelsPage,
+  toMessagesRequest,
+} from "./wire.ts";
+
+const DEFAULT_BASE_URL = "https://api.anthropic.com";
 
 /**
- * Anthropic's Messages API behind the core's `Provider` port: a request in
- * the harness's terms goes in, and the client's stream of events comes out.
+ * The SDK's timeout, set as far off as a timer goes: the harness's watch for
+ * silence ends a call that goes quiet (ADR-0017, ADR-0040 decision 7).
  */
-export class AnthropicProvider implements Provider {
+const NO_TIMEOUT = 2_147_483_647;
+
+export type AnthropicSdkOptions = {
+  readonly apiKey: string;
+  /** Scheme and host, without a path. Defaults to the public API. */
+  readonly baseUrl?: string;
+  readonly fetch?: FetchLike;
+};
+
+export class AnthropicSdkProvider implements Provider {
   readonly name = "anthropic";
-  /**
-   * A thinking block's signature ties it to the conversation it was written
-   * in, and the API refuses one whose earlier conversation has changed.
-   */
+  /** Anthropic's rule for its signed reasoning. */
   readonly reasoning = "while_unchanged";
-  /** Anthropic keeps a request's start when asked, by markers (ADR-0031). */
   readonly cacheMarkers = true;
   readonly settings: AnthropicSettings;
-  readonly #client: AnthropicClient;
+  readonly #options: AnthropicSdkOptions;
 
-  constructor(client: AnthropicClient, settings: AnthropicSettings) {
-    this.#client = client;
+  constructor(options: AnthropicSdkOptions, settings: AnthropicSettings) {
+    this.#options = options;
     this.settings = settings;
   }
 
   /**
-   * @throws {UnsendableRequestError} from the iteration, before anything is sent, if the request
-   *   holds something that cannot be put on the wire. Otherwise whatever the client throws.
+   * A client for one call: its traffic reported to that call's observer, and
+   * nothing done that the log would not show (ADR-0040, decisions 5 to 8):
+   * no retries of its own, no timeout of its own, no tracing, no logging, no
+   * setting read from the environment.
    */
-  async *stream(request: ModelRequest, options?: CallOptions): AsyncGenerator<StreamEvent> {
-    yield* this.#client.streamMessage(toMessagesRequest(request, this.settings), options);
+  #client(observer: WireObserver | undefined): Anthropic {
+    return new Anthropic({
+      apiKey: this.#options.apiKey,
+      baseURL: this.#options.baseUrl ?? DEFAULT_BASE_URL,
+      fetch: observedFetch(this.#options.fetch ?? fetch, observer ?? silentWireObserver),
+      maxRetries: 0,
+      timeout: NO_TIMEOUT,
+      openTelemetry: false,
+      logLevel: "off",
+      // Given, so that ANTHROPIC_WEBHOOK_SIGNING_KEY is not read; no webhook is ever checked here.
+      webhookKey: null,
+    });
   }
 
-  listModels(options?: CallOptions): Promise<readonly ListedModel[]> {
-    return this.#client.listModels(options);
+  /**
+   * @throws {UnsendableRequestError} before anything is sent, as the hand-written adapter does.
+   * @throws {ApiError}, {NetworkError} or the runtime's abort, mapped from the SDK's errors.
+   */
+  async *stream(request: ModelRequest, options: CallOptions = {}): AsyncGenerator<StreamEvent> {
+    // The same body the hand-written client sends; the SDK's parameter type describes the same JSON.
+    const body = { ...toMessagesRequest(request, this.settings), stream: true };
+    try {
+      const events = await this.#client(options.observer).messages.create(
+        body as unknown as MessageCreateParamsStreaming,
+        { signal: options.signal ?? null },
+      );
+      // Each event is the wire's JSON, parsed: mapped as the hand-written client maps a record.
+      for await (const event of events) {
+        yield* toStreamEvents({ event: event.type, data: JSON.stringify(event) });
+      }
+    } catch (error) {
+      throw toCoreError(error, options.signal);
+    }
   }
+
+  async listModels(options: CallOptions = {}): Promise<readonly ListedModel[]> {
+    try {
+      const data: unknown[] = [];
+      const pages = this.#client(options.observer).models.list(
+        {},
+        { signal: options.signal ?? null },
+      );
+      for await (const model of pages) data.push(model);
+      return readModelsPage({ data, has_more: false }).models;
+    } catch (error) {
+      throw toCoreError(error, options.signal);
+    }
+  }
+}
+
+/**
+ * The core's error for one the SDK threw (ADR-0040, decision 9), so the
+ * harness's rules for trying again hold as they are: an abort stays the
+ * runtime's; a failed connection is a `NetworkError`; an error status is an
+ * `ApiError` as the hand-written client builds it; an error reported in the
+ * middle of the stream is the one the hand-written client throws for it.
+ * Anything else, our own mapping's errors included, passes as it is.
+ */
+export function toCoreError(error: unknown, signal: AbortSignal | undefined): unknown {
+  if (error instanceof APIUserAbortError) {
+    return signal?.reason ?? new DOMException("The call was stopped.", "AbortError");
+  }
+  if (error instanceof APIConnectionError) {
+    // The SDK wraps what fetch threw; the core's error keeps that, as the hand-written client's does.
+    return new NetworkError(
+      "Request to Anthropic failed before a complete response was received",
+      error.cause ?? error,
+    );
+  }
+  if (!(error instanceof APIError)) return error;
+  const body = typeof error.error === "string" ? error.error : JSON.stringify(error.error ?? {});
+  if (error.status === undefined) return streamErrorOf(body);
+  const envelope = readErrorEnvelope(error.error);
+  const detail = envelope.message ?? "no error details in response";
+  return new ApiError({
+    status: error.status,
+    message: `Anthropic API error ${error.status}: ${detail}`,
+    errorType: envelope.errorType,
+    requestId: envelope.requestId ?? error.requestID ?? undefined,
+    body,
+    retryable: isPassingStatus(error.status),
+    retryAfterMs: readRetryAfter(error.headers?.get("retry-after") ?? null),
+  });
 }

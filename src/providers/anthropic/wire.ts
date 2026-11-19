@@ -13,6 +13,13 @@ import type { ListedModel, ModelBlock, ModelMessage, ModelRequest } from "../../
 import { hourOf, type UsageUpdate } from "../../core/usage.ts";
 import { isRecord, type JsonObject } from "../json.ts";
 
+/**
+ * The API version this request body is written for. The SDK sends its own,
+ * fixed in its code; its tests check the two agree, so an update that moves
+ * the version is seen (ADR-0041). Scripts that send by hand send this one.
+ */
+export const ANTHROPIC_VERSION = "2026-10-21";
+
 // ── Request ────────────────────────────────────────────────────────────────
 
 /**

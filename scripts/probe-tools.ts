@@ -18,7 +18,7 @@
 
 import { writeFile } from "node:fs/promises";
 import { anthropicOf, loadConfig } from "../src/config/config.ts";
-import { ANTHROPIC_VERSION } from "../src/providers/anthropic/client.ts";
+import { ANTHROPIC_VERSION } from "../src/providers/anthropic/wire.ts";
 import { isLocalHost, readChatOutcome, readModelIds } from "./probe-openai-plan.ts";
 import { chunkRunsOf } from "./probe-openai-second-plan.ts";
 import {
