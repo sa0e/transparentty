@@ -30,16 +30,9 @@ export type ThinkingDisplay = "summarized" | "omitted";
  * its own model.
  */
 export type ProviderConfig =
-  | {
-      readonly kind: "anthropic";
-      readonly apiKey: string;
-      /** Overrides the public endpoint, e.g. to point at a proxy. */
-      readonly baseUrl?: string;
-      readonly model: string;
-      readonly thinkingDisplay: ThinkingDisplay;
-      /** Absent when the limit on silence is switched off. */
-      readonly silenceLimitMs?: number;
-    }
+  | ({ readonly kind: "anthropic" } & AnthropicSetUp)
+  /** Anthropic's set-up a second time, through the official SDK (ADR-0040), when `ANTHROPIC_SDK` is on. */
+  | ({ readonly kind: "anthropic-sdk" } & AnthropicSetUp)
   | {
       readonly kind: "openai-compatible";
       /** Up to and including the version, e.g. `http://host:8080/v1`. */
@@ -50,10 +43,21 @@ export type ProviderConfig =
       readonly silenceLimitMs?: number;
     };
 
+/** What Anthropic needs, the same for its two adapters. */
+type AnthropicSetUp = {
+  readonly apiKey: string;
+  /** Overrides the public endpoint, e.g. to point at a proxy. */
+  readonly baseUrl?: string;
+  readonly model: string;
+  readonly thinkingDisplay: ThinkingDisplay;
+  /** Absent when the limit on silence is switched off. */
+  readonly silenceLimitMs?: number;
+};
+
 export type Config = {
   /**
    * The providers whose settings are present, in the list's order: Anthropic,
-   * then an OpenAI-compatible endpoint. Never empty. Until a conversation can
+   * Anthropic through the SDK, then an OpenAI-compatible endpoint. Never empty. Until a conversation can
    * choose its own (Milestone 4 increment 6), the first answers.
    */
   providers: readonly [ProviderConfig, ...ProviderConfig[]];
@@ -152,7 +156,7 @@ export function loadConfig(env: Environment): Config {
       );
     }
   }
-  const providers = [readAnthropic(env), readOpenAiCompatible(env)].filter(
+  const providers = [...readAnthropic(env), readOpenAiCompatible(env)].filter(
     (provider) => provider !== undefined,
   );
   const [first, ...others] = providers;
@@ -218,20 +222,45 @@ export function anthropicOf(config: Config): Extract<ProviderConfig, { kind: "an
   return found;
 }
 
-/** Anthropic is in the list when its key is set. */
-function readAnthropic(env: Environment): ProviderConfig | undefined {
+/**
+ * Anthropic is in the list when its key is set; with `ANTHROPIC_SDK` on, a
+ * second time right after it, through the SDK, with the same set-up. Without
+ * the key the setting has nothing to apply to, and is not read.
+ */
+function readAnthropic(env: Environment): ProviderConfig[] {
   const apiKey = read(env, "ANTHROPIC_API_KEY");
-  if (apiKey === undefined) return undefined;
+  if (apiKey === undefined) return [];
   const baseUrl = read(env, "ANTHROPIC_BASE_URL");
   const silenceLimitMs = readSilenceLimit(env, DEFAULT_SILENCE_SECONDS.anthropic);
-  return {
-    kind: "anthropic",
+  const setUp: AnthropicSetUp = {
     apiKey,
     ...(baseUrl === undefined ? {} : { baseUrl }),
     model: read(env, "ANTHROPIC_MODEL") ?? DEFAULT_MODEL,
     thinkingDisplay: readThinkingDisplay(env),
     ...(silenceLimitMs === undefined ? {} : { silenceLimitMs }),
   };
+  const anthropic: ProviderConfig = { kind: "anthropic", ...setUp };
+  return readSdkSwitch(env) ? [anthropic, { kind: "anthropic-sdk", ...setUp }] : [anthropic];
+}
+
+/**
+ * Whether Anthropic is offered through the SDK as well: off unless `on`.
+ * The SDK reads `ANTHROPIC_CUSTOM_HEADERS` itself and adds it to every
+ * request, whatever it is given; the harness sets its own headers, so it
+ * refuses the variable rather than let a setting it does not read change
+ * what is sent (ADR-0040).
+ */
+function readSdkSwitch(env: Environment): boolean {
+  const value = read(env, "ANTHROPIC_SDK") ?? "off";
+  if (value !== "on" && value !== "off") {
+    throw new ConfigError(`ANTHROPIC_SDK must be "on" or "off", not "${value}".`);
+  }
+  if (value === "on" && read(env, "ANTHROPIC_CUSTOM_HEADERS") !== undefined) {
+    throw new ConfigError(
+      "ANTHROPIC_CUSTOM_HEADERS is set, and the SDK would add it to every request on its own. Unset it, or set ANTHROPIC_SDK=off.",
+    );
+  }
+  return value === "on";
 }
 
 /** An OpenAI-compatible endpoint is in the list when its address and its model are both set. */

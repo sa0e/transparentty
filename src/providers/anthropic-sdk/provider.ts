@@ -68,6 +68,8 @@ export class AnthropicSdkProvider implements Provider {
       timeout: NO_TIMEOUT,
       openTelemetry: false,
       logLevel: "off",
+      // Given, so that ANTHROPIC_WEBHOOK_SIGNING_KEY is not read; no webhook is ever checked here.
+      webhookKey: null,
     });
   }
 

@@ -71,6 +71,7 @@ import { AnthropicClient } from "./providers/anthropic/client.ts";
 import { outlineMessagesRequest } from "./providers/anthropic/outline.ts";
 import { AnthropicProvider } from "./providers/anthropic/provider.ts";
 import { MalformedResponseError, UnsendableRequestError } from "./providers/anthropic/wire.ts";
+import { AnthropicSdkProvider } from "./providers/anthropic-sdk/provider.ts";
 import { OpenAiCompatibleClient } from "./providers/openai-compatible/client.ts";
 import { outlineChatRequest } from "./providers/openai-compatible/outline.ts";
 import { OpenAiCompatibleProvider } from "./providers/openai-compatible/provider.ts";
@@ -936,6 +937,17 @@ function build(config: ProviderConfig): { provider: Provider; reader: RequestRea
         reader: outlineMessagesRequest,
       };
     }
+    case "anthropic-sdk": {
+      // The same body as the hand-written client's, so the same reader (ADR-0040).
+      const { apiKey, baseUrl, thinkingDisplay } = config;
+      return {
+        provider: new AnthropicSdkProvider(
+          { apiKey, ...(baseUrl === undefined ? {} : { baseUrl }) },
+          { thinking: thinkingDisplay },
+        ),
+        reader: outlineMessagesRequest,
+      };
+    }
     case "openai-compatible": {
       const { baseUrl, apiKey } = config;
       const client = new OpenAiCompatibleClient({
@@ -1016,6 +1028,7 @@ function commandEnvironment(env: Environment): {
 function secretsOf(config: Config, token: string): Secret[] {
   const keys = config.providers.flatMap((entry): Secret[] => {
     if (entry.kind === "anthropic") return [{ name: "ANTHROPIC_API_KEY", value: entry.apiKey }];
+    if (entry.kind === "anthropic-sdk") return []; // Anthropic's own key, listed once.
     return entry.apiKey === undefined ? [] : [{ name: "OPENAI_API_KEY", value: entry.apiKey }];
   });
   return [...keys, { name: "TRANSPARENTTY_SERVER_TOKEN", value: token }];
