@@ -1,0 +1,258 @@
+{
+  "rehearsal": {
+    "agents": [
+      {
+        "id": 6,
+        "provider": "openai-compatible",
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "prompts": 1,
+        "requests": 3,
+        "failed": 0,
+        "tokens": {
+          "input": 8901,
+          "output": 616,
+          "read": 0,
+          "written": 0
+        },
+        "calls": [
+          {
+            "name": "delegate",
+            "input": "{\"task\":\"Read notes-a.txt and notes-b.txt from the project folder at <scratch>sa0e-Projects-transparentty--claude-worktrees-milestone-2-start-bf42",
+            "profile": "local",
+            "ended": "done"
+          },
+          {
+            "name": "delegate",
+            "input": "{\"task\":\"Read notes-c.txt from the project folder at <scratch>sa0e-Projects-transparentty--claude-worktrees-milestone-2-start-bf429e/e47a3e58-2ebf",
+            "profile": "local",
+            "ended": "done"
+          },
+          {
+            "name": "message_subagent",
+            "input": "{\"subagent\":657,\"text\":\"You reported that notes-a.txt starts with 417 and notes-b.txt starts with 92. Which of these two numbers is larger?\"}",
+            "ended": "done"
+          }
+        ],
+        "from": 1795061583113,
+        "to": 1795061602682,
+        "reply": "Here are the three numbers from the first lines of each file:\n\n- **notes-a.txt**: 417\n- **notes-b.txt**: 92\n- **notes-c.txt**: 1388\n\nAnd the answer to which of the first two is larger: **417** (from notes-a.txt) is larger than 92 (from notes-b.txt)."
+      },
+      {
+        "id": 657,
+        "provider": "openai-compatible",
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "boss": 6,
+        "profile": "local",
+        "prompts": 2,
+        "requests": 3,
+        "failed": 0,
+        "tokens": {
+          "input": 2890,
+          "output": 171,
+          "read": 4737,
+          "written": 0
+        },
+        "calls": [
+          {
+            "name": "read_file",
+            "input": "{\"path\":\"notes-a.txt\"}",
+            "ended": "done"
+          },
+          {
+            "name": "read_file",
+            "input": "{\"path\":\"notes-b.txt\"}",
+            "ended": "done"
+          }
+        ],
+        "from": 1795061599393,
+        "to": 1795061601917,
+        "reply": "417 is larger than 92."
+      },
+      {
+        "id": 665,
+        "provider": "openai-compatible",
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "boss": 6,
+        "profile": "local",
+        "prompts": 1,
+        "requests": 2,
+        "failed": 0,
+        "tokens": {
+          "input": 2504,
+          "output": 92,
+          "read": 2420,
+          "written": 0
+        },
+        "calls": [
+          {
+            "name": "read_file",
+            "input": "{\"path\":\"notes-c.txt\"}",
+            "ended": "done"
+          }
+        ],
+        "from": 1795061599393,
+        "to": 1795061600570,
+        "reply": "The number on the first line of `notes-c.txt` is **1388**."
+      }
+    ],
+    "checks": [
+      {
+        "expects": "the boss called delegate twice, naming the profile local",
+        "held": true
+      },
+      {
+        "expects": "it spoke to a subagent again with message_subagent, and had its reply",
+        "held": true
+      },
+      {
+        "expects": "both subagents ran on the local endpoint",
+        "held": true
+      },
+      {
+        "expects": "each subagent read a file with read_file",
+        "held": true
+      },
+      {
+        "expects": "the two subagents worked at the same time",
+        "held": true
+      },
+      {
+        "expects": "the subagent spoken to again answered 417",
+        "held": true
+      },
+      {
+        "expects": "the boss's answer holds 417, 92 and 1388",
+        "held": true
+      }
+    ],
+    "dollars": 0
+  },
+  "billed": {
+    "agents": [
+      {
+        "id": 6,
+        "provider": "anthropic",
+        "model": "claude-opus-5-5",
+        "prompts": 1,
+        "requests": 3,
+        "failed": 0,
+        "tokens": {
+          "input": 8,
+          "output": 469,
+          "read": 7304,
+          "written": 4026
+        },
+        "calls": [
+          {
+            "name": "delegate",
+            "input": "{\"profile\": \"local\", \"task\": \"Read the files notes-a.txt and notes-b.txt in the project folder. Report the number on the first line of each file, saying which n",
+            "profile": "local",
+            "ended": "done"
+          },
+          {
+            "name": "delegate",
+            "input": "{\"profile\": \"local\", \"task\": \"Read the file notes-c.txt in the project folder. Report the number on its first line.\"}",
+            "profile": "local",
+            "ended": "done"
+          },
+          {
+            "name": "message_subagent",
+            "input": "{\"subagent\": 77, \"text\": \"Of the two numbers you reported (from notes-a.txt and notes-b.txt), which is larger?\"}",
+            "ended": "done"
+          }
+        ],
+        "from": 1795061659354,
+        "to": 1795061667458,
+        "reply": "The subagents reported these first-line numbers:\n\n- **notes-a.txt:** 417\n- **notes-b.txt:** 92\n- **notes-c.txt:** 1388\n\nWhen I asked the first subagent which of its two numbers is larger, it said **417** (from notes-a.txt) is larger than 92 (from notes-b.txt). That answer matches the numbers it reported. I didn't open the files myself to check what the subagents read."
+      },
+      {
+        "id": 77,
+        "provider": "openai-compatible",
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "boss": 6,
+        "profile": "local",
+        "prompts": 2,
+        "requests": 3,
+        "failed": 0,
+        "tokens": {
+          "input": 2775,
+          "output": 239,
+          "read": 4702,
+          "written": 0
+        },
+        "calls": [
+          {
+            "name": "read_file",
+            "input": "{\"path\":\"notes-a.txt\",\"offset\":1,\"limit\":1}",
+            "ended": "done"
+          },
+          {
+            "name": "read_file",
+            "input": "{\"path\":\"notes-b.txt\",\"offset\":1,\"limit\":1}",
+            "ended": "done"
+          }
+        ],
+        "from": 1795061661524,
+        "to": 1795061665373,
+        "reply": "417 (from notes-a.txt) is larger than 92 (from notes-b.txt)."
+      },
+      {
+        "id": 85,
+        "provider": "openai-compatible",
+        "model": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+        "boss": 6,
+        "profile": "local",
+        "prompts": 1,
+        "requests": 2,
+        "failed": 0,
+        "tokens": {
+          "input": 2420,
+          "output": 90,
+          "read": 2336,
+          "written": 0
+        },
+        "calls": [
+          {
+            "name": "read_file",
+            "input": "{\"path\":\"notes-c.txt\"}",
+            "ended": "done"
+          }
+        ],
+        "from": 1795061661525,
+        "to": 1795061662848,
+        "reply": "The number on the first line of `notes-c.txt` is **1388**."
+      }
+    ],
+    "checks": [
+      {
+        "expects": "the boss called delegate twice, naming the profile local",
+        "held": true
+      },
+      {
+        "expects": "it spoke to a subagent again with message_subagent, and had its reply",
+        "held": true
+      },
+      {
+        "expects": "both subagents ran on the local endpoint",
+        "held": true
+      },
+      {
+        "expects": "each subagent read a file with read_file",
+        "held": true
+      },
+      {
+        "expects": "the two subagents worked at the same time",
+        "held": true
+      },
+      {
+        "expects": "the subagent spoken to again answered 417",
+        "held": true
+      },
+      {
+        "expects": "the boss's answer holds 417, 92 and 1388",
+        "held": true
+      }
+    ],
+    "dollars": 0.0310028
+  }
+}

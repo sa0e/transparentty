@@ -52,6 +52,8 @@ _Increment 2, 2026-11-18, the page, from a mockup the owner took as drawn once i
 
 _Increment 3, 2026-11-18, speaking to a subagent again, both answers the recommended ones: a second tool, `message_subagent {subagent, text}`, offered where `delegate` is; a subagent that is answering a prompt already, perhaps the user's, is refused at once as busy. A subagent that is not there, or that another boss started, is refused, each listing the boss's own. A subagent's every prompt from its boss records the call that sent it (`prompt_submitted.run`), so the page shows on each card the work of its own prompt. Tried in the terminal and the window with a stand-in: the subagent answered its second prompt with its first exchange in view._
 
+_Increment 4, 2026-11-18, the live check ([2026-11-18-subagents-live-check.md](../research/2026-11-18-subagents-live-check.md)): the program itself, a boss told to delegate two readings to the profile `local` and then to speak to the first subagent again. A free rehearsal with the local endpoint as the boss too, then Anthropic's `claude-opus-5-5` as the boss, about 3.1 cents: on both, the boss delegated twice and spoke again, the two subagents on the local endpoint read their files with `read_file` at the same time, the subagent spoken to again answered from its history, and the boss's answer held the three numbers. Not tried: a subagent that writes, more than four at once, a stop during the work._
+
 ## Options considered
 
 ### Option A: a subagent is an agent a tool call starts, and its last reply is the result (chosen)
