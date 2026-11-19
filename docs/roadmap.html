@@ -186,17 +186,17 @@ footer { color: var(--muted); font-size: 0.8rem; }
 <div class="wrap">
 
   <header style="display:flex;flex-direction:column;gap:10px">
-    <p class="eyebrow">transparentty · state on 2026-11-17</p>
+    <p class="eyebrow">transparentty · state on 2026-11-19</p>
     <h1>Where the project stands, and what each step delivers</h1>
-    <p class="lede">Every milestone in the order it is built. Lettered ones (G for the graphical interface, C for the context) sit between the numbered ones. The current milestone is opened up step by step below.</p>
+    <p class="lede">Every milestone in the order it is built. Lettered ones (G for the graphical interface, C for the context, O for orchestration, A for the agent at work) sit between the numbered ones. The current milestone is opened up step by step below.</p>
   </header>
 
   <div class="here" role="status">
     <div>
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels is built</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed, each agent's row in the Session panel says what it is doing, and Profiles, Prompts, Rules and Tools open from a rail outside the session's frame; each agent's row is now named, not numbered, and a click on a Calls row outlines its call's card in the Agent panel. The Session panel is tidier: rows without counts, New agent folding, This session a menu. After main moves, <code>./update.fish</code> rebuilds. The Usage panel you designed is built: a row per agent with how full its context is, its tokens, cache, rationing and summaries, and the session's sums. Each agent now works at an effort level its model's list gives, high unless chosen in New agent, on the desk or for a split; a live check found a change of level costs nothing in cache writes. Tool calls in the Agent panel are now one line each, the tool, its path or command and its state, a highlight moving while it works; the input lives in the Inspector, and long results fold. The question tool is built and offered: a model can ask you up to five questions, which show above the prompt box one after another, each with its options and room for your own words; you see your answers before you send them, and the call's card keeps them. A live check found a real model, told to ask, uses the tool well and reads your answers; told only that a choice was open, it looked at the folder first, so whether it asks unprompted is still open. All of it is on main and pushed. <strong>Subagents, O1, are designed</strong> (ADR-0039): a boss starts one with a tool call naming its task and one of your profiles; it sees only its task, has every tool with its asks coming to you, shows under its boss, and its last reply comes back to the boss. <strong>All four of its steps are done</strong>, its close waiting for your try: your agents are offered delegate, up to four subagents run at once for a boss, and stopping the boss stops them; on the page each subagent sits under its boss, the boss's delegate card shows its subagent's work in a small box while it runs, and a subagent's own view names its boss; a boss can speak to its subagent again, which keeps its history; and a live check with Anthropic as the boss and your local model as the subagents passed every check for about 3 cents. <strong>Milestone 12, the SDK swap, is closed</strong>: the port held, the two clients agreed live for 2.4 cents, and by your choice the official SDK (1.5.0) is now Anthropic's only client, still named anthropic, our hand-written one removed (ADR-0041). The log now shows every header a request goes out with: the harness sets the ones the runtime used to add unseen, and your local endpoint is told it is transparentty (ADR-0042). All of it is on main. Next, your look at subagents in your own window and O1's close; your look at the questions and the cards in your own window, and whether the stock system prompt should name the question tool; your look at the steps, the rows, the click, the tidier panel, the Usage panel and the effort picker; your try of G2 and G3, and their closes.</p>
+      <p><strong>A1, the agent at work, is designed</strong> (ADR-0043), from your three solitaire runs: none checked its work, and the Opus one was cut off at 10 rounds with four edits not run. By your answers there will be no round limit by default, Stop the bound; any text the harness adds to a conversation will be a prompt file you can edit, each send an event; both models served, your local one through a profile with a fuller prompt; and your own tries in the window to judge it. Its five steps wait for your word: no round limit, a stock prompt that asks for checks, going on after the output limit, and a working plan in the harness and on the page. The reading of the runs is in <code>research/2026-11-19-why-the-agent-stops-early.html</code>. Before it: <strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels is built</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed, each agent's row in the Session panel says what it is doing, and Profiles, Prompts, Rules and Tools open from a rail outside the session's frame; each agent's row is now named, not numbered, and a click on a Calls row outlines its call's card in the Agent panel. The Session panel is tidier: rows without counts, New agent folding, This session a menu. After main moves, <code>./update.fish</code> rebuilds. The Usage panel you designed is built: a row per agent with how full its context is, its tokens, cache, rationing and summaries, and the session's sums. Each agent now works at an effort level its model's list gives, high unless chosen in New agent, on the desk or for a split; a live check found a change of level costs nothing in cache writes. Tool calls in the Agent panel are now one line each, the tool, its path or command and its state, a highlight moving while it works; the input lives in the Inspector, and long results fold. The question tool is built and offered: a model can ask you up to five questions, which show above the prompt box one after another, each with its options and room for your own words; you see your answers before you send them, and the call's card keeps them. A live check found a real model, told to ask, uses the tool well and reads your answers; told only that a choice was open, it looked at the folder first, so whether it asks unprompted is still open. All of it is on main and pushed. <strong>Subagents, O1, are designed</strong> (ADR-0039): a boss starts one with a tool call naming its task and one of your profiles; it sees only its task, has every tool with its asks coming to you, shows under its boss, and its last reply comes back to the boss. <strong>All four of its steps are done</strong>, its close waiting for your try: your agents are offered delegate, up to four subagents run at once for a boss, and stopping the boss stops them; on the page each subagent sits under its boss, the boss's delegate card shows its subagent's work in a small box while it runs, and a subagent's own view names its boss; a boss can speak to its subagent again, which keeps its history; and a live check with Anthropic as the boss and your local model as the subagents passed every check for about 3 cents. <strong>Milestone 12, the SDK swap, is closed</strong>: the port held, the two clients agreed live for 2.4 cents, and by your choice the official SDK (1.5.0) is now Anthropic's only client, still named anthropic, our hand-written one removed (ADR-0041). The log now shows every header a request goes out with: the harness sets the ones the runtime used to add unseen, and your local endpoint is told it is transparentty (ADR-0042). All of it is on main. Next, A1's first step at your word; still waiting for you: your look at subagents in your own window and O1's close; your look at the questions and the cards in your own window, and whether the stock system prompt should name the question tool; your look at the steps, the rows, the click, the tidier panel, the Usage panel and the effort picker; your try of G2 and G3, and their closes.</p>
     </div>
-    <p class="next">next: your look at<br>subagents</p>
+    <p class="next">next: A1 step 1,<br>no round limit</p>
   </div>
 
   <section aria-labelledby="map">
@@ -224,253 +224,83 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">10</span><span class="name">Caching and cost</span><span class="what">What a change costs</span></li>
       <li class="station done"><span class="id">11</span><span class="name">Compaction</span><span class="what">Summaries you can edit</span></li>
       <li class="station done"><span class="id">G2</span><span class="name">Desktop window</span><span class="what">Out of the browser</span></li>
-      <li class="station now"><span class="id">G3 · here</span><span class="name">Sessions with a folder</span><span class="what">A folder per session tab</span></li>
+      <li class="station done"><span class="id">G3</span><span class="name">Sessions with a folder</span><span class="what">A folder per session tab</span></li>
       <li class="station done"><span class="id">O1</span><span class="name">Subagents</span><span class="what">Agents that delegate</span></li>
       <li class="station done"><span class="id">12</span><span class="name">SDK swap</span><span class="what">Test the abstraction</span></li>
+      <li class="station now"><span class="id">A1 · here</span><span class="name">The agent at work</span><span class="what">Working until the task is done</span></li>
       <li class="station"><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Commands, hooks, MCP</span></li>
     </ol>
   </section>
 
   <section aria-labelledby="now">
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Now: G3 · Sessions with their own folder</h2>
+      <h2 id="now">Now: A1 · The agent at work</h2>
       <span class="pill now">in progress</span>
     </div>
-    <p class="lede">Your workflow: a session tab with its own folder, a Session panel to manage it, and agents started only there; one harness moving into the open session's folder (ADR-0034).</p>
+    <p class="lede">You said the agent finishes too fast and hands back a poor result. Your three solitaire runs, read from the log, ran no check of any kind, and the one on Opus was cut off at 10 rounds. Five steps to make it work until the task is done (ADR-0043).</p>
     <ol class="steps">
       <li class="step">
         <span class="num">plan</span>
         <div class="body">
           <h3>The design discussion</h3>
-          <p class="gets">Agent, subagent, profile, the harness; a folder per session, fixed once it starts; the Session panel; the browser unsupported.</p>
-          <p class="how">ADR-0034 and four steps in <code>architecture.md</code>, no code.</p>
+          <p class="gets">Why the runs stopped early, from the log; no round limit, Stop the bound; added text only as prompt files you can edit, each send an event; both models; your tries in the window to judge.</p>
+          <p class="how">ADR-0043, the research page on your runs, and five steps in <code>architecture.md</code>, no code.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">778de35</span></div>
+        <div class="meta"><span class="pill built">written</span><span class="ref">not committed</span></div>
       </li>
       <li class="step">
         <span class="num">1</span>
         <div class="body">
-          <h3>The harness in a session's folder</h3>
-          <p class="gets">A new session's folder set and recorded; opening a session moves the harness there; every folder's sessions listed.</p>
-          <p class="how">Proven with a test client in three scratch folders; one whose folder is gone opens to be read.</p>
+          <h3>No round limit by default</h3>
+          <p class="gets">The agent goes on while the model asks for tools, until it is done or you press Stop. A cap you set still works as today. The agent's status line counts its rounds.</p>
+          <p class="how">Unit tests: a turn of many rounds runs to its end, and a set cap still skips and records. Then your Opus try goes past 10 calls.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">a590fc4</span></div>
+        <div class="meta"><span class="pill plan">planned</span><span class="ref">next</span></div>
       </li>
       <li class="step">
         <span class="num">2</span>
         <div class="body">
-          <h3>Agents only from the panel</h3>
-          <p class="gets">A prompt with no agent refused; the agent panel says to start one.</p>
-          <p class="how">Tried in the window; the terminal keeps its one-shot prompt.</p>
+          <h3>A stock prompt that asks for checks</h3>
+          <p class="gets">Understand the task first, plan work of several steps, finish the whole task, check it by running something, fix and check again, say what was checked. Reset in the Prompts panel brings it to your copy. A fuller draft for your local model, named by a profile.</p>
+          <p class="how">The template's tests; then your try: the agent runs a check before it says it is done.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">dd3b4f8</span></div>
+        <div class="meta"><span class="pill plan">planned</span><span class="ref">planned</span></div>
       </li>
       <li class="step">
         <span class="num">3</span>
         <div class="body">
-          <h3>The Session panel</h3>
-          <p class="gets">The folder, Change… while new; the agents as a tree; a new agent; each tab naming its folder.</p>
-          <p class="how">Tried in the window; the folder dialog itself is yours to try.</p>
+          <h3>Going on after the output limit</h3>
+          <p class="gets">Each model's own output limit from its list. A reply cut off by it gets <code>output-limit.md</code>, a prompt file you can edit, as the next message, up to 3 times; each send an event. The first text the harness adds.</p>
+          <p class="how">Tests, and a large one-shot write in your try going on past the limit.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">6d3ed89</span></div>
+        <div class="meta"><span class="pill plan">planned</span><span class="ref">planned</span></div>
       </li>
       <li class="step">
         <span class="num">4</span>
         <div class="body">
-          <h3>The new words on the page</h3>
-          <p class="gets">Agent, Session, Profiles where the page said Conversation, Conversations, Agents.</p>
-          <p class="how">Tried from start to close; your <code>agents/</code> folders become <code>profiles/</code>.</p>
+          <h3>A working plan: the harness</h3>
+          <p class="gets">A tool the model sends its whole list to, each item pending, in progress or done; it runs without asking, as remember does.</p>
+          <p class="how">Tests, and a stand-in that sends a plan.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">1727ae3</span></div>
+        <div class="meta"><span class="pill plan">planned</span><span class="ref">planned</span></div>
       </li>
       <li class="step">
-        <span class="num">fix</span>
+        <span class="num">5</span>
         <div class="body">
-          <h3>After your look: the menu, the editors, the scrollbars</h3>
-          <p class="gets">The Panels menu's ticked items drawn like the rest; the Prompts, Profiles and Rules editors filling their panels, under a list about six rows high that scrolls; scrollbars and lists dark inside the panels.</p>
-          <p class="how">Tried in the window offline; yours to look at once it is on main, after a restart of the window.</p>
+          <h3>A working plan: the page</h3>
+          <p class="gets">The list in the Agent panel, updated as the work goes on.</p>
+          <p class="how">Mockups first; tried in the window.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">c21d880 + 9f9c6da</span></div>
+        <div class="meta"><span class="pill plan">planned</span><span class="ref">planned</span></div>
       </li>
       <li class="step">
-        <span class="num">p1</span>
+        <span class="num">later</span>
         <div class="body">
-          <h3>Polish 1: lists that say they are empty, New profile</h3>
-          <p class="gets">An empty profile or prompt list says so, inside its fixed height; the Profiles button says what it makes.</p>
-          <p class="how">Tried in the window with empty folders.</p>
+          <h3>Context that fills during a long turn</h3>
+          <p class="gets">A threshold between rounds that offers a ration or a summary on the desk. More likely now that there is no limit.</p>
+          <p class="how">A design discussion of its own, not part of A1.</p>
         </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">524385e</span></div>
-      </li>
-      <li class="step">
-        <span class="num">p2</span>
-        <div class="body">
-          <h3>Polish 2: one settings form</h3>
-          <p class="gets">The Session panel's New agent and the Profiles editor share one form: labels on the left, Refresh as an icon, the providers' status in one line, the button after its fields.</p>
-          <p class="how">Tried in the window, narrow and wide; the desk's own choices not seen.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">de01cc2</span></div>
-      </li>
-      <li class="step">
-        <span class="num">p3</span>
-        <div class="body">
-          <h3>Polish 3: the Closed list as a popover</h3>
-          <p class="gets">Under its button, like the Panels menu; a click on a row reopens it; the panels stay where they are.</p>
-          <p class="how">Tried in the window; a real Escape, click elsewhere and hover are yours to try.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">7ed734c</span></div>
-      </li>
-      <li class="step">
-        <span class="num">pm</span>
-        <div class="body">
-          <h3>A profile's model is a preferred one</h3>
-          <p class="gets">New agent has a Profile field: the profile's prompt fixed, its preferred model chosen first and yours to change, and a line when this setup can't offer it. A profile's model can be None, chosen at start; the Profiles panel no longer starts agents.</p>
-          <p class="how">Tried in the window offline with scratch profiles; the log records the model used and the profile's own preference. The lists with a mouse are yours to try.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">fa3d99c</span></div>
-      </li>
-      <li class="step">
-        <span class="num">r1</span>
-        <div class="body">
-          <h3>Redesign 1: the Calls panel</h3>
-          <p class="gets">The first step of the page by levels (shared, the session, the agent chosen): every tool call of the session's agents in one feed, newest first, saying when, which agent, what it named, who decided it and how it ended. A tab beside Events.</p>
-          <p class="how">Tried in the window offline with a session written for it, five calls of two agents; a waiting and a running row are yours to see.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">a2e6461</span></div>
-      </li>
-      <li class="step">
-        <span class="num">r2</span>
-        <div class="body">
-          <h3>Redesign 2: a status line per agent</h3>
-          <p class="gets">Each agent's row in the Session panel says what it is doing, the most urgent first: waiting for you (amber), running a tool, reasoning or writing, rationing; when idle, its last reply's first line, or that it stopped or failed (red).</p>
-          <p class="how">Watched live in the window against the offline stand-in, from the first word to the reply, a stop and a failure; waiting and running are yours to see.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">a80ba60</span></div>
-      </li>
-      <li class="step">
-        <span class="num">r3</span>
-        <div class="body">
-          <h3>Redesign 3: the shared rail</h3>
-          <p class="gets">Profiles, Prompts, Rules and Tools open from a rail at the window's left edge, outside the session's frame, in a sheet that pushes it aside and names the front session's folder. Your arrangement keeps the rest of its panels; the sheet and its width are remembered. ADR-0035.</p>
-          <p class="how">Tried in the window: a saved arrangement trimmed, a switch of session and folder, a drag, Escape, a restart. Your own arrangement is yours to try.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">442568e</span></div>
-      </li>
-      <li class="step">
-        <span class="num">r4</span>
-        <div class="body">
-          <h3>A tidier agent row</h3>
-          <p class="gets">Each agent is named by its profile or its first prompt, with "Agent 18" in grey beside it, its status line, and one short line of model, prompts and tokens; the cache breakdown on hover. Calls says "reviewer (Agent 15)".</p>
-          <p class="how">Tried in the window offline; two clashes with the bar's styles found and fixed.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">2bb7cc8</span></div>
-      </li>
-      <li class="step">
-        <span class="num">r5</span>
-        <div class="body">
-          <h3>Calls rows that can be clicked</h3>
-          <p class="gets">A click on a row chooses its agent, brings the Agent panel forward (opening it if closed), and scrolls to the call's card and outlines it until something else is chosen; the tool's name takes Tab and Enter.</p>
-          <p class="how">Tried in the window offline: the Agent panel hidden and closed, a short panel scrolled both ways, the same row again, the mark cleared, the keyboard. Your own arrangement is yours to try.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">ae981c1</span></div>
-      </li>
-      <li class="step">
-        <span class="num">r6</span>
-        <div class="body">
-          <h3>A tidier Session panel</h3>
-          <p class="gets">An agent's row keeps its name, number, status line and model, its prompts and tokens on hover; the session's totals line and the note about Events are gone; New agent folds, starting open; This session is a menu button like Panels.</p>
-          <p class="how">Tried in the window offline: the menu opened, closed by Escape and by a second click, New agent folded, Panels unchanged. Choosing from the new menu is yours to try.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">12f147d</span></div>
-      </li>
-      <li class="step">
-        <span class="num">u1</span>
-        <div class="body">
-          <h3>Usage 1: each model's input limit</h3>
-          <p class="gets">The first step of the Usage panel you designed (ADR-0036): Anthropic's model list already says how much input each model holds, 1,000,000 for Opus 5.5, and the harness now keeps it in the list it logs. Nothing on the page shows it yet.</p>
-          <p class="how">Tested on the recorded list; tried offline against the stand-in, the limit in the session's log.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">c17e0f6</span></div>
-      </li>
-      <li class="step">
-        <span class="num">u2</span>
-        <div class="body">
-          <h3>Usage 2: the panel</h3>
-          <p class="gets">A Usage panel beside Calls (Panels ▾, Usage): a row per agent with how full its context is, a bar and a percent against its model's limit (amber past 80%), its requests, tokens in and out, cache read and written, results rationed and summaries accepted and what those calls cost; the session's sums last. A click on a row chooses the agent.</p>
-          <p class="how">Tried in the window offline with a session written for it: an empty agent, 4%, 86% amber, a model with no listed limit, a rationing and a summary, the click and Enter. Your own window is yours to try.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">322fd6d</span></div>
-      </li>
-      <li class="step">
-        <span class="num">u3</span>
-        <div class="body">
-          <h3>Usage 3: a gauge beside the prompt box</h3>
-          <p class="gets">The chosen agent's context, small, beside where you write to it. Later, when you want it.</p>
-          <p class="how">Not started.</p>
-        </div>
-        <div class="meta"><span class="pill plan">planned</span><span class="ref">later</span></div>
-      </li>
-      <li class="step">
-        <span class="num">e1</span>
-        <div class="body">
-          <h3>Effort 1: a level on every request</h3>
-          <p class="gets">Your answer to "who gives us that list": Anthropic's model list says which effort levels each model takes. The harness now keeps them, gives each agent a level, high unless one is chosen, changeable between turns by a command, and sends it on every request (ADR-0037). Opus 5.5 agents move from an unseen medium to high. The page has no picker yet.</p>
-          <p class="how">Tried offline against the stand-in: a level Haiku 4.5 does not take refused, low and then xhigh sent in the request.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">74d3bb1</span></div>
-      </li>
-      <li class="step">
-        <span class="num">e2</span>
-        <div class="body">
-          <h3>Effort 2: the picker</h3>
-          <p class="gets">Effort under Model in New agent, beside the cache's lifetime on the desk, and in a split's choices: only the levels the model takes, one always chosen, or a line saying why there are none. On the desk, what a change would cost in cache writes, while there is something to lose.</p>
-          <p class="how">Tried offline against the stand-in: Opus 5.5, Opus 4.5 and Haiku 4.5 in New agent, a change on the desk, a split at max.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">2c8aa98</span></div>
-      </li>
-      <li class="step">
-        <span class="num">e3</span>
-        <div class="body">
-          <h3>Effort 3: a live check</h3>
-          <p class="gets">Four billed requests, about 1.6 cents: the API takes the level beside our cache markers, and a change from high to low lost nothing from the cache, against the documentation. So the desk's warning about the cost of a change was removed, at your word.</p>
-          <p class="how">Dry run against the stand-in, then the live run you approved; the counts are in docs/research. Replies with real reasoning were not tried.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">3920092</span></div>
-      </li>
-      <li class="step">
-        <span class="num">t1</span>
-        <div class="body">
-          <h3>Compact tool cards</h3>
-          <p class="gets">Each tool call in the Agent panel is one line: the tool, its path or command, and its state, with a highlight sweeping through "writing…" and "running…". A file being written is named as soon as its path arrives. The input is no longer drawn on the card, only in the Inspector; a result past three lines folds under "Result · N lines".</p>
-          <p class="how">Tried in the window offline, with a throwaway stand-in streaming a 400-line write_file: one line while writing, the highlight moving, the ask unchanged, then two lines and a folded read. "running…" moving was not seen; offline runs end at once.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">c17bf54</span></div>
-      </li>
-      <li class="step">
-        <span class="num">q1</span>
-        <div class="body">
-          <h3>Questions 1: the harness</h3>
-          <p class="gets">A tool, ask_user, the model can call to ask you up to five questions, each with two to four options, your own words always one more pick. The call waits for all your answers, sent together; Stop ends the wait, and with no window nobody answers and the model is told to ask in its reply. Two calls in one reply ask one after the other. ADR-0038. Offered to models with the page.</p>
-          <p class="how">Unit tests of the wait, the refusals, a stop, nobody to answer and two calls in a row.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">bb8b164</span></div>
-      </li>
-      <li class="step">
-        <span class="num">q2</span>
-        <div class="body">
-          <h3>Questions 2: the page</h3>
-          <p class="gets">The questions above the prompt box, one after another: a click picks, Next moves on, Back goes back, and a field takes your own words; then your answers, listed, and Send answers. While they wait the bar, the agent's row and the card say it waits for you, and Stop ends the wait. The card keeps each question with your answer. Models are offered ask_user from here.</p>
-          <p class="how">Tried in the window offline with a stand-in that asks two questions: picks, words, the list, Send, the model reading the answers, and Stop.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">118724e</span></div>
-      </li>
-      <li class="step">
-        <span class="num">q3</span>
-        <div class="body">
-          <h3>Questions 3: a live check</h3>
-          <p class="gets">Five billed requests, about 4 cents. Told to ask, the model called ask_user with questions that fit; it read your picks and your own words; with nobody to answer it asked in its reply; a plain question got no call. Told only that a choice was open, it looked at the folder first and asked nothing yet: whether to name the tool in the stock system prompt is yours to decide.</p>
-          <p class="how">Dry run against a stand-in, then the live run you approved; the replies are in docs/research.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">a2a572e</span></div>
+        <div class="meta"><span class="pill plan">planned</span><span class="ref">own design</span></div>
       </li>
     </ol>
   </section>
@@ -699,14 +529,55 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">5</span><span>The log's headers: the harness sets the six the runtime added unseen (ADR-0042). <span class="c">639ebfd</span></span></li>
         </ul>
       </details>
+      <details class="card">
+        <summary><span class="id">G3</span><span class="title">Sessions with their own folder</span><span class="count">26 steps</span><span class="sum">A folder per session tab; agents started only from the Session panel; the new words. Then the polish, the page by levels, the Usage panel, effort levels, compact cards and the question tool. Its close waits for you.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>The design discussion <span class="c">778de35</span></span></li>
+          <li><span class="n">1</span><span>The harness in a session's folder <span class="c">a590fc4</span></span></li>
+          <li><span class="n">2</span><span>Agents only from the panel <span class="c">dd3b4f8</span></span></li>
+          <li><span class="n">3</span><span>The Session panel <span class="c">6d3ed89</span></span></li>
+          <li><span class="n">4</span><span>The new words on the page <span class="c">1727ae3</span></span></li>
+          <li><span class="n">fix</span><span>After your look: the menu, the editors, the scrollbars <span class="c">c21d880 + 9f9c6da</span></span></li>
+          <li><span class="n">p1</span><span>Polish 1: lists that say they are empty, New profile <span class="c">524385e</span></span></li>
+          <li><span class="n">p2</span><span>Polish 2: one settings form <span class="c">de01cc2</span></span></li>
+          <li><span class="n">p3</span><span>Polish 3: the Closed list as a popover <span class="c">7ed734c</span></span></li>
+          <li><span class="n">pm</span><span>A profile's model is a preferred one <span class="c">fa3d99c</span></span></li>
+          <li><span class="n">r1</span><span>Redesign 1: the Calls panel <span class="c">a2e6461</span></span></li>
+          <li><span class="n">r2</span><span>Redesign 2: a status line per agent <span class="c">a80ba60</span></span></li>
+          <li><span class="n">r3</span><span>Redesign 3: the shared rail <span class="c">442568e</span></span></li>
+          <li><span class="n">r4</span><span>A tidier agent row <span class="c">2bb7cc8</span></span></li>
+          <li><span class="n">r5</span><span>Calls rows that can be clicked <span class="c">ae981c1</span></span></li>
+          <li><span class="n">r6</span><span>A tidier Session panel <span class="c">12f147d</span></span></li>
+          <li><span class="n">u1</span><span>Usage 1: each model's input limit <span class="c">c17e0f6</span></span></li>
+          <li><span class="n">u2</span><span>Usage 2: the panel <span class="c">322fd6d</span></span></li>
+          <li><span class="n">u3</span><span>Usage 3: a gauge beside the prompt box <span class="c">later</span></span></li>
+          <li><span class="n">e1</span><span>Effort 1: a level on every request <span class="c">74d3bb1</span></span></li>
+          <li><span class="n">e2</span><span>Effort 2: the picker <span class="c">2c8aa98</span></span></li>
+          <li><span class="n">e3</span><span>Effort 3: a live check <span class="c">3920092</span></span></li>
+          <li><span class="n">t1</span><span>Compact tool cards <span class="c">c17bf54</span></span></li>
+          <li><span class="n">q1</span><span>Questions 1: the harness <span class="c">bb8b164</span></span></li>
+          <li><span class="n">q2</span><span>Questions 2: the page <span class="c">118724e</span></span></li>
+          <li><span class="n">q3</span><span>Questions 3: a live check <span class="c">a2a572e</span></span></li>
+        </ul>
+      </details>
+      <details class="card">
+        <summary><span class="id">O1</span><span class="title">Subagents</span><span class="count">6 steps</span><span class="sum">A boss starts a subagent with delegate, naming its task and one of your profiles, and reads its last reply; up to four at once; tried live for about 3 cents. Its close waits for you.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>A boss starts a subagent with a tool call and reads its last reply (ADR-0039). <span class="c">e4d1e8b</span></span></li>
+          <li><span class="n">1</span><span>The harness: delegate, the profiles in its description, the stop that reaches subagents. <span class="c">b9a0463</span></span></li>
+          <li><span class="n">2</span><span>The page: subagents under their boss, their work on its card. <span class="c">b3f8dab</span></span></li>
+          <li><span class="n">3</span><span>message_subagent speaks to a subagent again. <span class="c">f729403</span></span></li>
+          <li><span class="n">4</span><span>Live: a boss on Anthropic, subagents on your endpoint, about 3.1 cents. <span class="c">56e4710</span></span></li>
+          <li><span class="n">after</span><span>delegate and remember marked in the Tools panel by whether they ask. <span class="c">2077e31</span></span></li>
+        </ul>
+      </details>
     </div>
   </section>
 
   <section aria-labelledby="ahead">
     <h2 id="ahead">Ahead</h2>
-    <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; O1 is built and waits for your close, the rest is not designed.</p>
+    <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; none of these is designed.</p>
     <ul class="ahead">
-      <li><span class="id">O1</span><span class="name">Subagents</span><span class="what">Designed on 2026-11-18 (ADR-0039): a boss calls delegate with a task and one of your profiles; the subagent sees only its task, has every tool with its asks coming to you, shows under its boss, and its last reply is the result. Four steps: the harness, built (tried in the terminal with a stand-in: two subagents, one as a profile, both reported back); the page, built (subagents under their boss, the delegate card's work box open while it runs, a subagent's view naming its boss; tried in the window offline); speaking to a subagent again, built (message_subagent; each card shows the work of its own prompt; tried in the terminal and the window); a live check, done (a free rehearsal, then Anthropic as the boss, about 3 cents: the subagents read at the same time, the one spoken to again answered from its history, every check held).</span></li>
       <li><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Slash commands and skills, hooks, an MCP client; sub-agents moved to O1.</span></li>
     </ul>
   </section>
@@ -727,11 +598,12 @@ footer { color: var(--muted); font-size: 0.8rem; }
   <section aria-labelledby="ideas">
     <h2 id="ideas">Recorded, not placed on the map</h2>
     <ul class="ahead">
-      <li><span class="id">your idea</span><span class="name">A boss and its workers</span><span class="what">A main agent on Anthropic that starts and directs agents on your local model.</span><span class="waits">C2 decided what a worker's conversation is named, and Milestone 4 lets each conversation name its provider. With Milestone 5 built, starting a worker would be a tool.</span></li>
+      <li><span class="id">your idea</span><span class="name">A boss and its workers</span><span class="what">A main agent on Anthropic that starts and directs agents on your local model.</span><span class="waits">Built as O1, subagents (ADR-0039): a boss on Anthropic can delegate to profiles on your local model.</span></li>
       <li><span class="id">your request</span><span class="name">A pass over the look</span><span class="what">Making the page pretty, after the functionality.</span><span class="waits">Not started until you ask.</span></li>
+      <li><span class="id">from A1</span><span class="name">Later ideas for the agent at work</span><span class="what">Steering a running agent with a new prompt; a judge that sends the model back to work, like opencode's /goal; a tool that opens a page so the agent can see what it built.</span><span class="waits">Named in ADR-0043 as not planned.</span></li>
       <li><span class="id">direction</span><span class="name">Flow map</span><span class="what">A status strip, tokens per model, and a graph of where data goes.</span><span class="waits">The status word (Idle, Working, Retrying, Stopping) is built, and its feed of calls is the Calls panel.</span></li>
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-19, with the close of Milestone 12, in the same commit; main is at 639ebfd. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-19, with the design of A1, in the same commit; main is at a4044fe. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

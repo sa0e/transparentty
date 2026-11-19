@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Why the Agent Stops Early</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column; each run drawn as a strip of its model calls, then the causes as ranked cards, then the plan. */
+/* Always dark, like docs/roadmap.html, by the owner's choice for that page. */
+:root {
+  --bg: #111614;
+  --panel: #18201d;
+  --fg: #e3eae7;
+  --muted: #9aa8a2;
+  --line: #2c3733;
+  --tty: #62c2b0;
+  --tty-soft: #163a34;
+  --oc: #8fb3e8;
+  --oc-soft: #1a2638;
+  --gap: #f0b45e;
+  --gap-soft: #3b2a10;
+  --bad: #e88a7d;
+  --bad-soft: #3a1c18;
+  --read: #a9b5b0;
+  --read-soft: #232d2a;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+
+html { background: var(--bg); }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.55 var(--font-body);
+}
+.wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+}
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+h1 { font-size: 1.9rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+h2 { font-size: 1.25rem; font-weight: 600; }
+h3 { font-size: 1rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+ul, ol { margin: 0; }
+code { font-family: var(--font-mono); font-size: 0.84em; overflow-wrap: anywhere; }
+a { color: var(--tty); }
+a:focus-visible { outline: 2px solid var(--tty); outline-offset: 2px; }
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+section { display: flex; flex-direction: column; gap: 16px; }
+.lede { color: var(--muted); }
+
+/* Header */
+header.top { display: flex; flex-direction: column; gap: 14px; }
+.meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+.meta div { background: var(--panel); padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.meta .k { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.meta .v { font-size: 0.9rem; }
+
+/* The short answer */
+.answer {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.answer p { max-width: 78ch; }
+.answer strong { font-weight: 600; }
+
+/* Pills */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill.tty { background: var(--tty-soft); color: var(--tty); }
+.pill.oc { background: var(--oc-soft); color: var(--oc); }
+.pill.gap { background: var(--gap-soft); color: var(--gap); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.read { background: var(--read-soft); color: var(--read); }
+
+/* The runs: each a card with a strip of its model calls */
+.runs { display: flex; flex-direction: column; gap: 16px; }
+.run { background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; }
+.run > .head { padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 6px; }
+.run .said { font-size: 1rem; }
+.run .facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--font-mono); font-size: 0.76rem; color: var(--muted); }
+.run .facts b { color: var(--fg); font-weight: 500; }
+.strip { list-style: none; margin: 0; padding: 4px 16px 14px; display: flex; flex-wrap: wrap; gap: 6px; }
+.strip li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 74px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  background: var(--read-soft);
+  font-size: 0.8rem;
+}
+.strip .n { font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted); }
+.strip li.change { background: var(--tty-soft); border-color: #24574e; }
+.strip li.ask { background: var(--oc-soft); border-color: #2b3d5a; }
+.strip li.cut { background: var(--gap-soft); border: 1px dashed var(--gap); color: var(--gap); }
+.strip li.done { background: transparent; border-style: dashed; color: var(--muted); }
+.run .after { padding: 10px 16px 14px; border-top: 1px solid var(--line); font-size: 0.88rem; color: var(--muted); }
+.run .after strong { color: var(--fg); font-weight: 500; }
+.key { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.82rem; color: var(--muted); align-items: center; }
+.swatch { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; margin-right: 6px; border: 1px solid var(--line); }
+.swatch.read { background: var(--read-soft); }
+.swatch.change { background: var(--tty-soft); }
+.swatch.ask { background: var(--oc-soft); }
+.swatch.cut { background: var(--gap-soft); border: 1px dashed var(--gap); }
+
+/* Tables: real tables on a wide screen, each row a stacked card on a phone. */
+.grid { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1px solid var(--line); }
+.grid th, .grid td { padding: 12px 14px; text-align: left; vertical-align: top; font-weight: 400; font-size: 0.9rem; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.grid thead th { background: var(--panel); border-top: 0; font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.grid tbody th { font-weight: 600; }
+.prompt thead th:first-child { width: 48%; }
+.prompt td.line { font-family: var(--font-mono); font-size: 0.82rem; }
+.prompt tr.pulls td.line { color: var(--gap); }
+.answers thead th:first-child { width: 220px; }
+@media (max-width: 760px) {
+  .grid, .grid tbody, .grid tr, .grid th, .grid td { display: block; width: auto; }
+  .grid thead { display: none; }
+  .grid tr + tr { border-top: 1px solid var(--line); }
+  .grid th, .grid td { border: 0; }
+  .grid tbody th { background: var(--panel); }
+  .prompt td + td { border-top: 1px dashed var(--line); color: var(--muted); }
+}
+
+/* The causes, ranked */
+.causes { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .causes { grid-template-columns: minmax(0, 1fr); } }
+.causes > li {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 16px 18px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.causes .rank { font-family: var(--font-mono); font-size: 1.4rem; line-height: 1.1; color: var(--gap); font-variant-numeric: tabular-nums; }
+.causes .body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.causes .body h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.causes dl { margin: 0; display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px 12px; font-size: 0.88rem; }
+.causes dt { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+.causes dd { margin: 0; min-width: 0; }
+@media (max-width: 420px) { .causes dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } .causes dd { margin-bottom: 6px; } }
+
+/* The plan */
+.plan { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.plan li { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: 4px 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.plan li:last-child { border-bottom: 1px solid var(--line); }
+.plan .n { font-family: var(--font-mono); font-weight: 500; color: var(--tty); padding-top: 1px; }
+.plan .body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.plan .how { color: var(--muted); font-size: 0.88rem; }
+.plan li.later .n { color: var(--muted); }
+
+.note {
+  background: var(--tty-soft);
+  border: 1px solid var(--line);
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.note .eyebrow { color: var(--tty); }
+
+/* Lists */
+.plain { padding-left: 1.1em; display: flex; flex-direction: column; gap: 6px; max-width: 78ch; }
+.plain li::marker { color: var(--muted); }
+
+/* Sources */
+.sources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .sources { grid-template-columns: minmax(0, 1fr); } }
+.sources > div { background: var(--panel); border: 1px solid var(--line); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sources .who { font-weight: 600; }
+.sources .root { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); overflow-wrap: anywhere; }
+.sources ul { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.sources li { display: flex; flex-direction: column; gap: 1px; font-size: 0.86rem; min-width: 0; }
+.sources li code { color: var(--fg); }
+.sources li span { color: var(--muted); }
+
+/* Certainty */
+.certainty { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; max-width: 86ch; }
+.certainty li { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.certainty .pill { justify-self: start; }
+@media (max-width: 520px) { .certainty li { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+
+footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="eyebrow">Research · 2026-11-19</div>
+  <h1>Why the agent hands back a task too soon</h1>
+  <p class="lede">You said the agent finishes too fast and the result is poor. This page reads your own three solitaire runs from 2026-11-18 out of the log, model call by model call, and names what ended each one. It ends with the plan you approved: A1, the agent at work.</p>
+  <div class="meta">
+    <div><span class="k">The runs</span><span class="v"><code>~/.local/share/transparentty/sessions/temp-960883/</code>, sessions <code>…uivc</code> and <code>…mp7t</code></span></div>
+    <div><span class="k">transparentty</span><span class="v"><code>a4044fe</code>, the same as <code>main</code></span></div>
+    <div><span class="k">opencode</span><span class="v"><code>dev</code> at <code>fc30827099</code>, its prompts in <code>research/opencode_prompts/</code></span></div>
+    <div><span class="k">How it was read</span><span class="v">A read-only script over the logs' events: prompts, model calls, tool runs, skips</span></div>
+  </div>
+</header>
+
+<section aria-labelledby="short">
+  <h2 id="short">The short answer</h2>
+  <div class="answer">
+    <p><strong>None of the three runs checked its own work.</strong> No run started the game, ran a test or a syntax check. Each one wrote or edited the page and stopped. The stock system prompt asks for a check only in passing, and three of its lines point the model toward doing as little as it can.</p>
+    <p><strong>The one run that kept going was cut off.</strong> Opus 5.5, at high effort, made 11 edits and then asked for 4 more. That was its 10th model call, the round limit. The 4 edits were skipped and the turn ended without a word to you or a summary from the model.</p>
+    <p><strong>The loop is not much different from opencode's</strong> (see <a href="2026-11-18-agent-loop-opencode-comparison.html">the comparison of 2026-11-18</a>). What opencode adds is around the loop: no round limit, a nudge after the output limit, and, for weaker models, prompts that spell out the habit of testing what you build.</p>
+  </div>
+</section>
+
+<section aria-labelledby="runs">
+  <h2 id="runs">The three runs, call by call</h2>
+  <p class="lede">Each box is one model call and what its reply asked for. The runs are in the order you made them.</p>
+  <div class="key">
+    <span><span class="swatch read"></span>Looked: list or read</span>
+    <span><span class="swatch change"></span>Changed a file</span>
+    <span><span class="swatch ask"></span>Asked you</span>
+    <span><span class="swatch cut"></span>Asked for, but not run</span>
+  </div>
+  <div class="runs">
+    <article class="run">
+      <div class="head">
+        <span class="eyebrow">Run 1 · build it</span>
+        <span class="said">"Lets make a solitaire game. Feel free to ask any questions you need to do this."</span>
+        <div class="facts"><span>model <b>local Qwen 27B</b></span><span>calls <b>3</b></span><span>after your answers <b>65 s</b></span><span>checks run <b>0</b></span></div>
+      </div>
+      <ol class="strip">
+        <li class="ask"><span class="n">1</span>four questions</li>
+        <li class="change"><span class="n">2</span>write_file, the whole page</li>
+        <li class="done"><span class="n">3</span>answered</li>
+      </ol>
+      <p class="after">Your answers: Klondike, a web page, undo and animations, polished visuals. The reply asked for one <code>write_file</code>, <strong>773 lines in a single reply</strong> (6,749 tokens out), then said it was done. The page was never opened, parsed or run.</p>
+    </article>
+
+    <article class="run">
+      <div class="head">
+        <span class="eyebrow">Run 2 · fix it</span>
+        <span class="said">"We made a solitaire game here before but its a bit broken and not working. I can't move the cards around?"</span>
+        <div class="facts"><span>model <b>local Qwen 27B</b></span><span>calls <b>5</b></span><span>time <b>68 s</b></span><span>checks run <b>0</b></span></div>
+      </div>
+      <ol class="strip">
+        <li><span class="n">1</span>list_files</li>
+        <li><span class="n">2</span>list_files</li>
+        <li><span class="n">3</span>read_file, all 773 lines</li>
+        <li class="change"><span class="n">4</span>1 edit</li>
+        <li class="done"><span class="n">5</span>answered</li>
+      </ol>
+      <p class="after">One edit, at line 414: <strong>1 line out, 9 in</strong>. Nothing else was looked at after it.</p>
+    </article>
+
+    <article class="run">
+      <div class="head">
+        <span class="eyebrow">Run 3 · fix it up</span>
+        <span class="said">"We have a solitaire game here but it's pretty buggy and broken. Can you fix it up?"</span>
+        <div class="facts"><span>model <b>Opus 5.5, effort high</b></span><span>calls <b>10</b></span><span>time <b>109 s</b></span><span>checks run <b>0</b></span></div>
+      </div>
+      <ol class="strip">
+        <li><span class="n">1</span>list_files</li>
+        <li><span class="n">2</span>read_file, all 781 lines</li>
+        <li class="change"><span class="n">3</span>3 edits</li>
+        <li class="change"><span class="n">4</span>3 edits</li>
+        <li class="change"><span class="n">5</span>3 edits</li>
+        <li><span class="n">6</span>read lines 578–622</li>
+        <li class="change"><span class="n">7</span>1 edit</li>
+        <li class="change"><span class="n">8</span>1 edit</li>
+        <li><span class="n">9</span>read lines 608–707</li>
+        <li class="cut"><span class="n">10</span>4 edits, not run</li>
+      </ol>
+      <p class="after">Call 3 did nearly all the thinking (6,219 tokens), and the calls after it almost none. The rules you had set allowed every edit. <strong>Call 10 hit the limit of 10 rounds</strong> (<code>round_limit_reached</code>), so its four edits were recorded as <code>tool_run_skipped</code>. The last reply had no text, so nothing told you the work was unfinished. The model reads "Not run: this prompt reached its limit of 10 rounds." only with your next prompt.</p>
+    </article>
+  </div>
+</section>
+
+<section aria-labelledby="prompt">
+  <h2 id="prompt">What the model was told</h2>
+  <p class="lede">All three runs used your TTTYDeveloper profile, which names <code>system-prompt.md</code>. Yours is the stock template as written on 2026-11-15. Line by line, with the ones that pull toward the minimum marked:</p>
+  <table class="grid prompt">
+    <thead><tr><th scope="col">The line</th><th scope="col">What it does to a task like "fix it up"</th></tr></thead>
+    <tbody>
+      <tr><td class="line">Read a file before you change it, and change only what the task needs.</td><td>The first half is good. Under a vague task, the second half reads as "do the least".</td></tr>
+      <tr class="pulls"><td class="line">Prefer a small change you can check over a large one you cannot.</td><td>Meant as a call for checking, it is read as a call for smallness. Run 2 is that: one edit.</td></tr>
+      <tr><td class="line">Run a command when it helps you learn or check something.</td><td>The only mention of checking, and optional. No run used it.</td></tr>
+      <tr class="pulls"><td class="line">Answer plainly and briefly. Say what you did and what you did not check.</td><td>"What you did not check" is right. "Briefly", next to nothing on finishing, reinforces stopping.</td></tr>
+      <tr class="pulls"><td class="line">(nothing)</td><td>The prompt never says to finish the whole task, to plan work of several steps, or to fix what a check finds and check again.</td></tr>
+    </tbody>
+  </table>
+  <p>opencode's base prompt for Claude is short too, about 1,770 characters against our 682, and it says nothing about checks either. Its longer prompts for weaker model families do, though:</p>
+  <ul class="plain">
+    <li>The Kimi prompt asks the model to run and test code after writing it, to iterate when tests fail, and ends with "test what you build, verify what you change" (<code>system/model/kimi.txt</code>).</li>
+    <li>The Meta prompt has a section of its own on verification through execution (<code>system/model/meta.txt</code>).</li>
+    <li>The Trinity prompt says to run the lint and typecheck commands once a task is complete (<code>system/model/trinity.txt</code>).</li>
+  </ul>
+  <p>Neither harness has a prompt of its own for Qwen. Your local model got our short prompt, and in opencode it would get the short base.</p>
+</section>
+
+<section aria-labelledby="causes">
+  <h2 id="causes">The causes, ranked by what the runs show</h2>
+  <ol class="causes">
+    <li>
+      <span class="rank">1</span>
+      <div class="body">
+        <h3>Nothing asks for a check or for finishing <span class="pill bad">all three runs</span></h3>
+        <dl>
+          <dt>Here</dt><dd>One optional line about commands; three lines that read as "do little".</dd>
+          <dt>opencode</dt><dd>Its prompts for weaker families spell out testing and iterating. The Claude prompt does not.</dd>
+          <dt>A1</dt><dd>Step 2: the stock prompt rewritten, with a fuller draft for your local model that a profile names.</dd>
+        </dl>
+      </div>
+    </li>
+    <li>
+      <span class="rank">2</span>
+      <div class="body">
+        <h3>The loop cuts the work off <span class="pill bad">run 3</span></h3>
+        <dl>
+          <dt>Here</dt><dd><code>DEFAULT_MAX_ROUNDS = 10</code>, <code>src/core/turn.ts:123</code>, with no summary at the limit.</dd>
+          <dt>opencode</dt><dd>No limit unless an agent sets one.</dd>
+          <dt>A1</dt><dd>Step 1: no limit by default, by your choice. Stop is the bound.</dd>
+        </dl>
+      </div>
+    </li>
+    <li>
+      <span class="rank">3</span>
+      <div class="body">
+        <h3>No working plan <span class="pill gap">likely</span></h3>
+        <dl>
+          <dt>Here</dt><dd>No todo list. Run 3 made 11 edits and two partial reads with no list of what was left.</dd>
+          <dt>opencode</dt><dd>A <code>todowrite</code> tool, off by default. Claude Code relies on one heavily.</dd>
+          <dt>A1</dt><dd>Steps 4 and 5: a plan tool and its card in the Agent panel.</dd>
+        </dl>
+      </div>
+    </li>
+    <li>
+      <span class="rank">4</span>
+      <div class="body">
+        <h3>The output limit ends a turn silently <span class="pill read">not hit yet</span></h3>
+        <dl>
+          <dt>Here</dt><dd>16,000 tokens for every model, thinking included. Run 1's one-shot write used 6,749; a larger game would reach it.</dd>
+          <dt>opencode</dt><dd>The limit from the model's catalog, and "break the rest into smaller pieces", up to 3 times.</dd>
+          <dt>A1</dt><dd>Step 3: the limit from the model's list, and a continuation prompt you can edit.</dd>
+        </dl>
+      </div>
+    </li>
+  </ol>
+  <div class="note">
+    <span class="eyebrow">A limit of the setup, not the harness</span>
+    <p>The agent cannot see a web page. It has no browser tool, and the game's folder has no test command, so even a well-prompted model can only check what a command can: parse the script, build it, run a small test. The new prompt asks it to do that much and to say what it could not check. A tool that opens a page is a later idea, not part of A1.</p>
+  </div>
+</section>
+
+<section aria-labelledby="answers">
+  <h2 id="answers">Your answers, 2026-11-19</h2>
+  <table class="grid answers">
+    <thead><tr><th scope="col">Question</th><th scope="col">Your answer</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Which model to improve for</th><td>Both equally. The loop changes for every model. A smaller model gets a fuller prompt through a profile, never chosen by the harness from the model's name.</td></tr>
+      <tr><th scope="row">The round limit</th><td>No limit; Stop only. <code>TRANSPARENTTY_MAX_ROUNDS</code> stays as a cap you can choose.</td></tr>
+      <tr><th scope="row">Text the harness adds</th><td>Each is a prompt file in your prompts folder, editable from the page, and every send is an event that names it.</td></tr>
+      <tr><th scope="row">How to tell it is better</th><td>Your own tries in the window. No bench.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section aria-labelledby="plan">
+  <h2 id="plan">A1, the agent at work</h2>
+  <p class="lede">Designed in <a href="../docs/adr/0043-the-agent-works-until-the-task-is-done-and-added-text-is-a-prompt-file.md">ADR-0043</a>. Each step is briefed, built and checked on its own, at your word. The letter follows the roadmap's rule that an inserted milestone is lettered, so 13 to 16 keep their numbers.</p>
+  <ol class="plan">
+    <li><span class="n">1</span><div class="body"><span>No round limit by default</span><span class="how">The turn goes on while the model asks for tools, until you press Stop. A cap you set still skips and records. The agent's status line counts its rounds.</span></div></li>
+    <li><span class="n">2</span><div class="body"><span>The stock system prompt rewritten</span><span class="how">Understand the task first, plan work of several steps, finish the whole task, check it by running something, fix and check again, then say what was checked and what was not. Your own copy changes when you press Reset in the Prompts panel. The brief also gives a fuller draft for your local model, which you add with New prompt and name in a profile; that part needs no code.</span></div></li>
+    <li><span class="n">3</span><div class="body"><span>Going on after the output limit</span><span class="how">The limit from the model's list, where it gives one. A reply cut off by it gets <code>output-limit.md</code> as the next message, up to 3 times, each send an event. This is the first text the harness adds.</span></div></li>
+    <li><span class="n">4</span><div class="body"><span>A working plan, the harness</span><span class="how">A tool the model sends its whole list to: each item pending, in progress or done. It runs without asking, as remember does.</span></div></li>
+    <li><span class="n">5</span><div class="body"><span>A working plan, the page</span><span class="how">The list drawn in the Agent panel, mockups first.</span></div></li>
+    <li class="later"><span class="n">later</span><div class="body"><span>Context that fills during a long turn</span><span class="how">More likely with no limit. A design discussion of its own: a threshold between rounds that offers a ration or a summary on the desk.</span></div></li>
+  </ol>
+</section>
+
+<section aria-labelledby="sure">
+  <h2 id="sure">How sure this is</h2>
+  <ul class="certainty">
+    <li><span class="pill tty">from the log</span><span>Every count on this page: the calls, the tools, the skips, the times, the tokens and the edits' sizes, read from the two sessions' events.</span></li>
+    <li><span class="pill tty">read myself</span><span>The round limit and its check (<code>src/core/turn.ts:123</code>, <code>:640</code>), the stock template (<code>src/core/system-prompt.ts:46</code>), and opencode's prompt files named above.</span></li>
+    <li><span class="pill gap">guess</span><span>That a prompt asking for checks makes these models run them. That is what step 2 tries, and your tries will show it.</span></li>
+    <li><span class="pill gap">guess</span><span>That run 3 would have finished well with no limit. Its four edits were never made, so the game they would have left is unknown.</span></li>
+    <li><span class="pill read">not read</span><span>Whether the page each run left behind works. It was not opened here.</span></li>
+  </ul>
+</section>
+
+<section aria-labelledby="sources">
+  <h2 id="sources">Sources</h2>
+  <div class="sources">
+    <div>
+      <span class="who">transparentty</span>
+      <span class="root">paths from the repository root</span>
+      <ul>
+        <li><code>src/core/turn.ts:123</code><span>DEFAULT_MAX_ROUNDS = 10</span></li>
+        <li><code>src/core/turn.ts:629-750</code><span>answer(), the loop, and the round check</span></li>
+        <li><code>src/core/system-prompt.ts:46</code><span>STOCK_TEMPLATE</span></li>
+        <li><code>src/config/config.ts:12</code><span>DEFAULT_MAX_TOKENS = 16,000</span></li>
+        <li><code>src/prompts/prompts.ts</code><span>stock files written when missing</span></li>
+      </ul>
+    </div>
+    <div>
+      <span class="who">opencode</span>
+      <span class="root">copied under research/opencode_prompts/</span>
+      <ul>
+        <li><code>system/base.txt</code><span>the base prompt, with tool guidance</span></li>
+        <li><code>system/model/kimi.txt</code>, <code>meta.txt</code>, <code>trinity.txt</code><span>the longer prompts that ask for checks</span></li>
+        <li><code>injected/output-limit.txt</code><span>the nudge after the output limit</span></li>
+        <li><code>tools/todo.md</code><span>todowrite, the working plan</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>Kept in <code>research/</code>. Read from the logs on 2026-11-19. Both codebases move, so check the commits above before relying on a detail.</footer>
+</div>
+</body>
+</html>
