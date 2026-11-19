@@ -559,6 +559,20 @@ export type EventBody =
    */
   | { readonly kind: "round_limit_reached"; readonly rounds: number }
   /**
+   * The harness added a message of its own to the conversation (ADR-0043,
+   * decision 2): the text of the user's prompt file `prompt`, as sent, and
+   * why. `output_limit`: the reply of the call that is its parent reached its
+   * output limit, and `count` says which time this is in the turn. The
+   * history holds it as a message whose source is the harness.
+   */
+  | {
+      readonly kind: "harness_message_sent";
+      readonly prompt: string;
+      readonly text: string;
+      readonly reason: "output_limit";
+      readonly count: number;
+    }
+  /**
    * A prompt was taken for a model call, from the command line or from a
    * protocol client, or from a boss to its subagent. Its parent is the
    * conversation it was said in. `run` is the boss's call that sent it, the

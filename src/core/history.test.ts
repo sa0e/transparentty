@@ -290,6 +290,33 @@ describe("applyHistoryEvent, with events that name their model call", () => {
     reasoning: "while_unchanged",
   };
 
+  test("holds a message the harness added as the harness's, in the conversation of the call it answers (ADR-0043)", () => {
+    const sent: EventBody = {
+      kind: "harness_message_sent",
+      prompt: "output-limit",
+      text: "Go on.",
+      reason: "output_limit",
+      count: 1,
+    };
+    const history = historyOf(
+      log(
+        { kind: "conversation_started", provider: "test", model: "m" },
+        under(1, prompt("write it")),
+        under(2, call),
+        under(3, sent),
+      ),
+    );
+
+    expect(history.messages.at(-1)).toStrictEqual({
+      role: "user",
+      id: 4,
+      blocks: [{ id: 4, type: "text", text: "Go on." }],
+      source: "harness",
+      prompt: "output-limit",
+      conversation: 1,
+    });
+  });
+
   test("gives a reply the call its events name", () => {
     const history = historyOf(
       log(prompt("why?"), under(1, call), under(2, START), under(2, completed)),

@@ -85,12 +85,18 @@ export type ReplyOutcome =
   /** The reply was stopped on request. `by` is the id of the `cancel_requested` event. */
   | { readonly status: "cancelled"; readonly by: EventId };
 
-/** A prompt. Its id is that of its `prompt_submitted` event, and its one block has the same id. */
+/**
+ * A prompt, or a message the harness added (ADR-0043). Its id is that of its
+ * `prompt_submitted` or `harness_message_sent` event, and its one block has
+ * the same id.
+ */
 export type UserMessage = {
   readonly role: "user";
   readonly id: EventId;
   readonly blocks: readonly HistoryBlock[];
-  readonly source: PromptSource;
+  readonly source: PromptSource | "harness";
+  /** For a message the harness added, the prompt file its text is from. */
+  readonly prompt?: string;
   /** The conversation it was said in: the id of a `conversation_started` event. Absent when the prompt named none. */
   readonly conversation?: EventId;
 };
@@ -347,6 +353,20 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
         ...(parent === undefined ? {} : { conversation: parent }),
       };
       return { ...history, messages: [...history.messages, prompt] };
+    }
+    case "harness_message_sent": {
+      // Said in the conversation of the call whose reply it answers.
+      const { id, text, prompt, parent } = event;
+      const conversation = parent === undefined ? undefined : history.callsIn.get(parent);
+      const message: UserMessage = {
+        role: "user",
+        id,
+        blocks: [{ id, type: "text", text }],
+        source: "harness",
+        prompt,
+        ...(conversation === undefined ? {} : { conversation }),
+      };
+      return { ...history, messages: [...history.messages, message] };
     }
     case "system_prompt_set": {
       const conversation = event.parent;

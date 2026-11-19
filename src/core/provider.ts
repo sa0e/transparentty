@@ -104,6 +104,12 @@ export type ListedModel = {
    * local server's does not.
    */
   readonly inputLimit?: number;
+  /**
+   * The most tokens one reply from it may hold, reasoning included, which a
+   * request asks for in its place of the setting (ADR-0043, decision 6).
+   * Absent when the list does not say.
+   */
+  readonly outputLimit?: number;
   /** The effort levels it takes, lowest first (ADR-0037); absent when the list gives none. */
   readonly efforts?: readonly Effort[];
 };

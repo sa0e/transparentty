@@ -1,8 +1,9 @@
 /**
  * The prompts folders (ADR-0030): the user's, for every project, and the
  * project's `.transparentty/prompts`, the project's winning on a shared name;
- * and the project's `AGENTS.md`. The program writes one file here unasked:
- * the user's `system-prompt.md`, from the stock template, when it is missing.
+ * and the project's `AGENTS.md`. The program writes the user's
+ * `system-prompt.md` here unasked, from the stock template, when it is
+ * missing, and its other stock prompts when one is first needed.
  */
 
 import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
@@ -10,6 +11,8 @@ import { join } from "node:path";
 import {
   DEFAULT_PROMPT,
   type ListedPrompt,
+  OUTPUT_LIMIT_PROMPT,
+  OUTPUT_LIMIT_TEMPLATE,
   PROMPT_NAME,
   RATION_PROMPT,
   RATION_TEMPLATE,
@@ -33,15 +36,7 @@ export type PromptFile = { readonly file: string; readonly text: string };
  * as the sessions' is.
  */
 export function ensureSystemPrompt(userRoot: string): string | undefined {
-  const file = join(userRoot, `${DEFAULT_PROMPT}.md`);
-  mkdirSync(userRoot, { recursive: true, mode: 0o700 });
-  try {
-    writeFileSync(file, STOCK_TEMPLATE, { flag: "wx", mode: 0o600 });
-    return file;
-  } catch (error) {
-    if (codeOf(error) === "EEXIST") return undefined;
-    throw error;
-  }
+  return ensurePrompt(userRoot, DEFAULT_PROMPT, STOCK_TEMPLATE);
 }
 
 /**
@@ -50,23 +45,25 @@ export function ensureSystemPrompt(userRoot: string): string | undefined {
  * is there.
  */
 export function ensureRationPrompt(userRoot: string): string | undefined {
-  const file = join(userRoot, `${RATION_PROMPT}.md`);
-  mkdirSync(userRoot, { recursive: true, mode: 0o700 });
-  try {
-    writeFileSync(file, RATION_TEMPLATE, { flag: "wx", mode: 0o600 });
-    return file;
-  } catch (error) {
-    if (codeOf(error) === "EEXIST") return undefined;
-    throw error;
-  }
+  return ensurePrompt(userRoot, RATION_PROMPT, RATION_TEMPLATE);
 }
 
 /** Writes the user's `summary.md` from its stock template when it is missing (ADR-0032); never over one there. */
 export function ensureSummaryPrompt(userRoot: string): string | undefined {
-  const file = join(userRoot, `${SUMMARY_PROMPT}.md`);
+  return ensurePrompt(userRoot, SUMMARY_PROMPT, SUMMARY_TEMPLATE);
+}
+
+/** Writes the user's `output-limit.md` from its stock template when it is missing (ADR-0043); never over one there. */
+export function ensureOutputLimitPrompt(userRoot: string): string | undefined {
+  return ensurePrompt(userRoot, OUTPUT_LIMIT_PROMPT, OUTPUT_LIMIT_TEMPLATE);
+}
+
+/** Writes one of the user's prompts from its template when it is missing, and returns the file it wrote. */
+function ensurePrompt(userRoot: string, name: string, template: string): string | undefined {
+  const file = join(userRoot, `${name}.md`);
   mkdirSync(userRoot, { recursive: true, mode: 0o700 });
   try {
-    writeFileSync(file, SUMMARY_TEMPLATE, { flag: "wx", mode: 0o600 });
+    writeFileSync(file, template, { flag: "wx", mode: 0o600 });
     return file;
   } catch (error) {
     if (codeOf(error) === "EEXIST") return undefined;

@@ -329,6 +329,7 @@ describe("createTerminalView and the protocol server", () => {
 
     log.append({ kind: "prompt_file_written", file: "/p/system-prompt.md" });
     log.append({ kind: "prompt_file_written", file: "/p/ration.md" });
+    log.append({ kind: "prompt_file_written", file: "/p/output-limit.md" });
     log.append({ kind: "agent_deleted", name: "old", file: "/a/old.json" });
     log.append({ kind: "cache_lifetime_set", lifetime: "1h" }, 2);
     log.append({ kind: "effort_set", effort: "xhigh" }, 2);
@@ -355,6 +356,7 @@ describe("createTerminalView and the protocol server", () => {
     expect(read("notes")).toBe(
       "[wrote /p/system-prompt.md from the stock template; edit it to change what every new conversation is told]\n" +
         "[wrote /p/ration.md from the stock template; edit it to change what each rationing of a tool result is told]\n" +
+        "[wrote /p/output-limit.md from the stock template; edit it to change what a model is told when its reply reaches its output limit]\n" +
         "[deleted your agent old, /a/old.json; its memory is kept]\n" +
         "[conversation 2: the provider is asked to keep its start for an hour, from its next request]\n" +
         "[conversation 2: the model is asked to work at xhigh effort, from its next request]\n" +
@@ -699,6 +701,25 @@ describe("createTerminalView with tools", () => {
       "[clock not run: this prompt reached its limit of 10 rounds]\n" +
         "[this prompt reached its limit of 10 rounds, so the turn ends here]\n" +
         "[timer not run: the turn was stopped first]\n",
+    );
+  });
+
+  test("says that a reply reached its output limit, and which prompt file was sent (ADR-0043)", () => {
+    const { log, read } = setup(false);
+    const { call } = asked(log);
+    log.append(
+      {
+        kind: "harness_message_sent",
+        prompt: "output-limit",
+        text: "Go on.",
+        reason: "output_limit",
+        count: 2,
+      },
+      call,
+    );
+
+    expect(read("notes")).toEndWith(
+      "[the reply reached its output limit; sent output-limit.md, 2 of 3]\n",
     );
   });
 

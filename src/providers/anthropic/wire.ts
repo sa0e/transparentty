@@ -345,8 +345,9 @@ function optionalString(value: unknown): string | undefined {
  * them, and the id to ask after for the next page, when there is one. A model
  * `reasons` when its capabilities say it takes adaptive thinking, the only
  * kind this adapter asks for. Its `max_input_tokens` is its `inputLimit`
- * (ADR-0036), kept only when it is a whole number above nought, so that an
- * odd one costs the limit and not the list; its `efforts` are the levels
+ * (ADR-0036) and its `max_tokens` its `outputLimit` (ADR-0043), each kept
+ * only when it is a whole number above nought, so that an odd one costs the
+ * limit and not the list; its `efforts` are the levels
  * `capabilities.effort` says it supports (ADR-0037).
  *
  * @throws {MalformedResponseError} if the page is not a list of models with ids.
@@ -365,18 +366,21 @@ export function readModelsPage(body: unknown): {
       display_name: name,
       capabilities,
       max_input_tokens: limit,
+      max_tokens: most,
     } = isRecord(entry) ? entry : {};
     if (typeof id !== "string") {
       throw new MalformedResponseError(`data[${index}] is a model without an "id"`, body);
     }
     const adaptive = supported(capabilities, ["thinking", "types", "adaptive"]);
     const inputLimit = positiveCount(limit);
+    const outputLimit = positiveCount(most);
     const efforts = EFFORTS.filter((level) => supported(capabilities, ["effort", level]) === true);
     return {
       id,
       ...(typeof name === "string" ? { name } : {}),
       ...(adaptive === undefined ? {} : { reasons: adaptive }),
       ...(inputLimit === undefined ? {} : { inputLimit }),
+      ...(outputLimit === undefined ? {} : { outputLimit }),
       ...(efforts.length === 0 ? {} : { efforts }),
     };
   });

@@ -508,9 +508,15 @@ export function tileText(block: AssistantBlock | ToolResultBlock): string {
   return block.type === "tool_call" ? `${block.name} ${block.input}` : blockText(block);
 }
 
+/** The line under a round whose reply the harness answered with a prompt file of the user's (ADR-0043). */
+export function harnessSentText(prompt: string): string {
+  return `It reached its output limit · the harness sent ${prompt}.md`;
+}
+
 /** A message in one line: who it is from, and for a reply what became of it. */
 export function messageLine(message: Message): string {
   if (message.role === "user") {
+    if (message.source === "harness") return `Message · from the harness, ${message.prompt}.md`;
     return `Prompt · from ${message.source === "client" ? "a client" : "the command line"}`;
   }
   if (message.role === "tool") return `Tool results · for model call ${message.call}`;
@@ -941,6 +947,7 @@ export function whoText(item: DeskItem): string {
   const { block } = item;
   if (block.type === "tool_call") return `tool call (${block.name})`;
   if (block.type === "tool_result") return `result (${block.name})`;
+  if (item.fromFile !== undefined) return `the harness (${item.fromFile}.md)`;
   return block.type === "unrecognized" ? `other (${block.providerType})` : WHO[item.kind];
 }
 

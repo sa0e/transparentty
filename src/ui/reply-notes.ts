@@ -3,6 +3,7 @@ import type { Question } from "../core/question.ts";
 import type { Rule } from "../core/rules.ts";
 import type { ToolOutcome } from "../core/tool.ts";
 import type { TokenTotals } from "../core/totals.ts";
+import { MAX_CONTINUATIONS } from "../core/turn.ts";
 import { indent } from "./text.ts";
 
 /**
@@ -146,6 +147,11 @@ export function formatQuestionAsked(questions: readonly Question[]): string {
       return `[ask_user asks: ${question} ${labels} · or in your own words]\n`;
     })
     .join("");
+}
+
+/** Says that a reply reached its output limit, and which prompt file the harness sent it, which time in the turn (ADR-0043). */
+export function formatHarnessMessage(prompt: string, count: number): string {
+  return `[the reply reached its output limit; sent ${prompt}.md, ${count} of ${MAX_CONTINUATIONS}]\n`;
 }
 
 /** Says that a prompt made as many model calls as it may, and the turn ended there. */

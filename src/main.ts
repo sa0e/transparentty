@@ -52,6 +52,7 @@ import {
   DEFAULT_PROMPT,
   dateText,
   fillPlaceholders,
+  OUTPUT_LIMIT_PROMPT,
   RATION_PROMPT,
   SUMMARY_PROMPT,
 } from "./core/system-prompt.ts";
@@ -61,6 +62,7 @@ import { createWireRecorder } from "./core/wire-recorder.ts";
 import {
   AGENTS_FILE,
   deletePrompt,
+  ensureOutputLimitPrompt,
   ensureRationPrompt,
   ensureSummaryPrompt,
   ensureSystemPrompt,
@@ -384,6 +386,18 @@ async function main(argv: string[], env: Environment): Promise<number> {
           // As for ration.md.
         }
         return workspace && readPrompt(promptsRoot, workspace.folder.root, SUMMARY_PROMPT)?.text;
+      },
+      // What a model whose reply reached its output limit is told: the user's output-limit.md (ADR-0043).
+      outputLimitPrompt: () => {
+        try {
+          const written = ensureOutputLimitPrompt(promptsRoot);
+          if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
+        } catch {
+          // As for ration.md.
+        }
+        return (
+          workspace && readPrompt(promptsRoot, workspace.folder.root, OUTPUT_LIMIT_PROMPT)?.text
+        );
       },
       agent: (name) => {
         const found = workspace && readAgent(config.agentsRoot, workspace.folder.root, name);

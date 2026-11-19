@@ -93,7 +93,21 @@ describe("AnthropicSdkProvider", () => {
     expect(models.length).toBeGreaterThan(0);
     expect(models.find(({ id }) => id === "claude-opus-5-5")).toMatchObject({
       inputLimit: expect.any(Number),
+      // Its output limit, which a request to it asks for (ADR-0043).
+      outputLimit: 128_000,
     });
+  });
+
+  test("keeps a model whose output limit is odd, without the limit", async () => {
+    const odd = {
+      data: [
+        { id: "a", max_tokens: 0 },
+        { id: "b", max_tokens: "lots" },
+      ],
+    };
+    const { provider } = build(() => jsonResponse(odd));
+
+    expect(await provider.listModels()).toEqual([{ id: "a" }, { id: "b" }]);
   });
 });
 

@@ -402,6 +402,13 @@ p {
   font-size: 13px;
 }
 
+/* What the harness told the model after a round, folded to one line in the colour of a wait (ADR-0043). */
+.harness summary {
+  color: var(--waiting-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
 /* A piece of reasoning: open while it is written, then folded to its heading. */
 .reasoning summary {
   color: var(--text-muted);

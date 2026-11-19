@@ -13,6 +13,7 @@ import {
   formatCancelRequest,
   formatConversation,
   formatFailure,
+  formatHarnessMessage,
   formatPermissionAnswered,
   formatPermissionAsked,
   formatQuestionAsked,
@@ -152,6 +153,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
       case "tool_run_started":
       case "tool_run_skipped":
       case "permission_asked":
+      case "harness_message_sent":
         return event.parent;
       case "permission_answered":
         return event.parent === undefined ? NONE : (asks.get(event.parent)?.call ?? NONE);
@@ -347,6 +349,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
         }
         case "round_limit_reached":
           notes(formatRoundLimit(event.rounds));
+          return;
+        case "harness_message_sent":
+          notes(formatHarnessMessage(event.prompt, event.count));
           return;
         case "reply_failed":
           endReply();

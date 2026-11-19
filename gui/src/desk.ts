@@ -187,6 +187,8 @@ export type DeskItem = {
   readonly version?: Version;
   /** The model that rationed it, when the version in force is a rationing's (ADR-0032). */
   readonly rationedBy?: string;
+  /** The prompt file its text is from, when the harness added it (ADR-0043). */
+  readonly fromFile?: string;
 };
 
 /** The items of one kind that are on the desk, oldest first, and how much text they hold together. */
@@ -316,6 +318,9 @@ export function deskOf(
         characters: version?.text.length ?? sizeOf(block),
         ...(version === undefined ? {} : { version }),
         ...rationedOf(view, version),
+        ...(message.role === "user" && message.source === "harness" && message.prompt !== undefined
+          ? { fromFile: message.prompt }
+          : {}),
       };
       if (sent.has(block.id)) {
         on.push(item);

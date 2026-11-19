@@ -347,6 +347,40 @@ describe("a turn that used tools", () => {
     expect(turn.outcome).toMatchObject({ status: "completed", stop: "end" });
   });
 
+  test("keeps what the harness told the model under the round whose reply it answered (ADR-0043)", () => {
+    const call: EventBody = {
+      kind: "model_call_started",
+      model: "m",
+      maxTokens: 1,
+      provider: "test",
+      settings: {},
+      reasoning: "while_unchanged",
+    };
+    const bodies: Array<EventBody & { parent?: number }> = [
+      prompt("Write it"),
+      { ...call, parent: 1 },
+      { ...COMPLETED, stop: "length", stopReason: "max_tokens", parent: 2 },
+      {
+        kind: "harness_message_sent",
+        prompt: "output-limit",
+        text: "Go on.",
+        reason: "output_limit",
+        count: 1,
+        parent: 2,
+      },
+      { ...call, parent: 1 },
+      { ...COMPLETED, parent: 5 },
+    ];
+    const events = bodies.map((body, index): AgentEvent => ({ ...body, id: index + 1, time: 0 }));
+    const [turn] = events.reduce(applyAgentEvent, EMPTY_CONVERSATION).turns;
+    if (turn === undefined) throw new Error("expected a turn");
+
+    expect(roundsOf(turn).map((round) => round.sent)).toEqual([
+      { prompt: "output-limit", text: "Go on." },
+      undefined,
+    ]);
+  });
+
   test("remembers which event started each block, which is what a run names", () => {
     const [turn] = twoRounds().reduce(applyAgentEvent, EMPTY_CONVERSATION).turns;
 

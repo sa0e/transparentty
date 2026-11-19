@@ -2921,6 +2921,94 @@ describe("createTurns, with tools", () => {
     expect(kinds).not.toContain("round_limit_reached");
   });
 
+  describe("the output limit (ADR-0043)", () => {
+    /** A reply its output limit cut off, after some text and in the middle of a call. */
+    const CUT: readonly StreamEvent[] = [
+      { type: "message_start", id: "msg_c", model: "m", usage: {} },
+      { type: "block_start", index: 0, block: { type: "text", text: "" } },
+      { type: "text_delta", index: 0, text: "Writing it" },
+      { type: "block_stop", index: 0 },
+      {
+        type: "block_start",
+        index: 1,
+        block: { type: "tool_call", callId: "call_cut", name: "clock", input: "" },
+      },
+      { type: "tool_input_delta", index: 1, text: '{"zo' },
+      { type: "block_stop", index: 1 },
+      { type: "message_delta", stop: "length", stopReason: "max_tokens", usage: {} },
+      { type: "message_end" },
+    ];
+
+    function cutting(scripts: ReadonlyArray<readonly StreamEvent[]>, prompt?: string) {
+      const log = createEventLog(() => 0);
+      const { provider, asked } = standIn(scripts);
+      const turns = createTurns({
+        log,
+        providers: only(provider),
+        settings: SETTINGS,
+        tools: [clock],
+        ...(prompt === undefined ? {} : { outputLimitPrompt: () => prompt }),
+      });
+      return { log, asked, turns };
+    }
+
+    test("asks for the model's listed output limit, and for the setting where the list gives none", async () => {
+      const { log, asked, turns } = cutting([REPLY, REPLY]);
+      await accepted(turns.submit("one", "client")).finished;
+      log.append({
+        kind: "models_listed",
+        provider: "test",
+        models: [{ id: "m", outputLimit: 500 }],
+      });
+      await accepted(turns.submit("two", "client")).finished;
+
+      expect(asked.map(({ request }) => request.maxTokens)).toEqual([100, 500]);
+      const calls = log.since().filter((event) => event.kind === "model_call_started");
+      expect(calls.map((call) => call.maxTokens)).toEqual([100, 500]);
+    });
+
+    test("tells a cut reply so from the prompt file, runs none of its calls, and goes on", async () => {
+      const { log, asked, turns } = cutting([CUT, REPLY], "Go on.");
+
+      const end = await accepted(turns.submit("Write it", "client")).finished;
+
+      expect(end).toEqual({ completed: true });
+      expect(asked).toHaveLength(2);
+      const kinds = log.since().map(({ kind }) => kind);
+      expect(kinds).not.toContain("tool_run_started");
+      const firstCall = log.since().find((event) => event.kind === "model_call_started")?.id;
+      expect(log.since().find((event) => event.kind === "harness_message_sent")).toMatchObject({
+        parent: firstCall,
+        prompt: "output-limit",
+        text: "Go on.",
+        reason: "output_limit",
+        count: 1,
+      });
+      // The cut call has no result, so it is left out; the harness's message comes after the reply's text.
+      expect(said(asked[1]?.request)).toEqual([["Write it"], ["Writing it"], ["Go on."]]);
+    });
+
+    test("tells a turn's cut replies so at most three times, then ends the turn", async () => {
+      const { log, asked, turns } = cutting([CUT, CUT, CUT, CUT, REPLY], "Go on.");
+
+      const end = await accepted(turns.submit("Write it", "client")).finished;
+
+      expect(end).toEqual({ completed: true });
+      expect(asked).toHaveLength(4);
+      const sent = log.since().filter((event) => event.kind === "harness_message_sent");
+      expect(sent.map((event) => event.count)).toEqual([1, 2, 3]);
+    });
+
+    test("ends the turn as before when the prompt file gives no text", async () => {
+      const { log, asked, turns } = cutting([CUT, REPLY], "  \n");
+
+      await accepted(turns.submit("Write it", "client")).finished;
+
+      expect(asked).toHaveLength(1);
+      expect(log.since().map(({ kind }) => kind)).not.toContain("harness_message_sent");
+    });
+  });
+
   test("goes on when the next prompt comes, its request holding the call that was not run and why", async () => {
     const { asked, turns } = loop([asking(["clock", "{}"]), REPLY], [clock], 1);
 

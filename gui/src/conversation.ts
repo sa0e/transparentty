@@ -50,7 +50,12 @@ export type Round = {
   readonly outcome: Outcome;
   /** For each block of the draft, by its index, the id of the event that started it: what a run names. */
   readonly starts: ReadonlyMap<number, EventId>;
+  /** What the harness told the model after this round's reply, when it told it anything (ADR-0043). */
+  readonly sent?: HarnessMessage;
 };
+
+/** A message the harness added after a reply: the prompt file it is from, and its text as sent. */
+export type HarnessMessage = { readonly prompt: string; readonly text: string };
 
 /** One prompt and the reply to it, as far as it has arrived. */
 export type Turn = {
@@ -70,6 +75,8 @@ export type Turn = {
   readonly unrecognizedEvents: number;
   /** For each block of the newest round's draft, the id of the event that started it. */
   readonly starts: ReadonlyMap<number, EventId>;
+  /** What the harness told the model after the newest round's reply, if anything. */
+  readonly sent: HarnessMessage | undefined;
   /** The rounds before the newest, oldest first: each asked for tools, which ran before the next. */
   readonly earlier: readonly Round[];
 };
@@ -103,6 +110,7 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
               draft: EMPTY_DRAFT,
               outcome: { status: "arriving" },
               starts: new Map(),
+              sent: undefined,
               waiting: false,
             };
       return {
@@ -126,6 +134,10 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
         ...turn,
         outcome: { status: "completed", stop, stopReason, usage },
       }));
+    }
+    case "harness_message_sent": {
+      const { prompt, text } = event;
+      return onTurn(conversation, event, (turn) => ({ ...turn, sent: { prompt, text } }));
     }
     case "reply_failed":
       return onTurn(conversation, event, (turn) => ({
@@ -172,8 +184,8 @@ export function roundsOf(turn: Turn): readonly Round[] {
   return [...turn.earlier, roundOf(turn)];
 }
 
-function roundOf({ call, draft, outcome, starts }: Turn): Round {
-  return { call, draft, outcome, starts };
+function roundOf({ call, draft, outcome, starts, sent }: Turn): Round {
+  return { call, draft, outcome, starts, ...(sent === undefined ? {} : { sent }) };
 }
 
 /**
@@ -209,6 +221,7 @@ function openTurn(id: EventId, prompt: string | undefined): Turn {
     waiting: false,
     unrecognizedEvents: 0,
     starts: new Map(),
+    sent: undefined,
     earlier: [],
   };
 }

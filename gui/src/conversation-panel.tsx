@@ -57,6 +57,7 @@ import {
   DENY_WORDS_PLACEHOLDER,
   decisionText,
   firstLine,
+  harnessSentText,
   NO_CONVERSATION_TEXT,
   notSetUpText,
   OPEN_BOSS_TEXT,
@@ -288,6 +289,12 @@ function RoundView(props: {
         );
       })}
       {round.outcome.status === "completed" && <p className="facts">{factsLine(round.outcome)}</p>}
+      {round.sent !== undefined && (
+        <details className="harness">
+          <summary>{harnessSentText(round.sent.prompt)}</summary>
+          <p className="text">{round.sent.text.trimEnd()}</p>
+        </details>
+      )}
     </>
   );
 }

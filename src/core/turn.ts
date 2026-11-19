@@ -77,6 +77,7 @@ import {
   type Question,
   type QuestionAnswer,
 } from "./question.ts";
+import type { StopKind } from "./reply.ts";
 import { decideRetry, type RetryPolicy } from "./retry.ts";
 import {
   argumentFromAsk,
@@ -104,7 +105,7 @@ import {
   transcriptOf,
   turnsSpan,
 } from "./summary.ts";
-import { RATION_FLOOR, rationInput } from "./system-prompt.ts";
+import { OUTPUT_LIMIT_PROMPT, RATION_FLOOR, rationInput } from "./system-prompt.ts";
 import {
   type Delegated,
   offersOf,
@@ -471,7 +472,16 @@ export type TurnsOptions = {
   readonly rationPrompt?: () => string | undefined;
   /** What a summarizing call is told (ADR-0032, decision 9); without it, nothing is summarized. */
   readonly summaryPrompt?: () => string | undefined;
+  /**
+   * What the harness tells a model whose reply reached its output limit
+   * (ADR-0043, decision 7), read when it is needed; without it, or when it
+   * gives no text, such a reply ends its turn.
+   */
+  readonly outputLimitPrompt?: () => string | undefined;
 };
+
+/** How many times one turn may answer a reply cut off by its output limit (ADR-0043, decision 7). */
+export const MAX_CONTINUATIONS = 3;
 
 export function createTurns(options: TurnsOptions): Turns {
   const { log, providers, settings, tools = [], maxRounds } = options;
@@ -629,10 +639,32 @@ export function createTurns(options: TurnsOptions): Turns {
   async function answer(turn: RunningTurn): Promise<TurnEnd> {
     // The calls the turn's replies asked for, whose results are rationed when it ends (ADR-0032).
     const asked: Extract<HistoryBlock, { type: "tool_call" }>[] = [];
+    // How many replies of this turn reached their output limit and were told so.
+    let continued = 0;
     for (let round = 1; ; round += 1) {
       const { end, call } = await ask(turn);
       const calls = end.completed ? callsAskedIn(call) : [];
       if (calls.length === 0) {
+        // A reply its output limit cut off is told so from the user's prompt file, and the turn goes on;
+        // the calls it was writing are not run (ADR-0043, decision 7).
+        const cut = end.completed && turn.stop === undefined && stopOf(call) === "length";
+        const more = maxRounds === undefined || round < maxRounds;
+        const text =
+          cut && more && continued < MAX_CONTINUATIONS ? options.outputLimitPrompt?.() : undefined;
+        if (text !== undefined && text.trim() !== "") {
+          continued += 1;
+          log.append(
+            {
+              kind: "harness_message_sent",
+              prompt: OUTPUT_LIMIT_PROMPT,
+              text,
+              reason: "output_limit",
+              count: continued,
+            },
+            call,
+          );
+          continue;
+        }
         if (end.completed && turn.stop === undefined) await ration(turn, asked);
         return end;
       }
@@ -1204,6 +1236,16 @@ export function createTurns(options: TurnsOptions): Turns {
     }
   }
 
+  /** Why the reply of a call stopped, in core's words, once it has completed. */
+  function stopOf(call: EventId): StopKind | undefined {
+    const reply = history.messages.findLast(
+      (message) => message.role === "assistant" && message.call === call,
+    );
+    return reply?.role === "assistant" && reply.outcome.status === "completed"
+      ? reply.outcome.stop
+      : undefined;
+  }
+
   function callsAskedIn(call: EventId): Extract<HistoryBlock, { type: "tool_call" }>[] {
     const reply = history.messages.findLast(
       (message) => message.role === "assistant" && message.call === call,
@@ -1223,7 +1265,8 @@ export function createTurns(options: TurnsOptions): Turns {
   ): Promise<{ readonly end: TurnEnd; readonly call: EventId }> {
     const answering = choiceFor(turn.conversation);
     const { provider, model, silence } = answering;
-    const { maxTokens } = settings;
+    // The model's own limit from its newest list, else the setting (ADR-0043, decision 6).
+    const maxTokens = listedModel(lists, provider.name, model)?.outputLimit ?? settings.maxTokens;
     const { name, settings: adapterSettings, reasoning } = provider;
     // The level chosen, or the default, as far as the model's newest list takes it (ADR-0037).
     const effort = effortFor(effortOf(history, turn.conversation), levelsOf(answering));
@@ -1269,6 +1312,7 @@ export function createTurns(options: TurnsOptions): Turns {
     const reasons = listedModel(lists, name, model)?.reasons;
     const request: ModelRequest = {
       ...settings,
+      maxTokens,
       model,
       ...(offered.length === 0 ? {} : { tools: offered }),
       messages,

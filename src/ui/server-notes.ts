@@ -95,14 +95,16 @@ export function formatRationed(
     : `[item ${item} left whole: the rationing gave nothing shorter]\n`;
 }
 
-/** Says that the program wrote the user's system-prompt.md from its stock template. */
+/** Says that the program wrote one of the user's prompts from its stock template, and what it is for. */
 export function formatPromptFileWritten(file: string): string {
-  // The rationing prompt is the other file the program writes when missing (ADR-0032).
+  // The other files the program writes when missing (ADR-0032, ADR-0043).
   const told = file.endsWith("/ration.md")
     ? "what each rationing of a tool result is told"
     : file.endsWith("/summary.md")
       ? "what each summary of old turns is told"
-      : "what every new conversation is told";
+      : file.endsWith("/output-limit.md")
+        ? "what a model is told when its reply reaches its output limit"
+        : "what every new conversation is told";
   return `[wrote ${file} from the stock template; edit it to change ${told}]\n`;
 }
 

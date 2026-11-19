@@ -521,6 +521,9 @@ describe("messageLine", () => {
     expect(messageLine({ role: "user", id: 1, blocks: [], source: "command_line" })).toBe(
       "Prompt · from the command line",
     );
+    expect(
+      messageLine({ role: "user", id: 1, blocks: [], source: "harness", prompt: "output-limit" }),
+    ).toBe("Message · from the harness, output-limit.md");
   });
 
   test.each([
@@ -659,6 +662,12 @@ describe("whoText", () => {
 
     expect(whoText({ id: 1, kind: "other", role: "assistant", block, characters: 0 })).toBe(
       "other (tool_use)",
+    );
+  });
+
+  test("names the prompt file of a message the harness added (ADR-0043)", () => {
+    expect(whoText({ ...item("you"), fromFile: "output-limit" })).toBe(
+      "the harness (output-limit.md)",
     );
   });
 

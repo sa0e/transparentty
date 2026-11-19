@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RATION_TEMPLATE, STOCK_TEMPLATE } from "../core/system-prompt.ts";
+import { OUTPUT_LIMIT_TEMPLATE, RATION_TEMPLATE, STOCK_TEMPLATE } from "../core/system-prompt.ts";
 import {
   deletePrompt,
+  ensureOutputLimitPrompt,
   ensureRationPrompt,
   ensureSystemPrompt,
   listPrompts,
@@ -122,5 +123,17 @@ describe("ensureRationPrompt", () => {
     await writeFile(file, "Keep the paths.");
     expect(ensureRationPrompt(user)).toBeUndefined();
     expect(await readFile(file, "utf8")).toBe("Keep the paths.");
+  });
+});
+
+describe("ensureOutputLimitPrompt", () => {
+  test("writes output-limit.md from its template when it is missing, and never over an edit (ADR-0043)", async () => {
+    const file = join(user, "output-limit.md");
+    expect(ensureOutputLimitPrompt(user)).toBe(file);
+    expect(await readFile(file, "utf8")).toBe(OUTPUT_LIMIT_TEMPLATE);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    await writeFile(file, "Go on.");
+    expect(ensureOutputLimitPrompt(user)).toBeUndefined();
+    expect(await readFile(file, "utf8")).toBe("Go on.");
   });
 });

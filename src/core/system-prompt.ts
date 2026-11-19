@@ -31,6 +31,17 @@ export const SUMMARY_TEMPLATE = `You summarize earlier turns of a conversation b
 You are given the turns: what the user asked, what the agent answered, the tools it called and what they gave. Write what the rest of the work needs to know: the goals the user set, what was found, what was changed and where, decisions made and why, and anything still open. Keep exact names, paths, numbers and error messages. Write it as notes the agent can act on, in the order things happened, and add nothing that is not in the turns.
 `;
 
+/**
+ * What the harness tells the model after its reply reached its output limit
+ * (ADR-0043, decision 7): a file in the user's prompts folder, sent only as
+ * a `harness_message_sent` event records it.
+ */
+export const OUTPUT_LIMIT_PROMPT = "output-limit";
+
+/** The text of the user's `output-limit.md` when the program writes it. A draft, the owner's choice of 2026-11-19. */
+export const OUTPUT_LIMIT_TEMPLATE = `Your last reply was cut off: it reached the most it may write at once, and the tool calls in it were not run. Go on from where it stopped, without repeating what you already wrote. If you were writing a large file or a long edit, do the rest in smaller pieces: several edits, or a file built in parts.
+`;
+
 /** What a rationing call is asked about: the task, the call and its result (ADR-0032, decision 6). */
 export function rationInput(task: string, tool: string, input: string, result: string): string {
   return `The task:\n${task}\n\nThe call: ${tool} ${input}\n\nIts result:\n${result}`;
