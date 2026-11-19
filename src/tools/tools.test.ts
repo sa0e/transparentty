@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { STOCK_TEMPLATE } from "../core/system-prompt.ts";
 import { NOTHING_SEEN, runToolCall, type Tool } from "../core/tool.ts";
 import { createClock } from "./clock.ts";
 import { defineTool } from "./define.ts";
@@ -157,6 +158,22 @@ describe("defineTool", () => {
 });
 
 describe("createTools", () => {
+  test("offers every tool the stock system prompt names (ADR-0043)", async () => {
+    const tools = createTools({
+      now: () => NOV_13,
+      wait: fakeWait().wait,
+      folder: await openFolder(tmpdir()),
+      resultChars: 30_000,
+      searchSeconds: 10,
+      commands: { env: {}, seconds: 120, maxSeconds: 600 },
+    });
+    // A tool's name has an underscore, and nothing else in the prompt does.
+    const named = STOCK_TEMPLATE.match(/\b[a-z]+_[a-z_]+\b/g) ?? [];
+    expect(named).toContain("ask_user");
+    const offered = new Set(tools.map(({ name }) => name));
+    expect(named.filter((name) => !offered.has(name))).toEqual([]);
+  });
+
   test("gives the read-only tools, and edit_file, write_file and run_command, which ask first", async () => {
     const folder = await openFolder(tmpdir());
     const tools = createTools({

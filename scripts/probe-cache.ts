@@ -19,7 +19,7 @@ import { anthropicOf, loadConfig } from "../src/config/config.ts";
 import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "../src/core/accumulator.ts";
 import type { ModelBlock, ModelMessage } from "../src/core/provider.ts";
 import { createSseParser } from "../src/core/sse.ts";
-import { dateText, fillPlaceholders, STOCK_TEMPLATE } from "../src/core/system-prompt.ts";
+import { dateText, fillPlaceholders } from "../src/core/system-prompt.ts";
 import { offersOf } from "../src/core/tool.ts";
 import { toStreamEvents } from "../src/providers/anthropic/stream.ts";
 import { ANTHROPIC_VERSION, toMessagesRequest } from "../src/providers/anthropic/wire.ts";
@@ -38,6 +38,7 @@ import {
 } from "./probe-cache-plan.ts";
 import { modelBlocksOf, user } from "./probe-edits-plan.ts";
 import { reportOf } from "./probe-tools-plan.ts";
+import { RECORDED_TEMPLATE } from "./recorded-template.ts";
 
 const DEFAULT_BASE_URL = "https://api.anthropic.com";
 const TIMEOUT_MS = 120_000;
@@ -69,9 +70,9 @@ const tools = offersOf(
     commands: { env: {}, seconds: loaded.commandSeconds, maxSeconds: 600 },
   }).filter(({ memory }) => memory !== true),
 );
-// The stock template, filled as a conversation's start fills it, and a project's AGENTS.md.
+// The stock template as the probe ran with it, filled as a conversation's start fills it, and a project's AGENTS.md.
 const system = [
-  fillPlaceholders(STOCK_TEMPLATE, {
+  fillPlaceholders(RECORDED_TEMPLATE, {
     folder: "/home/user/project",
     date: dateText(Date.now()),
     platform: "linux",

@@ -24,7 +24,7 @@ import type { ModelBlock, ModelMessage } from "../src/core/provider.ts";
 import type { Answered, Question } from "../src/core/question.ts";
 import type { AssistantBlock } from "../src/core/reply.ts";
 import { createSseParser } from "../src/core/sse.ts";
-import { dateText, fillPlaceholders, STOCK_TEMPLATE } from "../src/core/system-prompt.ts";
+import { dateText, fillPlaceholders } from "../src/core/system-prompt.ts";
 import { offersOf } from "../src/core/tool.ts";
 import { toStreamEvents } from "../src/providers/anthropic/stream.ts";
 import { ANTHROPIC_VERSION } from "../src/providers/anthropic/wire.ts";
@@ -44,6 +44,7 @@ import {
   type ProbeName,
 } from "./probe-questions-plan.ts";
 import { reportOf } from "./probe-tools-plan.ts";
+import { RECORDED_TEMPLATE } from "./recorded-template.ts";
 
 const DEFAULT_BASE_URL = "https://api.anthropic.com";
 const TIMEOUT_MS = 120_000;
@@ -74,9 +75,9 @@ const tools = offersOf(
   }).filter(({ memory }) => memory !== true),
 );
 const askUser = createAskUser();
-// The stock template, filled as a conversation's start fills it.
+// The stock template as the probe ran with it, filled as a conversation's start fills it.
 const system = [
-  fillPlaceholders(STOCK_TEMPLATE, {
+  fillPlaceholders(RECORDED_TEMPLATE, {
     folder: "/home/user/project",
     date: dateText(Date.now()),
     platform: "linux",
