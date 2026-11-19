@@ -51,11 +51,13 @@ Mine, shown in the brief:
 
 The increments, as milestone A1, the agent at work. It is lettered by the roadmap's rule for an inserted milestone, so 13 to 16 keep their numbers:
 
-1. **No round limit by default** (decision 1). The cap is opt-in, and the agent's status line counts its rounds.
+1. **No round limit by default** (decision 1). The cap is opt-in.
 2. **The stock system prompt rewritten** (decision 5). The brief also gives a fuller draft for the local model, which the owner adds as a prompt and names in a profile (decision 3); that part needs no code.
 3. **Going on after the output limit** (decisions 2, 6 and 7): the listed limit, the `output-limit` prompt file and its event.
 4. **A working plan, the harness** (decision 8).
 5. **A working plan, the page,** briefed with mockups first.
+
+_Increment 1, 2026-11-19. The brief drew a round count in the agent's status line and on each round in the Agent panel. The owner declined both: "I dont think we need a count? It can have the internal round limit that the agent respects but I don't think we have to display that". They kept the cap in `.env` alone, as recommended. Built: `DEFAULT_MAX_ROUNDS` removed, and the round check made only when `maxRounds` is given. Mine: a cap that is set is recorded as `maxRounds` on `tools_available`, beside the run's other settings, so the log says which limit a turn ran under; without one, the field is absent. Nothing on the page changed. Tested: a turn of 25 rounds runs to its end with no skip; the test of a set cap is unchanged. Tried offline against the stand-in: `tools_available` holds `maxRounds: 3` with the setting, and nothing without it._
 
 ## Options considered
 

@@ -72,7 +72,7 @@ export type Config = {
   serverPort?: number;
   /**
    * How many model calls one prompt may make while the model asks for tools
-   * (ADR-0023). When it is not set, the turns use their own default.
+   * (ADR-0023). When it is not set there is no limit, and Stop is the bound (ADR-0043).
    */
   maxRounds?: number;
   /**
@@ -300,7 +300,7 @@ function readServerPort(env: Environment): number | undefined {
   return port;
 }
 
-/** The limit of rounds can be raised or lowered, but not switched off: a loop must end. */
+/** A limit of rounds the user chooses; without one, a turn goes on until it is done or stopped. */
 function readMaxRounds(env: Environment): number | undefined {
   const value = read(env, "TRANSPARENTTY_MAX_ROUNDS");
   if (value === undefined) return undefined;

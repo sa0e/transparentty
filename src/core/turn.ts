@@ -119,9 +119,6 @@ import {
 } from "./tool.ts";
 import type { WireObserver } from "./wire-observer.ts";
 
-/** How many model calls one prompt may make when nothing else is said. */
-export const DEFAULT_MAX_ROUNDS = 10;
-
 /** How many subagents one boss may have running at once (ADR-0039, decision 8). */
 export const SUBAGENTS_AT_ONCE = 4;
 
@@ -437,7 +434,10 @@ export type TurnsOptions = {
   readonly tools?: readonly Tool[];
   /** Values no result may carry, masked before a result is recorded; see `maskable`. */
   readonly secrets?: readonly Secret[];
-  /** How many model calls one prompt may make, 1 or more. `DEFAULT_MAX_ROUNDS` when not given. */
+  /**
+   * How many model calls one prompt may make, 1 or more. Without it there is
+   * no limit, and only a stop ends a turn that keeps asking for tools (ADR-0043).
+   */
   readonly maxRounds?: number;
   /**
    * Whether a client can answer a wait for permission. Without one, a call
@@ -474,7 +474,7 @@ export type TurnsOptions = {
 };
 
 export function createTurns(options: TurnsOptions): Turns {
-  const { log, providers, settings, tools = [], maxRounds = DEFAULT_MAX_ROUNDS } = options;
+  const { log, providers, settings, tools = [], maxRounds } = options;
   const secrets = maskable(options.secrets ?? []);
   const canAsk = options.canAsk ?? false;
   // The file's rules, then those Always allow makes, which last until the program stops.
@@ -624,7 +624,7 @@ export function createTurns(options: TurnsOptions): Turns {
   /**
    * Answers the prompt: asks for a reply, runs the tools it asks for, and asks
    * again with their results, until a reply asks for nothing more, the turn is
-   * stopped, or the prompt has made `maxRounds` model calls.
+   * stopped, or the prompt has made `maxRounds` model calls, when a limit is set.
    */
   async function answer(turn: RunningTurn): Promise<TurnEnd> {
     // The calls the turn's replies asked for, whose results are rationed when it ends (ADR-0032).
@@ -637,7 +637,7 @@ export function createTurns(options: TurnsOptions): Turns {
         return end;
       }
       asked.push(...calls);
-      if (round >= maxRounds) {
+      if (maxRounds !== undefined && round >= maxRounds) {
         // The calls of a reply the prompt cannot answer any more are not run, and each says so.
         for (const { id, name } of calls) {
           log.append(

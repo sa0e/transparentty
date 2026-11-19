@@ -279,6 +279,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       resultChars,
       searchSeconds,
       commandSeconds,
+      ...(config.maxRounds === undefined ? {} : { maxRounds: config.maxRounds }),
       withheldFromCommands: withheld,
       secretsMasked: secrets.map(({ name }) => name),
     });

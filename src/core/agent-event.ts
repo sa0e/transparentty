@@ -94,6 +94,8 @@ export type EventBody =
       readonly searchSeconds: number;
       /** How long a command may run unless it asks for more, in seconds (`TRANSPARENTTY_COMMAND_SECONDS`). */
       readonly commandSeconds: number;
+      /** How many model calls one prompt may make (`TRANSPARENTTY_MAX_ROUNDS`); absent when there is no limit (ADR-0043). */
+      readonly maxRounds?: number;
       /** The variables left out of a command's environment, by name. Never a value. */
       readonly withheldFromCommands: readonly string[];
       /** The settings whose values are masked in every result, by name. Never a value. */

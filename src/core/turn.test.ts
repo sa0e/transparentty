@@ -2904,6 +2904,23 @@ describe("createTurns, with tools", () => {
     ]);
   });
 
+  test("with no limit set, goes on past ten rounds until a reply asks for nothing more (ADR-0043)", async () => {
+    const rounds = 25;
+    const { log, asked, turns } = loop(
+      [...Array.from({ length: rounds }, () => asking(["clock", "{}"])), REPLY],
+      [clock],
+    );
+
+    const end = await accepted(turns.submit("Time?", "client")).finished;
+
+    expect(end).toEqual({ completed: true });
+    expect(asked).toHaveLength(rounds + 1);
+    const kinds = log.since().map(({ kind }) => kind);
+    expect(kinds.filter((kind) => kind === "tool_run_finished")).toHaveLength(rounds);
+    expect(kinds).not.toContain("tool_run_skipped");
+    expect(kinds).not.toContain("round_limit_reached");
+  });
+
   test("goes on when the next prompt comes, its request holding the call that was not run and why", async () => {
     const { asked, turns } = loop([asking(["clock", "{}"]), REPLY], [clock], 1);
 

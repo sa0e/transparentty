@@ -647,7 +647,7 @@ Its increments, each with a brief of its own:
 
 Its increments, each with a brief of its own:
 
-1. No round limit by default: the cap opt-in and as before when set; the agent's status line counting its rounds.
+1. No round limit by default: the cap opt-in and as before when set. Built: `DEFAULT_MAX_ROUNDS` removed; a cap that is set recorded as `maxRounds` on `tools_available`; no round count on the page, by the owner's choice.
 2. The stock system prompt rewritten, reaching the owner's own copy through Reset in the Prompts panel; the brief gives a fuller draft for the local model, which the owner adds as a prompt and names in a profile.
 3. Going on after the output limit: `ListedModel.outputLimit` from Anthropic's `max_tokens`, the setting kept where a model lists none; the stock `output-limit.md`, its event, and a call the limit cut off not run.
 4. A working plan, the harness: a tool taking the whole list, each item pending, in progress or done, offered to agents.
