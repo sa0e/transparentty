@@ -5,7 +5,13 @@
  * view models, which hold facts only.
  */
 
-import type { AgentEvent, Answerer, ShowTry, UsageReport } from "../../src/core/agent-event.ts";
+import type {
+  AgentEvent,
+  Answerer,
+  ShowTry,
+  ToolListing,
+  UsageReport,
+} from "../../src/core/agent-event.ts";
 import type { CachePreview } from "../../src/core/cache.ts";
 import type { ContextItem } from "../../src/core/context.ts";
 import type { Message, ToolResultBlock } from "../../src/core/history.ts";
@@ -130,6 +136,42 @@ export function secondsClock(time: number): string {
 export function toolsSummaryText(count: number, characters: number): string {
   if (count === 0) return "No tools are offered in this run.";
   return `${countOf(count, "tool")}, offered with every request · ${countOf(characters, "character")}`;
+}
+
+/**
+ * Whether a tool's call is asked about before it runs, as the Tools panel
+ * marks it, with a line on why. A call that only reads runs without asking,
+ * and so do two that change something: the memory tool, which writes its own
+ * agent's memory alone (ADR-0030, decision 8), and `delegate`, whose subagent
+ * asks before each change of its own (ADR-0039, decision 3).
+ */
+export function toolAccessText(tool: Pick<ToolListing, "readOnly" | "memory" | "delegates">): {
+  readonly label: string;
+  readonly asks: boolean;
+  readonly why: string;
+} {
+  if (tool.delegates === true) {
+    return {
+      label: "starts an agent",
+      asks: false,
+      why: "Runs without asking. The subagent it starts asks you before it writes or runs a command, as any agent does.",
+    };
+  }
+  if (tool.memory === true) {
+    return {
+      label: "its memory only",
+      asks: false,
+      why: "Runs without asking: it writes only to its own agent's memory.",
+    };
+  }
+  if (tool.readOnly) {
+    return { label: "read-only", asks: false, why: "Only reads, so it runs without asking." };
+  }
+  return {
+    label: "asks first",
+    asks: true,
+    why: "Asks you before it runs, unless an allow rule covers the call.",
+  };
 }
 
 /** What a field of a tool's input takes, in words: its kind, its limits, whether it is needed. */

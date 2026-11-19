@@ -1,14 +1,21 @@
 import type { ToolListing } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
 import { useSession } from "./session.ts";
-import { fieldKindText, firstLine, sizeText, toolsSummaryText, toolUseText } from "./text.ts";
+import {
+  fieldKindText,
+  firstLine,
+  sizeText,
+  toolAccessText,
+  toolsSummaryText,
+  toolUseText,
+} from "./text.ts";
 import { applyToolsEvent, fieldsOf, NO_TOOLS, sizeOfTool, type ToolUse, useOf } from "./tools.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
  * The tools this run offers with every request, as it listed them when it
- * started: what each says it does, its input, whether it only reads, and how
- * it was used in the session in front. Read-only.
+ * started: what each says it does, its input, whether its calls are asked
+ * about first, and how it was used in the session in front. Read-only.
  */
 export function ToolsPanel() {
   const { store } = useSession();
@@ -31,12 +38,13 @@ export function ToolsPanel() {
 /** One tool, folded to its name and what it says it does, open to its input, its use and its schema. */
 function ToolEntry({ tool, use }: { tool: ToolListing; use: ToolUse | undefined }) {
   const fields = fieldsOf(tool.inputSchema);
+  const access = toolAccessText(tool);
   return (
     <details className="toolentry">
       <summary className="toolsummary">
         <span className="toolname">{tool.name}</span>
-        <span className={`access ${tool.readOnly ? "reads" : "changes"}`}>
-          {tool.readOnly ? "read-only" : "asks first"}
+        <span className={`access ${access.asks ? "asks" : "free"}`} title={access.why}>
+          {access.label}
         </span>
         <span className="toolsize">{sizeText(sizeOfTool(tool))}</span>
         {/* Text is always given to React as text, never as markup, so nothing a tool says can run. */}

@@ -77,6 +77,7 @@ import {
   tabTitle,
   tallyText,
   tileText,
+  toolAccessText,
   toolStateText,
   toolsSummaryText,
   toolUseText,
@@ -364,6 +365,28 @@ describe("toolsSummaryText", () => {
   test("says how many tools every request offers and how much they add", () => {
     expect(toolsSummaryText(2, 683)).toBe("2 tools, offered with every request · 683 characters");
     expect(toolsSummaryText(0, 0)).toBe("No tools are offered in this run.");
+  });
+});
+
+describe("toolAccessText", () => {
+  test("marks a tool by whether its calls are asked about first", () => {
+    expect(toolAccessText({ readOnly: true })).toMatchObject({ label: "read-only", asks: false });
+    expect(toolAccessText({ readOnly: false })).toMatchObject({ label: "asks first", asks: true });
+  });
+
+  test("says delegate runs without asking, and that its subagent asks before it changes anything", () => {
+    const access = toolAccessText({ readOnly: true, delegates: true });
+    expect(access).toMatchObject({ label: "starts an agent", asks: false });
+    expect(access.why).toContain(
+      "The subagent it starts asks you before it writes or runs a command",
+    );
+  });
+
+  test("says the memory tool runs without asking, though it writes", () => {
+    expect(toolAccessText({ readOnly: false, memory: true })).toMatchObject({
+      label: "its memory only",
+      asks: false,
+    });
   });
 });
 

@@ -812,12 +812,13 @@ p {
   font-size: 12px;
 }
 
-.access.reads {
+/* A tool whose calls run without asking, and one whose calls ask first. */
+.access.free {
   background: var(--ok-surface);
   color: var(--ok-text);
 }
 
-.access.changes {
+.access.asks {
   background: var(--waiting-surface);
   color: var(--waiting-text);
 }
