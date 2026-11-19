@@ -31,6 +31,7 @@ import type { WireRequest } from "../core/wire-observer.ts";
 import { AnthropicClient } from "./anthropic/client.ts";
 import { outlineMessagesRequest } from "./anthropic/outline.ts";
 import { AnthropicProvider } from "./anthropic/provider.ts";
+import { AnthropicSdkProvider } from "./anthropic-sdk/provider.ts";
 import { OpenAiCompatibleClient } from "./openai-compatible/client.ts";
 import { outlineChatRequest } from "./openai-compatible/outline.ts";
 import { OpenAiCompatibleProvider } from "./openai-compatible/provider.ts";
@@ -63,6 +64,19 @@ const ADAPTERS: readonly Adapter[] = [
       new AnthropicProvider(new AnthropicClient({ apiKey: key, fetch }), {
         thinking: "summarized",
       }),
+    recording: "anthropic/stream-thinking-summarized.sse",
+    toolRecording: "anthropic/stream-tool-calls-two-cities.sse",
+    reader: outlineMessagesRequest,
+    itemFields: ["tools", "system", "messages"],
+    reasoningMetadata: { signature: "c2lnbmVkIGJ5IHRoZSBwcm92aWRlcg==" },
+    resultRole: "user",
+    joinsSystem: false,
+  },
+  {
+    // The same provider through the official SDK (ADR-0040): the same recordings, the same contract.
+    name: "anthropic-sdk",
+    build: (fetch, key) =>
+      new AnthropicSdkProvider({ apiKey: key, fetch }, { thinking: "summarized" }),
     recording: "anthropic/stream-thinking-summarized.sse",
     toolRecording: "anthropic/stream-tool-calls-two-cities.sse",
     reader: outlineMessagesRequest,
@@ -229,7 +243,7 @@ describe.each(ADAPTERS)("the $name adapter keeps the contract", (adapter) => {
     expect(RULES).toContain(provider.reasoning);
   });
 
-  test("sends nothing until the first event is asked for, and hands the call's signal to fetch", async () => {
+  test("sends nothing until the first event is asked for, and hands fetch a signal the call's stop sets off", async () => {
     const { provider, calls } = setup();
     const controller = new AbortController();
 
@@ -238,7 +252,11 @@ describe.each(ADAPTERS)("the $name adapter keeps the contract", (adapter) => {
 
     await events.next();
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.init.signal).toBe(controller.signal);
+    // The call's own signal, or one tied to it, as the SDK's client makes (ADR-0040): stopping the call stops fetch.
+    const given = calls[0]?.init.signal;
+    expect(given?.aborted).toBe(false);
+    controller.abort();
+    expect(given?.aborted).toBe(true);
     await events.return?.();
   });
 
@@ -253,7 +271,8 @@ describe.each(ADAPTERS)("the $name adapter keeps the contract", (adapter) => {
     );
 
     expect(error).toMatchObject({ name: "AbortError" });
-    expect(names(reports)).toEqual(["sent", "failed"]);
+    // Sent and failed, or never sent at all when the client saw the stop first (ADR-0040): no request is left open.
+    expect([["sent", "failed"], []]).toContainEqual(names(reports));
   });
 
   test("turns its recording into a reply that completes, in core's words", async () => {

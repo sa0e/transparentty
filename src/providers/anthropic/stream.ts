@@ -180,6 +180,16 @@ function blockIndex(event: JsonObject): number {
 }
 
 /** An error reported inside a stream that began with a success status, so it has no HTTP status. */
+/**
+ * The error the provider reported in the middle of a stream, from its
+ * record's `data`: for an adapter that met the record through another
+ * reader, such as the SDK (ADR-0040), so both adapters throw the same.
+ */
+export function streamErrorOf(data: string): ApiError {
+  const record: SseRecord = { event: "error", data };
+  return toStreamError(decode(record), record);
+}
+
 function toStreamError(event: JsonObject, record: SseRecord): ApiError {
   const envelope = readErrorEnvelope(event);
   return new ApiError({

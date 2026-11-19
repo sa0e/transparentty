@@ -633,7 +633,7 @@ Its increments, each with a brief of its own:
 
 Its increments, each with a brief of its own:
 
-1. The adapter: the dependency, `src/providers/anthropic-sdk/`, the error mapping, the model list, and its row in the contract suite, tested from the recorded replies.
+1. The adapter: the dependency, `src/providers/anthropic-sdk/`, the error mapping, the model list, and its row in the contract suite, tested from the recorded replies. Built: `AnthropicSdkProvider` on `@anthropic-ai/sdk` 1.5.0 and the shared `observedFetch`; the contract suite holds for it, two of its checks made to say what they mean for every adapter; not yet wired in.
 2. Choosing it: the provider `anthropic-sdk` set up by a setting and offered in the model picker; tried in the window offline.
 3. A live comparison: the same requests through both adapters, a text reply, a tool call and reasoning, comparing the bytes sent and the events produced; briefed with its cost first.
 4. The review: what the port could not express, what differed, and the owner's choice for the two.

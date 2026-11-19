@@ -212,7 +212,7 @@ async function attempt<T>(
 const NO_BODY = { done: true, value: undefined } as const;
 
 /** What the observer is told when the caller stops reading a stream before its end. */
-const ABANDONED = "the caller stopped reading before the response ended";
+export const ABANDONED = "the caller stopped reading before the response ended";
 
 /** What to throw for a failure of the network: cancellation untouched, anything else wrapped. */
 function toNetworkFailure(url: string, error: unknown): unknown {

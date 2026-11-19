@@ -47,6 +47,8 @@ The increments:
 3. **A live comparison:** the same requests through both adapters, a text reply, a tool call and reasoning, comparing the bytes each sent and the events each produced; briefed with its cost first.
 4. **The review:** what the port could not express, what differed, and what the owner decides for the two.
 
+_Increment 1, 2026-11-18, the adapter, with `@anthropic-ai/sdk` 1.5.0 installed at the owner's yes, pinned, two weeks old: `AnthropicSdkProvider` and the shared `observedFetch`, written from the installed package's own types. It kept 51 of the contract suite's 54 checks at once. Two checks were stricter than their purpose and now hold for every adapter by what they mean: `fetch` is given a signal the call's stop sets off, the SDK's own tied to the call's; a call stopped before it starts may report nothing, since the SDK never sends it. The third was the mapping's, fixed: a refused connection keeps what `fetch` threw. Found for the review: the SDK sends the key as a bearer token, which the redaction covers; it sends `x-stainless-*` headers naming the machine's operating system, processor and runtime, and its own `user-agent`; its stream skips a record with no `event:` line._
+
 ## Options considered
 
 ### Option A: a second adapter on the SDK, beside the hand-written one (chosen)
