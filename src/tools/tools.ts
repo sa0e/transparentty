@@ -11,6 +11,7 @@ import { createRemember } from "./remember.ts";
 import { createRunCommand } from "./run-command.ts";
 import { createSearch } from "./search.ts";
 import { createTimer } from "./timer.ts";
+import { createUpdatePlan } from "./update-plan.ts";
 import { createWriteFile } from "./write-file.ts";
 
 /**
@@ -54,6 +55,7 @@ export function createTools(needs: ToolNeeds): readonly Tool[] {
     }),
     createRemember(),
     createAskUser(),
+    createUpdatePlan(),
     createDelegate(profiles),
     createMessageSubagent(),
   ];

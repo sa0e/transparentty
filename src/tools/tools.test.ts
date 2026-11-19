@@ -195,11 +195,12 @@ describe("createTools", () => {
       ["run_command", false],
       ["remember", false],
       ["ask_user", true],
+      ["update_plan", true],
       ["delegate", true],
       ["message_subagent", true],
     ]);
     expect(await call(tools, "stopwatch", {})).toMatchObject({
-      text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file, list_files, search, edit_file, write_file, run_command, remember, ask_user, delegate, message_subagent.',
+      text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file, list_files, search, edit_file, write_file, run_command, remember, ask_user, update_plan, delegate, message_subagent.',
     });
   });
 
@@ -231,6 +232,7 @@ describe("createTools", () => {
         ["run_command", "command"],
         ["remember", undefined],
         ["ask_user", undefined],
+        ["update_plan", undefined],
         ["delegate", undefined],
         ["message_subagent", undefined],
       ]);
