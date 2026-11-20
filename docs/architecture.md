@@ -712,7 +712,7 @@ Its increments, each with a brief of its own:
    - the list read again after a refusal, before relief looks for the window;
    - the note at the top of the turn, and the desk's "at the start of the turn".
 
-**G4, replies drawn as Markdown, has its first increment built: its design discussion was held on 2026-11-20** ([ADR-0045](adr/0045-a-reply-is-drawn-as-markdown-by-elements-of-ours-and-never-becomes-markup.md)). The owner asked that the Agent panel draw a reply as Markdown, so that the models can answer in it; until then a reply was one paragraph as typed. It answers the question ADR-0010 left open: a reply's text never becomes markup. It is lettered as a GUI milestone, so 13 to 16 keep their numbers.
+**G4, replies drawn as Markdown, has its three increments built: its design discussion was held on 2026-11-20** ([ADR-0045](adr/0045-a-reply-is-drawn-as-markdown-by-elements-of-ours-and-never-becomes-markup.md)). The owner asked that the Agent panel draw a reply as Markdown, so that the models can answer in it; until then a reply was one paragraph as typed. It answers the question ADR-0010 left open: a reply's text never becomes markup. It is lettered as a GUI milestone, so 13 to 16 keep their numbers.
 
 - **The owner's:** `marked`, its parser only, drawn by our code; a link opening in the system browser, its address always shown; no "As typed" switch; replies first, reasoning and summaries later.
 - **Mine:** a tree of our own between the parser and the page; HTML and anything unknown shown as typed; nothing opened or fetched in increment 1; GitHub's Markdown with a single line break kept; a reply's headings set below the page's own; the version pinned at 18.1.3, the newest more than two weeks old.
@@ -729,7 +729,12 @@ Its increments:
    - a click opens at once, the address beside the words and in the tooltip; a note under the reply when nothing could open it;
    - a bar on every code block with its language and Copy;
    - tried in the page against a stand-in `xdg-open`: the address handed over as one argument, the page not moving, both outcomes recorded, the note shown, and the block's exact text copied.
-3. Reasoning and summaries drawn the same way, if the owner wants them after seeing the replies.
+3. Reasoning and summaries drawn the same way. Built, the owner choosing three of four; a subagent's prompt and its reply in its boss's card left raw:
+   - `ModelText` in `gui/src/model-text.tsx`, the Markdown view with its links opened through the agent, for a reply, reasoning and the summaries;
+   - reasoning at its own small size, a heading a bold line there, still held to fifteen lines;
+   - the summary under a round, and the summaries in force on the desk, where Edit still opens the text as typed;
+   - `plainLines`, a text's words without marks, for an agent's line in the Session panel and a subagent's work lines;
+   - tried in the page against a stand-in whose reasoning and reply held Markdown: both drawn, the Session panel's line plain, and an accepted desk summary drawn. A relief's note uses the same view and was not tried.
 
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). The desktop window is G2, planned above; themes are a later G milestone and come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 

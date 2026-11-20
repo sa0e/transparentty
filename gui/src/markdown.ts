@@ -152,3 +152,33 @@ export function plainOf(inlines: readonly Inline[]): string {
     })
     .join("");
 }
+
+/**
+ * A text's words without their marks, line by line, empty lines left out:
+ * what a row that shows one line reads a reply from (ADR-0045), so it says
+ * "What I changed", not "## What I changed".
+ */
+export function plainLines(text: string): string[] {
+  return readMarkdown(text)
+    .flatMap((block) => plainOfBlock(block).split("\n"))
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
+
+function plainOfBlock(block: Block): string {
+  switch (block.kind) {
+    case "paragraph":
+    case "heading":
+      return plainOf(block.children);
+    case "code":
+      return block.text;
+    case "quote":
+      return block.children.map(plainOfBlock).join("\n");
+    case "list":
+      return block.items.flatMap((item) => item.children.map(plainOfBlock)).join("\n");
+    case "table":
+      return [block.header, ...block.rows].map((row) => row.map(plainOf).join(" · ")).join("\n");
+    case "rule":
+      return "";
+  }
+}

@@ -1,10 +1,5 @@
-import { createContext, Fragment, useContext, useEffect, useRef, useState } from "react";
-import type {
-  ErrorDescription,
-  EventId,
-  ShowTry,
-  UsageReport,
-} from "../../src/core/agent-event.ts";
+import { createContext, Fragment, useContext, useEffect, useRef } from "react";
+import type { ErrorDescription, EventId, UsageReport } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY, lineOf } from "../../src/core/history.ts";
 import type { PlanItem, PlanState } from "../../src/core/plan.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
@@ -22,7 +17,6 @@ import {
   NO_CALLS,
   whatOf,
 } from "./calls.ts";
-import { sendCommand } from "./connection.ts";
 import {
   applyAgentEvent,
   blocksOf,
@@ -47,7 +41,7 @@ import {
 import { DiffView } from "./diff-view.tsx";
 import { useFollow } from "./follow.ts";
 import { applyLinkEvent, NO_LINKS_NOT_OPENED } from "./links.ts";
-import { MarkdownView } from "./markdown-view.tsx";
+import { LinksNotOpenedContext, ModelText } from "./model-text.tsx";
 import { finished, type PlanCall, plansOf } from "./plan.ts";
 import { PromptBox } from "./prompt-box.tsx";
 import { waitingQuestionsIn } from "./questions.ts";
@@ -65,8 +59,8 @@ import {
   decisionText,
   firstLine,
   harnessSentText,
-  linkNotOpenedText,
   NO_CONVERSATION_TEXT,
+  NO_REASONING_TEXT,
   notSetUpText,
   OPEN_BOSS_TEXT,
   PLAN_MARKS,
@@ -343,44 +337,20 @@ function RoundView(props: {
 }
 
 /**
- * A piece of reasoning, open while it is written. Its text is held to fifteen
- * lines and scrolls within them, following the newest line while it is
- * written unless the reader has scrolled up.
+ * A piece of reasoning, open while it is written, drawn as Markdown at its
+ * own small size (ADR-0045). It is held to fifteen lines and scrolls within
+ * them, following the newest line while it is written unless the reader has
+ * scrolled up.
  */
 function ReasoningView({ text, writing }: { text: string; writing: boolean }) {
-  const { ref, onScroll } = useFollow<HTMLParagraphElement>(text);
+  const { ref, onScroll } = useFollow<HTMLDivElement>(text);
   return (
     <details className="reasoning" open={writing}>
       <summary>{reasoningLabel(text, writing)}</summary>
-      <p className="text thinking" ref={ref} onScroll={onScroll}>
-        {text === "" ? "The provider returned no summary of the reasoning." : text.trimEnd()}
-      </p>
+      <div className="thinking" ref={ref} onScroll={onScroll}>
+        {text === "" ? <p>{NO_REASONING_TEXT}</p> : <ModelText text={text} />}
+      </div>
     </details>
-  );
-}
-
-/**
- * A reply's text, drawn as Markdown (ADR-0045). A click on one of its links
- * asks the agent to open it in the browser, and when nothing could, the
- * reply says so under it.
- */
-function ReplyView({ text }: { text: string }) {
-  const { token } = useSession();
-  const notOpened = useContext(LinksNotOpenedContext);
-  const [asked, setAsked] = useState<EventId>();
-  const [problem, setProblem] = useState<string>();
-  async function open(address: string): Promise<void> {
-    const result = await sendCommand(token, { kind: "open_link", address });
-    setProblem(result.ok ? undefined : result.problem);
-    setAsked(result.ok ? result.events[0] : undefined);
-  }
-  const tries = asked === undefined ? undefined : notOpened.get(asked);
-  return (
-    <Part label="Model">
-      <MarkdownView text={text} open={(address) => void open(address)} />
-      {problem !== undefined && <p className="problem">{problem}</p>}
-      {tries !== undefined && <p className="problem">{linkNotOpenedText(tries)}</p>}
-    </Part>
   );
 }
 
@@ -393,7 +363,7 @@ function ReliefNoteView({ relief }: { relief: ReliefNote }) {
     <details className="harness">
       <summary>{reliefNoteText(relief)}</summary>
       <p className="note">{reliefFactsText(relief)}</p>
-      {relief.text !== undefined && <p className="text">{relief.text}</p>}
+      {relief.text !== undefined && <ModelText text={relief.text} />}
     </details>
   );
 }
@@ -433,7 +403,11 @@ function BlockView(props: {
   const { block, writing, item, chosen, tool, call, argument } = props;
   switch (block.type) {
     case "text":
-      return <ReplyView text={block.text} />;
+      return (
+        <Part label="Model">
+          <ModelText text={block.text} />
+        </Part>
+      );
     case "thinking":
       return <ReasoningView text={block.text} writing={writing} />;
     case "tool_call":
@@ -569,10 +543,6 @@ function ToolCard(props: {
 
 /** Each `update_plan` call that was done, by its id, for its card. */
 const PlanCallsContext = createContext<ReadonlyMap<EventId, PlanCall>>(new Map());
-
-/** The links of the session nothing could open, by the asking's id (ADR-0045, increment 2). */
-const LinksNotOpenedContext =
-  createContext<ReadonlyMap<EventId, readonly ShowTry[]>>(NO_LINKS_NOT_OPENED);
 
 /**
  * The newest plan, above the questions and the prompt box (ADR-0043): open

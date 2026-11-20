@@ -2509,3 +2509,8 @@ details.section:not([open]) > .sectionname {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
+
+/* Reasoning drawn as Markdown keeps its own small size: a heading is a bold line there, not a title. */
+.thinking .markdown :is(h3, h4, h5, h6) {
+  font-size: inherit;
+}

@@ -47,6 +47,7 @@ import type {
 } from "./desk.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
+import { plainLines } from "./markdown.ts";
 import type { ModelGroup, ModelOption } from "./model-choice.ts";
 import type { PlanChange } from "./plan.ts";
 import type { RulesView } from "./rules.ts";
@@ -651,6 +652,9 @@ export function resultText(lines: number): string {
   return `Result · ${numberText(lines)} lines`;
 }
 
+/** What a reasoning block says when the provider sent none of its text. */
+export const NO_REASONING_TEXT = "The provider returned no summary of the reasoning.";
+
 /** A task's box in a reply's list (ADR-0045), ticked or not. */
 export const TASK_MARKS: Readonly<Record<"done" | "open", string>> = { done: "☑", open: "☐" };
 
@@ -743,7 +747,8 @@ export const NO_WORK_TEXT = "Nothing yet.";
 
 /** One line of a subagent's work: what it wrote, on one line, or a call with its path or command and its state. */
 export function workLineText(line: WorkLine): string {
-  if (line.kind === "text") return line.text.replace(/\s+/g, " ");
+  // A subagent's text read for its words, without the marks of its Markdown (ADR-0045).
+  if (line.kind === "text") return plainLines(line.text).join(" ").replace(/\s+/g, " ");
   const what = line.what === undefined ? "" : ` ${line.what}`;
   const state = line.state === undefined ? "not run yet" : toolStateText(line.state);
   return `${line.name}${what} · ${state}`;
@@ -906,8 +911,9 @@ function lastReplyText(last: Extract<AgentStatus, { kind: "idle" }>["last"]): st
   if (last.outcome === "cancelled") return "stopped";
   if (last.outcome === "failed")
     return `the reply failed: ${last.error.errorType ?? last.error.message}`;
-  const line = firstLine(last.text);
-  if (line !== "") return line;
+  // The words of the reply's first line, without the marks of its Markdown (ADR-0045).
+  const [line] = plainLines(last.text);
+  if (line !== undefined) return line;
   return last.asked ? "ended after asking for tools" : "replied with no text";
 }
 

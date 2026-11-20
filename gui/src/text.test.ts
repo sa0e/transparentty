@@ -134,6 +134,9 @@ describe("a boss's subagents' words (ADR-0039)", () => {
     expect(workLineText({ kind: "text", text: "I'll list\n  the folders." })).toBe(
       "I'll list the folders.",
     );
+    expect(workLineText({ kind: "text", text: "**Fixed** the pile check in `game.js`." })).toBe(
+      "Fixed the pile check in game.js.",
+    );
     expect(workLineText({ kind: "call", name: "list_files", what: "src", state: "done" })).toBe(
       "list_files src · done",
     );
@@ -1122,6 +1125,12 @@ describe("an agent's line in the Session panel", () => {
         last: { outcome: "completed", text: "\nRenamed it.\nAll pass.", asked: false },
       }),
     ).toBe("Renamed it.");
+    expect(
+      agentStatusText({
+        kind: "idle",
+        last: { outcome: "completed", text: "## What I changed\n\n- **one**", asked: false },
+      }),
+    ).toBe("What I changed");
     expect(
       agentStatusText({ kind: "idle", last: { outcome: "completed", text: "", asked: true } }),
     ).toBe("ended after asking for tools");

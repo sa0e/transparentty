@@ -40,7 +40,7 @@ The owner's, from the brief:
    - _A picture's words open its address too; it is still never fetched._
    - _Every code block has a bar with its language and a Copy button, which says "Copied" for two seconds. A copy changes nothing in the conversation, so it is no event._
 3. **No "As typed" switch** (against the recommendation). A reply's raw text stays in the Inspector, the Events panel and the desk.
-4. **Replies first, the rest later** (recommended). The model's replies are drawn in increments 1 and 2. Reasoning and summaries come in increment 3, once the owner has seen the replies.
+4. **Replies first, the rest later** (recommended). The model's replies are drawn in increments 1 and 2. Reasoning and summaries come in increment 3, once the owner has seen the replies. _Built in increment 3 (2026-11-20), by the owner's choice of three of four: reasoning, at its own small size, a heading a bold line there; the summaries under a round and in force on the desk, Edit still opening the text as typed; and the one-line previews read for their words, so an agent's line in the Session panel and a subagent's work lines show no marks. Each such text is `ModelText`, whose links open through the agent. A subagent's prompt and its last reply in its boss's card stay raw, the reply like every tool result._
 
 Mine:
 
@@ -81,13 +81,13 @@ Mine:
 - **The page's token is defended as before,** by the policy and text-only drawing. Drawing Markdown opened no path from a reply to markup.
 - **A character reference such as `&amp;` shows as typed.**
 - **Code is in one colour.** A highlighter would be a dependency of its own.
-- **The Session panel's card for an agent shows its last reply's first line with its marks,** for example `## What I changed`. That text is the card's, not this ADR's.
+- **The Session panel's card for an agent shows its last reply's first line with its marks,** for example `## What I changed`. That text is the card's, not this ADR's. _Read for its words since increment 3: `plainLines` in `gui/src/markdown.ts`._
 - **The reply's raw text is one panel away,** since there is no switch: the Inspector, the Events panel and the desk.
 
 ## Revisit when
 
 - **A link should open** (increment 2): the window's bridge, and which addresses it passes on. _Done on 2026-11-20 through the agent, not the window's bridge, with `webAddress` as the rule._
 - **A relative link names a file in the session's folder:** open it through the agent, as Show in file manager does.
-- **Reasoning and summaries should be drawn the same way** (increment 3).
+- **Reasoning and summaries should be drawn the same way** (increment 3). _Done on 2026-11-20._
 - **Code needs colour:** choose a highlighter that writes no markup into the page.
 - **A long reply stutters while it arrives:** read only its last parts again.

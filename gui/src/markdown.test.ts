@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type Inline, plainOf, readMarkdown } from "./markdown.ts";
+import { type Inline, plainLines, plainOf, readMarkdown } from "./markdown.ts";
 
 const text = (value: string): Inline => ({ kind: "text", text: value });
 
@@ -154,5 +154,40 @@ describe("plainOf", () => {
   test("gives a line's words without its marks", () => {
     const [read] = readMarkdown("**a** `b` [c](https://x.example)");
     expect(read?.kind === "paragraph" ? plainOf(read.children) : undefined).toBe("a b c");
+  });
+});
+
+describe("plainLines", () => {
+  test("gives a reply's words line by line, without its marks", () => {
+    const reply = [
+      "## What I changed",
+      "",
+      "The **wrong pile**, in `game.js`; see [the rules](https://example.com/k).",
+      "",
+      "- [x] checked",
+      "> quoted",
+      "",
+      "| a | b |",
+      "|---|---|",
+      "| 1 | 2 |",
+      "",
+      "```js",
+      "x();",
+      "```",
+    ].join("\n");
+    expect(plainLines(reply)).toEqual([
+      "What I changed",
+      "The wrong pile, in game.js; see the rules.",
+      "checked",
+      "quoted",
+      "a · b",
+      "1 · 2",
+      "x();",
+    ]);
+  });
+
+  test("gives nothing for a text with no words", () => {
+    expect(plainLines("")).toEqual([]);
+    expect(plainLines("---")).toEqual([]);
   });
 });
