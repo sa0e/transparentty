@@ -316,4 +316,8 @@ describe("stopKindOf", () => {
       ),
     ).toEqual(["end", "length", "refused", "other", "other", "tool"]);
   });
+
+  test("gives a reply cut at the end of the model's window a kind of its own (ADR-0044)", () => {
+    expect(stopKindOf("model_context_window_exceeded")).toBe("window");
+  });
 });

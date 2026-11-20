@@ -39,6 +39,8 @@ export type ErrorDescription = {
   readonly requestId?: string;
   /** From an `ApiError`: how long the provider asked the caller to wait before sending again. */
   readonly retryAfterMs?: number;
+  /** From an `ApiError`: present when the request was refused as longer than the model's window (ADR-0044). */
+  readonly window?: true;
   readonly cause?: ErrorDescription;
 };
 
@@ -781,6 +783,7 @@ export function describeError(error: unknown, causesLeft = MAX_CAUSES): ErrorDes
     ...(api?.errorType === undefined ? {} : { errorType: api.errorType }),
     ...(api?.requestId === undefined ? {} : { requestId: api.requestId }),
     ...(api?.retryAfterMs === undefined ? {} : { retryAfterMs: api.retryAfterMs }),
+    ...(api?.window === true ? { window: true } : {}),
     ...(error.cause === undefined || causesLeft === 0
       ? {}
       : { cause: describeError(error.cause, causesLeft - 1) }),

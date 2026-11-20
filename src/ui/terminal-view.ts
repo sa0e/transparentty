@@ -26,6 +26,7 @@ import {
   formatToolSkipped,
   formatTotals,
   formatUsage,
+  formatWindowReached,
 } from "./reply-notes.ts";
 import {
   formatAgentDeleted,
@@ -302,7 +303,8 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
         case "reply_completed":
           endReply();
           // A reply that asks for tools is followed by their runs, which say what happened.
-          if (event.stop !== "end" && event.stop !== "tool")
+          if (event.stop === "window") notes(formatWindowReached(event.stopReason));
+          else if (event.stop !== "end" && event.stop !== "tool")
             notes(formatStopReason(event.stopReason));
           notes(formatUsage(event.usage));
           if (event.parent !== undefined) {

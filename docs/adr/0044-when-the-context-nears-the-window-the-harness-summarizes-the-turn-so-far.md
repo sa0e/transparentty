@@ -17,7 +17,7 @@
 
 1. **Anthropic refuses the request** with a 400, `invalid_request_error`. From what I know, and not seen in our logs, its message begins "prompt is too long". It is not retried, so the turn fails.
 2. **The reply is cut at the window.** The stop reason `model_context_window_exceeded` (Claude 4.5 and later, by the API reference) is read as `other`, so the turn ends quietly. This is the gap that ADR-0043, decision 7, closed for the output limit.
-3. **The local server**, a guess: it refuses the request, or it drops the middle of the conversation without a word. The second would be invisible to the harness.
+3. **The local server**, a guess: it refuses the request, or it drops the middle of the conversation without a word. The second would be invisible to the harness. _A try on 2026-11-19 (increment 1) found that it refuses: an error inside a stream that had begun, with OpenAI's code `context_length_exceeded`._
 
 **What opencode does,** read in `packages/core/src/session/compaction.ts` and `runner/llm.ts`:
 
@@ -85,7 +85,7 @@ Mine, shown in the brief:
 
 The increments, as milestone A2, room to keep working. It is lettered as an inserted milestone, so 13 to 16 keep their numbers. Each has a brief of its own:
 
-1. **The window reached, recorded** (decision 5): the stop kind for `model_context_window_exceeded` and the failure kind for a refusal for length, from Anthropic's recorded bodies. The terminal and the page say so, and the turn still ends.
+1. **The window reached, recorded** (decision 5): the stop kind for `model_context_window_exceeded` and the failure kind for a refusal for length. The terminal and the page say so, and the turn still ends.
 2. **The window set on the page** (decision 3): the Usage panel's field, kept in the user's settings, each change an event, and read by core where a list gives none. Briefed with mockup D.
 3. **A live probe on Anthropic,** with its cost given first:
    - whether the request after relief is accepted with the newest round kept and without its reasoning;
@@ -100,6 +100,25 @@ The increments, as milestone A2, room to keep working. It is lettered as an inse
    Proven offline against a stand-in.
 5. **Relief on the page** (decision 2): the note under the round, and the desk's summary named as the harness's, with Edit and Undo between turns.
 6. **A live check:** the local model on a task long enough to need relief, with its window set small on the page so that relief comes within a few rounds.
+
+_Increment 1, 2026-11-19, both answers the recommended ones: build against the known shape of Anthropic's refusal now, and record the real one in increment 3; try the owner's server once. The design wrongly said the increment would use Anthropic's recorded bodies. None is recorded, so its tests use the message as opencode's tests have it, "prompt is too long: 210000 tokens"._
+
+_The try: one request of 1.5 MB to the owner's server, refused after 11.5 s._
+
+- _The server answered with a 200, a first chunk, and then an error chunk, `invalid_request_error` with code `context_length_exceeded`. Its message: "Message too long: 468905 tokens exceeds the 8448-token context window. Try increasing the Context Length in Model settings, or shorten the conversation."_
+- _So this server refuses rather than cutting silently, and the model the endpoint is set up with is loaded with a window of 8,448 tokens._
+- _Nothing of the try is committed but its wording, in a test. The script read the endpoint's settings from `.env` without printing them, and masked the host._
+
+_Built:_
+
+- _`StopKind` gains `window`, and Anthropic's `stopKindOf` maps `model_context_window_exceeded` to it._
+- _`ApiError.window`, set by the adapter as `retryable` is: Anthropic's (`refusedForWindow` in `wire.ts`) for an `invalid_request_error` whose message begins "prompt is too long", before the stream or in it; the OpenAI-compatible adapter's for the code `context_length_exceeded`, which its error reader now reads._
+- _`ErrorDescription.window` carries it into `reply_failed`._
+- _The terminal says `[the reply reached the model's window: …]`, or begins a failure with `[longer than the model's window]`._
+- _On the page, the round's line says "It reached the model's window", in the colour of a wait, and a failure begins "Longer than the model's window ·"._
+- _No new event; a session written before keeps what it said._
+
+_Tried offline: the program, against a stand-in that answered as Anthropic, made one request that was refused and not retried, and the log held `window: true`; in a second run, a cut reply's `reply_completed` held `stop: "window"`. Not tried: Anthropic's real answers (increment 3), and the page in a window. About 90 lines of source._
 
 ## Options considered
 
@@ -154,5 +173,5 @@ Writing the summary with the conversation's own model costs more than a cheaper 
 
 - A summary loses something the work needed: then a longer tail kept whole, or rationing first.
 - Relief comes often in one turn: then a background summary, or a lower ceiling.
-- The local server is found to cut without refusing: then a check of its counts against the estimate.
+- A local server is found to cut without refusing: then a check of its counts against the estimate. The owner's refused, in increment 1's try.
 - The owner wants to read a summary before it takes effect: then decision 2's alternative, as a choice.

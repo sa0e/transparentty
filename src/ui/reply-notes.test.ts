@@ -9,6 +9,7 @@ import {
   formatUnrecognizedBlock,
   formatUnrecognizedEvents,
   formatUsage,
+  formatWindowReached,
 } from "./reply-notes.ts";
 
 const FULL_USAGE: UsageReport = {
@@ -69,7 +70,26 @@ describe("formatStopReason", () => {
   });
 });
 
+describe("formatWindowReached", () => {
+  test("says the reply reached the model's window, in the provider's word too (ADR-0044)", () => {
+    expect(formatWindowReached("model_context_window_exceeded")).toBe(
+      "[the reply reached the model's window: model_context_window_exceeded]\n",
+    );
+  });
+});
+
 describe("formatFailure", () => {
+  test("says first when the request was longer than the model's window (ADR-0044)", () => {
+    const error = {
+      name: "ApiError",
+      message: "Anthropic API error 400: prompt is too long",
+      window: true as const,
+    };
+    expect(formatFailure(error)).toBe(
+      "[longer than the model's window] Anthropic API error 400: prompt is too long\n",
+    );
+  });
+
   test("prints the message alone when there is no cause", () => {
     expect(formatFailure({ name: "ApiError", message: "Anthropic API error 400: bad" })).toBe(
       "Anthropic API error 400: bad\n",

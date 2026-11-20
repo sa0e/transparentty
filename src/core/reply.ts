@@ -56,9 +56,11 @@ export type ParsedInput =
  * - `length`: it reached the most tokens it was allowed.
  * - `refused`: it declined to answer.
  * - `tool`: it asks for tools to be run; the calls are among its blocks.
+ * - `window`: it reached the end of the model's context window, so the reply
+ *   is cut (ADR-0044); a provider that cannot tell this from `length` says `length`.
  * - `other`: anything else, such as a stop sequence; the provider's word says which.
  */
-export type StopKind = "end" | "length" | "refused" | "tool" | "other";
+export type StopKind = "end" | "length" | "refused" | "tool" | "window" | "other";
 
 export type AssistantReply = {
   /** The provider's identifier for this reply. */

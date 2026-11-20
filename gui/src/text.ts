@@ -515,6 +515,12 @@ export function harnessSentText(prompt: string): string {
   return `It reached its output limit · the harness sent ${prompt}.md`;
 }
 
+/** What a round says in place of its stop when the reply was cut at the end of the model's window (ADR-0044). */
+export const WINDOW_REACHED_TEXT = "It reached the model's window";
+
+/** What a failure says first when the request was refused as longer than the model's window (ADR-0044). */
+export const WINDOW_REFUSED_TEXT = "Longer than the model's window";
+
 /** A message in one line: who it is from, and for a reply what became of it. */
 export function messageLine(message: Message): string {
   if (message.role === "user") {

@@ -21,7 +21,7 @@ import type { SseRecord } from "../../core/sse.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import type { UsageUpdate } from "../../core/usage.ts";
 import { isRecord, type JsonObject } from "../json.ts";
-import { readErrorEnvelope } from "./wire.ts";
+import { readErrorEnvelope, refusedForWindow } from "./wire.ts";
 
 /** What has to be remembered between two chunks of one stream. */
 export type ChunkState = {
@@ -249,7 +249,8 @@ function parse(data: string): JsonObject {
 }
 
 function toStreamError(chunk: JsonObject, data: string): ApiError {
-  const { message, errorType } = readErrorEnvelope(chunk);
+  const envelope = readErrorEnvelope(chunk);
+  const { message, errorType } = envelope;
   return new ApiError({
     status: undefined,
     message: `OpenAI-compatible endpoint error during the stream: ${message ?? "no details"}`,
@@ -257,5 +258,6 @@ function toStreamError(chunk: JsonObject, data: string): ApiError {
     requestId: undefined,
     body: data,
     retryable: false,
+    window: refusedForWindow(envelope),
   });
 }

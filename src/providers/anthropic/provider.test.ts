@@ -138,6 +138,28 @@ describe("toCoreError", () => {
     });
   });
 
+  // The message as opencode's tests have it; no answer of Anthropic's is recorded yet (ADR-0044).
+  const tooLong = {
+    type: "error",
+    error: { type: "invalid_request_error", message: "prompt is too long: 210000 tokens" },
+  };
+
+  test("marks a request refused as longer than the model's window, before the stream or in it", () => {
+    const refused = toCoreError(new APIError(400, tooLong, undefined, new Headers()), undefined);
+    expect(refused).toMatchObject({ status: 400, window: true, retryable: false });
+    const inStream = toCoreError(new APIError(undefined, tooLong, undefined, undefined), undefined);
+    expect(inStream).toMatchObject({ status: undefined, window: true });
+  });
+
+  test("leaves any other refused request unmarked", () => {
+    const body = {
+      type: "error",
+      error: { type: "invalid_request_error", message: "messages: roles must alternate" },
+    };
+    const error = toCoreError(new APIError(400, body, undefined, new Headers()), undefined);
+    expect(error).toMatchObject({ status: 400, window: false });
+  });
+
   test("passes any other error as it is", () => {
     const mine = new Error("our own mapping's");
     expect(toCoreError(mine, undefined)).toBe(mine);

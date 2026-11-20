@@ -118,16 +118,29 @@ function toChatMessages(message: ModelMessage): ChatMessage[] {
  * What an error body says, as far as it says it: `{error: {message, type,
  * code}}`. Every field is optional, because the body may not be JSON at all.
  */
-export function readErrorEnvelope(body: unknown): {
-  readonly message: string | undefined;
-  readonly errorType: string | undefined;
-} {
+export function readErrorEnvelope(body: unknown): ErrorEnvelope {
   const { error } = isRecord(body) ? body : {};
-  const { message, type } = isRecord(error) ? error : {};
+  const { message, type, code } = isRecord(error) ? error : {};
   return {
     message: typeof message === "string" ? message : undefined,
     errorType: typeof type === "string" ? type : undefined,
+    code: typeof code === "string" ? code : undefined,
   };
+}
+
+export type ErrorEnvelope = {
+  readonly message: string | undefined;
+  readonly errorType: string | undefined;
+  readonly code: string | undefined;
+};
+
+/**
+ * Whether an error says the request's context is longer than the model's
+ * window (ADR-0044): OpenAI's code `context_length_exceeded`, which the
+ * owner's server also sent, in a stream that had begun, on 2026-11-19.
+ */
+export function refusedForWindow({ code }: ErrorEnvelope): boolean {
+  return code === "context_length_exceeded";
 }
 
 /** An answer to `GET /models` that is not a list of models. */

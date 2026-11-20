@@ -33,6 +33,16 @@ const replyOf = (events: readonly StreamEvent[]) =>
 
 /** A record as the endpoint writes it. */
 const chunk = (body: object): SseRecord => ({ event: "message", data: JSON.stringify(body) });
+
+/** What a call threw; the test fails if it threw nothing. */
+const thrown = (call: () => unknown): unknown => {
+  try {
+    call();
+  } catch (error) {
+    return error;
+  }
+  throw new Error("nothing was thrown");
+};
 const delta = (fields: object, more: object = {}): SseRecord =>
   chunk({ id: "chatcmpl-x", model: "m", choices: [{ index: 0, delta: fields, ...more }] });
 const DONE: SseRecord = { event: "message", data: "[DONE]" };
@@ -207,6 +217,28 @@ describe("applyChunk", () => {
 
     expect(() => applyChunk({ ...FIRST_CHUNK, started: true }, error)).toThrow(ApiError);
     expect(() => applyChunk({ ...FIRST_CHUNK, started: true }, error)).toThrow("the model crashed");
+  });
+
+  test("marks the error of a request longer than the model's window (ADR-0044)", () => {
+    // What the owner's server sent on 2026-11-19, after a first chunk, for 468,905 tokens.
+    const error = chunk({
+      error: {
+        message:
+          "Message too long: 468905 tokens exceeds the 8448-token context window. Try increasing the Context Length in Model settings, or shorten the conversation.",
+        type: "invalid_request_error",
+        param: null,
+        code: "context_length_exceeded",
+      },
+    });
+    const other = chunk({ error: { message: "the model crashed", type: "server_error" } });
+
+    expect(thrown(() => applyChunk({ ...FIRST_CHUNK, started: true }, error))).toMatchObject({
+      window: true,
+      retryable: false,
+    });
+    expect(thrown(() => applyChunk({ ...FIRST_CHUNK, started: true }, other))).toMatchObject({
+      window: false,
+    });
   });
 
   test("refuses a record that is not a JSON object", () => {

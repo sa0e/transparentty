@@ -17,6 +17,7 @@ import {
   parseBlock,
   parseUsageUpdate,
   readErrorEnvelope,
+  refusedForWindow,
   type WireResponseBlock,
 } from "./wire.ts";
 
@@ -82,6 +83,8 @@ export function stopKindOf(stopReason: string): StopKind {
       return "end";
     case "max_tokens":
       return "length";
+    case "model_context_window_exceeded":
+      return "window";
     case "refusal":
       return "refused";
     case "tool_use":
@@ -199,6 +202,7 @@ function toStreamError(event: JsonObject, record: SseRecord): ApiError {
     requestId: envelope.requestId,
     body: record.data,
     retryable: PASSING_ERRORS.has(envelope.errorType ?? ""),
+    window: refusedForWindow(envelope),
   });
 }
 

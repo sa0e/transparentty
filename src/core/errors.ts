@@ -38,6 +38,12 @@ export class ApiError extends Error {
   readonly retryable: boolean;
   /** How long the provider asked the caller to wait before sending again, in milliseconds, when it said. */
   readonly retryAfterMs: number | undefined;
+  /**
+   * Whether the provider refused the request because its context is longer
+   * than the model's window (ADR-0044). The adapter decides, as it does
+   * `retryable`; such a request fails the same way however often it is sent.
+   */
+  readonly window: boolean;
 
   constructor(init: {
     status: number | undefined;
@@ -47,6 +53,7 @@ export class ApiError extends Error {
     body: string;
     retryable?: boolean;
     retryAfterMs?: number | undefined;
+    window?: boolean;
   }) {
     super(init.message);
     this.status = init.status;
@@ -55,6 +62,7 @@ export class ApiError extends Error {
     this.body = init.body;
     this.retryable = init.retryable ?? false;
     this.retryAfterMs = init.retryAfterMs;
+    this.window = init.window ?? false;
   }
 }
 

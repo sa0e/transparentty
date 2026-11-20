@@ -190,6 +190,11 @@ p {
   font: 12px var(--font-mono);
 }
 
+/* A round whose reply was cut at the end of the model's window, in the colour of a wait (ADR-0044). */
+.facts.window {
+  color: var(--waiting-text);
+}
+
 .conversation {
   flex: 1;
   min-height: 0;

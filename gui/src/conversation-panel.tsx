@@ -78,6 +78,8 @@ import {
   takenOverText,
   toolStateText,
   WAITING_TEXT,
+  WINDOW_REACHED_TEXT,
+  WINDOW_REFUSED_TEXT,
   WRITING_TEXT,
 } from "./text.ts";
 import { useFold } from "./use-fold.ts";
@@ -304,7 +306,11 @@ function RoundView(props: {
           />
         );
       })}
-      {round.outcome.status === "completed" && <p className="facts">{factsLine(round.outcome)}</p>}
+      {round.outcome.status === "completed" && (
+        <p className={round.outcome.stop === "window" ? "facts window" : "facts"}>
+          {factsLine(round.outcome)}
+        </p>
+      )}
       {round.sent !== undefined && (
         <details className="harness">
           <summary>{harnessSentText(round.sent.prompt)}</summary>
@@ -322,7 +328,9 @@ function factsLine(outcome: Extract<Outcome, { status: "completed" }>): string {
       ? "Asked for tools · "
       : outcome.stop === "end"
         ? ""
-        : `Stopped: ${outcome.stopReason} · `;
+        : outcome.stop === "window"
+          ? `${WINDOW_REACHED_TEXT} · `
+          : `Stopped: ${outcome.stopReason} · `;
   return `${stopped}${usageLine(outcome.usage)}`;
 }
 
@@ -706,6 +714,7 @@ function usageLine(usage: UsageReport): string {
 }
 
 function failureLine(error: ErrorDescription): string {
+  const window = error.window === true ? `${WINDOW_REFUSED_TEXT} · ` : "";
   const cause = error.cause === undefined ? "" : ` (${error.cause.name}: ${error.cause.message})`;
-  return `${error.message}${cause}`;
+  return `${window}${error.message}${cause}`;
 }

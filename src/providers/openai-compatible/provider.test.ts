@@ -142,12 +142,18 @@ describe("toChatRequest", () => {
 });
 
 describe("readErrorEnvelope", () => {
-  test("reads the message and the type, and nothing from a body that is not the envelope", () => {
-    expect(readErrorEnvelope({ error: { message: "no", type: "invalid_request_error" } })).toEqual({
+  test("reads the message, the type and the code, and nothing from a body that is not the envelope", () => {
+    const body = { error: { message: "no", type: "invalid_request_error", code: "x" } };
+    expect(readErrorEnvelope(body)).toEqual({
       message: "no",
       errorType: "invalid_request_error",
+      code: "x",
     });
-    expect(readErrorEnvelope("Bad Gateway")).toEqual({ message: undefined, errorType: undefined });
+    expect(readErrorEnvelope("Bad Gateway")).toEqual({
+      message: undefined,
+      errorType: undefined,
+      code: undefined,
+    });
   });
 });
 

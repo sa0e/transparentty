@@ -654,7 +654,7 @@ Its increments, each with a brief of its own:
 4. A working plan, the harness: a tool taking the whole list, each item pending, in progress or done, offered to agents. Built: `update_plan` with four states (`dropped` added at the owner's word), counted as only reading, the plan read from the log; its line of counts as the result; the stock prompt and the owner's `local.md` pointing to it.
 5. A working plan, the page: the list in the Agent panel, briefed with mockups first. Built, both answers the recommended ones: the newest plan in a strip above the prompt box, folded to its line once every item is done or dropped and the agent is idle; each `update_plan` card showing its first plan whole, then what each later call changed; the plan read from core's history by `gui/src/plan.ts`, a refused call changing nothing; the plan's shape moved to `src/core/plan.ts`.
 
-**A2, room to keep working, is planned: its design discussion was held on 2026-11-19** ([ADR-0044](adr/0044-when-the-context-nears-the-window-the-harness-summarizes-the-turn-so-far.md)), as step 6 of A1's plan. With no round limit, a turn can run until its context reaches the model's window. The local model fills first, and its server lists no window. Today a context past the window ends the turn: Anthropic refuses the request, or cuts the reply with a stop reason the harness reads as `other`. The local server may refuse, or drop the middle unseen, a guess. None of these has been tried. opencode compacts by itself before any model call that passes a ceiling, and again after a refusal for length. It is lettered, as an inserted milestone, so 13 to 16 keep their numbers.
+**A2, room to keep working, is planned: its design discussion was held on 2026-11-19** ([ADR-0044](adr/0044-when-the-context-nears-the-window-the-harness-summarizes-the-turn-so-far.md)), as step 6 of A1's plan. With no round limit, a turn can run until its context reaches the model's window. The local model fills first, and its server lists no window. Today a context past the window ends the turn: Anthropic refuses the request, or cuts the reply with a stop reason the harness reads as `other`. The local server might refuse, or drop the middle unseen; in increment 1's try it refused. opencode compacts by itself before any model call that passes a ceiling, and again after a refusal for length. It is lettered, as an inserted milestone, so 13 to 16 keep their numbers.
 
 - **The owner's, each the recommended option:**
   - relief is a summary of the turn so far, the task's prompt and the newest round kept whole;
@@ -672,7 +672,10 @@ Its increments, each with a brief of its own:
 
 Its increments, each with a brief of its own:
 
-1. The window reached, recorded: a stop kind for `model_context_window_exceeded` and a failure kind for a refusal for length, from Anthropic's recorded bodies. The terminal and the page say so, and the turn still ends.
+1. The window reached, recorded: a stop kind for `model_context_window_exceeded` and a failure kind for a refusal for length. The terminal and the page say so, and the turn still ends. Built, both answers the recommended ones:
+   - the stop kind `window`, and `ApiError.window` set by each adapter: Anthropic's for "prompt is too long", in the shape opencode's tests use, since none of Anthropic's answers is recorded; the OpenAI-compatible adapter's for the code `context_length_exceeded`;
+   - the terminal's and the page's lines;
+   - the owner's server tried once: it refused, inside a stream that had begun, and named its window, 8,448 tokens for the model the endpoint is set up with.
 2. The window set on the page: the Usage panel's field, kept in the user's settings, each change an event, and read by core where a list gives none. Briefed with the mockup drawn in A2's brief.
 3. A live probe on Anthropic, with its cost given first:
    - whether the request after relief is accepted with the newest round kept and without its reasoning;

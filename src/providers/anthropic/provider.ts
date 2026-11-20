@@ -22,6 +22,7 @@ import {
   type AnthropicSettings,
   readErrorEnvelope,
   readModelsPage,
+  refusedForWindow,
   toMessagesRequest,
 } from "./wire.ts";
 
@@ -141,5 +142,6 @@ export function toCoreError(error: unknown, signal: AbortSignal | undefined): un
     body,
     retryable: isPassingStatus(error.status),
     retryAfterMs: readRetryAfter(error.headers?.get("retry-after") ?? null),
+    window: refusedForWindow(envelope),
   });
 }

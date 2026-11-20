@@ -11,7 +11,7 @@ import {
   streamServerSentEvents,
 } from "../sse-stream.ts";
 import { createChunkFold } from "./stream.ts";
-import { type ChatRequest, readErrorEnvelope, readModelList } from "./wire.ts";
+import { type ChatRequest, readErrorEnvelope, readModelList, refusedForWindow } from "./wire.ts";
 
 export type OpenAiCompatibleClientOptions = {
   /** The endpoint's address up to and including its version, e.g. `http://host:8080/v1`. */
@@ -104,5 +104,6 @@ function toApiError(response: Response, bodyText: string): ApiError {
     body: bodyText,
     retryable: isPassingStatus(response.status),
     retryAfterMs: readRetryAfter(response.headers.get("retry-after")),
+    window: refusedForWindow(envelope),
   });
 }

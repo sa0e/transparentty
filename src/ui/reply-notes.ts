@@ -169,16 +169,23 @@ export function formatStopReason(stopReason: string): string {
   return `[the model stopped with reason: ${stopReason}]\n`;
 }
 
+/** Says that a reply was cut at the end of the model's window, in the provider's word too (ADR-0044). */
+export function formatWindowReached(stopReason: string): string {
+  return `[the reply reached the model's window: ${stopReason}]\n`;
+}
+
 /**
  * One line saying why no reply was obtained, with the underlying cause when
- * there is one, and the wait the provider asked for when it asked for one.
+ * there is one, and the wait the provider asked for when it asked for one. A
+ * request refused as longer than the model's window says so first (ADR-0044).
  */
 export function formatFailure(error: ErrorDescription): string {
+  const window = error.window === true ? "[longer than the model's window] " : "";
   const asked =
     error.retryAfterMs === undefined
       ? ""
       : ` The provider asked to wait ${seconds(error.retryAfterMs)}.`;
-  return `${reason(error)}${asked}\n`;
+  return `${window}${reason(error)}${asked}\n`;
 }
 
 /** What went wrong, and what was behind it when that is known. */

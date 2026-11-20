@@ -23,6 +23,19 @@ describe("describeError", () => {
     });
   });
 
+  test("says when the request was refused as longer than the model's window (ADR-0044)", () => {
+    const error = new ApiError({
+      status: 400,
+      message: "Anthropic API error 400: prompt is too long",
+      errorType: "invalid_request_error",
+      requestId: undefined,
+      body: "{}",
+      window: true,
+    });
+
+    expect(describeError(error)).toMatchObject({ status: 400, window: true });
+  });
+
   test("adds what an ApiError knows about the provider's answer", () => {
     const error = new ApiError({
       status: 429,
