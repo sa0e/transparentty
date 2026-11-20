@@ -287,6 +287,10 @@ export type Turns = {
   acceptSummary(proposal: EventId, text?: string): SummaryChange;
   /** Undoes a summary in force: its turns are sent again. */
   undoSummary(summary: EventId, conversation?: EventId): SummaryChange;
+  /** Changes the text of the relief in force, between turns (ADR-0044): a new version, sent in its place. */
+  editRelief(relief: EventId, text: string, conversation?: EventId): SummaryChange;
+  /** Undoes the relief in force: what it stood for is sent again, or the relief before it. */
+  undoRelief(relief: EventId, conversation?: EventId): SummaryChange;
   /** Pins an item, so no summary may stand for it, or lets it go. */
   pin(item: EventId, pinned: boolean, conversation?: EventId): SummaryChange;
   setRationing(
@@ -1358,7 +1362,7 @@ export function createTurns(options: TurnsOptions): Turns {
         message.role === "assistant" &&
         message.outcome.status === "completed" &&
         message.outcome.usage.inputTokens !== undefined &&
-        (relief === undefined || message.id > relief.id),
+        (relief === undefined || message.id > relief.version),
     );
     const counted = line[at];
     if (counted?.role !== "assistant" || counted.outcome.status !== "completed") {
@@ -1766,6 +1770,20 @@ export function createTurns(options: TurnsOptions): Turns {
         return { refused: "unknown_item" };
       }
       return { accepted: log.append({ kind: "summary_undone", summary }, conversation).id };
+    },
+    editRelief(relief, text, conversation = first()) {
+      if (conversation === undefined) return { refused: "unknown_conversation" };
+      if (running.has(conversation)) return { refused: "busy" };
+      const inForce = reliefIn(summaries, conversation);
+      if (inForce?.id !== relief) return { refused: "unknown_item" };
+      if (inForce.text === text) return { refused: "no_change" };
+      return { accepted: log.append({ kind: "relief_edited", relief, text }, conversation).id };
+    },
+    undoRelief(relief, conversation = first()) {
+      if (conversation === undefined) return { refused: "unknown_conversation" };
+      if (running.has(conversation)) return { refused: "busy" };
+      if (reliefIn(summaries, conversation)?.id !== relief) return { refused: "unknown_item" };
+      return { accepted: log.append({ kind: "relief_undone", relief }, conversation).id };
     },
     pin(item, pinned, conversation = first()) {
       if (conversation === undefined || !history.conversations.has(conversation)) {

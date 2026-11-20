@@ -26,6 +26,8 @@ export type Summary = {
  */
 export type Relief = {
   readonly id: EventId;
+  /** The id sent in the summary's place: the `relief_applied` event's, or its newest edit's. */
+  readonly version: EventId;
   readonly prompt: EventId;
   readonly through: EventId;
   readonly after?: EventId;
@@ -57,10 +59,10 @@ export type SummaryState = {
   /** Each relief asked for, by its `relief_started` id: its conversation and what it would stand for. */
   readonly reliefs: ReadonlyMap<
     EventId,
-    { readonly conversation: EventId } & Omit<Relief, "id" | "text">
+    { readonly conversation: EventId } & Omit<Relief, "id" | "version" | "text">
   >;
-  /** Each conversation's newest relief in force, which stands for the older ones too. */
-  readonly relieved: ReadonlyMap<EventId, Relief>;
+  /** Each conversation's reliefs in force, oldest first: the newest stands for the older ones too. */
+  readonly relieved: ReadonlyMap<EventId, readonly Relief[]>;
 };
 
 export const NO_SUMMARIES: SummaryState = {
@@ -136,8 +138,22 @@ export function applySummaryEvent(state: SummaryState, event: AgentEvent): Summa
       const asked = event.parent === undefined ? undefined : state.reliefs.get(event.parent);
       if (asked === undefined) return state;
       const { conversation, ...stands } = asked;
-      const relief: Relief = { id: event.id, ...stands, text: event.text };
-      return { ...state, relieved: new Map(state.relieved).set(conversation, relief) };
+      const relief: Relief = { id: event.id, version: event.id, ...stands, text: event.text };
+      const relieved = [...(state.relieved.get(conversation) ?? []), relief];
+      return { ...state, relieved: new Map(state.relieved).set(conversation, relieved) };
+    }
+    case "relief_edited":
+    case "relief_undone": {
+      const conversation = event.parent;
+      if (conversation === undefined) return state;
+      const relieved = (state.relieved.get(conversation) ?? []).flatMap((relief) =>
+        relief.id !== event.relief
+          ? [relief]
+          : event.kind === "relief_undone"
+            ? []
+            : [{ ...relief, version: event.id, text: event.text }],
+      );
+      return { ...state, relieved: new Map(state.relieved).set(conversation, relieved) };
     }
     case "item_pinned":
     case "item_unpinned": {
@@ -160,7 +176,7 @@ export function summariesIn(state: SummaryState, conversation: EventId): readonl
 
 /** A conversation's newest relief in force, when it has one (ADR-0044). */
 export function reliefIn(state: SummaryState, conversation: EventId): Relief | undefined {
-  return state.relieved.get(conversation);
+  return state.relieved.get(conversation)?.at(-1);
 }
 
 /** A conversation's pinned items. */

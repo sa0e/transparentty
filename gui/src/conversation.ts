@@ -52,6 +52,30 @@ export type Round = {
   readonly starts: ReadonlyMap<number, EventId>;
   /** What the harness told the model after this round's reply, when it told it anything (ADR-0043). */
   readonly sent?: HarnessMessage;
+  /** Relief after this round's results, when the context neared the window (ADR-0044). */
+  readonly relief?: ReliefNote;
+};
+
+/**
+ * Relief after a round (ADR-0044): what the harness reckoned and set it
+ * against, and what came of the summary call: still writing, a summary in
+ * force, or none, and why.
+ */
+export type ReliefNote = {
+  /** The `relief_started` event's id. */
+  readonly id: EventId;
+  readonly reason: "ceiling" | "refused";
+  readonly held: number;
+  readonly window: number;
+  readonly ceiling: number;
+  /** The prompt file it was asked with, by name. */
+  readonly prompt: string;
+  readonly state: "writing" | "applied" | "failed";
+  /** The summary, once in force. */
+  readonly text?: string;
+  /** Why no summary was put in place, and the call's error when it failed. */
+  readonly why?: "failed" | "empty" | "asked_for_tools" | "not_shorter";
+  readonly error?: string;
 };
 
 /** A message the harness added after a reply: the prompt file it is from, and its text as sent. */
@@ -77,6 +101,8 @@ export type Turn = {
   readonly starts: ReadonlyMap<number, EventId>;
   /** What the harness told the model after the newest round's reply, if anything. */
   readonly sent: HarnessMessage | undefined;
+  /** Relief after the newest round's results, if any. */
+  readonly relief: ReliefNote | undefined;
   /** The rounds before the newest, oldest first: each asked for tools, which ran before the next. */
   readonly earlier: readonly Round[];
 };
@@ -111,6 +137,7 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
               outcome: { status: "arriving" },
               starts: new Map(),
               sent: undefined,
+              relief: undefined,
               waiting: false,
             };
       return {
@@ -138,6 +165,31 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
     case "harness_message_sent": {
       const { prompt, text } = event;
       return onTurn(conversation, event, (turn) => ({ ...turn, sent: { prompt, text } }));
+    }
+    // Relief hangs under the turn's prompt, before its next call: the round it follows is the newest.
+    case "relief_started": {
+      const at = conversation.turns.findIndex((turn) => turn.id === event.parent);
+      const turn = conversation.turns[at];
+      if (turn === undefined) return conversation;
+      const { id, reason, held, window, ceiling, prompt } = event;
+      const relief: ReliefNote = { id, reason, held, window, ceiling, prompt, state: "writing" };
+      return { ...conversation, turns: conversation.turns.with(at, { ...turn, relief }) };
+    }
+    case "relief_applied":
+    case "relief_failed": {
+      const at = conversation.turns.findIndex((turn) => turn.relief?.id === event.parent);
+      const turn = conversation.turns[at];
+      if (turn?.relief === undefined) return conversation;
+      const relief: ReliefNote =
+        event.kind === "relief_applied"
+          ? { ...turn.relief, state: "applied", text: event.text }
+          : {
+              ...turn.relief,
+              state: "failed",
+              why: event.why,
+              ...(event.error === undefined ? {} : { error: event.error.message }),
+            };
+      return { ...conversation, turns: conversation.turns.with(at, { ...turn, relief }) };
     }
     case "reply_failed":
       return onTurn(conversation, event, (turn) => ({
@@ -184,8 +236,15 @@ export function roundsOf(turn: Turn): readonly Round[] {
   return [...turn.earlier, roundOf(turn)];
 }
 
-function roundOf({ call, draft, outcome, starts, sent }: Turn): Round {
-  return { call, draft, outcome, starts, ...(sent === undefined ? {} : { sent }) };
+function roundOf({ call, draft, outcome, starts, sent, relief }: Turn): Round {
+  return {
+    call,
+    draft,
+    outcome,
+    starts,
+    ...(sent === undefined ? {} : { sent }),
+    ...(relief === undefined ? {} : { relief }),
+  };
 }
 
 /**
@@ -222,6 +281,7 @@ function openTurn(id: EventId, prompt: string | undefined): Turn {
     unrecognizedEvents: 0,
     starts: new Map(),
     sent: undefined,
+    relief: undefined,
     earlier: [],
   };
 }

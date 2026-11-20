@@ -32,7 +32,7 @@ import type { ActivityStatus } from "./activity.ts";
 import type { AgentStatus } from "./agent-status.ts";
 import type { CallRow } from "./call-feed.ts";
 import type { Decision } from "./calls.ts";
-import type { Retry, ToolState } from "./conversation.ts";
+import type { ReliefNote, Retry, ToolState } from "./conversation.ts";
 import type { ConversationRow } from "./conversations.ts";
 import type {
   ChainNode,
@@ -515,6 +515,50 @@ export function harnessSentText(prompt: string): string {
   return `It reached its output limit · the harness sent ${prompt}.md`;
 }
 
+/** The line a relief is folded to under its round (ADR-0044): what set it off, and what came of it. */
+export function reliefNoteText({ reason, prompt, state, why, error }: ReliefNote): string {
+  if (state === "writing") return "Summarizing the turn so far…";
+  const lead =
+    reason === "ceiling"
+      ? "The context neared its window"
+      : "The request was refused as longer than the window";
+  if (state === "applied")
+    return `${lead} · the harness summarized the turn so far with ${prompt}.md`;
+  return `${lead} · relief gave no summary: ${reliefWhyText(why, error)}`;
+}
+
+/** Why relief put no summary in place. */
+export function reliefWhyText(why: ReliefNote["why"], error?: string): string {
+  switch (why) {
+    case "empty":
+      return "its answer held no text";
+    case "asked_for_tools":
+      return "its answer asked for a tool";
+    case "not_shorter":
+      return "it was no shorter than what it would replace";
+    default:
+      return `the call failed${error === undefined ? "" : `: ${error}`}`;
+  }
+}
+
+/** What an opened relief note says above the summary: what was reckoned against what. */
+export function reliefFactsText({
+  reason,
+  held,
+  window,
+  ceiling,
+  state,
+  text,
+}: ReliefNote): string {
+  const reckoned =
+    reason === "ceiling"
+      ? `About ${numberText(held)} of the window's ${numberText(window)} tokens, past its ceiling of ${numberText(ceiling)}.`
+      : `The window holds ${numberText(window)} tokens; the harness reckoned about ${numberText(held)}.`;
+  return state === "applied" && text !== undefined
+    ? `${reckoned} The summary, ${numberText(text.length)} characters, now stands in for everything before this round but your prompt:`
+    : reckoned;
+}
+
 /** What a round says in place of its stop when the reply was cut at the end of the model's window (ADR-0044). */
 export const WINDOW_REACHED_TEXT = "It reached the model's window";
 
@@ -918,8 +962,14 @@ export function sideTokensText(side: TokenTotals): string {
 }
 
 /** The results rationed and the summaries accepted, and their calls' whole count. */
-export function sideWorkTitle(rationed: number, summarized: number, side: TokenTotals): string {
-  const done = `${countOf(rationed, "tool result")} rationed, ${summarized} ${summarized === 1 ? "summary" : "summaries"} accepted.`;
+export function sideWorkTitle(
+  rationed: number,
+  summarized: number,
+  side: TokenTotals,
+  relieved = 0,
+): string {
+  const by = relieved === 0 ? "" : `, ${relieved} put in place by relief`;
+  const done = `${countOf(rationed, "tool result")} rationed, ${summarized} ${summarized === 1 ? "summary" : "summaries"} accepted${by}.`;
   return side.requests === 0
     ? done
     : `${done} Their calls: ${totalsText(side)}. Counted in In and Out too.`;
@@ -1387,6 +1437,19 @@ export function promptChoiceText(id: number, text: string): string {
   const short = text.length > 40 ? `${text.slice(0, 40)}…` : text;
   return short === "" ? `item ${id}` : `${id} · ${short}`;
 }
+
+/** The relief in force on the desk (ADR-0044): whose it is, the turn it was made in, and how much it stands for. */
+export function reliefInForceText(prompt: string | undefined, messages: number): string {
+  const turn =
+    prompt === undefined
+      ? ""
+      : ` in the turn "${prompt.length > 40 ? `${prompt.slice(0, 40)}…` : prompt}"`;
+  return `Relief · by the harness${turn} · stands for ${countOf(messages, "message")}`;
+}
+
+export const EDIT_RELIEF_TEXT = "Edit";
+export const SAVE_RELIEF_TEXT = "Save";
+export const CANCEL_EDIT_TEXT = "Cancel";
 
 /** A summary being written. */
 export function summaryWritingText(from: number, to: number): string {

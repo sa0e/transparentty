@@ -486,6 +486,12 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
         case "relief_failed":
           notes(formatReliefFailed(event));
           return;
+        case "relief_edited":
+          notes(`[relief ${event.relief}: its summary edited, ${event.text.length} characters]\n`);
+          return;
+        case "relief_undone":
+          notes(`[relief ${event.relief} undone: what it stood for is sent again]\n`);
+          return;
         case "ration_finished": {
           const result = history.messages
             .flatMap(({ blocks }) => blocks)

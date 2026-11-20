@@ -95,8 +95,32 @@ describe("reliefIn and reliefSpan (ADR-0044)", () => {
       { ...at(41, 40), kind: "relief_applied", text: "Second.", usage: {} },
     ];
     const state = events.reduce(applySummaryEvent, NO_SUMMARIES);
-    expect(reliefIn(state, 100)).toEqual({ id: 41, prompt: 1, through: 7, text: "Second." });
+    expect(reliefIn(state, 100)).toEqual({
+      id: 41,
+      version: 41,
+      prompt: 1,
+      through: 7,
+      text: "Second.",
+    });
     expect(reliefIn(state, 200)).toBeUndefined();
+  });
+
+  test("gives an edited summary a version of its own, and undoing the newest brings back the one before", () => {
+    const events: AgentEvent[] = [
+      started(20, 3),
+      { ...at(21, 20), kind: "relief_applied", text: "First.", usage: {} },
+      started(40, 7),
+      { ...at(41, 40), kind: "relief_applied", text: "Second.", usage: {} },
+      { ...at(50, 100), kind: "relief_edited", relief: 41, text: "Mine." },
+    ];
+    const edited = events.reduce(applySummaryEvent, NO_SUMMARIES);
+    expect(reliefIn(edited, 100)).toMatchObject({ id: 41, version: 50, text: "Mine." });
+    const undone = applySummaryEvent(edited, {
+      ...at(51, 100),
+      kind: "relief_undone",
+      relief: 41,
+    });
+    expect(reliefIn(undone, 100)).toMatchObject({ id: 21, version: 21, text: "First." });
   });
 
   // A turn of three rounds: its prompt, two rounds that the summary stands for, and the newest.
@@ -109,7 +133,7 @@ describe("reliefIn and reliefSpan (ADR-0044)", () => {
     { id: 6, role: "assistant" },
     { id: 7, role: "tool" },
   ] as const;
-  const relief = { id: 50, prompt: 1, through: 5, text: "s" };
+  const relief = { id: 50, version: 50, prompt: 1, through: 5, text: "s" };
 
   test("goes after the turn's prompt when the prompt stands among its messages", () => {
     expect(reliefSpan([...messages], relief)).toEqual({ start: 0, end: 5, anchor: 0 });

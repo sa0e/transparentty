@@ -167,6 +167,20 @@ _The offline try found two faults in the local adapter's request, older than thi
 
 _Tried offline: the program, against a stand-in that played the owner's server with a window of 3,000, read a file twice. It reckoned 4,434 tokens against the ceiling of 1,500, wrote `relief.md`, asked for and applied the summary, and sent the prompt with the summary, then the newest round and its result. Every request asked for 1,024 tokens of output, fitted from 16,000. Not tried: a real model writing a summary, relief on Anthropic past a real ceiling, relief twice in a turn, and a refusal from the owner's server mid-turn. About 490 lines of source added and 44 removed, against the brief's 330: the request's building moved into one function that relief, the measure and the request share, and the adapter's fix was not foreseen._
 
+_Increment 5, 2026-11-19, briefed with mockups. The note under the round and Undo as drawn were the recommended answers; the owner chose one step over two. Built:_
+
+- _Core: the commands `edit_relief {relief, text}` and `undo_relief {relief}`, refused while the agent works, recorded as `relief_edited` and `relief_undone` under the conversation. Only the relief in force, the newest, can be edited or undone, and an edit needs a text that is not empty._
+- _The fold keeps each conversation's reliefs in a list, oldest first. An edit is a new version, `Relief.version`, the id the selection sends, so the rule that compares ids leaves out reasoning written after the old text. Undoing the newest brings back the one before, which stood for less, or nothing._
+- _The Agent panel's fold hangs a relief on the round whose results set it off. The note under that round is folded to a line in the colour of a wait, "Summarizing the turn so far…", then "The context neared its window · the harness summarized the turn so far with relief.md", or why no summary was used; opened, it gives the numbers and the summary._
+- _The status line says the agent is writing a summary while relief's call runs._
+- _The desk's own selection is told the relief in force, so the relieved items stand off "in a summary" and the estimate of the next request is right. Its Summaries part lists the relief, "Relief · by the harness in the turn …, stands for N messages", with Edit (a text to change and Save) and Undo._
+- _The Usage panel counts reliefs with the summaries, "put in place by relief" on hover, and their calls' tokens in that column._
+- _Mine: a relief between turns stays as it is; one that is undone is replaced only when a later round passes the ceiling again, since relief comes only between rounds._
+
+_Tried offline: the run of increment 4, its log folded through the page's own code, gave the note under round 2, opened to "About 4,434 of the window's 3,000 tokens, past its ceiling of 1,500…" and the summary; the desk's line with Edit and Undo; and one relief in the Usage panel. The page builds. Not tried: the page in a window, which the built-in browser could not open on loopback, and Edit and Undo through the page; the turns' tests cover them in core. About 350 lines of source added and 24 removed, as the brief said._
+
+_A gap this leaves, my reading: a turn's first request is never relieved, since relief comes only between rounds. A conversation whose context is past its ceiling when a new prompt arrives, after an Undo for example, sends it as it is. If the window then refuses it, the turn ends, because relief after a refusal also needs a newest round._
+
 ## Options considered
 
 What relief does:

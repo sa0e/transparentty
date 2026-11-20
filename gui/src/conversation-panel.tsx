@@ -23,6 +23,7 @@ import {
   blocksOf,
   EMPTY_CONVERSATION,
   type Outcome,
+  type ReliefNote,
   type Round,
   roundsOf,
   type ToolState,
@@ -70,6 +71,8 @@ import {
   planHeadText,
   questionsWhatText,
   reasoningLabel,
+  reliefFactsText,
+  reliefNoteText,
   resultText,
   retryText,
   SHOW_CONVERSATIONS_TEXT,
@@ -317,7 +320,22 @@ function RoundView(props: {
           <p className="text">{round.sent.text.trimEnd()}</p>
         </details>
       )}
+      {round.relief !== undefined && <ReliefNoteView relief={round.relief} />}
     </>
+  );
+}
+
+/**
+ * Relief after a round's results (ADR-0044), folded to its line in the colour
+ * of a wait; opened, what was reckoned against what, and the summary in force.
+ */
+function ReliefNoteView({ relief }: { relief: ReliefNote }) {
+  return (
+    <details className="harness">
+      <summary>{reliefNoteText(relief)}</summary>
+      <p className="note">{reliefFactsText(relief)}</p>
+      {relief.text !== undefined && <p className="text">{relief.text}</p>}
+    </details>
   );
 }
 

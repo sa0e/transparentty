@@ -500,6 +500,16 @@ export type EventBody =
       readonly error?: ErrorDescription;
       readonly usage?: UsageReport;
     }
+  /**
+   * The user changed relief's summary in force, between turns (ADR-0044): its
+   * id names the new version, sent in the summary's place. Its parent is the conversation.
+   */
+  | { readonly kind: "relief_edited"; readonly relief: EventId; readonly text: string }
+  /**
+   * The user undid the relief in force, between turns: what it stood for is
+   * sent again, or the relief before it. Its parent is the conversation.
+   */
+  | { readonly kind: "relief_undone"; readonly relief: EventId }
   /** A summary in force was undone: its turns are sent again. Its parent is the conversation. */
   | { readonly kind: "summary_undone"; readonly summary: EventId }
   /** An item is pinned: no summary may stand for it. Its parent is the conversation. */

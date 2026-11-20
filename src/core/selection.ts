@@ -309,8 +309,9 @@ export function selectContext(history: History, view: ContextView): Selection {
   const relieved = relief === undefined ? undefined : reliefSpan(history.messages, relief);
   const reliefBlock = (): ModelBlock[] => {
     if (relief === undefined) return [];
-    sent.push(relief.id);
-    now.plain.push(relief.id);
+    // The version's id, so reasoning written after an earlier text no longer fits.
+    sent.push(relief.version);
+    now.plain.push(relief.version);
     return [{ type: "text", text: relief.text }];
   };
   for (const [index, message] of history.messages.entries()) {

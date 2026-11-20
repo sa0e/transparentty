@@ -105,6 +105,14 @@ export type Command =
   | { readonly kind: "accept_summary"; readonly proposal: EventId; readonly text?: string }
   /** Undo a summary in force. */
   | { readonly kind: "undo_summary"; readonly summary: EventId; readonly conversation?: EventId }
+  /** Change the text of relief's summary in force, or undo it (ADR-0044). */
+  | {
+      readonly kind: "edit_relief";
+      readonly relief: EventId;
+      readonly text: string;
+      readonly conversation?: EventId;
+    }
+  | { readonly kind: "undo_relief"; readonly relief: EventId; readonly conversation?: EventId }
   /** Pin an item, so no summary may stand for it, or let it go. */
   | { readonly kind: "pin" | "unpin"; readonly item: EventId; readonly conversation?: EventId }
   /** Ask every provider again which models it offers (ADR-0029): the page's Refresh. */
@@ -363,6 +371,20 @@ export function parseCommand(value: unknown): ParsedCommand {
       };
     }
     return { ok: true, command: { kind, summary, ...where } };
+  }
+  if (kind === "edit_relief" || kind === "undo_relief") {
+    const { relief } = value as { readonly relief?: unknown };
+    if (!isEventId(relief)) {
+      return {
+        ok: false,
+        problem: `An ${kind} command needs a "relief": the id of the relief in force`,
+      };
+    }
+    if (kind === "undo_relief") return { ok: true, command: { kind, relief, ...where } };
+    if (typeof text !== "string" || text.trim() === "") {
+      return { ok: false, problem: 'An edit_relief command needs a "text" that is not empty' };
+    }
+    return { ok: true, command: { kind, relief, text, ...where } };
   }
   if (kind === "pin" || kind === "unpin") {
     if (!isEventId(item)) return { ok: false, problem: `A ${kind} command needs an "item"` };

@@ -71,10 +71,17 @@ export function applySideCallsEvent(side: SideCalls, event: AgentEvent): SideCal
       const call: SideCall = conversation === undefined ? { kind } : { kind, conversation };
       return { ...side, open: new Map(side.open).set(event.id, call) };
     }
+    case "relief_started": {
+      // Relief's summary is written for the conversation it names (ADR-0044).
+      const call: SideCall = { kind: "summarizing", conversation: event.conversation };
+      return { ...side, open: new Map(side.open).set(event.id, call) };
+    }
     case "ration_finished":
     case "ration_failed":
     case "summary_proposed":
-    case "summary_failed": {
+    case "summary_failed":
+    case "relief_applied":
+    case "relief_failed": {
       if (parent === undefined || !side.open.has(parent)) return side;
       const open = new Map(side.open);
       open.delete(parent);

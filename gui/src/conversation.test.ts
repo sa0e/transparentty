@@ -381,6 +381,48 @@ describe("a turn that used tools", () => {
     ]);
   });
 
+  test("keeps relief under the round whose results set it off, from writing to in force (ADR-0044)", () => {
+    const call: EventBody = {
+      kind: "model_call_started",
+      model: "m",
+      maxTokens: 1,
+      provider: "test",
+      settings: {},
+      reasoning: "while_unchanged",
+    };
+    const started: EventBody & { parent?: number } = {
+      kind: "relief_started",
+      conversation: 9,
+      reason: "ceiling",
+      held: 4434,
+      window: 3000,
+      ceiling: 1500,
+      through: 3,
+      provider: "test",
+      model: "m",
+      prompt: "relief",
+      text: "Summarize.",
+      parent: 1,
+    };
+    const bodies: Array<EventBody & { parent?: number }> = [
+      prompt("Read it twice"),
+      { ...call, parent: 1 },
+      { ...COMPLETED, stop: "tool", stopReason: "tool_use", parent: 2 },
+      started,
+      { kind: "relief_applied", text: "The summary.", usage: {}, parent: 4 },
+      { ...call, parent: 1 },
+      { ...COMPLETED, parent: 6 },
+    ];
+    const events = bodies.map((body, index): AgentEvent => ({ ...body, id: index + 1, time: 0 }));
+    const writing = events.slice(0, 4).reduce(applyAgentEvent, EMPTY_CONVERSATION).turns[0];
+    expect(writing?.relief).toMatchObject({ id: 4, state: "writing", held: 4434 });
+    const [turn] = events.reduce(applyAgentEvent, EMPTY_CONVERSATION).turns;
+    if (turn === undefined) throw new Error("expected a turn");
+
+    expect(roundsOf(turn).map((round) => round.relief?.state)).toEqual(["applied", undefined]);
+    expect(roundsOf(turn)[0]?.relief?.text).toBe("The summary.");
+  });
+
   test("remembers which event started each block, which is what a run names", () => {
     const [turn] = twoRounds().reduce(applyAgentEvent, EMPTY_CONVERSATION).turns;
 

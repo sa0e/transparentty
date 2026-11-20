@@ -828,6 +828,10 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return turns.acceptSummary(command.proposal, command.text);
           case "undo_summary":
             return turns.undoSummary(command.summary, command.conversation);
+          case "edit_relief":
+            return turns.editRelief(command.relief, command.text, command.conversation);
+          case "undo_relief":
+            return turns.undoRelief(command.relief, command.conversation);
           case "pin":
           case "unpin":
             return turns.pin(command.item, command.kind === "pin", command.conversation);

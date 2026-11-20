@@ -3726,6 +3726,35 @@ describe("createTurns, with relief (ADR-0044)", () => {
     expect(said(asked[4]?.request)?.[0]).toEqual(["Tell the time", "The summary."]);
   });
 
+  test("edits and undoes the relief in force between turns, and sends what they leave (ADR-0044)", async () => {
+    const { log, asked, turns } = relieving(
+      [
+        asking(100, 1),
+        asking(5000, 2),
+        saying("The summary."),
+        saying("Done."),
+        saying("Again."),
+        saying("Once more."),
+      ],
+      8448,
+    );
+    await accepted(turns.submit("Tell the time twice", "client")).finished;
+    const relief = kinds(log, "relief_applied")[0]?.id ?? 0;
+
+    expect(turns.editRelief(999, "Mine.")).toEqual({ refused: "unknown_item" });
+    expect(turns.editRelief(relief, "The summary.")).toEqual({ refused: "no_change" });
+    expect(turns.editRelief(relief, "Mine.")).toMatchObject({ accepted: expect.any(Number) });
+    await accepted(turns.submit("And now?", "client")).finished;
+    expect(said(asked[4]?.request)?.[0]).toEqual(["Tell the time twice", "Mine."]);
+
+    expect(turns.undoRelief(relief)).toMatchObject({ accepted: expect.any(Number) });
+    expect(turns.undoRelief(relief)).toEqual({ refused: "unknown_item" });
+    // Undone, the turn's rounds go out again; this one is past the ceiling, but between turns relief waits.
+    const later = accepted(turns.submit("Once more?", "client"));
+    await later.finished;
+    expect(said(asked.at(-1)?.request)?.[0]).toEqual(["Tell the time twice"]);
+  });
+
   test("asks for no more output than the window has room for, and records the limit it fitted", async () => {
     const { log, asked, turns } = relieving([REPLY], 2000, { limit: 5000 });
 

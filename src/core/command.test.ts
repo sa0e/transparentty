@@ -367,6 +367,24 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts editing relief's summary with a text, and undoing it (ADR-0044)", () => {
+    expect(parseCommand({ kind: "edit_relief", relief: 21, text: "Mine." })).toStrictEqual({
+      ok: true,
+      command: { kind: "edit_relief", relief: 21, text: "Mine." },
+    });
+    expect(parseCommand({ kind: "undo_relief", relief: 21, conversation: 1 })).toStrictEqual({
+      ok: true,
+      command: { kind: "undo_relief", relief: 21, conversation: 1 },
+    });
+    for (const bad of [
+      { kind: "edit_relief", relief: 21 },
+      { kind: "edit_relief", relief: 21, text: "  " },
+      { kind: "undo_relief" },
+    ]) {
+      expect(parseCommand(bad)).toMatchObject({ ok: false });
+    }
+  });
+
   test("accepts switching rationing on or off, by a provider and model named or not (ADR-0032)", () => {
     expect(parseCommand({ kind: "set_rationing", on: true })).toStrictEqual({
       ok: true,

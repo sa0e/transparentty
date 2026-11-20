@@ -2,13 +2,24 @@ import { useState } from "react";
 import type { EventId } from "../../src/core/agent-event.ts";
 import type { Command } from "../../src/core/command.ts";
 import type { History } from "../../src/core/history.ts";
-import { applySummaryEvent, asksIn, NO_SUMMARIES, summariesIn } from "../../src/core/summary.ts";
+import {
+  applySummaryEvent,
+  asksIn,
+  NO_SUMMARIES,
+  reliefIn,
+  reliefSpan,
+  summariesIn,
+} from "../../src/core/summary.ts";
 import { sendCommand } from "./connection.ts";
 import { useSession } from "./session.ts";
 import {
   ACCEPT_SUMMARY_TEXT,
   ASK_SUMMARY_TEXT,
+  CANCEL_EDIT_TEXT,
+  EDIT_RELIEF_TEXT,
   promptChoiceText,
+  reliefInForceText,
+  SAVE_RELIEF_TEXT,
   SUMMARIES_HEADING,
   SUMMARY_FROM_LABEL,
   SUMMARY_TO_LABEL,
@@ -22,7 +33,8 @@ import { useFold } from "./use-fold.ts";
  * The summaries of a conversation (ADR-0032, decision 9), under its desk:
  * ask for a summary of a run of whole turns, chosen by their first and last
  * prompts; read and edit a proposal, then accept it; undo a summary in force.
- * Each is a command the log records.
+ * The relief in force, which the harness made during a turn (ADR-0044), can
+ * be edited or undone too. Each is a command the log records.
  */
 export function SummariesView({
   line,
@@ -52,11 +64,20 @@ export function SummariesView({
   const [to, setTo] = useState<EventId>();
   const [drafts, setDrafts] = useState<ReadonlyMap<EventId, string>>(new Map());
   const [problem, setProblem] = useState<string>();
+  // The relief's text being edited, while Edit is open.
+  const [editing, setEditing] = useState<string>();
   if (conversation === undefined || prompts.length === 0) return null;
   const first = from ?? prompts[0]?.id;
   const last = to ?? first;
   const asks = asksIn(state, conversation);
   const inForce = summariesIn(state, conversation);
+  const relief = reliefIn(state, conversation);
+  // How many messages the relief stands for: those it covers, the turn's prompt apart.
+  const span = relief === undefined ? undefined : reliefSpan(line.messages, relief);
+  const stoodFor =
+    span === undefined
+      ? 0
+      : span.end - span.start - (span.anchor !== undefined && span.anchor >= span.start ? 1 : 0);
   const where = { conversation };
 
   async function send(command: Command): Promise<void> {
@@ -149,6 +170,57 @@ export function SummariesView({
           </button>
         </div>
       ))}
+      {relief !== undefined && (
+        <div className="summary" key={relief.id}>
+          <p className="note">
+            {reliefInForceText(prompts.find(({ id }) => id === relief.prompt)?.text, stoodFor)}
+          </p>
+          {editing === undefined ? (
+            <p>{relief.text}</p>
+          ) : (
+            <textarea
+              aria-label="The relief's summary"
+              rows={Math.min(10, editing.split("\n").length + 1)}
+              value={editing}
+              onChange={(event) => setEditing(event.target.value)}
+            />
+          )}
+          <div className="row">
+            {editing === undefined ? (
+              <button type="button" disabled={answering} onClick={() => setEditing(relief.text)}>
+                {EDIT_RELIEF_TEXT}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={answering || editing.trim() === ""}
+                  onClick={() => {
+                    const command = {
+                      kind: "edit_relief",
+                      relief: relief.id,
+                      text: editing,
+                    } as const;
+                    void send({ ...command, ...where }).then(() => setEditing(undefined));
+                  }}
+                >
+                  {SAVE_RELIEF_TEXT}
+                </button>
+                <button type="button" onClick={() => setEditing(undefined)}>
+                  {CANCEL_EDIT_TEXT}
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              disabled={answering}
+              onClick={() => void send({ kind: "undo_relief", relief: relief.id, ...where })}
+            >
+              {UNDO_SUMMARY_TEXT}
+            </button>
+          </div>
+        </div>
+      )}
       {problem !== undefined && <p className="problem">{problem}</p>}
     </section>
   );

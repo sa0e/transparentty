@@ -14,14 +14,33 @@ import type { ConversationRow } from "./conversations.ts";
 export type SideWork = {
   readonly rationed: ReadonlyMap<EventId, number>;
   readonly summarized: ReadonlyMap<EventId, number>;
+  /** Each conversation's summaries put in place by relief (ADR-0044). */
+  readonly relieved: ReadonlyMap<EventId, number>;
+  /** Each relief asked for, by its `relief_started` id: the conversation it is for. */
+  readonly relieving: ReadonlyMap<EventId, EventId>;
 };
 
-export const NO_SIDE_WORK: SideWork = { rationed: new Map(), summarized: new Map() };
+export const NO_SIDE_WORK: SideWork = {
+  rationed: new Map(),
+  summarized: new Map(),
+  relieved: new Map(),
+  relieving: new Map(),
+};
 
 /** A rationed result is an edit a rationing call wrote; a summary counts once accepted. Both hang under their conversation. */
 export function applySideWorkEvent(work: SideWork, event: AgentEvent): SideWork {
   const { parent } = event;
   if (parent === undefined) return work;
+  // Relief hangs under a turn's prompt and names its conversation; its summary counts once in place.
+  if (event.kind === "relief_started") {
+    return { ...work, relieving: new Map(work.relieving).set(event.id, event.conversation) };
+  }
+  if (event.kind === "relief_applied") {
+    const conversation = work.relieving.get(parent);
+    return conversation === undefined
+      ? work
+      : { ...work, relieved: bumped(work.relieved, conversation) };
+  }
   if (event.kind === "context_item_edited" && event.ration !== undefined) {
     return { ...work, rationed: bumped(work.rationed, parent) };
   }
@@ -39,6 +58,7 @@ export type UsageCounts = {
   readonly side: TokenTotals;
   readonly rationed: number;
   readonly summarized: number;
+  readonly relieved: number;
 };
 
 export type UsageRow = UsageCounts & {
@@ -91,9 +111,10 @@ function countsOf(
       : (counts.get(conversation) ?? 0);
   return {
     totals: totalsOf(totals, conversation),
-    side: totalsOf(totals, conversation, ["ration", "summary"]),
+    side: totalsOf(totals, conversation, ["ration", "summary", "relief"]),
     rationed: countIn(work.rationed),
     summarized: countIn(work.summarized),
+    relieved: countIn(work.relieved),
   };
 }
 

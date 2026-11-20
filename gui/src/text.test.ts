@@ -62,6 +62,9 @@ import {
   readableBody,
   reasoningLabel,
   refusedText,
+  reliefFactsText,
+  reliefInForceText,
+  reliefNoteText,
   requestText,
   responseText,
   retryText,
@@ -1231,5 +1234,36 @@ describe("the plan's texts (ADR-0043)", () => {
     expect(planChangeText({ text: "a", state: "dropped", added: false })).toBe("dropped");
     expect(planChangeText({ text: "a", state: "pending", added: false })).toBe("back to pending");
     expect(planChangeText({ text: "a", state: "removed", added: false })).toBe("removed");
+  });
+});
+
+describe("the relief texts (ADR-0044)", () => {
+  const note = {
+    id: 4,
+    reason: "ceiling",
+    held: 4434,
+    window: 3000,
+    ceiling: 1500,
+    prompt: "relief",
+    state: "applied",
+    text: "The summary.",
+  } as const;
+
+  test("say what set relief off and what came of it, folded and opened", () => {
+    expect(reliefNoteText({ ...note, state: "writing" })).toBe("Summarizing the turn so far…");
+    expect(reliefNoteText(note)).toBe(
+      "The context neared its window · the harness summarized the turn so far with relief.md",
+    );
+    expect(
+      reliefNoteText({ ...note, reason: "refused", state: "failed", why: "not_shorter" }),
+    ).toBe(
+      "The request was refused as longer than the window · relief gave no summary: it was no shorter than what it would replace",
+    );
+    expect(reliefFactsText(note)).toBe(
+      "About 4,434 of the window's 3,000 tokens, past its ceiling of 1,500. The summary, 12 characters, now stands in for everything before this round but your prompt:",
+    );
+    expect(reliefInForceText("Read notes.txt twice, then tell me the last shelf.", 2)).toBe(
+      'Relief · by the harness in the turn "Read notes.txt twice, then tell me the l…" · stands for 2 messages',
+    );
   });
 });

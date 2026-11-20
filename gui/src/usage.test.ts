@@ -104,3 +104,49 @@ describe("usageRowsOf", () => {
     });
   });
 });
+
+describe("usageRowsOf, with relief (ADR-0044)", () => {
+  test("counts a relief's summary with the summaries, and its call's cost in their column", () => {
+    const log = createEventLog(() => 0);
+    const add = (body: EventBody, parent?: EventId) => log.append(body, parent).id;
+    const one = add({
+      kind: "conversation_started",
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+    });
+    const prompt = add({ kind: "prompt_submitted", text: "Rename it", source: "client" }, one);
+    const relief = add(
+      {
+        kind: "relief_started",
+        conversation: one,
+        reason: "ceiling",
+        held: 5000,
+        window: 8448,
+        ceiling: 4224,
+        through: prompt,
+        provider: "anthropic",
+        model: "claude-opus-5-5",
+        prompt: "relief",
+        text: "Summarize.",
+      },
+      prompt,
+    );
+    add(
+      { kind: "relief_applied", text: "s", usage: { cacheReadTokens: 900, outputTokens: 30 } },
+      relief,
+    );
+    const events = log.since();
+    const [row] = usageRowsOf(
+      rowsOf(historyOf(events)),
+      events.reduce(applyTotalsEvent, EMPTY_TOTALS_STATE),
+      events.reduce(applyModelsEvent, NO_MODEL_LISTS),
+      events.reduce(applySideWorkEvent, NO_SIDE_WORK),
+    );
+
+    expect(row).toMatchObject({
+      relieved: 1,
+      summarized: 0,
+      side: { requests: 1, read: 900, generated: 30 },
+    });
+  });
+});

@@ -130,15 +130,15 @@ function ContextCell({ row }: { row: UsageRow }) {
 
 /** The cells every row has: requests, tokens in and out, the cache, and what rationing and summaries did. */
 function Counts({ counts }: { counts: UsageCounts }) {
-  const { totals, side, rationed, summarized } = counts;
+  const { totals, side, rationed, summarized, relieved } = counts;
   return (
     <>
       <td>{numberText(totals.requests)}</td>
       <td title={totalsText(totals)}>{inText(totals)}</td>
       <td>{numberText(totals.generated)}</td>
       <td>{cacheCellText(totals)}</td>
-      <td title={sideWorkTitle(rationed, summarized, side)}>
-        {rationed} · {summarized}
+      <td title={sideWorkTitle(rationed, summarized, side, relieved)}>
+        {rationed} · {summarized + relieved}
       </td>
       <td>{sideTokensText(side)}</td>
     </>

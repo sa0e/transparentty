@@ -60,6 +60,8 @@ import {
 import {
   applySummaryEvent,
   NO_SUMMARIES,
+  type Relief,
+  reliefIn,
   type Summary,
   type SummaryState,
   summariesIn,
@@ -231,10 +233,12 @@ function shownLine(view: DeskView, conversation?: EventId): History {
 function shownEdits(
   view: DeskView,
   conversation?: EventId,
-): ContextEdits & { readonly summaries: readonly Summary[] } {
+): ContextEdits & { readonly summaries: readonly Summary[]; readonly relief?: Relief } {
   const shown = conversation ?? firstConversation(view.history);
   const summaries = shown === undefined ? [] : summariesIn(view.summaries, shown);
-  return { ...editsIn(view.edits, shown), summaries };
+  // The relief in force too, so the desk sends what the agent will (ADR-0044).
+  const relief = shown === undefined ? undefined : reliefIn(view.summaries, shown);
+  return { ...editsIn(view.edits, shown), summaries, ...(relief === undefined ? {} : { relief }) };
 }
 
 /** The provider that answers that conversation, as the run offered it, or else the first offered. */

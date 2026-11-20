@@ -140,6 +140,29 @@ describe("agentStatusOf", () => {
       ]),
     ).toMatchObject({ kind: "idle", last: { outcome: "completed" } });
     expect(statusAfter([...replied, summary])).toEqual({ kind: "summarizing" });
+    // Relief's summary is written for the conversation it names, under the turn's prompt (ADR-0044).
+    const relief: Linked = {
+      kind: "relief_started",
+      conversation: 1,
+      reason: "ceiling",
+      held: 5000,
+      window: 8448,
+      ceiling: 4224,
+      through: 3,
+      provider: "p",
+      model: "m",
+      prompt: "relief",
+      text: "Summarize.",
+      parent: 2,
+    };
+    expect(statusAfter([...replied, relief])).toEqual({ kind: "summarizing" });
+    expect(
+      statusAfter([
+        ...replied,
+        relief,
+        { kind: "relief_applied", text: "s", usage: {}, parent: 10 },
+      ]),
+    ).toMatchObject({ kind: "idle" });
     expect(
       statusAfter([
         ...replied,

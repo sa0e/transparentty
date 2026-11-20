@@ -699,7 +699,11 @@ Its increments, each with a brief of its own:
    - relief once after a refusal for length, not after a cut;
    - `fittedFrom` on `model_call_started`;
    - the local adapter fixed to send a text after a tool's results, and to set a user's texts apart.
-5. Relief on the page: the note under the round, and the desk's summary named as the harness's, with Edit and Undo between turns.
+5. Relief on the page: the note under the round, and the desk's summary named as the harness's, with Edit and Undo between turns. Built as one step, by the owner's choice; the note under the round and Undo as drawn, each recommended:
+   - `edit_relief` and `undo_relief`, recorded as `relief_edited` and `relief_undone`, an edit a new version with its own id;
+   - the note under the round whose results set relief off, and the status line writing a summary;
+   - the desk's selection told the relief, and its Summaries part listing it with Edit and Undo;
+   - the Usage panel counting reliefs with the summaries.
 6. A live check: the local model on a task long enough to need relief, its window set small on the page.
 
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). The desktop window is G2, planned above; themes are a later G milestone and come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
