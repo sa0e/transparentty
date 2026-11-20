@@ -1,0 +1,50 @@
+{
+  "files": 20,
+  "windows": [
+    164096, 164096, 164096, 164096, 164096, 164096, 164096, 164096, 164096, 164096, 164096, 164096,
+    164096, 164096, 164096, 164096, 164096, 164096, 164096, 164096, 164096
+  ],
+  "requests": 21,
+  "reads": 20,
+  "rereads": 21,
+  "reliefs": [
+    {
+      "reason": "ceiling",
+      "held": 145035,
+      "window": 164096,
+      "ceiling": 139482,
+      "applied": true,
+      "summary": "## Task\n\nUser's request (original message): \"The folder holds 20 files, file-01.txt to file-20.txt. Read them one at a time, in order. Each holds one line that gives its key. When you have read them all, tell me every key, by file, and their sum.\"\n\nSo: read all 20 files one at a time in order, collect each file's key, then report every key by filename plus the total sum of all 20 keys.\n\n## What has been done\n\nRead files one per `read_file` call, in order, from file-01.txt through file-15.txt (15 of 20 complete). Each file has 330 lines; every line is filler text (\"Line NNN of file-NN.txt: the quick brown fox jumps over the lazy dog.\") except **line 150**, which reads `The key for file-NN.txt is NNNN.`\n\nKeys found so far (all verified on line 150 of each file):\n\n| File | Key |\n|---|---|\n| file-01.txt | 8919 |\n| file-02.txt | 7838 |\n| file-03.txt | 6757 |\n| file-04.txt | 5676 |\n| file-05.txt | 4595 |\n| file-06.txt | 3514 |\n| file-07.txt | 2433 |\n| file-08.txt | 1352 |\n| file-09.txt | 9271 |\n| file-10.txt | 8190 |\n| file-11.txt | 7109 |\n| file-12.txt | 6028 |\n| file-13.txt | 4947 |\n| file-14.txt | 3866 |\n| file-15.txt | 2785 |\n\nRunning sum of these 15 keys: **83280**.\n\n## Plan / state\n\n- Done: read files 01–15, extracted all 15 keys.\n- Remaining: read `file-16.txt`, `file-17.txt`, `file-18.txt`, `file-19.txt`, `file-20.txt` — one at a time, in order (each key is on line 150).\n- Then: add the 5 remaining keys to 83280 for the final sum, and give the user all 20 keys by file plus the total.\n\n## Important caution\n\nDo NOT predict the remaining keys from any apparent arithmetic pattern. The keys in files 01–08 decrease by 1081 each step (8919→1352) and files 09–15 also decrease by 1081 (9271→2785), but the jump from file-08 to file-09 breaks that sequence, so the pattern is not reliable. The keys for files 16–20 must be read from the actual files; only then compute the final sum.",
+      "readBefore": 15,
+      "keysKept": 15
+    }
+  ],
+  "refused": 0,
+  "cutOff": 0,
+  "fitted": 0,
+  "answer": "I've now read all 20 files, one at a time in order. Every key was taken from line 150 of its file (the only non-filler line). Here are the results:\n\n| File | Key |\n|---|---|\n| file-01.txt | 8919 |\n| file-02.txt | 7838 |\n| file-03.txt | 6757 |\n| file-04.txt | 5676 |\n| file-05.txt | 4595 |\n| file-06.txt | 3514 |\n| file-07.txt | 2433 |\n| file-08.txt | 1352 |\n| file-09.txt | 9271 |\n| file-10.txt | 8190 |\n| file-11.txt | 7109 |\n| file-12.txt | 6028 |\n| file-13.txt | 4947 |\n| file-14.txt | 3866 |\n| file-15.txt | 2785 |\n| file-16.txt | 1704 |\n| file-17.txt | 9623 |\n| file-18.txt | 8542 |\n| file-19.txt | 7461 |\n| file-20.txt | 6380 |\n\n**Sum of all 20 keys: 116,990**\n\nCheck: the first 15 files total 83,280; the last five (1704 + 9623 + 8542 + 7461 + 6380) total 33,710; 83,280 + 33,710 = 116,990. As a note, the keys do follow an arithmetic pattern (decreasing by 1081, wrapping around at each \"cycle\"), but I read and verified every value directly from the files rather than extrapolating, so this sum is confirmed against the actual data.",
+  "ended": true,
+  "seconds": 294.61,
+  "checks": [
+    {
+      "expects": "relief ran, and a summary was put in place",
+      "held": true
+    },
+    {
+      "expects": "each summary in place holds the key of every file read before it",
+      "held": true
+    },
+    {
+      "expects": "the turn ended with a reply of its own, no request refused as too long",
+      "held": true
+    },
+    {
+      "expects": "the answer names all 20 keys and their sum, 116990",
+      "held": true
+    },
+    {
+      "expects": "the server's list was read before every request",
+      "held": true
+    }
+  ]
+}

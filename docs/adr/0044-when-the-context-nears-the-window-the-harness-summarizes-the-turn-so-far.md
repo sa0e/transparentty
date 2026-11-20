@@ -181,6 +181,8 @@ _Tried offline: the run of increment 4, its log folded through the page's own co
 
 _A gap this leaves, my reading: a turn's first request is never relieved, since relief comes only between rounds. A conversation whose context is past its ceiling when a new prompt arrives, after an Undo for example, sends it as it is. If the window then refuses it, the turn ends, because relief after a refusal also needs a newest round._
 
+_Increment 6, 2026-11-19: the live check, [its note](../research/2026-11-19-relief-live-check.md). The owner chose that I run it, on `unsloth/Qwen3.8-27B-GGUF` "for a large context", and that the check come before closing the gap. The plan's small window set on the page had gone with increment 2, so the check took the window the server loaded the model with: 164,096. `scripts/relief-live.ts` and its tested plan sized 20 files to it and summarized the session's log. The run took 295 seconds and cost nothing. Relief came once, at about 145,035 tokens against the ceiling of 139,482, after the 15th file. The real model's summary, 1,904 characters, kept all 15 keys and the running sum, and said what was left. The next request held 13,517 tokens, and the answer gave all 20 keys and the right sum. All five hopes held. The summary listed the kept round's key too, as the probe's draft had, but harmlessly this time. Not tried: relief twice in a turn, a small window, and the gap._
+
 ## Options considered
 
 What relief does:
