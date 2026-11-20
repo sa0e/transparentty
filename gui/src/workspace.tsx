@@ -6,6 +6,7 @@ import {
   themeLight,
 } from "dockview-react";
 import { type FunctionComponent, type ReactNode, useState } from "react";
+import appIcon from "../../desktop/icon.svg";
 import { CallsPanel } from "./calls-panel.tsx";
 import type { MenuItem } from "./context-menu.ts";
 import { ContextPanel } from "./context-panel.tsx";
@@ -122,6 +123,8 @@ export function Workspace(props: {
   return (
     <ShowPanelContext value={showPanel}>
       <header className={props.desktop === undefined ? "bar" : "bar in-window"}>
+        {/* The app's icon, the one the app menu shows; the name beside it says what it is. */}
+        <img className="appicon" src={appIcon} alt="" draggable={false} />
         <h1>transparentty</h1>
         {props.status}
         <div className="tools">

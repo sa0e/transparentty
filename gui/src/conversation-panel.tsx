@@ -329,6 +329,23 @@ function RoundView(props: {
 }
 
 /**
+ * A piece of reasoning, open while it is written. Its text is held to fifteen
+ * lines and scrolls within them, following the newest line while it is
+ * written unless the reader has scrolled up.
+ */
+function ReasoningView({ text, writing }: { text: string; writing: boolean }) {
+  const { ref, onScroll } = useFollow<HTMLParagraphElement>(text);
+  return (
+    <details className="reasoning" open={writing}>
+      <summary>{reasoningLabel(text, writing)}</summary>
+      <p className="text thinking" ref={ref} onScroll={onScroll}>
+        {text === "" ? "The provider returned no summary of the reasoning." : text.trimEnd()}
+      </p>
+    </details>
+  );
+}
+
+/**
  * Relief after a round's results (ADR-0044), folded to its line in the colour
  * of a wait; opened, what was reckoned against what, and the summary in force.
  */
@@ -382,16 +399,7 @@ function BlockView(props: {
         </Part>
       );
     case "thinking":
-      return (
-        <details className="reasoning" open={writing}>
-          <summary>{reasoningLabel(block.text, writing)}</summary>
-          <p className="text thinking">
-            {block.text === ""
-              ? "The provider returned no summary of the reasoning."
-              : block.text.trimEnd()}
-          </p>
-        </details>
-      );
+      return <ReasoningView text={block.text} writing={writing} />;
     case "tool_call":
       return (
         <ToolCard

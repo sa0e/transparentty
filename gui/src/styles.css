@@ -147,6 +147,14 @@ p {
   font-weight: 600;
 }
 
+/* The app's icon, in the bar's top left, a little taller than the name beside it. */
+.appicon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-right: -4px;
+}
+
 .tools {
   display: flex;
   gap: 6px;
@@ -405,6 +413,9 @@ p {
   border-left: 2px solid var(--border);
   color: var(--text-muted);
   font-size: 13px;
+  /* Long reasoning is held to fifteen lines, and scrolls within them. */
+  max-height: 15lh;
+  overflow-y: auto;
 }
 
 /* What the harness told the model after a round, folded to one line in the colour of a wait (ADR-0043). */
