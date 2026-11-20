@@ -47,7 +47,7 @@ import type {
   Pile,
 } from "./desk.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
-import type { Arriving, Fill, Part, Rate } from "./fill.ts";
+import type { Fill, Part, Rate } from "./fill.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
 import { plainLines } from "./markdown.ts";
 import type { ModelGroup, ModelOption } from "./model-choice.ts";
@@ -1595,14 +1595,48 @@ export function fateText(fate: Fate): string {
   return FATES[fate];
 }
 
-/** The Context panel (ADR-0047). */
-export const FILL_LABEL = "Context";
+/** The Monitor panel (ADR-0048): a section for each agent, its context, its turn, its newest calls. */
+export const MONITOR_LABEL = "Monitor";
 
-export const NOTHING_IN_CONTEXT_TEXT = "Nothing is in the context yet. Send a prompt to start.";
+export const NO_AGENTS_TEXT = "No agent has started yet. Start one in the Session panel.";
+
+export const CONTEXT_HEADING = "Context";
+
+export const TOOL_CALLS_HEADING = "Tool calls";
+
+export const NO_CALLS_YET_TEXT = "None yet.";
+
+export const NO_PROMPT_YET_TEXT = "No prompt yet.";
 
 export const KEPT_TEXT = "Kept free for relief";
 
 export const FREE_TEXT = "Free space";
+
+/** The turn section's heading: the turn under way, or the one that ended. */
+export function turnHeading(working: boolean): string {
+  return working ? "Current turn" : "Last turn";
+}
+
+/** The names of a turn's numbers, in the order they are shown. */
+export const TURN_FIELDS = {
+  input: "In",
+  output: "Out",
+  speed: "Speed",
+  rounds: "Rounds",
+  took: "Time",
+} as const;
+
+/** The bar's title: what a click does. */
+export function partsToggleTitle(open: boolean): string {
+  return open ? "Close the parts" : "Show the parts: what the context holds";
+}
+
+/** How full an agent's context is: its share of the window, or its tokens when no window is listed. */
+export function contextShareText(fill: Fill): string {
+  return fill.window === undefined
+    ? `~${numberText(fill.used)} tokens · no window listed`
+    : partShareText(fill.used, fill.window);
+}
 
 const PART_TITLES: Record<string, string> = {
   prompt: "System prompt",
@@ -1626,14 +1660,7 @@ export function partLabelText(part: Part<string>): string {
 
 /** What a row is made of, for the pointer resting on it. */
 export function partDetailText(part: Part<string>): string {
-  return `${countOf(part.characters, "character")}, reckoned as ${countOf(part.tokens, "token")}.`;
-}
-
-/** A count of tokens in few characters: 812, 45.9K, 1.2M. */
-export function tokensShortText(tokens: number): string {
-  const [value, unit] =
-    tokens < 1000 ? [tokens, ""] : tokens < 999_950 ? [tokens / 1000, "K"] : [tokens / 1e6, "M"];
-  return unit === "" ? String(value) : `${value.toFixed(1).replace(/\.0$/, "")}${unit}`;
+  return `${numberText(part.characters)} characters, reckoned as ${numberText(part.tokens)} tokens.`;
 }
 
 /** A row's share of the window, to a tenth of a percent; a dash with no window to share. */
@@ -1641,42 +1668,41 @@ export function partShareText(tokens: number, window: number | undefined): strin
   return window === undefined ? "—" : `${((tokens / window) * 100).toFixed(1)}%`;
 }
 
-/** The panel's first line: how much of the window is used, or the tokens, with no window known. */
-export function usedText(fill: Fill): string {
-  return fill.window === undefined
-    ? `~${tokensShortText(fill.used)} tokens`
-    : `${shareText(fill.used, fill.window)} used`;
+/** What a turn sent: a dash until its provider has counted any of it, which some do only at a reply's end. */
+export function turnInputText(input: number, uncounted: boolean): string {
+  return input === 0 && uncounted ? "—" : numberText(input);
 }
 
-/** Beside it: the tokens against the window, or that the model's list gives none. */
-export function usedOfText(fill: Fill, model: string | undefined): string {
-  return fill.window === undefined
-    ? `${model ?? "This model"}: its list gives no window`
-    : `~${tokensShortText(fill.used)} / ${tokensShortText(fill.window)}${model === undefined ? "" : ` · ${model}`}`;
+/** Tokens a second, whole; a dash while nothing is arriving. */
+export function speedText(speed: number | undefined): string {
+  return speed === undefined ? "—" : `${numberText(Math.round(speed))} tok/s`;
 }
 
-function perTokenText(rate: Rate): string {
-  return (1 / rate.perCharacter).toFixed(1);
+/** A length of time as a clock shows it: 0:42, 12:05, 1:02:03. */
+export function clockText(milliseconds: number): string {
+  const seconds = Math.floor(Math.max(0, milliseconds) / 1000);
+  const two = (value: number): string => String(value).padStart(2, "0");
+  const [hours, minutes] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60];
+  return hours > 0
+    ? `${hours}:${two(minutes)}:${two(seconds % 60)}`
+    : `${minutes}:${two(seconds % 60)}`;
 }
 
-/** Where the rows' tokens come from: the newest count's rate, or relief's rule before one. */
+/** How long ago something happened, in its largest whole unit: 4s, 12m, 3h, 2d; a dash when it has not. */
+export function agoText(milliseconds: number | undefined): string {
+  if (milliseconds === undefined) return "—";
+  const seconds = Math.floor(Math.max(0, milliseconds) / 1000);
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h`;
+  return `${Math.floor(seconds / 86_400)}d`;
+}
+
+/** Where the parts' tokens come from: the newest count's rate, or relief's rule before one. */
 export function rateText(rate: Rate): string {
   if (rate.from === undefined) {
     return `No request of this agent's has been counted yet, so each part is reckoned at ${CHARS_PER_TOKEN} characters a token, which errs high.`;
   }
   const { tokens, characters } = rate.from;
-  return `Each part is its characters at the newest count's rate: the provider counted ${countOf(tokens, "token")} for ${countOf(characters, "character")}, ${perTokenText(rate)} characters a token.`;
-}
-
-/** A reply arriving: what the provider counted sent, and what has come back, reckoned. */
-export function arrivingText(arriving: Arriving): string {
-  const sent =
-    arriving.input === undefined
-      ? "Its provider counts what was sent only when the reply ends."
-      : `The provider counted ${countOf(arriving.input, "token")} sent, as the reply began.`;
-  const at =
-    arriving.rate.from === undefined
-      ? `${CHARS_PER_TOKEN} characters a token`
-      : `the last reply's ${perTokenText(arriving.rate)} characters a token`;
-  return `A reply is arriving. ${sent} Back so far: ~${tokensShortText(arriving.tokens)} tokens, ${countOf(arriving.characters, "character")} at ${at}.`;
+  return `Each part is its characters at the newest count's rate: the provider counted ${numberText(tokens)} tokens for ${numberText(characters)} characters, ${(1 / rate.perCharacter).toFixed(1)} characters a token.`;
 }

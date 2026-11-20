@@ -9,6 +9,7 @@ import {
   agentFactsTitle,
   agentNameText,
   agentStatusText,
+  agoText,
   alwaysFileText,
   answererText,
   answerText,
@@ -21,6 +22,7 @@ import {
   callWhatText,
   chainHeading,
   clock,
+  clockText,
   closedSessionsText,
   contextTitle,
   costText,
@@ -76,6 +78,7 @@ import {
   sideTokensText,
   sideWorkTitle,
   sizeText,
+  speedText,
   startedText,
   subagentFactsText,
   subagentOfText,
@@ -1297,5 +1300,27 @@ describe("the relief texts (ADR-0044)", () => {
     expect(reliefInForceText("Read notes.txt twice, then tell me the last shelf.", 2)).toBe(
       'Relief · by the harness in the turn "Read notes.txt twice, then tell me the l…" · stands for 2 messages',
     );
+  });
+});
+
+describe("the Monitor panel's numbers", () => {
+  test("says how long ago in its largest whole unit, and a dash when it has not happened", () => {
+    expect([4_900, 125_000, 3 * 3_600_000, 50 * 3_600_000, -5].map(agoText)).toEqual([
+      "4s",
+      "2m",
+      "3h",
+      "2d",
+      "0s",
+    ]);
+    expect(agoText(undefined)).toBe("—");
+  });
+
+  test("gives a turn's time as a clock does", () => {
+    expect([42_400, 725_000, 3_723_000].map(clockText)).toEqual(["0:42", "12:05", "1:02:03"]);
+  });
+
+  test("gives a speed in whole tokens a second, written in full", () => {
+    expect(speedText(1234.6)).toBe("1,235 tok/s");
+    expect(speedText(undefined)).toBe("—");
   });
 });

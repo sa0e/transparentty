@@ -15,7 +15,7 @@ export type PanelId =
   | "calls"
   | "usage"
   | "context"
-  | "fill"
+  | "monitor"
   | "history"
   | "conversations";
 
@@ -25,6 +25,12 @@ export type PanelId =
  * them.
  */
 export const SHARED_PANELS: ReadonlySet<string> = new Set(["tools", "rules", "prompts", "agents"]);
+
+/**
+ * Panels that are gone, which a saved arrangement may still name: the first
+ * new Context panel, which became Monitor (ADR-0048).
+ */
+export const RETIRED_PANELS: ReadonlySet<string> = new Set(["fill"]);
 
 /** Where a panel is put when it is opened: next to another one, if that one is open. */
 export type Placement = {
@@ -52,8 +58,8 @@ export const PANELS: readonly PanelDescription[] = [
   { id: "usage", title: "Usage", opensAt: { beside: "calls", direction: "within" } },
   // The desk item by item, kept while its parts move to the new Context panel.
   { id: "context", title: "Context-old", opensAt: { beside: "inspector", direction: "within" } },
-  // How full the window will be, part by part, and a reply as it arrives (ADR-0047).
-  { id: "fill", title: "Context", opensAt: { beside: "context", direction: "within" } },
+  // Every agent at once: its context, its turn's numbers as they move, its newest calls (ADR-0048).
+  { id: "monitor", title: "Monitor", opensAt: { beside: "context", direction: "within" } },
   // Behind the conversation, so that it can stand beside the context: what was said, and what was sent.
   { id: "history", title: "History", opensAt: { beside: "conversation", direction: "within" } },
   // A narrow column at the left: the list that chooses what the others show.

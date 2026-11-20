@@ -22,7 +22,7 @@
   --chosen-surface: #e4eefa;
   --hover-surface: rgb(0 0 0 / 0.04);
   --drop-surface: rgb(47 111 190 / 0.18);
-  /* The Context panel's parts (ADR-0047), and the room relief keeps. */
+  /* The Monitor panel's parts of a context (ADR-0047), and the room relief keeps. */
   --part-prompt: #185fa5;
   --part-instructions: #534ab7;
   --part-memory: #993556;
@@ -2531,28 +2531,79 @@ details.section:not([open]) > .sectionname {
   font-size: inherit;
 }
 
-/* The Context panel (ADR-0047): the used share, a bar of the window, and a row for each part, the counts to the right. */
-.fill {
+/* The Monitor panel (ADR-0048): a section for each agent, a subagent under its boss; numbers in figures that keep their width. */
+.monitor {
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 10px 12px;
 }
 
-.fill .fillhead {
+.monitor .figure {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.monitor .agent {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin-left: calc(var(--depth, 0) * 18px);
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-raised);
+}
+
+.monitor .agenthead {
+  display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 0 1ch;
+  gap: 1ch;
+  min-width: 0;
 }
 
-.fill .fillhead .used {
-  font-size: 1.15em;
-  font-weight: 600;
+.monitor .clip {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.fill .meter {
+.monitor .dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 1ch;
+  border-radius: 50%;
+  background: var(--text-muted);
+  vertical-align: 1px;
+}
+
+.monitor .dot.on {
+  background: var(--ok-text);
+}
+
+.monitor .label {
+  display: flex;
+  justify-content: space-between;
+  gap: 1ch;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+.monitor .meterbutton {
+  display: block;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.monitor .meter {
   display: flex;
   height: 8px;
   overflow: hidden;
@@ -2560,19 +2611,71 @@ details.section:not([open]) > .sectionname {
   background: var(--border);
 }
 
-.fill .meter > span {
+.monitor .meter > span {
   flex: none;
   width: calc(var(--share) * 100%);
   background: var(--part-colour, transparent);
 }
 
-.fill .parts {
+.monitor .partsbox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.monitor .stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9ch, 1fr));
+  gap: 4px 1ch;
+  margin: 0;
+}
+
+.monitor .stats dt {
+  color: var(--text-muted);
+  font-size: 0.8em;
+}
+
+.monitor .stats dd {
+  margin: 0;
+}
+
+.monitor .parts,
+.monitor .calls {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.fill .part {
+.monitor .calls li {
+  display: grid;
+  grid-template-columns: 4ch minmax(0, 9em) minmax(0, 1fr) auto;
+  gap: 1ch;
+  align-items: baseline;
+}
+
+.monitor .calls li > :first-child {
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.monitor .calls .end {
+  max-width: 14em;
+  color: var(--text-muted);
+}
+
+.monitor .calls .running .end {
+  color: var(--ok-text);
+}
+
+.monitor .calls .waiting .end {
+  color: var(--waiting-text);
+}
+
+.monitor .calls :is(.failed, .denied) .end {
+  color: var(--problem-text);
+}
+
+.monitor .part {
   display: grid;
   grid-template-columns: 10px minmax(0, 1fr) auto 6ch;
   gap: 1ch;
@@ -2586,71 +2689,66 @@ details.section:not([open]) > .sectionname {
   text-align: left;
 }
 
-.fill .part > :nth-child(n + 3) {
+.monitor .part > :nth-child(n + 3) {
   text-align: right;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
-.fill .part .name {
+.monitor .part .name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.fill button.part {
+.monitor button.part {
   cursor: pointer;
 }
 
-.fill button.part:hover {
+.monitor button.part:hover {
   background: var(--hover-surface);
 }
 
-.fill .inner .part {
+.monitor .inner .part {
   padding-left: calc(10px + 1ch);
 }
 
-.fill .part .swatch {
+.monitor .part .swatch {
   width: 10px;
   height: 10px;
   border-radius: 2px;
   background: var(--part-colour, transparent);
 }
 
-.fill .kind-free .swatch {
+.monitor .kind-free .swatch {
   border: 1px solid var(--part-kept);
 }
 
-.fill .kind-prompt {
+.monitor .kind-prompt {
   --part-colour: var(--part-prompt);
 }
 
-.fill .kind-agents_md {
+.monitor .kind-agents_md {
   --part-colour: var(--part-instructions);
 }
 
-.fill .kind-memory {
+.monitor .kind-memory {
   --part-colour: var(--part-memory);
 }
 
-.fill .kind-tools {
+.monitor .kind-tools {
   --part-colour: var(--part-tools);
 }
 
-.fill .kind-messages {
+.monitor .kind-messages {
   --part-colour: var(--part-messages);
 }
 
-.fill .kind-kept {
+.monitor .kind-kept {
   --part-colour: var(--part-kept);
 }
 
-.fill .kind-off {
+.monitor .kind-off {
   --part-colour: var(--border);
-}
-
-.fill .live {
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
 }

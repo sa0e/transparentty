@@ -1,6 +1,6 @@
 # ADR-0047: The Context panel reckons tokens from characters at the newest count's rate
 
-**Status:** Accepted
+**Status:** Accepted; the panel is now Monitor ([ADR-0048](0048-the-monitor-panel-shows-every-agent-live.md)), which keeps this counting
 **Date:** 2026-11-20
 **Deciders:** Project owner
 

@@ -40,6 +40,10 @@ export const RECKONED: Rate = { perCharacter: 1 / CHARS_PER_TOKEN };
 
 /** A reply that is arriving: the provider's count of what was sent, and what has come back so far. */
 export type Arriving = {
+  /** Its model call. */
+  readonly call: EventId;
+  /** When its first piece arrived; `undefined` before one has. */
+  readonly since: number | undefined;
   /** `undefined` until the provider counts it: Anthropic does as the reply begins, others at its end. */
   readonly input: number | undefined;
   readonly characters: number;
@@ -134,14 +138,17 @@ export function rateOf(
 }
 
 /** What a request held, as its provider counted it: the input, whether read from the cache, written to it, or neither. */
-function heldOf(usage: UsageUpdate): number | undefined {
+export function heldOf(usage: UsageUpdate): number | undefined {
   const { inputTokens, cacheReadTokens = 0, cacheWriteTokens = 0 } = usage;
   return inputTokens === undefined ? undefined : inputTokens + cacheReadTokens + cacheWriteTokens;
 }
 
+/** A reply still arriving: its characters so far, and when its first piece came. */
+export type Arrival = { readonly characters: number; readonly since?: number };
+
 /** The characters each reply brought: of those still arriving, and of those that ended. */
 export type Arrivals = {
-  readonly open: ReadonlyMap<EventId, number>;
+  readonly open: ReadonlyMap<EventId, Arrival>;
   readonly ended: ReadonlyMap<EventId, number>;
 };
 
@@ -154,7 +161,7 @@ export const NO_ARRIVALS: Arrivals = { open: new Map(), ended: new Map() };
  */
 export function applyArrivalEvent(arrivals: Arrivals, event: AgentEvent): Arrivals {
   if (event.kind === "model_call_started") {
-    return { ...arrivals, open: new Map(arrivals.open).set(event.id, 0) };
+    return { ...arrivals, open: new Map(arrivals.open).set(event.id, { characters: 0 }) };
   }
   const call = event.parent;
   const so = call === undefined ? undefined : arrivals.open.get(call);
@@ -163,14 +170,16 @@ export function applyArrivalEvent(arrivals: Arrivals, event: AgentEvent): Arriva
     case "reply": {
       const { event: arrived } = event;
       if (!("text" in arrived)) return arrivals;
-      return { ...arrivals, open: new Map(arrivals.open).set(call, so + arrived.text.length) };
+      const characters = so.characters + arrived.text.length;
+      const since = so.since ?? event.time;
+      return { ...arrivals, open: new Map(arrivals.open).set(call, { characters, since }) };
     }
     case "reply_completed":
     case "reply_failed":
     case "reply_cancelled": {
       const open = new Map(arrivals.open);
       open.delete(call);
-      return { open, ended: new Map(arrivals.ended).set(call, so) };
+      return { open, ended: new Map(arrivals.ended).set(call, so.characters) };
     }
     default:
       return arrivals;
@@ -184,11 +193,14 @@ export function arrivingOf(
   inIt: (call: EventId) => boolean,
 ): Arriving | undefined {
   const call = [...arrivals.open.keys()].findLast(inIt);
-  if (call === undefined) return undefined;
-  const characters = arrivals.open.get(call) ?? 0;
+  const open = call === undefined ? undefined : arrivals.open.get(call);
+  if (call === undefined || open === undefined) return undefined;
+  const { characters, since } = open;
   const usage = totals.counts.get(call);
   const rate = outRateOf(arrivals, totals, inIt);
   return {
+    call,
+    since,
     input: usage === undefined ? undefined : heldOf(usage),
     characters,
     tokens: Math.round(characters * rate.perCharacter),

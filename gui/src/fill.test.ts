@@ -78,7 +78,7 @@ describe("fillOf", () => {
   });
 
   test("adds a reply that is arriving to the messages, and to what is used", () => {
-    const arriving = { input: 460, characters: 40, tokens: 10, rate: RECKONED };
+    const arriving = { call: 7, since: 0, input: 460, characters: 40, tokens: 10, rate: RECKONED };
     const fill = fillOf(DESK, QUARTER, undefined, arriving);
     expect(fill.messages.at(-1)).toEqual({
       kind: "arriving",
@@ -178,7 +178,7 @@ describe("applyArrivalEvent", () => {
       [8, 5, piece("tool_input_delta", '{"a"')],
       [9, 99, piece("text_delta", "not this call's")],
     );
-    expect(arriving.open).toEqual(new Map([[5, 12]]));
+    expect(arriving.open).toEqual(new Map([[5, { characters: 12, since: 6 }]]));
 
     const ended = applyArrivalEvent(arriving, {
       kind: "reply_cancelled",
@@ -194,7 +194,10 @@ describe("applyArrivalEvent", () => {
 
 describe("arrivingOf", () => {
   test("gives the provider's count of what was sent, and the reply so far at the last reply's rate", () => {
-    const arrivals: Arrivals = { open: new Map([[30, 600]]), ended: new Map([[20, 900]]) };
+    const arrivals: Arrivals = {
+      open: new Map([[30, { characters: 600, since: 1000 }]]),
+      ended: new Map([[20, 900]]),
+    };
     const counted = totals(
       [
         [20, { inputTokens: 50, outputTokens: 300 }],
@@ -203,6 +206,8 @@ describe("arrivingOf", () => {
       [],
     );
     expect(arrivingOf(arrivals, counted, everyCall)).toEqual({
+      call: 30,
+      since: 1000,
       input: 1070,
       characters: 600,
       tokens: 200,
@@ -211,8 +216,10 @@ describe("arrivingOf", () => {
   });
 
   test("says nothing of the input until the provider counts it, and is nothing with no reply arriving", () => {
-    const arrivals: Arrivals = { open: new Map([[30, 90]]), ended: new Map() };
+    const arrivals: Arrivals = { open: new Map([[30, { characters: 90 }]]), ended: new Map() };
     expect(arrivingOf(arrivals, totals([], []), everyCall)).toEqual({
+      call: 30,
+      since: undefined,
       input: undefined,
       characters: 90,
       tokens: 30,

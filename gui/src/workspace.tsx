@@ -14,7 +14,6 @@ import { ConversationPanel } from "./conversation-panel.tsx";
 import { ConversationsPanel } from "./conversations-panel.tsx";
 import type { DesktopBridge } from "./desktop.ts";
 import { EventsPanel } from "./events-panel.tsx";
-import { FillPanel } from "./fill-panel.tsx";
 import { HistoryPanel } from "./history-panel.tsx";
 import { InspectorPanel } from "./inspector-panel.tsx";
 import {
@@ -23,12 +22,14 @@ import {
   type PanelDescription,
   type PanelId,
   type Preferences,
+  RETIRED_PANELS,
   SHARED_PANELS,
   savedLayout,
   saveLayout,
   withoutPanels,
 } from "./layout.ts";
 import { MenuButton } from "./menu-button.tsx";
+import { MonitorPanel } from "./monitor-panel.tsx";
 import { type RailState, savedRail, saveRail } from "./rail.ts";
 import { Rail, Sheet } from "./rail-view.tsx";
 import { ShowPanelContext } from "./show-panel.ts";
@@ -44,7 +45,7 @@ const COMPONENTS: Record<PanelId, FunctionComponent> = {
   calls: CallsPanel,
   usage: UsagePanel,
   context: ContextPanel,
-  fill: FillPanel,
+  monitor: MonitorPanel,
   history: HistoryPanel,
   conversations: ConversationsPanel,
 };
@@ -77,7 +78,9 @@ export function Workspace(props: {
   function onReady(event: DockviewReadyEvent): void {
     const { api } = event;
     // The panels that moved to the rail are taken out of an arrangement saved before (the owner's choice).
-    arrange(api, withoutPanels(savedLayout(preferences), SHARED_PANELS));
+    // So are the panels that are gone (ADR-0048), which the docking library could not draw.
+    const gone = new Set([...SHARED_PANELS, ...RETIRED_PANELS]);
+    arrange(api, withoutPanels(savedLayout(preferences), gone));
     // A saved layout keeps the titles it was saved with; a panel renamed since takes its new one.
     for (const panel of PANELS) api.getPanel(panel.id)?.api.setTitle(panel.title);
     const noteOpenPanels = (): void => setOpen(api.panels.map((panel) => panel.id));
