@@ -74,7 +74,7 @@ A panel costs a place in the arrangement and is not always in sight, where a pil
 
 - **Easier:** seeing which agent is near its window's end, and what a session cost in tokens, without adding up rows.
 - **Harder:** nothing in the harness; the page has one more fold over the log.
-- **Not done:** a limit from the local server, which lists none; the desk's estimate against the limit; money.
+- **Not done:** a limit from the local server, which lists none (_since [ADR-0044](0044-when-the-context-nears-the-window-the-harness-summarizes-the-turn-so-far.md), decision 3, set on the page instead_); the desk's estimate against the limit; money.
 
 ## Revisit when
 

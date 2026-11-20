@@ -80,7 +80,7 @@ Making a rationed result an edit reuses everything C3 built: the event, the vers
 - With the option on, a conversation's tool results shrink once each turn ends, and every later request carries the shorter text.
 - Every rationing is a recorded model call and an edit the desk shows; the cache is written again once from the first edited result.
 - The user's prompts folder holds a second file the program writes when missing, `ration.md`.
-- **Not covered:** rationing an agent's memory; rationing anything but tool results; summaries made by the provider; compaction that runs by itself on a size threshold.
+- **Not covered:** rationing an agent's memory; rationing anything but tool results; summaries made by the provider; compaction that runs by itself on a size threshold. _Since [ADR-0044](0044-when-the-context-nears-the-window-the-harness-summarizes-the-turn-so-far.md) (2026-11-19): during a turn, past a ceiling below the model's window, the harness summarizes the turn so far at once._
 
 ## Seen live
 

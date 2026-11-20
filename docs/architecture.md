@@ -388,6 +388,7 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | O1    | Subagents                                                 | An agent delegates to child agents            |
 | 12    | SDK swap                                                  | Testing the abstraction                       |
 | A1    | The agent at work                                         | Working until the task is done                |
+| A2    | Room to keep working                                      | Relief for a context that fills during a turn |
 | 13–16 | Slash commands and skills, hooks, MCP client              | Extension points                              |
 
 Milestones 0 to 8 and 12, G1, C1, C2 and C3 are complete. Each milestone begins with a short design discussion and may add ADRs.
@@ -643,7 +644,7 @@ Its increments, each with a brief of its own:
 **A1, the agent at work, is built: its design discussion was held on 2026-11-19** ([ADR-0043](adr/0043-the-agent-works-until-the-task-is-done-and-added-text-is-a-prompt-file.md)), and its five increments are built, waiting for the owner's tries in the window. The owner said the agent finishes too fast and hands back a poor result. Their three solitaire runs of 2026-11-18, read from the log in [`research/2026-11-19-why-the-agent-stops-early.html`](../research/2026-11-19-why-the-agent-stops-early.html), ran no check of any kind, and the one on Opus 5.5 was cut off at the limit of 10 rounds with four edits not run. It is lettered, as an inserted milestone, so 13 to 16 keep their numbers.
 
 - **The owner's:** no round limit by default, Stop the bound and `TRANSPARENTTY_MAX_ROUNDS` a cap to choose; any text the harness adds is a prompt file in the user's prompts folder, and every send of it an event naming the file and carrying the text; both models served equally, a smaller model's fuller prompt named by a profile and never picked by the harness from the model's name; no bench, the owner's tries in the window judging each step.
-- **Mine:** the stock prompt's working habit (understand first, plan work of several steps, finish the whole task, check by running something, fix and check again, say what was checked); the output limit from the model's list; a reply cut off by it answered with the stock `output-limit` prompt up to 3 times; a working plan as a tool that runs without asking, its list read from the log; relief for a context that fills during a turn left to a design discussion of its own.
+- **Mine:** the stock prompt's working habit (understand first, plan work of several steps, finish the whole task, check by running something, fix and check again, say what was checked); the output limit from the model's list; a reply cut off by it answered with the stock `output-limit` prompt up to 3 times; a working plan as a tool that runs without asking, its list read from the log; relief for a context that fills during a turn left to a design discussion of its own, held on 2026-11-19 as A2 below.
 
 Its increments, each with a brief of its own:
 
@@ -652,6 +653,34 @@ Its increments, each with a brief of its own:
 3. Going on after the output limit: `ListedModel.outputLimit` from Anthropic's `max_tokens`, the setting kept where a model lists none; the stock `output-limit.md`, its event, and a call the limit cut off not run. Built as one step, by the owner's choice: the listed limit asked for (fitting it to the window left to context relief, after a look at opencode and Claude Code); `output-limit.md` sent as `harness_message_sent` at most 3 times a turn, held in the history as the harness's message; a terminal line; on the page a note under the round, and the desk and History panel naming the harness.
 4. A working plan, the harness: a tool taking the whole list, each item pending, in progress or done, offered to agents. Built: `update_plan` with four states (`dropped` added at the owner's word), counted as only reading, the plan read from the log; its line of counts as the result; the stock prompt and the owner's `local.md` pointing to it.
 5. A working plan, the page: the list in the Agent panel, briefed with mockups first. Built, both answers the recommended ones: the newest plan in a strip above the prompt box, folded to its line once every item is done or dropped and the agent is idle; each `update_plan` card showing its first plan whole, then what each later call changed; the plan read from core's history by `gui/src/plan.ts`, a refused call changing nothing; the plan's shape moved to `src/core/plan.ts`.
+
+**A2, room to keep working, is planned: its design discussion was held on 2026-11-19** ([ADR-0044](adr/0044-when-the-context-nears-the-window-the-harness-summarizes-the-turn-so-far.md)), as step 6 of A1's plan. With no round limit, a turn can run until its context reaches the model's window. The local model fills first, and its server lists no window. Today a context past the window ends the turn: Anthropic refuses the request, or cuts the reply with a stop reason the harness reads as `other`. The local server may refuse, or drop the middle unseen, a guess. None of these has been tried. opencode compacts by itself before any model call that passes a ceiling, and again after a refusal for length. It is lettered, as an inserted milestone, so 13 to 16 keep their numbers.
+
+- **The owner's, each the recommended option:**
+  - relief is a summary of the turn so far, the task's prompt and the newest round kept whole;
+  - it takes effect at once and the turn goes on, shown on the desk, with Edit and Undo between turns;
+  - a window that no list gives is set on the page, in the Usage panel, kept across sessions, and each change is an event.
+- **Mine:**
+  - opencode's ceiling, the window less the larger of 15% and 16,000 tokens, checked between rounds;
+  - relief once more after a refusal for length or a cut at the window, each recorded as its own kind;
+  - the summary's prompt a new file, `relief.md`;
+  - the summary written by the conversation's own model;
+  - relief recorded like ADR-0032's summaries, the history append-only, the harness alone changing the context during a turn;
+  - pins kept whole;
+  - every agent covered;
+  - the output limit not fitted to the room left.
+
+Its increments, each with a brief of its own:
+
+1. The window reached, recorded: a stop kind for `model_context_window_exceeded` and a failure kind for a refusal for length, from Anthropic's recorded bodies. The terminal and the page say so, and the turn still ends.
+2. The window set on the page: the Usage panel's field, kept in the user's settings, each change an event, and read by core where a list gives none. Briefed with the mockup drawn in A2's brief.
+3. A live probe on Anthropic, with its cost given first:
+   - whether the request after relief is accepted with the newest round kept and without its reasoning;
+   - whether the summary call reads from the cache;
+   - whether an output limit past the window brings a cut rather than a refusal.
+4. Relief in core: the ceiling, `relief.md`, the summary call and its events, the summary sent in place of the rounds, and one try again after a refusal or a cut. Proven offline against a stand-in.
+5. Relief on the page: the note under the round, and the desk's summary named as the harness's, with Edit and Undo between turns.
+6. A live check: the local model on a task long enough to need relief, its window set small on the page.
 
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). The desktop window is G2, planned above; themes are a later G milestone and come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 

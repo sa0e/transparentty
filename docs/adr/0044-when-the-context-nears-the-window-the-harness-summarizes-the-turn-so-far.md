@@ -1,0 +1,158 @@
+# ADR-0044: When the context nears the model's window during a turn, the harness summarizes the turn so far, at once
+
+**Status:** Accepted
+**Date:** 2026-11-19
+**Deciders:** Project owner
+
+## Context
+
+[ADR-0043](0043-the-agent-works-until-the-task-is-done-and-added-text-is-a-prompt-file.md), decision 9, left relief for a context that fills during a long turn to a design discussion of its own. Without a round limit, a turn can now go on until the context reaches the model's window. The owner asked for the brief as "step 6" of A1, and the discussion was held on 2026-11-19.
+
+**What the owner's runs of 2026-11-18 reached**, read from their session log:
+
+- **Opus 5.5:** about 27,000 tokens after 10 rounds, of a window of 1,000,000 ([ADR-0036](0036-the-usage-panel-sums-the-log-per-agent-against-the-models-listed-limit.md)). That is about 2,400 tokens a round, so hundreds of rounds would fit.
+- **The local Qwen model:** about 13,800 tokens in 8 replies. The window is unknown, because the owner's server lists no limit. This is the agent that will fill first, and the harness cannot see it coming.
+
+**What happens today when the context fills.** Rationing runs only once a turn has ended ([ADR-0032](0032-tool-results-are-rationed-as-edits-and-old-turns-summarized.md)). Summaries, edits and removals are refused as `busy` while a turn runs. Not one of the three endings below has been tried:
+
+1. **Anthropic refuses the request** with a 400, `invalid_request_error`. From what I know, and not seen in our logs, its message begins "prompt is too long". It is not retried, so the turn fails.
+2. **The reply is cut at the window.** The stop reason `model_context_window_exceeded` (Claude 4.5 and later, by the API reference) is read as `other`, so the turn ends quietly. This is the gap that ADR-0043, decision 7, closed for the output limit.
+3. **The local server**, a guess: it refuses the request, or it drops the middle of the conversation without a word. The second would be invisible to the harness.
+
+**What opencode does,** read in `packages/core/src/session/compaction.ts` and `runner/llm.ts`:
+
+- **On by default.** Before every model call it checks the context against a ceiling: the window less the larger of 15% and 16,000 tokens. The measure is the provider's newest count plus an estimate of the text since.
+- **Past the ceiling,** everything but the newest messages becomes one summary, and the work goes on. The summary follows a template: objective, requirements, decisions, work completed, active and blocked, next move, relevant files, important context.
+- **A refusal for length** brings the same relief, then the request is tried again. Each later try aims at 85%, then 70%, 50% and 35% of the refused size.
+- **A window it does not know** is never compacted by size, only after a refusal.
+- **A background summary** starts 60,000 tokens before the ceiling.
+
+Claude Code, from what I know and not read, compacts by itself near the window and goes on. Its summary cannot be edited.
+
+The brief drew four mockups and asked three questions:
+
+- the Agent panel, with relief made at once;
+- a box above the prompt box, if the turn waits for the user;
+- the desk after relief;
+- the local model's window as a field in the Usage panel.
+
+## Decision
+
+The owner's, from the brief, each the recommended option:
+
+1. **Relief is a summary of the turn so far.**
+   - **It stands for:** the earlier turns and this turn's rounds, the newest round excepted, in what is sent.
+   - **Kept whole:** the prompt that started the turn, in the user's words, and the newest round, whose results the model has not read yet.
+   - **Why a summary:** it also shrinks the model's own long tool inputs, such as a whole file written or a run of edits, which rationing never touches.
+2. **It takes effect at once, and the turn goes on.**
+   - **On the page:** a note under the round, and the summary on the desk, marked as the harness's.
+   - **Between turns,** the user can edit it or undo it, as with a summary of their own. An unattended run does not stop to ask.
+3. **The window of a model whose list gives none is set on the page.**
+   - **Where:** the Usage panel's "no limit listed" becomes a field.
+   - **Kept:** in the user's settings across sessions, and each change is an event.
+   - **Precedence:** a window the list gives is used as listed.
+
+Mine, shown in the brief:
+
+4. **The ceiling is opencode's:** the window less the larger of 15% and 16,000 tokens. It is checked between rounds, before each request.
+   - **The measure:** the newest request's input as the provider counted it (`contextOf`, ADR-0036), plus an estimate of what was added since.
+   - **Worked out:** for Opus 5.5, 850,000 of 1,000,000. For a window of 65,536, 49,536 (76%).
+   - **A model with no known window** has no ceiling.
+5. **A refusal for length, or a reply cut at the window, also brings relief once,** then the request is tried again. A second refusal ends the turn as it does today.
+   - **The record:** each of the two becomes its own kind in the log, so the log says why, even where relief cannot help: a refusal for length as a failure of its own, and `model_context_window_exceeded` as a stop kind of its own.
+   - **The local server's refusal** is recognised once a try has shown what it sends.
+6. **The summary's prompt is a new file, `relief.md`,** written from a stock draft when missing (ADR-0043, decision 2). It uses opencode's template as a guide, in our own words.
+   - **It asks for:** a summary that says it is one, the task's state, the newest plan as it stands, and the files that matter.
+   - **The model's own summary** is the only text it adds. There is no separate "go on" message.
+7. **The summary is written by the conversation's own model.**
+   - **Not the rationing model:** it may have a smaller window than the context it would have to read.
+   - **Two ways to make the call,** settled in increment 4's brief:
+     - **Recommended:** the conversation's request as it stands, with `relief.md` as its last message, so it reads from the cache;
+     - ADR-0032's way: the turns as text.
+   - **A tool call in its answer** counts as a failed summary.
+8. **Relief is recorded like ADR-0032's summary calls.**
+   - **Its events:** one when it starts, with the reason (ceiling, refusal or window), the count and the window; the wire under it; then the summary applied, or the failure and why.
+   - **Their names** are settled in increment 4's brief.
+   - **The originals stay in the history,** which stays append-only. The summary stands for them in what is sent, as an ADR-0032 summary stands for its turns. It runs through an event within the running turn, rather than through whole turns.
+9. **Only the harness changes the context during a turn, and only by relief.**
+   - **The user's own changes** (edits, removals, summaries, undoing relief) are still refused while a turn runs.
+   - **This is the first change in the middle of a turn,** and each one is an event.
+10. **The reasoning written with the summarized items in view is left out,** by the rule that compares ids. Whether Anthropic accepts the kept round without its reasoning is checked by the probe in increment 3. If it refuses, the newest round goes into the summary too.
+11. **Pins hold:** a pinned item is kept whole beside the summary. How it is placed is settled in increment 4's brief.
+12. **Relief covers every agent, subagents included,** each against its own model's window.
+13. **The output limit is not fitted to the room left** (ADR-0043, increment 3, left this here). From what I know, current Anthropic models stop with `model_context_window_exceeded` rather than refuse a request whose output limit runs past the window. The probe checks it. Relief then covers the cut, by decision 5.
+14. **Rationing is unchanged:** it still runs when a turn ends, where it is on.
+
+The increments, as milestone A2, room to keep working. It is lettered as an inserted milestone, so 13 to 16 keep their numbers. Each has a brief of its own:
+
+1. **The window reached, recorded** (decision 5): the stop kind for `model_context_window_exceeded` and the failure kind for a refusal for length, from Anthropic's recorded bodies. The terminal and the page say so, and the turn still ends.
+2. **The window set on the page** (decision 3): the Usage panel's field, kept in the user's settings, each change an event, and read by core where a list gives none. Briefed with mockup D.
+3. **A live probe on Anthropic,** with its cost given first:
+   - whether the request after relief is accepted with the newest round kept and without its reasoning;
+   - whether the summary call reads from the cache;
+   - whether a request whose output limit runs past the window is answered with a cut rather than a refusal.
+4. **Relief in core** (decisions 1, 4 to 12):
+   - the ceiling, `relief.md` and its draft;
+   - the summary call and its events;
+   - the summary sent in place of the rounds;
+   - one try again after a refusal or a cut.
+
+   Proven offline against a stand-in.
+5. **Relief on the page** (decision 2): the note under the round, and the desk's summary named as the harness's, with Edit and Undo between turns.
+6. **A live check:** the local model on a task long enough to need relief, with its window set small on the page so that relief comes within a few rounds.
+
+## Options considered
+
+What relief does:
+
+| Option                           | For                                                             | Against                                                 |
+| -------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------- |
+| **A summary of the turn so far** | Shrinks everything, the model's own tool inputs too; one call   | Detail is lost; the model may read a file again         |
+| Rationing first, then a summary  | Reuses ADR-0032's rationing, earlier; the work's own words stay | Two mechanisms, more calls; inputs untouched by rations |
+| A summary of earlier turns only  | The desk's summaries, made automatically; smallest              | Does nothing for one long turn, as the solitaire runs   |
+
+Who decides:
+
+| Option                          | For                                                          | Against                                           |
+| ------------------------------- | ------------------------------------------------------------ | ------------------------------------------------- |
+| **At once, shown and undoable** | The turn goes on; the rationing's way; every relief an event | A summary nobody read stands for the work         |
+| The turn waits for the user     | ADR-0032's rule that a summary is read before it is accepted | An unattended run stops until the user comes back |
+| A choice per agent              | Each user picks                                              | More to build; an agent left off fails as today   |
+
+Where an unlisted window comes from:
+
+| Option                  | For                                                         | Against                                             |
+| ----------------------- | ----------------------------------------------------------- | --------------------------------------------------- |
+| **A field on the page** | The owner works in the page; kept, and each change an event | A settings store the agent does not yet have        |
+| A setting in `.env`     | Smallest, like the round cap                                | The command line's; a page field later anyway       |
+| Ask the server          | Exact, with nothing to type                                 | Code for one kind of server; a probe first          |
+| Only after a refusal    | Nothing to set                                              | A server that cuts silently never refuses (a guess) |
+
+## Trade-off analysis
+
+A summary made at once keeps a long task working without the user, which A1 set out to do. Its price is that something the model read is lost before anyone has looked. The desk shows the summary, Undo brings the originals back, and every relief is an event, so nothing happens that the user cannot see afterwards.
+
+Changing the context during a turn bends ADR-0024's rule that a change is made between turns. Keeping that change to the harness, by one mechanism, each time recorded, keeps the user's own changes where they were, and keeps the history append-only.
+
+Writing the summary with the conversation's own model costs more than a cheaper rationing model would. It reads the whole context, though, which the cheaper model's window may not hold. Sent as the conversation's own request, it reads that context from the cache.
+
+## Consequences
+
+- **Easier:** a turn on the local model goes on past its window rather than failing or losing its middle unseen. The log says why a turn ended at the window, even where relief cannot help.
+- **Harder:**
+  - each relief is one more call that reads the whole context, and the cache is written again after it;
+  - the model may read a file again that the summary only described;
+  - undoing relief between turns can bring the context back over the ceiling, and the next request brings relief again.
+- **The user's prompts folder** holds one more file the program writes when missing, `relief.md`.
+- **Not done:**
+  - a summary written in the background before the ceiling (opencode's);
+  - shrinking again after a second refusal;
+  - a summary made by the provider (Anthropic's compaction is signed, so it cannot be edited);
+  - asking the local server for its window.
+
+## Revisit when
+
+- A summary loses something the work needed: then a longer tail kept whole, or rationing first.
+- Relief comes often in one turn: then a background summary, or a lower ceiling.
+- The local server is found to cut without refusing: then a check of its counts against the estimate.
+- The owner wants to read a summary before it takes effect: then decision 2's alternative, as a choice.
