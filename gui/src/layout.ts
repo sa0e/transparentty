@@ -15,6 +15,7 @@ export type PanelId =
   | "calls"
   | "usage"
   | "context"
+  | "fill"
   | "history"
   | "conversations";
 
@@ -49,7 +50,10 @@ export const PANELS: readonly PanelDescription[] = [
   { id: "calls", title: "Calls", opensAt: { beside: "events", direction: "within" } },
   // What each agent and the session were counted for, and how full each context is (ADR-0036).
   { id: "usage", title: "Usage", opensAt: { beside: "calls", direction: "within" } },
-  { id: "context", title: "Context", opensAt: { beside: "inspector", direction: "within" } },
+  // The desk item by item, kept while its parts move to the new Context panel.
+  { id: "context", title: "Context-old", opensAt: { beside: "inspector", direction: "within" } },
+  // How full the window will be, part by part, and a reply as it arrives (ADR-0047).
+  { id: "fill", title: "Context", opensAt: { beside: "context", direction: "within" } },
   // Behind the conversation, so that it can stand beside the context: what was said, and what was sent.
   { id: "history", title: "History", opensAt: { beside: "conversation", direction: "within" } },
   // A narrow column at the left: the list that chooses what the others show.

@@ -1,0 +1,216 @@
+/**
+ * The Context panel's numbers (ADR-0047): how full the chosen agent's window
+ * will be with its next request, part by part, and what a reply that is
+ * arriving adds to it. Pure: the panel draws them.
+ *
+ * No tokenizer runs. A provider counts a request only whole, so the newest
+ * count, set against the characters of the request it counted, gives the
+ * model's rate, and each part is its characters at that rate (the owner's
+ * choice). Before any count a token is three characters, relief's rule, which
+ * errs high (ADR-0044). The parts are the desk's (`deskOf`), so they cannot
+ * disagree with what the next request sends.
+ */
+
+import type { AgentEvent, EventId, SystemPart } from "../../src/core/agent-event.ts";
+import { CHARS_PER_TOKEN, ceilingOf } from "../../src/core/relief.ts";
+import type { TotalsState } from "../../src/core/totals.ts";
+import type { UsageUpdate } from "../../src/core/usage.ts";
+import type { Contexts } from "./context.ts";
+import type { Desk, ItemKind } from "./desk.ts";
+
+/** A row: what it stands for, how many things are in it, and their size. */
+export type Part<Kind extends string> = {
+  readonly kind: Kind;
+  readonly count: number;
+  readonly characters: number;
+  readonly tokens: number;
+};
+
+/** The system prompt's parts, the tools, and the conversation, in the order a request sends them. */
+export type PartKind = SystemPart["kind"] | "tools" | "messages";
+
+/** Tokens per character, and the count that set it, when one did. */
+export type Rate = {
+  readonly perCharacter: number;
+  readonly from?: { readonly tokens: number; readonly characters: number };
+};
+
+/** Relief's rule, where nothing was counted. */
+export const RECKONED: Rate = { perCharacter: 1 / CHARS_PER_TOKEN };
+
+/** A reply that is arriving: the provider's count of what was sent, and what has come back so far. */
+export type Arriving = {
+  /** `undefined` until the provider counts it: Anthropic does as the reply begins, others at its end. */
+  readonly input: number | undefined;
+  readonly characters: number;
+  /** The characters at the rate of the conversation's last counted reply. */
+  readonly tokens: number;
+  readonly rate: Rate;
+};
+
+export type Fill = {
+  /** A part with nothing in it has no row. */
+  readonly parts: readonly Part<PartKind>[];
+  /** The messages' row opened: a row for each pile, then the reply arriving. */
+  readonly messages: readonly Part<ItemKind | "arriving">[];
+  /** What the desk holds that will not be sent. */
+  readonly off: Part<"off">;
+  /** The parts together. */
+  readonly used: number;
+  /** The model's window, when its list gives one; relief's room below it (ADR-0044); what is left. */
+  readonly window: number | undefined;
+  readonly kept: number | undefined;
+  readonly free: number | undefined;
+};
+
+const SYSTEM_KINDS: readonly SystemPart["kind"][] = ["prompt", "agents_md", "memory"];
+
+export function fillOf(
+  desk: Desk,
+  rate: Rate,
+  window: number | undefined,
+  arriving?: Arriving,
+): Fill {
+  const part = <Kind extends string>(kind: Kind, count: number, characters: number) => ({
+    kind,
+    count,
+    characters,
+    tokens: Math.round(characters * rate.perCharacter),
+  });
+  const told = SYSTEM_KINDS.map((kind) => {
+    const parts = desk.told.filter((told) => told.kind === kind);
+    return part(kind, parts.length, sum(parts.map(({ text }) => text.length)));
+  });
+  const tools = part("tools", desk.offered.length, sum(desk.offered.map((t) => t.characters)));
+  const messages: Part<ItemKind | "arriving">[] = desk.piles.map((pile) =>
+    part(pile.kind, pile.items.length, pile.characters),
+  );
+  if (arriving !== undefined) {
+    const { characters, tokens } = arriving;
+    messages.push({ kind: "arriving", count: 1, characters, tokens });
+  }
+  // The messages' row is its rows together, so what is drawn adds up.
+  const conversation: Part<"messages"> = {
+    kind: "messages",
+    count: sum(messages.map(({ count }) => count)),
+    characters: sum(messages.map(({ characters }) => characters)),
+    tokens: sum(messages.map(({ tokens }) => tokens)),
+  };
+  const parts = [...told, tools, conversation].filter(({ count }) => count > 0);
+  const used = sum(parts.map(({ tokens }) => tokens));
+  const kept = window === undefined ? undefined : window - ceilingOf(window);
+  // A reply still arriving is off the desk until it ends; it has a row of its own.
+  const off = desk.off.filter(({ reason }) => reason !== "arriving");
+  return {
+    parts,
+    messages,
+    off: part("off", off.length, sum(off.map(({ characters }) => characters))),
+    used,
+    window,
+    kept,
+    free:
+      window === undefined || kept === undefined ? undefined : Math.max(0, window - used - kept),
+  };
+}
+
+/**
+ * The rate the conversation's newest counted request sets: what its provider
+ * counted, over the characters of what was sent. Relief's rule before one.
+ */
+export function rateOf(
+  totals: TotalsState,
+  contexts: Contexts,
+  inIt: (call: EventId) => boolean,
+): Rate {
+  for (const [call, usage] of [...totals.counts].reverse()) {
+    const tokens = heldOf(usage);
+    if (!inIt(call) || totals.kinds.get(call) !== "turn" || tokens === undefined) continue;
+    const characters = contexts.list.findLast((context) => context.call === call)?.characters;
+    if (characters !== undefined && characters > 0) {
+      return { perCharacter: tokens / characters, from: { tokens, characters } };
+    }
+  }
+  return RECKONED;
+}
+
+/** What a request held, as its provider counted it: the input, whether read from the cache, written to it, or neither. */
+function heldOf(usage: UsageUpdate): number | undefined {
+  const { inputTokens, cacheReadTokens = 0, cacheWriteTokens = 0 } = usage;
+  return inputTokens === undefined ? undefined : inputTokens + cacheReadTokens + cacheWriteTokens;
+}
+
+/** The characters each reply brought: of those still arriving, and of those that ended. */
+export type Arrivals = {
+  readonly open: ReadonlyMap<EventId, number>;
+  readonly ended: ReadonlyMap<EventId, number>;
+};
+
+export const NO_ARRIVALS: Arrivals = { open: new Map(), ended: new Map() };
+
+/**
+ * Adds up a reply's characters as they arrive: its reasoning, its text, and
+ * its calls' input. One addition a piece; the map of replies still arriving
+ * is small, so copying it costs little.
+ */
+export function applyArrivalEvent(arrivals: Arrivals, event: AgentEvent): Arrivals {
+  if (event.kind === "model_call_started") {
+    return { ...arrivals, open: new Map(arrivals.open).set(event.id, 0) };
+  }
+  const call = event.parent;
+  const so = call === undefined ? undefined : arrivals.open.get(call);
+  if (call === undefined || so === undefined) return arrivals;
+  switch (event.kind) {
+    case "reply": {
+      const { event: arrived } = event;
+      if (!("text" in arrived)) return arrivals;
+      return { ...arrivals, open: new Map(arrivals.open).set(call, so + arrived.text.length) };
+    }
+    case "reply_completed":
+    case "reply_failed":
+    case "reply_cancelled": {
+      const open = new Map(arrivals.open);
+      open.delete(call);
+      return { open, ended: new Map(arrivals.ended).set(call, so) };
+    }
+    default:
+      return arrivals;
+  }
+}
+
+/** The conversation's reply that is arriving, if one is: the newest of its calls still open. */
+export function arrivingOf(
+  arrivals: Arrivals,
+  totals: TotalsState,
+  inIt: (call: EventId) => boolean,
+): Arriving | undefined {
+  const call = [...arrivals.open.keys()].findLast(inIt);
+  if (call === undefined) return undefined;
+  const characters = arrivals.open.get(call) ?? 0;
+  const usage = totals.counts.get(call);
+  const rate = outRateOf(arrivals, totals, inIt);
+  return {
+    input: usage === undefined ? undefined : heldOf(usage),
+    characters,
+    tokens: Math.round(characters * rate.perCharacter),
+    rate,
+  };
+}
+
+/** The rate of the conversation's newest reply that ended with a count of what it generated. */
+function outRateOf(
+  arrivals: Arrivals,
+  totals: TotalsState,
+  inIt: (call: EventId) => boolean,
+): Rate {
+  for (const [call, characters] of [...arrivals.ended].reverse()) {
+    const tokens = totals.counts.get(call)?.outputTokens;
+    if (inIt(call) && characters > 0 && tokens !== undefined) {
+      return { perCharacter: tokens / characters, from: { tokens, characters } };
+    }
+  }
+  return RECKONED;
+}
+
+function sum(values: readonly number[]): number {
+  return values.reduce((total, value) => total + value, 0);
+}

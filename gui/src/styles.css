@@ -22,6 +22,13 @@
   --chosen-surface: #e4eefa;
   --hover-surface: rgb(0 0 0 / 0.04);
   --drop-surface: rgb(47 111 190 / 0.18);
+  /* The Context panel's parts (ADR-0047), and the room relief keeps. */
+  --part-prompt: #185fa5;
+  --part-instructions: #534ab7;
+  --part-memory: #993556;
+  --part-tools: #993c1d;
+  --part-messages: #0f6e56;
+  --part-kept: #b4b2a9;
   --font: system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Menlo, monospace;
 }
@@ -43,6 +50,12 @@
     --chosen-surface: #1d3350;
     --hover-surface: rgb(255 255 255 / 0.05);
     --drop-surface: rgb(133 183 235 / 0.22);
+    --part-prompt: #378add;
+    --part-instructions: #7f77dd;
+    --part-memory: #d4537e;
+    --part-tools: #d85a30;
+    --part-messages: #1d9e75;
+    --part-kept: #5f5e5a;
   }
 }
 
@@ -2516,4 +2529,128 @@ details.section:not([open]) > .sectionname {
 /* Reasoning drawn as Markdown keeps its own small size: a heading is a bold line there, not a title. */
 .thinking .markdown :is(h3, h4, h5, h6) {
   font-size: inherit;
+}
+
+/* The Context panel (ADR-0047): the used share, a bar of the window, and a row for each part, the counts to the right. */
+.fill {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.fill .fillhead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 1ch;
+}
+
+.fill .fillhead .used {
+  font-size: 1.15em;
+  font-weight: 600;
+}
+
+.fill .meter {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--border);
+}
+
+.fill .meter > span {
+  flex: none;
+  width: calc(var(--share) * 100%);
+  background: var(--part-colour, transparent);
+}
+
+.fill .parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fill .part {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto 6ch;
+  gap: 1ch;
+  align-items: center;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.fill .part > :nth-child(n + 3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.fill .part .name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fill button.part {
+  cursor: pointer;
+}
+
+.fill button.part:hover {
+  background: var(--hover-surface);
+}
+
+.fill .inner .part {
+  padding-left: calc(10px + 1ch);
+}
+
+.fill .part .swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--part-colour, transparent);
+}
+
+.fill .kind-free .swatch {
+  border: 1px solid var(--part-kept);
+}
+
+.fill .kind-prompt {
+  --part-colour: var(--part-prompt);
+}
+
+.fill .kind-agents_md {
+  --part-colour: var(--part-instructions);
+}
+
+.fill .kind-memory {
+  --part-colour: var(--part-memory);
+}
+
+.fill .kind-tools {
+  --part-colour: var(--part-tools);
+}
+
+.fill .kind-messages {
+  --part-colour: var(--part-messages);
+}
+
+.fill .kind-kept {
+  --part-colour: var(--part-kept);
+}
+
+.fill .kind-off {
+  --part-colour: var(--border);
+}
+
+.fill .live {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
 }

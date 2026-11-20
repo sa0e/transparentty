@@ -929,6 +929,14 @@ Everything below is mine, from the discussion. The owner has neither agreed nor 
 
 **Where it meets other plans.** A worker in "A boss and its workers" could be an agent started by its name; the owner's "You may be assigned further jobs to do" has that shape. If orchestration comes before Milestone 9, it may be what needs definitions or memory earlier. One precedent for the file: Claude Code keeps an agent as a Markdown file, with a header that names it, its tools and its model, and its system prompt as the body.
 
+## The Context panel, redone
+
+On 2026-11-20 the owner asked for the Context panel to be redone from scratch, as it had grown too large to use ([ADR-0047](adr/0047-the-context-panel-reckons-tokens-from-characters-at-the-newest-counts-rate.md)).
+
+- **The new panel, Context,** shows how much of the chosen agent's window the next request will use, as one bar and a row for each part. Its parts are System prompt, AGENTS.md, Memory, Tools and Messages, then the room kept free for relief and the free space.
+- **The live count:** while a reply arrives, the panel adds it up as it comes. No tokenizer runs: each part is its characters at the rate the newest provider count sets.
+- **The old panel** is kept as "Context-old", and its pieces move over as the owner chooses.
+
 ## Known weak spots to revisit
 
 - The canonical model is Anthropic-shaped; a third provider with a different structure (for example a stateful responses-style API) would test it hard.

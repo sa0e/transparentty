@@ -14,6 +14,7 @@ import { ConversationPanel } from "./conversation-panel.tsx";
 import { ConversationsPanel } from "./conversations-panel.tsx";
 import type { DesktopBridge } from "./desktop.ts";
 import { EventsPanel } from "./events-panel.tsx";
+import { FillPanel } from "./fill-panel.tsx";
 import { HistoryPanel } from "./history-panel.tsx";
 import { InspectorPanel } from "./inspector-panel.tsx";
 import {
@@ -43,6 +44,7 @@ const COMPONENTS: Record<PanelId, FunctionComponent> = {
   calls: CallsPanel,
   usage: UsagePanel,
   context: ContextPanel,
+  fill: FillPanel,
   history: HistoryPanel,
   conversations: ConversationsPanel,
 };
