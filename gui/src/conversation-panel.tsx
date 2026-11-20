@@ -1,6 +1,7 @@
-import { Fragment, useContext, useEffect, useRef, useState } from "react";
+import { createContext, Fragment, useContext, useEffect, useRef, useState } from "react";
 import type { ErrorDescription, EventId, UsageReport } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY, lineOf } from "../../src/core/history.ts";
+import type { PlanItem, PlanState } from "../../src/core/plan.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import { type Argument, argumentFromAsk } from "../../src/core/rules.ts";
 import type { Preview } from "../../src/core/tool.ts";
@@ -38,6 +39,7 @@ import {
   shownConversation,
 } from "./conversations.ts";
 import { useFollow } from "./follow.ts";
+import { finished, type PlanCall, plansOf } from "./plan.ts";
 import { PromptBox } from "./prompt-box.tsx";
 import { waitingQuestionsIn } from "./questions.ts";
 import { AnswersList, QuestionsBox } from "./questions-box.tsx";
@@ -61,6 +63,11 @@ import {
   NO_CONVERSATION_TEXT,
   notSetUpText,
   OPEN_BOSS_TEXT,
+  PLAN_MARKS,
+  PLAN_SAME_TEXT,
+  planChangeText,
+  planCountText,
+  planHeadText,
   questionsWhatText,
   reasoningLabel,
   resultText,
@@ -87,7 +94,11 @@ export function ConversationPanel() {
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
   const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
   const shown = shownConversation(history, chosenConversation);
-  const turns = turnsIn(conversation, lineOf(history, shown), shown);
+  const line = lineOf(history, shown);
+  const turns = turnsIn(conversation, line, shown);
+  // The plan the agent keeps, for the strip above its prompt box and its cards (ADR-0043).
+  const plans = plansOf(line);
+  const plan = shown === undefined ? undefined : plans.newest?.items;
   // What became of each call, read from core's own history, where the runs and their results are.
   const tools = toolStatesOf(history);
   // And what the page knows of each call beside: the ask it waits on, its change, its output so far.
@@ -166,26 +177,31 @@ export function ConversationPanel() {
           <p className="empty">Send a prompt to start.</p>
         )}
         <SubagentsContext.Provider value={subagents}>
-          {turns.map(({ turn, reply }, at) => (
-            <Fragment key={turn.id}>
-              {at === splitAt && from !== undefined && (
-                <p className="note split">{takenOverText(from)}</p>
-              )}
-              <TurnView
-                turn={turn}
-                reply={reply}
-                label={boss !== undefined && fromBoss.has(turn.id) ? bossLabelText(boss) : "You"}
-                tools={tools}
-                calls={calls}
-                chosen={chosenCall?.item}
-              />
-            </Fragment>
-          ))}
+          <PlanCallsContext.Provider value={plans.calls}>
+            {turns.map(({ turn, reply }, at) => (
+              <Fragment key={turn.id}>
+                {at === splitAt && from !== undefined && (
+                  <p className="note split">{takenOverText(from)}</p>
+                )}
+                <TurnView
+                  turn={turn}
+                  reply={reply}
+                  label={boss !== undefined && fromBoss.has(turn.id) ? bossLabelText(boss) : "You"}
+                  tools={tools}
+                  calls={calls}
+                  chosen={chosenCall?.item}
+                />
+              </Fragment>
+            ))}
+          </PlanCallsContext.Provider>
         </SubagentsContext.Provider>
         {splitAt === turns.length && from !== undefined && (
           <p className="note split">{takenOverText(from)}</p>
         )}
       </div>
+      {plan !== undefined && plan.length > 0 && (
+        <PlanStrip key={shown} items={plan} folded={finished(plan) && here === "idle"} />
+      )}
       {gone !== undefined && <p className="problem pad-x">{notSetUpText(gone)}</p>}
       {/* A conversation is started in the Conversations panel; until there is one, there is nothing to send to. */}
       {waitingQuestions !== undefined && (
@@ -400,11 +416,15 @@ function ToolCard(props: {
   // The subagent a delegate call started, when the agent shown is its boss (ADR-0039).
   const subagents = useContext(SubagentsContext);
   const subagent = call?.subagent === undefined ? undefined : subagents.get(call.subagent);
+  // A plan's call shows what it changed in place of the line of counts the model read (ADR-0043).
+  const planCalls = useContext(PlanCallsContext);
+  const plan = item === undefined ? undefined : planCalls.get(item);
   const waiting = ask?.open === true || questions?.open === true;
   const asked =
     ask !== undefined && !waiting && call?.change === undefined ? ask.preview : undefined;
   const decided = decisionText(call?.decision, call?.made);
   const what =
+    (plan === undefined ? undefined : planCountText(plan.items)) ??
     whatOf(argument, input, call?.target) ??
     (questions === undefined ? undefined : questionsWhatText(questions.questions)) ??
     (subagent === undefined
@@ -462,9 +482,11 @@ function ToolCard(props: {
         <AnswersList questions={questions.questions} answers={questions.answers} />
       )}
       {tool?.state === "running" && call?.output !== undefined && <LiveOutput text={call.output} />}
-      {tool !== undefined && tool.state !== "running" && questions?.answers === undefined && (
-        <ResultView text={tool.text} />
-      )}
+      {plan !== undefined && <PlanChanges plan={plan} />}
+      {tool !== undefined &&
+        tool.state !== "running" &&
+        questions?.answers === undefined &&
+        plan === undefined && <ResultView text={tool.text} />}
       {call?.change !== undefined && (
         <details className="change">
           <summary className="changesummary">{changeText(call.change.diff)}</summary>
@@ -575,6 +597,56 @@ function commandOf(input: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Each `update_plan` call that was done, by its id, for its card. */
+const PlanCallsContext = createContext<ReadonlyMap<EventId, PlanCall>>(new Map());
+
+/**
+ * The newest plan, above the questions and the prompt box (ADR-0043): open
+ * while work is left, folded to its line, which names the step in progress,
+ * once every item is done or dropped and the agent is idle. `open` is set
+ * only when that changes, so a fold the reader makes stays while the plan is
+ * updated.
+ */
+function PlanStrip({ items, folded }: { items: readonly PlanItem[]; folded: boolean }) {
+  const doing = items.filter(({ state }) => state === "in_progress").map(({ text }) => text);
+  return (
+    <details className="planstrip" open={!folded} aria-label="Plan">
+      <summary className="planhead">
+        {planHeadText(items)}
+        {doing.length > 0 && <span className="planat"> · {doing.join(", ")}</span>}
+      </summary>
+      <PlanList rows={items} />
+    </details>
+  );
+}
+
+/** What a plan's call changed: the whole plan when it was the first, else each item it changed, with what it did. */
+function PlanChanges({ plan }: { plan: PlanCall }) {
+  if (plan.first) return <PlanList rows={plan.items} />;
+  if (plan.changes.length === 0) return <p className="note">{PLAN_SAME_TEXT}</p>;
+  return (
+    <PlanList rows={plan.changes.map((change) => ({ ...change, word: planChangeText(change) }))} />
+  );
+}
+
+/** A plan's items, each with its mark, and a word for what a call did to it when there is one. */
+function PlanList(props: {
+  rows: readonly { text: string; state: PlanState | "removed"; word?: string }[];
+}) {
+  return (
+    <ul className="planlist">
+      {props.rows.map(({ text, state, word }, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a plan's items may share a text, and a recorded call's items never move.
+        <li key={at} className={state}>
+          <span className="planmark">{PLAN_MARKS[state]}</span>
+          <span className="plantext">{text}</span>
+          {word !== undefined && <span className="planword">{word}</span>}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** A result of a few lines as it is; a longer one folded under its count of lines, closed. */

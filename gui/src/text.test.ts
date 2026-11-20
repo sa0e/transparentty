@@ -54,6 +54,9 @@ import {
   offText,
   ownLifetimeText,
   pileText,
+  planChangeText,
+  planCountText,
+  planHeadText,
   promptChoiceText,
   questionsWhatText,
   readableBody,
@@ -1198,5 +1201,28 @@ describe("the Usage panel's cells", () => {
     expect(sideWorkTitle(0, 1, { ...side, requests: 0 })).toBe(
       "0 tool results rationed, 1 summary accepted.",
     );
+  });
+});
+
+describe("the plan's texts (ADR-0043)", () => {
+  const items = [
+    { text: "a", state: "done" as const },
+    { text: "b", state: "in_progress" as const },
+    { text: "c", state: "dropped" as const },
+  ];
+
+  test("count the items done, and call an empty plan cleared", () => {
+    expect(planCountText(items)).toBe("1 of 3 done");
+    expect(planHeadText(items)).toBe("Plan · 1 of 3 done");
+    expect(planCountText([])).toBe("cleared");
+  });
+
+  test("say what a call did to an item", () => {
+    expect(planChangeText({ text: "a", state: "pending", added: true })).toBe("added");
+    expect(planChangeText({ text: "a", state: "in_progress", added: false })).toBe("started");
+    expect(planChangeText({ text: "a", state: "done", added: false })).toBe("done");
+    expect(planChangeText({ text: "a", state: "dropped", added: false })).toBe("dropped");
+    expect(planChangeText({ text: "a", state: "pending", added: false })).toBe("back to pending");
+    expect(planChangeText({ text: "a", state: "removed", added: false })).toBe("removed");
   });
 });

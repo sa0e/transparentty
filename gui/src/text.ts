@@ -15,6 +15,7 @@ import type {
 import type { CachePreview } from "../../src/core/cache.ts";
 import type { ContextItem } from "../../src/core/context.ts";
 import type { Message, ToolResultBlock } from "../../src/core/history.ts";
+import type { PlanItem, PlanState } from "../../src/core/plan.ts";
 import type { Question, QuestionAnswer } from "../../src/core/question.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { Rule } from "../../src/core/rules.ts";
@@ -47,6 +48,7 @@ import type {
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
 import type { ModelGroup, ModelOption } from "./model-choice.ts";
+import type { PlanChange } from "./plan.ts";
 import type { RulesView } from "./rules.ts";
 import { folderName } from "./session-folder.ts";
 import type { SessionTab } from "./session-tabs.ts";
@@ -597,6 +599,46 @@ export const WRITING_TEXT = "writing…";
 export function resultText(lines: number): string {
   return `Result · ${numberText(lines)} lines`;
 }
+
+/** Each item's mark in a plan (ADR-0043): text, coloured by the page's tokens. */
+export const PLAN_MARKS: Readonly<Record<PlanState | "removed", string>> = {
+  pending: "○",
+  in_progress: "▸",
+  done: "✓",
+  dropped: "−",
+  removed: "×",
+};
+
+/** How far a plan has come, on its card and its strip: `1 of 5 done`, or `cleared` when it is empty. */
+export function planCountText(items: readonly PlanItem[]): string {
+  if (items.length === 0) return "cleared";
+  return `${items.filter(({ state }) => state === "done").length} of ${items.length} done`;
+}
+
+/** The plan's line above the prompt box. */
+export function planHeadText(items: readonly PlanItem[]): string {
+  return `Plan · ${planCountText(items)}`;
+}
+
+/** What a call did to an item of the plan before it, beside the item on the call's card. */
+export function planChangeText({ state, added }: PlanChange): string {
+  if (added) return "added";
+  switch (state) {
+    case "removed":
+      return "removed";
+    case "in_progress":
+      return "started";
+    case "done":
+      return "done";
+    case "dropped":
+      return "dropped";
+    case "pending":
+      return "back to pending";
+  }
+}
+
+/** On a plan's card, when the call sent the plan unchanged. */
+export const PLAN_SAME_TEXT = "No change to the plan.";
 
 /** What a question's call is about, on its card: its first question, and how many follow (ADR-0038). */
 export function questionsWhatText(questions: readonly Question[]): string {

@@ -6,21 +6,17 @@
  * counts.
  */
 
+import { PLAN_STATES, PLAN_TOOL, type PlanItem, type PlanState } from "../core/plan.ts";
 import type { Tool } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
 import { s } from "./schema.ts";
-
-/** What an item of the plan can be; `dropped` keeps a step given up in view (the owner's choice). */
-export const PLAN_STATES = ["pending", "in_progress", "done", "dropped"] as const;
-export type PlanState = (typeof PLAN_STATES)[number];
-export type PlanItem = { readonly text: string; readonly state: PlanState };
 
 /** The most items one plan holds. */
 const MAX_ITEMS = 50;
 
 export function createUpdatePlan(): Tool {
   return defineTool({
-    name: "update_plan",
+    name: PLAN_TOOL,
     description:
       "Keeps your working plan for the task, which the user sees beside your work. Send the whole list " +
       "every time; it replaces the one before. Use it when a task has three steps or more, or the user " +

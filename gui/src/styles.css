@@ -596,6 +596,73 @@ p {
   font-family: var(--font-mono);
 }
 
+/* The agent's plan above its prompt box (ADR-0043): open while work is left, folded to its line once finished. */
+.planstrip {
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.planhead {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.planstrip[open] .planhead {
+  margin-bottom: 4px;
+}
+
+.planstrip[open] .planat {
+  display: none;
+}
+
+/* A plan's items, on its strip and on its cards: a mark, the step, and what a call did to it. */
+.planlist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 13px;
+  list-style: none;
+}
+
+.planstrip .planlist {
+  max-height: 12em;
+  overflow: auto;
+}
+
+.planlist li {
+  display: flex;
+  gap: 8px;
+}
+
+.planmark {
+  flex: none;
+  width: 1em;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.planlist .done .planmark {
+  color: var(--ok-text);
+}
+
+.planlist .in_progress .planmark {
+  color: var(--focus);
+}
+
+.planlist .dropped .plantext,
+.planlist .removed .plantext {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.planword {
+  color: var(--text-muted);
+}
+
 /* The questions an agent waits on, above its prompt box, set off in the waiting colour (ADR-0038). */
 .questions {
   display: flex;
