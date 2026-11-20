@@ -842,14 +842,18 @@ p {
   vertical-align: top;
 }
 
-/* An id and an effect are read whole; only what a rule matches wraps, anywhere if it must. */
+/*
+ * An id and an effect are read whole. What a rule matches wraps, anywhere if
+ * it must but never narrower than a short word, and where it came from wraps
+ * at its spaces, so a profile's long id leaves room for both in a narrow panel.
+ */
 .rules .ruleid,
 .rules .effect {
   white-space: nowrap;
 }
 
 .rules .rulematch {
-  width: 100%;
+  min-width: 10ch;
   overflow-wrap: anywhere;
 }
 
@@ -872,7 +876,6 @@ p {
 
 .rules .rulefrom {
   color: var(--text-muted);
-  white-space: nowrap;
 }
 
 .rules tr.run .rulefrom {

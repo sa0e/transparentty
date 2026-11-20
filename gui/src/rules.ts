@@ -1,18 +1,19 @@
 /**
  * What the Rules panel shows (ADR-0026): the rules of this run, the file's as
- * `rules_available` listed them and then those Always allow made, each with
- * how many calls it decided; and the rules file as it would be with this
- * run's rules added, to keep them. Read from the log alone; like the other
- * view models this holds facts, and the panel words them.
+ * `rules_available` listed them, then those Always allow made and those each
+ * agent took from its profile as `agent_set` recorded it (ADR-0046), each
+ * with how many calls it decided; and the rules file as it would be with
+ * this run's rules added, to keep them. Read from the log alone; like the
+ * other view models this holds facts, and the panel words them.
  */
 
-import type { AgentEvent } from "../../src/core/agent-event.ts";
-import type { Rule } from "../../src/core/rules.ts";
+import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
+import { profileRules, type Rule } from "../../src/core/rules.ts";
 
 export type RuleRow = {
   readonly rule: Rule;
-  /** The rules file, or Always allow during this run. */
-  readonly from: "file" | "run";
+  /** The rules file, Always allow during this run, or an agent's profile. */
+  readonly from: "file" | "run" | "profile";
   /** How many calls it decided so far. */
   readonly decided: number;
 };
@@ -21,24 +22,45 @@ export type RulesView = {
   /** Where the rules file is, relative to the folder, once the run has said. */
   readonly file?: string;
   readonly found: boolean;
-  /** The file's rules in its order, then the run's in the order they were made. */
+  /** The file's rules in its order, then the run's and the profiles' in the order they came. */
   readonly rows: readonly RuleRow[];
+  /** The conversations a boss started, whose profiles give only their deny rules (ADR-0046, decision 2). */
+  readonly subagents: ReadonlySet<EventId>;
 };
 
-export const NO_RULES: RulesView = { found: false, rows: [] };
+export const NO_RULES: RulesView = { found: false, rows: [], subagents: new Set() };
 
 export function applyRulesEvent(view: RulesView, event: AgentEvent): RulesView {
   switch (event.kind) {
     case "rules_available": {
       const rows = event.rules.map((rule): RuleRow => ({ rule, from: "file", decided: 0 }));
-      return { file: event.file, found: event.found, rows };
+      return { ...NO_RULES, file: event.file, found: event.found, rows };
     }
     case "rule_added":
       return { ...view, rows: [...view.rows, { rule: event.rule, from: "run", decided: 0 }] };
+    case "conversation_started":
+      if (event.boss === undefined) return view;
+      return { ...view, subagents: new Set(view.subagents).add(event.id) };
+    case "agent_set": {
+      // Two agents of one profile share its rules; one started after the profile changed adds the change.
+      const subagent = event.parent !== undefined && view.subagents.has(event.parent);
+      const added = profileRules(event.agent, subagent)
+        .filter(
+          ({ id, effect }) =>
+            !view.rows.some(
+              ({ from, rule }) => from === "profile" && rule.id === id && rule.effect === effect,
+            ),
+        )
+        .map((rule): RuleRow => ({ rule, from: "profile", decided: 0 }));
+      return added.length === 0 ? view : { ...view, rows: [...view.rows, ...added] };
+    }
     case "permission_answered": {
       if (event.by !== "rule") return view;
+      // A profile's rule may stand twice, allow and deny, when the profile changed between two starts.
       const rows = view.rows.map((row) =>
-        row.rule.id === event.rule ? { ...row, decided: row.decided + 1 } : row,
+        row.rule.id === event.rule && row.rule.effect === event.answer
+          ? { ...row, decided: row.decided + 1 }
+          : row,
       );
       return { ...view, rows };
     }
@@ -50,11 +72,13 @@ export function applyRulesEvent(view: RulesView, event: AgentEvent): RulesView {
 /**
  * The rules file as it would be with this run's rules added at its end, one
  * rule to a line, each field in the order the file describes them. Pasted
- * over the file, it keeps this run's rules from the next start on.
+ * over the file, it keeps this run's rules from the next start on. A
+ * profile's rules are kept in the profile, and left out.
  */
 export function fileTextOf(rows: readonly RuleRow[]): string {
-  if (rows.length === 0) return '{\n  "rules": []\n}\n';
-  const lines = rows.map(({ rule }) => `    ${JSON.stringify(inFileOrder(rule))}`);
+  const inFile = rows.filter(({ from }) => from !== "profile");
+  if (inFile.length === 0) return '{\n  "rules": []\n}\n';
+  const lines = inFile.map(({ rule }) => `    ${JSON.stringify(inFileOrder(rule))}`);
   return `{\n  "rules": [\n${lines.join(",\n")}\n  ]\n}\n`;
 }
 

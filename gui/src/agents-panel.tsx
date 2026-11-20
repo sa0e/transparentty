@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import type { Command } from "../../src/core/command.ts";
+import { ASKS_FIRST } from "../../src/core/rules.ts";
 import { DEFAULT_PROMPT, type ListedAgent, PROMPT_NAME } from "../../src/core/system-prompt.ts";
 import {
   type AgentDraft,
@@ -8,6 +9,7 @@ import {
   saveAgentCommand,
   useAgents,
   withPreference,
+  withRule,
 } from "./agents.ts";
 import { sendCommand } from "./connection.ts";
 import { Field, Fields } from "./field.tsx";
@@ -34,9 +36,12 @@ import {
   NOT_SAVED_NOTE,
   PREFERRED_MODEL_FIELD,
   PROFILE_HEADING,
+  PROFILE_RULES_HEADING,
+  PROFILE_RULES_NOTE,
   PROMPT_LABEL,
   preferenceText,
   profileModelText,
+  profileRuleText,
   projectAgentNote,
   promptFromText,
 } from "./text.ts";
@@ -229,6 +234,20 @@ export function AgentsPanel() {
                 </>
               )}
             </Fields>
+            <p className="sectionname">{PROFILE_RULES_HEADING}</p>
+            <p className="note">{PROFILE_RULES_NOTE}</p>
+            <Fields>
+              {ASKS_FIRST.map((tool) => (
+                <RuleChoice
+                  key={tool}
+                  tool={tool}
+                  effect={fields.rules?.[tool]}
+                  onChange={
+                    yours ? (effect) => setDraft(withRule(fields, tool, effect)) : undefined
+                  }
+                />
+              ))}
+            </Fields>
             {yours && (
               <div className="keeprow">
                 <button type="button" onClick={() => void save()} disabled={draft === undefined}>
@@ -295,5 +314,44 @@ export function AgentsPanel() {
         <p className="note">{AGENTS_NOTE}</p>
       </div>
     </section>
+  );
+}
+
+/**
+ * What a profile's agents do about one tool that asks (ADR-0046): a choice
+ * for one of yours, saved with the rest of the form; for a project's, read.
+ */
+function RuleChoice({
+  tool,
+  effect,
+  onChange,
+}: {
+  tool: string;
+  effect: "allow" | "deny" | undefined;
+  onChange: ((effect: "allow" | "deny" | undefined) => void) | undefined;
+}) {
+  const id = useId();
+  if (onChange === undefined) {
+    return (
+      <Field name={tool}>
+        <span>{profileRuleText(effect)}</span>
+      </Field>
+    );
+  }
+  return (
+    <Field name={tool} id={id}>
+      <select
+        id={id}
+        value={effect ?? ""}
+        onChange={(event) => {
+          const chosen = event.target.value;
+          onChange(chosen === "allow" || chosen === "deny" ? chosen : undefined);
+        }}
+      >
+        <option value="">{profileRuleText(undefined)}</option>
+        <option value="allow">{profileRuleText("allow")}</option>
+        <option value="deny">{profileRuleText("deny")}</option>
+      </select>
+    </Field>
   );
 }

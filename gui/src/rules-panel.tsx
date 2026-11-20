@@ -6,6 +6,7 @@ import {
   decidedText,
   happenedText,
   KEEP_RULES_TEXT,
+  ruleFromText,
   ruleMatchText,
   rulesSummaryText,
   TRY_HEADING,
@@ -18,11 +19,11 @@ import { groupsOf, loosens } from "./try.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
- * The rules that decide calls before they wait (ADR-0026): the file's and
- * those Always allow made this run, each with what it matches and how many
- * calls it decided. Once a rule was made this run, the rules file with it
+ * The rules that decide calls before they wait (ADR-0026): the file's, those
+ * Always allow made this run, and those an agent took from its profile
+ * (ADR-0046), each with what it matches and how many calls it decided. Once a rule was made this run, the rules file with it
  * added, to copy and keep (the owner's choice). Read-only: rules change in
- * the file, or by Always allow on a call's card. Below, other rules can be
+ * the file, by Always allow on a call's card, or in the Profiles panel. Below, other rules can be
  * tried against this folder's saved calls (ADR-0027, decision 4).
  */
 export function RulesPanel() {
@@ -37,7 +38,7 @@ export function RulesPanel() {
           <table className="rules">
             <tbody>
               {view.rows.map((row) => (
-                <RuleEntry key={row.rule.id} row={row} />
+                <RuleEntry key={`${row.from} ${row.rule.id} ${row.rule.effect}`} row={row} />
               ))}
             </tbody>
           </table>
@@ -62,7 +63,7 @@ function RuleEntry({ row }: { row: RuleRow }) {
         {rule.reason !== undefined && <span className="reason">{rule.reason}</span>}
       </td>
       <td className="rulefrom">
-        {from === "file" ? "file" : "this run"} · {decidedText(decided)}
+        {ruleFromText(from)} · {decidedText(decided)}
       </td>
     </tr>
   );

@@ -477,6 +477,10 @@ describe("parseCommand", () => {
         model: "q",
       }),
     ).toMatchObject({ ok: true, command: { provider: "openai-compatible", model: "q" } });
+    const rules = { write_file: "allow", run_command: "deny" };
+    expect(
+      parseCommand({ kind: "save_agent", name: "coder", description: "C", prompt: "p", rules }),
+    ).toMatchObject({ ok: true, command: { rules } });
     expect(parseCommand({ kind: "delete_agent", name: "reviewer" })).toStrictEqual({
       ok: true,
       command: { kind: "delete_agent", name: "reviewer" },
@@ -491,6 +495,8 @@ describe("parseCommand", () => {
       { kind: "delete_agent", name: "../x" },
       { kind: "save_agent", name: "a", prompt: "p" },
       { kind: "save_agent", name: "a", description: "d", prompt: "p", model: 3 },
+      { kind: "save_agent", name: "a", description: "d", prompt: "p", rules: ["write_file"] },
+      { kind: "save_agent", name: "a", description: "d", prompt: "p", rules: { edit_file: "ask" } },
       { kind: "save_memory", name: "a", from: "elsewhere", text: "" },
       { kind: "save_memory", name: "a", from: "yours" },
     ]) {

@@ -8,8 +8,9 @@ import {
   draftOf,
   saveAgentCommand,
   withPreference,
+  withRule,
 } from "./agents.ts";
-import { agentStateText, preferenceText, profileModelText } from "./text.ts";
+import { agentStateText, preferenceText, profileModelText, profileRuleText } from "./text.ts";
 
 const reviewer: ListedAgent = {
   name: "reviewer",
@@ -81,7 +82,37 @@ describe("the form", () => {
       name: "notes",
       description: "Notes",
       prompt: "p",
+      rules: {},
     });
+  });
+
+  test("starts from the profile's rules, keeps them with a new preference, and sets each tool's choice (ADR-0046)", () => {
+    const coder: ListedAgent = {
+      ...reviewer,
+      agent: {
+        ...(reviewer.agent as NonNullable<ListedAgent["agent"]>),
+        rules: { write_file: "allow" },
+      },
+    };
+    const draft = draftOf(coder);
+    expect(draft.rules).toEqual({ write_file: "allow" });
+    expect(withPreference(draft, undefined).rules).toEqual({ write_file: "allow" });
+    const denied = withRule(draft, "run_command", "deny");
+    expect(denied.rules).toEqual({ write_file: "allow", run_command: "deny" });
+    // Back to asking: the tool is left out, and the save names what is left.
+    const asking = withRule(denied, "write_file", undefined);
+    expect(saveAgentCommand("coder", asking)).toEqual({
+      kind: "save_agent",
+      name: "coder",
+      ...draft,
+      rules: { run_command: "deny" },
+    });
+    expect(withRule(draftOf(undefined), "edit_file", undefined).rules).toEqual({});
+    expect((["allow", "deny", undefined] as const).map(profileRuleText)).toEqual([
+      "Always allow",
+      "Always deny",
+      "Ask each time",
+    ]);
   });
 
   test("starts a conversation only as an agent that fits and is not hidden, and says why in the list", () => {

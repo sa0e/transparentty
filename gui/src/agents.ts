@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState } from "react";
-import type { AgentEvent, Answerer } from "../../src/core/agent-event.ts";
+import type { AgentEvent, Answerer, ProfileRules } from "../../src/core/agent-event.ts";
 import type { Command } from "../../src/core/command.ts";
 import { DEFAULT_PROMPT, type ListedAgent } from "../../src/core/system-prompt.ts";
 import { fetchAgents } from "./connection.ts";
@@ -41,36 +41,55 @@ export function applyAgentWriteEvent(count: number, event: AgentEvent): number {
     : count;
 }
 
-/** The fields of a profile as the page edits them; its provider and model are a preference, or none. */
+/**
+ * The fields of a profile as the page edits them; its provider and model are
+ * a preference, or none, and its rules say what its agents do about each tool
+ * that asks, a tool left out asking (ADR-0046).
+ */
 export type AgentDraft = {
   readonly description: string;
   readonly prompt: string;
   readonly provider?: string;
   readonly model?: string;
+  readonly rules?: ProfileRules;
 };
 
 /** What the form starts from: the agent's definition, or nothing for one that does not fit or is new. */
 export function draftOf(listed: ListedAgent | undefined): AgentDraft {
   const agent = listed?.agent;
   if (agent === undefined) return { description: "", prompt: DEFAULT_PROMPT };
-  const { description, prompt, provider, model } = agent;
+  const { description, prompt, provider, model, rules } = agent;
   return {
     description,
     prompt,
     ...(provider === undefined ? {} : { provider }),
     ...(model === undefined ? {} : { model }),
+    ...(rules === undefined ? {} : { rules }),
   };
 }
 
 /** The draft with its preferred model, or with none, so its agents' model is chosen at start (ADR-0030, decision 6). */
 export function withPreference(draft: AgentDraft, chosen: Answerer | undefined): AgentDraft {
-  const { description, prompt } = draft;
-  return chosen === undefined ? { description, prompt } : { description, prompt, ...chosen };
+  const { provider: _, model: __, ...kept } = draft;
+  return chosen === undefined ? kept : { ...kept, ...chosen };
 }
 
-/** The command that writes one of the user's agents from the form. */
+/** The draft with a tool always allowed, always denied, or, with neither, asking each time. */
+export function withRule(
+  draft: AgentDraft,
+  tool: string,
+  effect: "allow" | "deny" | undefined,
+): AgentDraft {
+  const { [tool]: _, ...others } = draft.rules ?? {};
+  return { ...draft, rules: effect === undefined ? others : { ...others, [tool]: effect } };
+}
+
+/**
+ * The command that writes one of the user's agents from the form. It always
+ * names the rules, so a profile set back to asking about every tool loses them.
+ */
 export function saveAgentCommand(name: string, draft: AgentDraft): Command {
-  return { kind: "save_agent", name, ...draft };
+  return { kind: "save_agent", name, ...draft, rules: draft.rules ?? {} };
 }
 
 /** Whether a conversation can be started as this agent from the page: it fits, and the project's does not hide it. */

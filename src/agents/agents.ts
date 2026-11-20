@@ -23,9 +23,9 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Agent, ProfileRules } from "../core/agent-event.ts";
+import { ASKS_FIRST } from "../core/rules.ts";
 import { type ListedAgent, PROMPT_NAME } from "../core/system-prompt.ts";
 import { s } from "../tools/schema.ts";
-import { ASKS_FIRST } from "../tools/tools.ts";
 
 /** The project's profiles folder, relative to the project (ADR-0034). */
 export const PROJECT_AGENTS = ".transparentty/profiles";
@@ -133,9 +133,12 @@ export function saveAgent(
   fields: Pick<Agent, "description" | "prompt" | "provider" | "model" | "rules">,
 ): FoundAgent {
   const file = userFile(userRoot, name);
-  // A save that names no rules keeps the file's, so a page that does not show them cannot drop them.
-  const kept = fields.rules === undefined ? rulesIn(readText(file)) : undefined;
-  const text = `${JSON.stringify(kept === undefined ? fields : { ...fields, rules: kept }, null, 2)}\n`;
+  // A save that names no rules keeps the file's, so a client that does not show them cannot drop
+  // them; an empty set is left out, as a profile that asks about every tool is written.
+  const { rules: named, ...rest } = fields;
+  const rules = named ?? rulesIn(readText(file));
+  const empty = isRecord(rules) && Object.keys(rules).length === 0;
+  const text = `${JSON.stringify(rules === undefined || empty ? rest : { ...rest, rules }, null, 2)}\n`;
   const found = checkAgent({ name, from: "yours", file }, text);
   if (!found.ok) return found;
   mkdirSync(userRoot, { recursive: true, mode: 0o700 });

@@ -27,6 +27,14 @@ export type Rule = {
   readonly reason?: string;
 };
 
+/**
+ * The tools that ask the user first: those that do not only read, but for
+ * `remember`, which writes its agent's memory alone. A profile names these in
+ * its rules (ADR-0046), and the page offers a choice for each; the tools'
+ * test keeps the list true.
+ */
+export const ASKS_FIRST: readonly string[] = ["edit_file", "write_file", "run_command"];
+
 /** A call's main argument, as its tool works it out. */
 export type Target = { readonly path: string } | { readonly command: string };
 

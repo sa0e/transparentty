@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { CallRow } from "./call-feed.ts";
 import type { Exchange } from "./exchanges.ts";
-import type { RulesView } from "./rules.ts";
+import type { RuleRow, RulesView } from "./rules.ts";
 import {
   activityText,
   addressOf,
@@ -68,6 +68,7 @@ import {
   requestText,
   responseText,
   retryText,
+  ruleFromText,
   ruleMatchText,
   rulesSummaryText,
   shareText,
@@ -905,14 +906,23 @@ describe("the words for rules", () => {
   test("say how many rules there are and where they came from, or that there are none", () => {
     const file = ".transparentty/rules.json";
     const rule = { id: "a", effect: "deny" as const, tool: "clock" };
-    const view = (found: boolean, ...from: ("file" | "run")[]): RulesView => ({
+    const view = (found: boolean, ...from: RuleRow["from"][]): RulesView => ({
       file,
       found,
       rows: from.map((each) => ({ rule, from: each, decided: 0 })),
+      subagents: new Set(),
     });
     expect(rulesSummaryText(view(true, "file", "file", "run"))).toBe(
       "3 rules · 2 from .transparentty/rules.json · 1 made this run",
     );
+    expect(rulesSummaryText(view(true, "run", "profile", "profile"))).toBe(
+      "3 rules · 0 from .transparentty/rules.json · 1 made this run · 2 from profiles",
+    );
+    expect((["file", "run", "profile"] as const).map(ruleFromText)).toEqual([
+      "file",
+      "this run",
+      "profile",
+    ]);
     expect(rulesSummaryText(view(false))).toBe(
       "There is no .transparentty/rules.json, and no rule was made this run: every call that changes something asks.",
     );

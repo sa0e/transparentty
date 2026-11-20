@@ -195,7 +195,7 @@ describe("saveAgent, deleteAgent and saveMemory", () => {
     expect(deleteAgent(user, "notes")).toBeUndefined();
   });
 
-  test("keep a file's rules when a save names none, and write the rules a save names (ADR-0046)", async () => {
+  test("keep a file's rules when a save names none, and write the rules a save names, none when empty (ADR-0046)", async () => {
     await write(user, "coder", {
       description: "Codes",
       prompt: "p",
@@ -208,8 +208,13 @@ describe("saveAgent, deleteAgent and saveMemory", () => {
       prompt: "p",
       rules: { write_file: "allow" },
     });
-    const changed = saveAgent(user, "coder", { description: "D", prompt: "p", rules: {} });
-    expect(changed).toMatchObject({ ok: true, agent: { rules: {} } });
+    // Every tool back to asking: the file is written without rules.
+    const cleared = saveAgent(user, "coder", { description: "D", prompt: "p", rules: {} });
+    expect(cleared.ok && cleared.agent.rules).toBeUndefined();
+    expect(JSON.parse(await readFile(join(user, "coder.json"), "utf8"))).toEqual({
+      description: "D",
+      prompt: "p",
+    });
   });
 
   test("write a memory whole, and list each agent with its memory when there is a folder for them", async () => {

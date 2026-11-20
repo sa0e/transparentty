@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ASKS_FIRST } from "../core/rules.ts";
 import { STOCK_TEMPLATE } from "../core/system-prompt.ts";
 import { NOTHING_SEEN, runToolCall, type Tool } from "../core/tool.ts";
 import { createClock } from "./clock.ts";
@@ -9,7 +10,7 @@ import { defineTool } from "./define.ts";
 import { openFolder } from "./folder.ts";
 import { s } from "./schema.ts";
 import { createTimer } from "./timer.ts";
-import { ASKS_FIRST, createTools } from "./tools.ts";
+import { createTools } from "./tools.ts";
 
 const going = new AbortController().signal;
 const NOV_13 = new Date("2026-11-13T13:05:09Z");

@@ -50,7 +50,7 @@ import type { Mark, Shown, Tally } from "./history.ts";
 import { plainLines } from "./markdown.ts";
 import type { ModelGroup, ModelOption } from "./model-choice.ts";
 import type { PlanChange } from "./plan.ts";
-import type { RulesView } from "./rules.ts";
+import type { RuleRow, RulesView } from "./rules.ts";
 import { folderName } from "./session-folder.ts";
 import type { SessionTab } from "./session-tabs.ts";
 import type { SubagentView, WorkLine } from "./subagents.ts";
@@ -834,14 +834,20 @@ export function decisionText(
 /** The Rules panel's first line: how many rules, and where they came from. */
 export function rulesSummaryText(view: RulesView): string {
   const file = view.file ?? ".transparentty/rules.json";
-  const fromFile = view.rows.filter(({ from }) => from === "file").length;
-  const fromRun = view.rows.length - fromFile;
+  const count = (source: RuleRow["from"]) => view.rows.filter(({ from }) => from === source).length;
   if (view.rows.length === 0) {
     return view.found
       ? `${file} holds no rules, and none was made this run: every call that changes something asks.`
       : `There is no ${file}, and no rule was made this run: every call that changes something asks.`;
   }
-  return `${countOf(view.rows.length, "rule")} · ${fromFile} from ${file} · ${fromRun} made this run`;
+  const profiles = count("profile");
+  const fromProfiles = profiles === 0 ? "" : ` · ${profiles} from profiles`;
+  return `${countOf(view.rows.length, "rule")} · ${count("file")} from ${file} · ${count("run")} made this run${fromProfiles}`;
+}
+
+/** Where a rule in the Rules panel came from. */
+export function ruleFromText(from: RuleRow["from"]): string {
+  return { file: "file", run: "this run", profile: "profile" }[from];
 }
 
 /** What a rule matches, in words: its tool, or the tools its argument fits, and the argument. */
@@ -1151,6 +1157,15 @@ export const BAD_AGENT_NAME_TEXT =
   "A profile's name is letters, digits, dots, dashes and underscores, and starts with a letter or digit.";
 export const NOT_SAVED_NOTE = "not saved yet";
 export const PROFILE_HEADING = "Profile";
+export const PROFILE_RULES_HEADING = "Rules";
+export const PROFILE_RULES_NOTE =
+  "What an agent you start as this profile does about each tool that asks. A subagent the model starts as it keeps only Always deny, and asks you about the rest.";
+
+/** A profile's choice for a tool that asks (ADR-0046): none asks each time. */
+export function profileRuleText(effect: "allow" | "deny" | undefined): string {
+  if (effect === undefined) return "Ask each time";
+  return effect === "allow" ? "Always allow" : "Always deny";
+}
 export const MEMORY_HEADING = "Memory";
 export const DESCRIPTION_FIELD = "Description";
 

@@ -6,7 +6,7 @@
  * returned to the sender: it shows up as events in the log.
  */
 
-import type { EventId } from "./agent-event.ts";
+import type { EventId, ProfileRules } from "./agent-event.ts";
 import type { CacheLifetime } from "./cache.ts";
 import { type Effort, isEffort } from "./effort.ts";
 import { MAX_ADDRESS, webAddress } from "./link.ts";
@@ -130,6 +130,8 @@ export type Command =
       readonly prompt: string;
       readonly provider?: string;
       readonly model?: string;
+      /** Each tool that asks, and allow or deny (ADR-0046); left out, the file's rules are kept. */
+      readonly rules?: ProfileRules;
     }
   /** Delete one of the user's agents; its memory is kept. */
   | { readonly kind: "delete_agent"; readonly name: string }
@@ -641,12 +643,13 @@ function agentCommand(
   kind: "save_agent" | "delete_agent" | "save_memory",
   value: object,
 ): ParsedCommand {
-  const { name, description, prompt, provider, model, from, text } = value as {
+  const { name, description, prompt, provider, model, rules, from, text } = value as {
     readonly name?: unknown;
     readonly description?: unknown;
     readonly prompt?: unknown;
     readonly provider?: unknown;
     readonly model?: unknown;
+    readonly rules?: unknown;
     readonly from?: unknown;
     readonly text?: unknown;
   };
@@ -667,11 +670,18 @@ function agentCommand(
   const named = [provider, model].every(
     (field) => field === undefined || typeof field === "string",
   );
-  if (typeof description !== "string" || typeof prompt !== "string" || !named) {
+  // Only the rules' shape: which tools a profile may name is the profile's check (ADR-0046).
+  const ruled =
+    rules === undefined ||
+    (typeof rules === "object" &&
+      rules !== null &&
+      !Array.isArray(rules) &&
+      Object.values(rules).every((effect) => effect === "allow" || effect === "deny"));
+  if (typeof description !== "string" || typeof prompt !== "string" || !named || !ruled) {
     return {
       ok: false,
       problem:
-        'A save_agent command needs a "description" and a "prompt", and a "provider" and "model" only as text',
+        'A save_agent command needs a "description" and a "prompt", a "provider" and "model" only as text, and "rules" only as tools named "allow" or "deny"',
     };
   }
   return {
@@ -683,6 +693,7 @@ function agentCommand(
       prompt,
       ...(typeof provider === "string" ? { provider } : {}),
       ...(typeof model === "string" ? { model } : {}),
+      ...(rules === undefined ? {} : { rules: rules as ProfileRules }),
     },
   };
 }
