@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
-/* Layout: a station map of every milestone on top, the current milestone opened up as a step list, then what is done and what is ahead. */
+/* Layout: a short status on top, a station map of every milestone coloured by its state, the milestones waiting for the owner's close, then every built milestone step by step, and what is ahead. */
 /* Always dark, by the owner's choice: the page ignores the system's and the viewer's light setting. */
 :root {
   --bg: #111614;
@@ -109,6 +109,9 @@ section { display: flex; flex-direction: column; gap: 14px; }
 }
 .station.done { border-top-color: var(--done); }
 .station.now { border-top-color: var(--now); background: var(--now-soft); }
+.station.built { border-top-color: var(--accent); background: var(--accent-soft); }
+.station .state { font-family: var(--font-mono); font-size: 0.7rem; color: var(--accent); margin-top: 4px; }
+.station .state.plan { color: var(--plan); }
 .station .id { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
 .station .name { font-weight: 600; font-size: 0.92rem; }
 .station .what { font-size: 0.8rem; color: var(--muted); }
@@ -136,7 +139,24 @@ section { display: flex; flex-direction: column; gap: 14px; }
   .step .meta { grid-column: 2; flex-direction: row; align-items: center; }
 }
 
-/* Done and ahead */
+/* Waiting for the owner's close: one row a milestone, what it gave and what to try */
+.queue { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.queue li {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 18px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.queue li:last-child { border-bottom: 1px solid var(--line); }
+.queue .id { font-family: var(--font-mono); color: var(--accent); font-weight: 500; }
+.queue .name { font-weight: 600; }
+.queue .gave { color: var(--muted); font-size: 0.88rem; }
+.queue .try { font-size: 0.88rem; }
+.queue .try::before { content: "To close: "; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+@media (max-width: 640px) { .queue li { grid-template-columns: 3rem minmax(0, 1fr); } .queue .try { grid-column: 2; } }
+
+/* Every built milestone and what is ahead */
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
 details.card {
   background: var(--panel);
@@ -187,24 +207,24 @@ footer { color: var(--muted); font-size: 0.8rem; }
 
   <header style="display:flex;flex-direction:column;gap:10px">
     <p class="eyebrow">transparentty · state on 2026-11-20</p>
-    <h1>Where the project stands, and what each step delivers</h1>
-    <p class="lede">Every milestone in the order it is built. Lettered ones (G for the graphical interface, C for the context, O for orchestration, A for the agent at work) sit between the numbered ones. The current milestone is opened up step by step below.</p>
+    <h1>Where the project stands</h1>
+    <p class="lede">Every milestone in the order it is built. Lettered ones (G for the graphical interface, C for the context, O for orchestration, A for the agent at work) sit between the numbered ones.</p>
   </header>
 
   <div class="here" role="status">
-    <div>
+    <div style="display:flex;flex-direction:column;gap:8px">
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>A1, the agent at work, is built</strong> (ADR-0043), from your three solitaire runs: none checked its work, and the Opus one was cut off at 10 rounds with four edits not run. By your answers there will be no round limit by default, Stop the bound; any text the harness adds to a conversation will be a prompt file you can edit, each send an event; both models served, your local one through a profile with a fuller prompt; and your own tries in the window to judge it. Step 1 is built: no round limit by default, a cap you set in <code>.env</code> recorded in the log, and no count on the page, by your choice. Step 2 is built: a stock prompt that asks the agent to finish the task and check its work, which reaches your copy when you press Reset in the Prompts panel, and a fuller <code>local.md</code> in your prompts folder for your local model. Step 3 is built: each model asks for its own output limit, and a reply cut off by it is told so from your <code>output-limit.md</code>, the first text the harness adds, each send an event and the message named as the harness's on the page. Step 4 is built: <code>update_plan</code>, a working plan the model keeps, each item pending, in progress, done or dropped, which both prompts now point to. Step 5 is built: the plan in a strip above the prompt box, folded to its line once every item is done or dropped, and each plan card showing what that call changed. The reading of the runs is in <code>research/2026-11-19-why-the-agent-stops-early.html</code>. <strong>A2, room to keep working, is designed</strong> (ADR-0044), from step 6 of A1's plan, each of your answers the recommended one: when a turn's context nears the model's window, the harness summarizes the turn so far at once, your task and the newest round kept whole, and the turn goes on; the summary is on the desk, to edit or undo between turns; your local model's window is read from your server, which turned out to list it. A2's step 1 is done (cbe3cce): a reply cut at the window and a request refused as too long each say so, in the log, the terminal and the page; your server, tried once, refused a long request in plain words and named its window, 8,448 tokens for the model your endpoint is set up with. Step 2 is done (3174e33): since you said its window is highly variable, the harness reads your server's list before each request, which gives a loaded model's window and the most the model takes, and the Usage panel measures your local agent against it; no field to type into, by your choice. Step 3, the live probe, is done (ca15e37), about 30 cents: Anthropic accepts the round kept after a summary without its reasoning, and refuses it with its reasoning, since your account checks history; the summary call reads everything before it from the cache; a summary must not also cover the round kept whole, which confused the model; Anthropic's real refusal for length is recorded; an output limit past the window is not refused, though no cut was seen. Step 4, relief itself, is done (747a04e), as one step by your choice: past a ceiling below the window (opencode's, capped at half for a small one), the harness asks the model for a summary with your relief.md and sends it after your prompt, the newest round kept, and the turn goes on; a refusal for length brings relief once; each request asks for no more output than the room left. Building it found the local adapter dropping a text after a tool's results, so relief.md would never have reached your server, and running a prompt and a summary together; both are fixed. Step 5 is done (f7e842d), as one step by your choice: a note under the round says the context neared its window and the harness summarized the turn so far, opening to the numbers and the summary; the status line says it is writing a summary; the desk shows the relief, which you can edit or undo between turns; the Usage panel counts it with the summaries. Step 6, the live check, is done (3b62487): it ran on your Qwen3.8-27B with the 164,096-token window your server loaded: relief came once after 15 of 20 files, the model's own summary kept every key and the running sum, and the answer was right; all five hopes held. Step 7 is built: a conversation already past its ceiling when your prompt arrives, after a switch to a model with a smaller window or an Undo, is summarized first with a second prompt file, relief-start.md, the summary going ahead of your prompt; the note sits at the top of the turn. With it, A2's steps are all built, and all seven are on main (2d1c391). <strong>G4, replies drawn as Markdown, has its step 1 built</strong> (ADR-0045), from your request of 2026-11-20, each answer the recommended one but the last: a reply's headings, lists, tasks, code, tables, quotes and rules are drawn by elements of ours from <code>marked</code>'s parser, and nothing in a reply becomes markup; HTML in a reply is shown as typed; a link and a picture show their words and address; no switch back to the text as typed, by your choice. Step 1 is done (9e1a019), and the stock prompt now tells the models when to use Markdown (8d0b1c2). Step 2 is built: a click on a link's words asks the agent to open it in your browser, recorded in the log like Show in file manager, and only http and https addresses open; each code block has a Copy button; done in c6ecac5. Step 3 is built: reasoning and the summaries, under a round and on the desk, are drawn as Markdown too, and an agent's line in the Session panel and a subagent's work lines show words without marks. With it, G4's three steps are all built. <code>./update.fish --reset</code> now puts everything back to how a fresh install starts (2511b33). Before it: <strong>Milestones 9, 10 and 11 are built</strong>, their close waiting for you: prompts and agents you keep; the cache counted in tokens, with what a change will cost shown first; tool results rationed and old turns summarized, each undoable. The run to Milestone 11 is done, and session tabs now close. <strong>G2, the desktop window, is built</strong>, its close waiting for you: the agent's harness in an Electron window without a title bar, opened from your app menu, a Panels menu, a right-click on a session to show its file. <strong>G3 is built</strong>, its close waiting for your try: each session tab with its own folder, chosen in its Session panel while new and fixed after; agents started only there; and the window in the new words, <em>agent</em>, <em>profile</em> and <em>the harness</em>, your profiles kept in <code>profiles/</code> folders now. A profile's model is now a preferred one, changed when an agent starts. <strong>The page by levels is built</strong>, your redesign: a Calls panel lists every tool call of the session's agents in one feed, each agent's row in the Session panel says what it is doing, and Profiles, Prompts, Rules and Tools open from a rail outside the session's frame; each agent's row is now named, not numbered, and a click on a Calls row outlines its call's card in the Agent panel. The Session panel is tidier: rows without counts, New agent folding, This session a menu. After main moves, <code>./update.fish</code> rebuilds. The Usage panel you designed is built: a row per agent with how full its context is, its tokens, cache, rationing and summaries, and the session's sums. Each agent now works at an effort level its model's list gives, high unless chosen in New agent, on the desk or for a split; a live check found a change of level costs nothing in cache writes. Tool calls in the Agent panel are now one line each, the tool, its path or command and its state, a highlight moving while it works; the input lives in the Inspector, and long results fold. The question tool is built and offered: a model can ask you up to five questions, which show above the prompt box one after another, each with its options and room for your own words; you see your answers before you send them, and the call's card keeps them. A live check found a real model, told to ask, uses the tool well and reads your answers; told only that a choice was open, it looked at the folder first, so whether it asks unprompted is still open. All of it is on main and pushed. <strong>Subagents, O1, are designed</strong> (ADR-0039): a boss starts one with a tool call naming its task and one of your profiles; it sees only its task, has every tool with its asks coming to you, shows under its boss, and its last reply comes back to the boss. <strong>All four of its steps are done</strong>, its close waiting for your try: your agents are offered delegate, up to four subagents run at once for a boss, and stopping the boss stops them; on the page each subagent sits under its boss, the boss's delegate card shows its subagent's work in a small box while it runs, and a subagent's own view names its boss; a boss can speak to its subagent again, which keeps its history; and a live check with Anthropic as the boss and your local model as the subagents passed every check for about 3 cents. <strong>Milestone 12, the SDK swap, is closed</strong>: the port held, the two clients agreed live for 2.4 cents, and by your choice the official SDK (1.5.0) is now Anthropic's only client, still named anthropic, our hand-written one removed (ADR-0041). The log now shows every header a request goes out with: the harness sets the ones the runtime used to add unseen, and your local endpoint is told it is transparentty (ADR-0042). All of it is on main. Next, your try of A1 and A2 together in the window; still waiting for you: your look at subagents in your own window and O1's close; your look at the questions and the cards in your own window, and whether the stock system prompt should name the question tool; your look at the steps, the rows, the click, the tidier panel, the Usage panel and the effort picker; your try of G2 and G3, and their closes.</p>
+      <p><strong>Every milestone up to G4 is closed, and nothing is in progress.</strong> Only 13–16, the extensions, has not been started; it begins with a design discussion.</p>
+      <p>You closed the last eight together on 2026-11-20: 9, 10, 11, G2, G3, O1, A1 and A2, the same day as G4.</p>
     </div>
-    <p class="next">next: your try of A1 and A2,<br>then their close</p>
+    <p class="next">next: the design<br>discussion for 13–16</p>
   </div>
 
   <section aria-labelledby="map">
     <h2 id="map">The whole map</h2>
     <div class="legend">
-      <span><span class="pill done">done</span> built, committed, on main</span>
-      <span><span class="pill now">in progress</span> some steps built</span>
-      <span><span class="pill plan">planned</span> on the roadmap, not started</span>
+      <span><span class="pill done">closed</span> built, on main, closed by you</span>
+      <span><span class="pill plan">not started</span> on the roadmap, not designed</span>
     </div>
     <ol class="track">
       <li class="station done"><span class="id">0</span><span class="name">Scaffold</span><span class="what">Toolchain and first decisions</span></li>
@@ -227,83 +247,10 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">G3</span><span class="name">Sessions with a folder</span><span class="what">A folder per session tab</span></li>
       <li class="station done"><span class="id">O1</span><span class="name">Subagents</span><span class="what">Agents that delegate</span></li>
       <li class="station done"><span class="id">12</span><span class="name">SDK swap</span><span class="what">Test the abstraction</span></li>
-      <li class="station now"><span class="id">A1 · here</span><span class="name">The agent at work</span><span class="what">Working until the task is done</span></li>
-      <li class="station"><span class="id">A2</span><span class="name">Room to keep working</span><span class="what">Relief for a full context</span></li>
-      <li class="station now"><span class="id">G4</span><span class="name">Replies as Markdown</span><span class="what">Drawn by us, never markup</span></li>
-      <li class="station"><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Commands, hooks, MCP</span></li>
-    </ol>
-  </section>
-
-  <section aria-labelledby="now">
-    <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline">
-      <h2 id="now">Now: A1 · The agent at work</h2>
-      <span class="pill now">in progress</span>
-    </div>
-    <p class="lede">You said the agent finishes too fast and hands back a poor result. Your three solitaire runs, read from the log, ran no check of any kind, and the one on Opus was cut off at 10 rounds. Five steps to make it work until the task is done (ADR-0043).</p>
-    <ol class="steps">
-      <li class="step">
-        <span class="num">plan</span>
-        <div class="body">
-          <h3>The design discussion</h3>
-          <p class="gets">Why the runs stopped early, from the log; no round limit, Stop the bound; added text only as prompt files you can edit, each send an event; both models; your tries in the window to judge.</p>
-          <p class="how">ADR-0043, the research page on your runs, and five steps in <code>architecture.md</code>, no code.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">a1f64bf</span></div>
-      </li>
-      <li class="step">
-        <span class="num">1</span>
-        <div class="body">
-          <h3>No round limit by default</h3>
-          <p class="gets">The agent goes on while the model asks for tools, until it is done or you press Stop. A cap you set in <code>.env</code> still works as today, and is now recorded in the log. No round count on the page, by your choice.</p>
-          <p class="how">Unit tests: a turn of 25 rounds runs to its end; a set cap still skips and records. Tried offline: the cap in the log when set. Your Opus try past 10 calls is yours to make.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">bec6f9f</span></div>
-      </li>
-      <li class="step">
-        <span class="num">2</span>
-        <div class="body">
-          <h3>A stock prompt that asks for checks</h3>
-          <p class="gets">Understand the task first, plan work of several steps, finish the whole task, check it by running something, fix and check again, say what was checked; build a large file in parts. Reset in the Prompts panel brings it to your copy. A fuller prompt for your local model, <code>local.md</code>, is in your prompts folder for a profile to name.</p>
-          <p class="how">A test that every tool the prompt names is offered; the offline runs differ only by the prompt's text. Your try with Reset pressed is yours to make: does the agent run a check before it says it is done?</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">05df10e</span></div>
-      </li>
-      <li class="step">
-        <span class="num">3</span>
-        <div class="body">
-          <h3>Going on after the output limit</h3>
-          <p class="gets">Each model asks for its own output limit from its list, 128,000 for Opus 5.5, as opencode does; fitting it to a filling window waits for context relief. A reply cut off by it gets your <code>output-limit.md</code> as the next message, up to 3 times a turn, each send an event; its unfinished calls are not run. The Agent panel shows "It reached its output limit · the harness sent output-limit.md" under the round, and the desk and History panel name the harness, not you.</p>
-          <p class="how">Tested; tried offline from the command line and in serve mode against a stand-in that cut its first reply: 128,000 asked for, the file written and sent, the turn going on. The page itself and a real cut are yours to see.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">f15716f</span></div>
-      </li>
-      <li class="step">
-        <span class="num">4</span>
-        <div class="body">
-          <h3>A working plan: the harness</h3>
-          <p class="gets"><code>update_plan</code>: the model sends its whole plan, each item pending, in progress, done or dropped (your fourth), and reads back a line of counts. It changes nothing, so it runs without asking; the plan is the newest call, kept in the log. The stock prompt and your <code>local.md</code> point to it.</p>
-          <p class="how">Tested; the offline runs differ only by the new tool's offer and the prompt's one line. Until step 5 each call is an ordinary tool card. A real model using it is yours to see.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">0e3d19a</span></div>
-      </li>
-      <li class="step">
-        <span class="num">5</span>
-        <div class="body">
-          <h3>A working plan: the page</h3>
-          <p class="gets">The newest plan in a strip above the prompt box, by your choice, open while work is left and folded to "Plan · 3 of 4 done" once every item is done or dropped. Each plan card shows its first plan whole, then only what each later call added, started, finished or dropped.</p>
-          <p class="how">Tested; the page's reading tried on the log of an offline run that kept a plan over three rounds. The page in your window is yours to see.</p>
-        </div>
-        <div class="meta"><span class="pill done">done</span><span class="ref">090d483</span></div>
-      </li>
-      <li class="step">
-        <span class="num">6</span>
-        <div class="body">
-          <h3>Context that fills during a long turn</h3>
-          <p class="gets">Designed, by your answers, as its own milestone, A2: past a ceiling below the window (opencode's, 15% or 16,000 tokens kept free), the harness summarizes the turn so far at once, your task and the newest round kept whole, and the turn goes on. Your local model's window is set in the Usage panel.</p>
-          <p class="how">ADR-0044 and A2's six steps in <code>architecture.md</code>, no code. Its steps are under Ahead.</p>
-        </div>
-        <div class="meta"><span class="pill plan">designed</span><span class="ref">A2, 001eada</span></div>
-      </li>
+      <li class="station done"><span class="id">A1</span><span class="name">The agent at work</span><span class="what">Working until the task is done</span></li>
+      <li class="station done"><span class="id">A2</span><span class="name">Room to keep working</span><span class="what">Relief for a full context</span></li>
+      <li class="station done"><span class="id">G4</span><span class="name">Replies as Markdown</span><span class="what">Drawn by us, never markup</span></li>
+      <li class="station"><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Commands, hooks, MCP</span><span class="state plan">not started</span></li>
     </ol>
   </section>
 
@@ -320,19 +267,19 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </div>
   </section>
 
-  <section aria-labelledby="done">
-    <h2 id="done">Done</h2>
-    <p class="lede">Open a milestone to see its steps. The short code is the commit.</p>
+  <section aria-labelledby="built">
+    <h2 id="built">Every built milestone, step by step</h2>
+    <p class="lede">Open one to see its steps; the short code is the commit. All of them are on main.</p>
     <div class="cards">
       <details class="card">
-        <summary><span class="id">0</span><span class="title">Scaffold and decisions</span><span class="count">2 steps</span><span class="sum">Bun, TypeScript and Biome; the architecture and first ADRs.</span></summary>
+        <summary><span class="id">0</span><span class="title">Scaffold and decisions</span><span class="count">2 steps <span class="pill done">closed</span></span><span class="sum">Bun, TypeScript and Biome; the architecture and first ADRs.</span></summary>
         <ul class="inc">
           <li><span class="n">1</span><span>Project tooling: typecheck, lint, tests in one command. <span class="c">203e869</span></span></li>
           <li><span class="n">2</span><span>Architecture document, ports and adapters, ADRs 1 to 5. <span class="c">7e3eff5</span></span></li>
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">1</span><span class="title">Hello, model</span><span class="count">4 steps</span><span class="sum">A first live call, and every HTTP exchange visible.</span></summary>
+        <summary><span class="id">1</span><span class="title">Hello, model</span><span class="count">4 steps <span class="pill done">closed</span></span><span class="sum">A first live call, and every HTTP exchange visible.</span></summary>
         <ul class="inc">
           <li><span class="n">1</span><span>The request and reply shapes of the Messages API. <span class="c">1bd3cc5</span></span></li>
           <li><span class="n">2</span><span>An HTTP client with typed errors. <span class="c">273d435</span></span></li>
@@ -341,7 +288,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">2</span><span class="title">Streaming</span><span class="count">8 steps</span><span class="sum">The reply prints while it arrives; the stream is parsed by hand.</span></summary>
+        <summary><span class="id">2</span><span class="title">Streaming</span><span class="count">8 steps <span class="pill done">closed</span></span><span class="sum">The reply prints while it arrives; the stream is parsed by hand.</span></summary>
         <ul class="inc">
           <li><span class="n">1</span><span>A real streaming reply recorded as a fixture. <span class="c">cbb5630</span></span></li>
           <li><span class="n">2</span><span>A server-sent events parser. <span class="c">0bb15d8</span></span></li>
@@ -354,7 +301,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">G1</span><span class="title">Event log and first panels</span><span class="count">6 steps</span><span class="sum">Everything the harness does is an event; a page in your browser shows it.</span></summary>
+        <summary><span class="id">G1</span><span class="title">Event log and first panels</span><span class="count">6 steps <span class="pill done">closed</span></span><span class="sum">Everything the harness does is an event; a page in your browser shows it.</span></summary>
         <ul class="inc">
           <li><span class="n">1</span><span>The event envelope and the in-memory log. <span class="c">cb87bdd</span></span></li>
           <li><span class="n">2</span><span>The terminal prints from the log alone. <span class="c">9ecf0d2</span></span></li>
@@ -365,7 +312,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">3</span><span class="title">Conversation</span><span class="count">8 steps</span><span class="sum">The agent remembers, can be stopped, and tries again by itself.</span></summary>
+        <summary><span class="id">3</span><span class="title">Conversation</span><span class="count">8 steps <span class="pill done">closed</span></span><span class="sum">The agent remembers, can be stopped, and tries again by itself.</span></summary>
         <ul class="inc">
           <li><span class="n">1</span><span>The history worked out from the log. <span class="c">57a44ef</span></span></li>
           <li><span class="n">2a</span><span>The provider behind a port; the turn in core. <span class="c">29887fa</span></span></li>
@@ -378,7 +325,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">C1</span><span class="title">Remove and restore</span><span class="count">6 steps</span><span class="sum">The desk: throw items out of what is sent, with the cost shown first.</span></summary>
+        <summary><span class="id">C1</span><span class="title">Remove and restore</span><span class="count">6 steps <span class="pill done">closed</span></span><span class="sum">The desk: throw items out of what is sent, with the cost shown first.</span></summary>
         <ul class="inc">
           <li><span class="n">1</span><span>A live test of what the provider accepts after an edit. <span class="c">c38435a</span></span></li>
           <li><span class="n">2</span><span>Fix what the test showed: nothing needed fixing. <span class="c">no commit</span></span></li>
@@ -389,7 +336,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">C2</span><span class="title">Fork</span><span class="count">5 steps</span><span class="sum">A conversation splits in two; both sides answered at once, each with its own desk.</span></summary>
+        <summary><span class="id">C2</span><span class="title">Fork</span><span class="count">5 steps <span class="pill done">closed</span></span><span class="sum">A conversation splits in two; both sides answered at once, each with its own desk.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>A prompt names its conversation (ADR-0021). <span class="c">39e6dbb</span></span></li>
           <li><span class="n">1</span><span>Conversations in the log; requests built from one line. <span class="c">83fd201</span></span></li>
@@ -400,7 +347,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">4</span><span class="title">Second provider</span><span class="count">6 steps</span><span class="sum">Your local model beside Anthropic; each conversation names who answers it.</span></summary>
+        <summary><span class="id">4</span><span class="title">Second provider</span><span class="count">6 steps <span class="pill done">closed</span></span><span class="sum">Your local model beside Anthropic; each conversation names who answers it.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>A second provider, chosen per conversation (ADR-0022). <span class="c">461155a</span></span></li>
           <li><span class="n">1</span><span>A second probe of your endpoint: its reasoning is never sent back. <span class="c">853d129</span></span></li>
@@ -412,7 +359,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">5</span><span class="title">Tools and the loop</span><span class="count">7 steps</span><span class="sum">The model asks for tools; the harness checks, runs and answers, round after round, on both providers.</span></summary>
+        <summary><span class="id">5</span><span class="title">Tools and the loop</span><span class="count">7 steps <span class="pill done">closed</span></span><span class="sum">The model asks for tools; the harness checks, runs and answers, round after round, on both providers.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>Tools in a loop with a limit, checked by our own schema builder (ADR-0023). <span class="c">047af59</span></span></li>
           <li><span class="n">1</span><span>A probe of both providers' tool calls; twelve requests. <span class="c">04b9588</span></span></li>
@@ -424,7 +371,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">C3</span><span class="title">Edit and trim</span><span class="count">5 steps</span><span class="sum">Edit a prompt, a reply or a tool result between turns, from the desk, and put the original back.</span></summary>
+        <summary><span class="id">C3</span><span class="title">Edit and trim</span><span class="count">5 steps <span class="pill done">closed</span></span><span class="sum">Edit a prompt, a reply or a tool result between turns, from the desk, and put the original back.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>An edit is a new version of an item, made between turns (ADR-0024). <span class="c">aba9d99</span></span></li>
           <li><span class="n">1</span><span>A live test: an edit costs exactly the reasoning written after it. <span class="c">556d4d1</span></span></li>
@@ -434,7 +381,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">6</span><span class="title">Core toolset</span><span class="count">10 steps</span><span class="sum">Read, list, search, edit and write files and run commands; anything that changes something shows its change first and waits for you.</span></summary>
+        <summary><span class="id">6</span><span class="title">Core toolset</span><span class="count">10 steps <span class="pill done">closed</span></span><span class="sum">Read, list, search, edit and write files and run commands; anything that changes something shows its change first and waits for you.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>Writes and commands ask first, and an edit checks what was read (ADR-0025). <span class="c">5240fa5</span></span></li>
           <li><span class="n">1</span><span>The review of the local server: a slow client bounded, the socket tested, the terminal escaped. <span class="c">da59990</span></span></li>
@@ -449,7 +396,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">7</span><span class="title">Permissions</span><span class="count">5 steps</span><span class="sum">Rules decide a call by its tool and main argument, deny before allow, each decision naming its rule; Always allow for the run; a Rules panel.</span></summary>
+        <summary><span class="id">7</span><span class="title">Permissions</span><span class="count">5 steps <span class="pill done">closed</span></span><span class="sum">Rules decide a call by its tool and main argument, deny before allow, each decision naming its rule; Always allow for the run; a Rules panel.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>Rules decide a call by its tool and main argument, and name themselves (ADR-0026). <span class="c">6848d96</span></span></li>
           <li><span class="n">1</span><span>Rules in core: deny before the preview, allow after it; walks leave out what a deny rule covers. <span class="c">758e9c7</span></span></li>
@@ -459,7 +406,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">8</span><span class="title">Sessions</span><span class="count">10 steps</span><span class="sum">Every sitting saved as it happens and opened again from its tab, and closed or deleted from it; any model a provider lists; resume checked live; other rules tried against every saved call.</span></summary>
+        <summary><span class="id">8</span><span class="title">Sessions</span><span class="count">10 steps <span class="pill done">closed</span></span><span class="sum">Every sitting saved as it happens and opened again from its tab, and closed or deleted from it; any model a provider lists; resume checked live; other rules tried against every saved call.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>A session is the event log on disk, resumed by appending (ADR-0027). <span class="c">018bb04</span></span></li>
           <li><span class="n">1</span><span>The log on disk: every event a line as it happens; the session in the stream's ids. <span class="c">b4d0a10</span></span></li>
@@ -474,7 +421,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">9</span><span class="title">System prompt</span><span class="count">7 steps</span><span class="sum">Every conversation told a prompt file you chose and the project's AGENTS.md; agents you keep, each with a memory only it adds to. Its close waits for you.</span></summary>
+        <summary><span class="id">9</span><span class="title">System prompt</span><span class="count">7 steps <span class="pill done">closed</span></span><span class="sum">Every conversation told a prompt file you chose and the project's AGENTS.md; agents you keep, each with a memory only it adds to.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>A chosen prompt file is the system prompt, and an agent names one (ADR-0030). <span class="c">2df494d</span></span></li>
           <li><span class="n">1</span><span>The system prompt in core: the stock template, placeholders, AGENTS.md, the desk's pile. <span class="c">d1010b8</span></span></li>
@@ -486,7 +433,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">10</span><span class="title">Caching and cost</span><span class="count">7 steps</span><span class="sum">Anthropic asked to cache each request's start by two recorded markers, the lifetime yours; tokens counted per conversation and session; the desk's estimate of what the next request reads and writes. Its close waits for you.</span></summary>
+        <summary><span class="id">10</span><span class="title">Caching and cost</span><span class="count">7 steps <span class="pill done">closed</span></span><span class="sum">Anthropic asked to cache each request's start by two recorded markers, the lifetime yours; tokens counted per conversation and session; the desk's estimate of what the next request reads and writes.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>Two markers the harness places, the lifetime yours, tokens only (ADR-0031). <span class="c">8587bb6</span></span></li>
           <li><span class="n">1</span><span>A live probe: every expectation held, about 3.7 cents. <span class="c">6d315e1</span></span></li>
@@ -498,7 +445,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">11</span><span class="title">Compaction</span><span class="count">6 steps</span><span class="sum">Each tool result rationed to what the goal still needs once its turn ends, as an edit you can put back; old turns replaced by a summary you edit first; pinned items kept. Its close waits for you.</span></summary>
+        <summary><span class="id">11</span><span class="title">Compaction</span><span class="count">6 steps <span class="pill done">closed</span></span><span class="sum">Each tool result rationed to what the goal still needs once its turn ends, as an edit you can put back; old turns replaced by a summary you edit first; pinned items kept.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>Your rationing first, then summaries; an edit at once, undoable; by a model you choose (ADR-0032). <span class="c">028b9d0</span></span></li>
           <li><span class="n">1</span><span>Rationing in core: a 2,877-character result went out as 66. <span class="c">2736c50</span></span></li>
@@ -509,7 +456,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">G2</span><span class="title">The desktop window</span><span class="count">7 steps</span><span class="sum">The harness in an Electron window without a title bar, opened from your app menu; a right-click on a session to show its file; a Panels menu. Its close waits for you.</span></summary>
+        <summary><span class="id">G2</span><span class="title">The desktop window</span><span class="count">7 steps <span class="pill done">closed</span></span><span class="sum">The harness in an Electron window without a title bar, opened from your app menu; a right-click on a session to show its file; a Panels menu.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>The design discussion. <span class="c">ef494e0</span></span></li>
           <li><span class="n">1</span><span>Showing a file, from the agent. <span class="c">7f49209</span></span></li>
@@ -521,18 +468,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">12</span><span class="title">SDK swap</span><span class="count">6 steps</span><span class="sum">Anthropic reached through its official SDK alone, behind the same port and sending through our own observing fetch with its retries off; our hand-written client removed; every header a request goes out with now in the log.</span></summary>
-        <ul class="inc">
-          <li><span class="n">plan</span><span>A second Anthropic adapter on the official SDK, behind the same port (ADR-0040). <span class="c">c4c1912</span></span></li>
-          <li><span class="n">1</span><span>The SDK adapter, 1.5.0, kept by the contract suite. <span class="c">5e9f239</span></span></li>
-          <li><span class="n">2</span><span>Choosing it with ANTHROPIC_SDK=on. <span class="c">545af30</span></span></li>
-          <li><span class="n">3</span><span>Live, both adapters, about 2.4 cents: identical bodies, the same events. <span class="c">312608f</span></span></li>
-          <li><span class="n">4</span><span>The review: the SDK alone, named anthropic (ADR-0041); the switch, then ours removed. <span class="c">7018cd7 + a6f972c</span></span></li>
-          <li><span class="n">5</span><span>The log's headers: the harness sets the six the runtime added unseen (ADR-0042). <span class="c">639ebfd</span></span></li>
-        </ul>
-      </details>
-      <details class="card">
-        <summary><span class="id">G3</span><span class="title">Sessions with their own folder</span><span class="count">26 steps</span><span class="sum">A folder per session tab; agents started only from the Session panel; the new words. Then the polish, the page by levels, the Usage panel, effort levels, compact cards and the question tool. Its close waits for you.</span></summary>
+        <summary><span class="id">G3</span><span class="title">Sessions with their own folder</span><span class="count">26 steps <span class="pill done">closed</span></span><span class="sum">A folder per session tab; agents started only from the Session panel; the new words. Then the polish, the page by levels, the Usage panel, effort levels, compact cards and the question tool.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>The design discussion <span class="c">778de35</span></span></li>
           <li><span class="n">1</span><span>The harness in a session's folder <span class="c">a590fc4</span></span></li>
@@ -563,7 +499,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
         </ul>
       </details>
       <details class="card">
-        <summary><span class="id">O1</span><span class="title">Subagents</span><span class="count">6 steps</span><span class="sum">A boss starts a subagent with delegate, naming its task and one of your profiles, and reads its last reply; up to four at once; tried live for about 3 cents. Its close waits for you.</span></summary>
+        <summary><span class="id">O1</span><span class="title">Subagents</span><span class="count">6 steps <span class="pill done">closed</span></span><span class="sum">A boss starts a subagent with delegate, naming its task and one of your profiles, and reads its last reply; up to four at once; tried live for about 3 cents.</span></summary>
         <ul class="inc">
           <li><span class="n">plan</span><span>A boss starts a subagent with a tool call and reads its last reply (ADR-0039). <span class="c">e4d1e8b</span></span></li>
           <li><span class="n">1</span><span>The harness: delegate, the profiles in its description, the stop that reaches subagents. <span class="c">b9a0463</span></span></li>
@@ -573,16 +509,67 @@ footer { color: var(--muted); font-size: 0.8rem; }
           <li><span class="n">after</span><span>delegate and remember marked in the Tools panel by whether they ask. <span class="c">2077e31</span></span></li>
         </ul>
       </details>
+      <details class="card">
+        <summary><span class="id">12</span><span class="title">SDK swap</span><span class="count">6 steps <span class="pill done">closed</span></span><span class="sum">Anthropic reached through its official SDK alone, behind the same port and sending through our own observing fetch with its retries off; our hand-written client removed; every header a request goes out with now in the log.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>A second Anthropic adapter on the official SDK, behind the same port (ADR-0040). <span class="c">c4c1912</span></span></li>
+          <li><span class="n">1</span><span>The SDK adapter, 1.5.0, kept by the contract suite. <span class="c">5e9f239</span></span></li>
+          <li><span class="n">2</span><span>Choosing it with ANTHROPIC_SDK=on. <span class="c">545af30</span></span></li>
+          <li><span class="n">3</span><span>Live, both adapters, about 2.4 cents: identical bodies, the same events. <span class="c">312608f</span></span></li>
+          <li><span class="n">4</span><span>The review: the SDK alone, named anthropic (ADR-0041); the switch, then ours removed. <span class="c">7018cd7 + a6f972c</span></span></li>
+          <li><span class="n">5</span><span>The log's headers: the harness sets the six the runtime added unseen (ADR-0042). <span class="c">639ebfd</span></span></li>
+        </ul>
+      </details>
+      <details class="card">
+        <summary><span class="id">A1</span><span class="title">The agent at work</span><span class="count">6 steps <span class="pill done">closed</span></span><span class="sum">From your three solitaire runs, none of which checked its work: no round limit by default, a stock prompt that asks the agent to finish and check, its own output limit, and a working plan it keeps, on the page.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>The agent works until the task is done; added text is a prompt file, each send an event (ADR-0043). <span class="c">a4044fe + a1f64bf</span></span></li>
+          <li><span class="n">1</span><span>No round limit by default; a cap you set is recorded. <span class="c">bec6f9f</span></span></li>
+          <li><span class="n">2</span><span>A stock prompt that asks the agent to finish and check; a fuller one for your local model. <span class="c">05df10e</span></span></li>
+          <li><span class="n">3</span><span>Each model's own output limit; a reply cut off by it told so from <code>output-limit.md</code>. <span class="c">f15716f</span></span></li>
+          <li><span class="n">4</span><span><code>update_plan</code>, a working plan the model keeps. <span class="c">0e3d19a</span></span></li>
+          <li><span class="n">5</span><span>The plan in a strip above the prompt box. <span class="c">090d483</span></span></li>
+        </ul>
+      </details>
+      <details class="card">
+        <summary><span class="id">A2</span><span class="title">Room to keep working</span><span class="count">8 steps <span class="pill done">closed</span></span><span class="sum">When a turn's context nears the model's window, the harness summarizes the turn so far with your <code>relief.md</code> and the turn goes on; the summary on the desk, to edit or undo between turns; checked live on your 27B.</span></summary>
+        <ul class="inc">
+          <li><span class="n">plan</span><span>A summary of the turn so far near the window (ADR-0044). <span class="c">001eada</span></span></li>
+          <li><span class="n">1</span><span>A reply cut at the window and a refusal for length named. <span class="c">cbe3cce</span></span></li>
+          <li><span class="n">2</span><span>Your server's window read before each request. <span class="c">3174e33</span></span></li>
+          <li><span class="n">3</span><span>A live probe on Anthropic, about 30 cents. <span class="c">ca15e37</span></span></li>
+          <li><span class="n">4</span><span>Relief in the harness, with the output limit fitted to the room left. <span class="c">747a04e</span></span></li>
+          <li><span class="n">5</span><span>Relief on the page: the note under the round, Edit and Undo on the desk. <span class="c">f7e842d</span></span></li>
+          <li><span class="n">6</span><span>Live on your Qwen3.8-27B: relief once, the answer right. <span class="c">3b62487</span></span></li>
+          <li><span class="n">7</span><span>Relief at a turn's first request, with <code>relief-start.md</code>. <span class="c">2d1c391</span></span></li>
+        </ul>
+      </details>
+      <details class="card">
+        <summary><span class="id">G4</span><span class="title">Replies drawn as Markdown</span><span class="count">4 steps <span class="pill done">closed</span></span><span class="sum">A model's replies, reasoning and summaries drawn as Markdown by elements of ours, never as markup; links opened in your browser by the agent, each an event; Copy on code.</span></summary>
+        <ul class="inc">
+          <li><span class="n">1</span><span>Replies drawn from <code>marked</code>'s parser by elements of ours, HTML shown as typed (ADR-0045). <span class="c">9e1a019</span></span></li>
+          <li><span class="n">after</span><span>The stock prompt says when to use Markdown. <span class="c">8d0b1c2</span></span></li>
+          <li><span class="n">2</span><span>Links opened by the agent, each an event; Copy on code. <span class="c">c6ecac5</span></span></li>
+          <li><span class="n">3</span><span>Reasoning and summaries drawn too; one-line previews without marks. <span class="c">1e82239</span></span></li>
+        </ul>
+      </details>
     </div>
   </section>
 
-  <section aria-labelledby="ahead">
-    <h2 id="ahead">Ahead</h2>
-    <p class="lede">Each starts with a design discussion like C2's. The order is the roadmap's; A2 and G4 are designed, the rest are not.</p>
+  <section aria-labelledby="along">
+    <h2 id="along">Outside the milestones, since Milestone 12's close</h2>
     <ul class="ahead">
-      <li><span class="id">A2</span><span class="name">Room to keep working</span><span class="what">Six steps (ADR-0044): the window reached, recorded as its own kind; your local model's window read from your server before each request; a live probe on Anthropic, cost first; relief in the harness, with <code>relief.md</code>; relief on the page, a note under the round and the summary on the desk; a live check on your local model with a small window.</span><span class="waits">Designed in 001eada. Step 1 done in cbe3cce: the cut and the refusal each named; your server refused a long request, naming a window of 8,448 tokens. Step 2 done in 3174e33: the window read from your server's list before each request. Step 3 done in ca15e37: the probe settled the request after relief, the summary's cache and the refusal's words. Step 4 done in 747a04e: relief in the harness, at the ceiling and after a refusal, with the output limit fitted to the room left. Step 5 done in f7e842d: relief on the page, with Edit and Undo. Step 6 done in 3b62487: the live check on your 27B, every hope held. Step 7 done in 2d1c391: relief at a turn's start.</span></li>
-      <li><span class="id">G4</span><span class="name">Replies drawn as Markdown</span><span class="what">Three steps (ADR-0045): a reply drawn by elements of ours from <code>marked</code>'s parser, links and pictures as their words and address; links that open in your browser, and a Copy button on code; reasoning and summaries drawn the same way, if you want them.</span><span class="waits">Designed on 2026-11-20. Step 1 done in 9e1a019: replies drawn, tried in the page against a stand-in whose reply held every kind of part, HTML with a handler among them, drawn as text. Step 2 done in c6ecac5: links opened by the agent, each an event, and Copy on code, tried in the page against a stand-in opener. Step 3 is built, not committed: reasoning and the summaries drawn the same way, and one-line previews without marks.</span></li>
-      <li><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Slash commands and skills, hooks, an MCP client; sub-agents moved to O1.</span></li>
+      <li><span class="id">e3bf796</span><span class="name">The app's icon, and reasoning held to 15 lines</span><span class="what">Your three small asks of 2026-11-20, with the note that became G4.</span></li>
+      <li><span class="id">2511b33</span><span class="name"><code>./update.fish --reset</code></span><span class="what">Everything the harness and its window keep deleted, once you type yes, so they start as a fresh install. You ran it that morning.</span></li>
+      <li><span class="id">2a16541</span><span class="name">An ask answered above the prompt box</span><span class="what">A waiting permission ask moved out of the transcript, where a long diff had pushed its buttons out of reach.</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="ahead">
+    <h2 id="ahead">Not started</h2>
+    <p class="lede">Each starts with a design discussion, as every milestone has.</p>
+    <ul class="ahead">
+      <li><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Slash commands and skills, hooks, and an MCP client: the points where others plug into the harness. The fourth, subagents, was built early as O1.</span><span class="waits">Not designed yet. Next.</span></li>
     </ul>
   </section>
 
@@ -590,12 +577,12 @@ footer { color: var(--muted); font-size: 0.8rem; }
     <h2 id="goal">Why the C milestones come first: full control of the context</h2>
     <p class="lede">Your headline goal: see everything the model is sent, and change it. It is built in layers, each arriving with the milestone that makes it possible.</p>
     <div class="layers">
-      <div class="layer"><span class="pill done">done</span><span class="name">See</span><span class="what">Every item sent, with its size. G1.</span></div>
-      <div class="layer"><span class="pill done">done</span><span class="name">Remove and restore</span><span class="what">Throw items off the desk. C1.</span></div>
-      <div class="layer"><span class="pill done">done</span><span class="name">Split</span><span class="what">Try two directions from one point. C2.</span></div>
-      <div class="layer"><span class="pill done">done</span><span class="name">Edit and trim</span><span class="what">Change an item, cut a tool result. C3.</span></div>
-      <div class="layer"><span class="pill done">done</span><span class="name">Preview cost</span><span class="what">What a change costs in cache. 10.</span></div>
-      <div class="layer"><span class="pill done">done</span><span class="name">Pin</span><span class="what">Keep items through compaction. 11.</span></div>
+      <div class="layer"><span class="pill done">closed</span><span class="name">See</span><span class="what">Every item sent, with its size. G1.</span></div>
+      <div class="layer"><span class="pill done">closed</span><span class="name">Remove and restore</span><span class="what">Throw items off the desk. C1.</span></div>
+      <div class="layer"><span class="pill done">closed</span><span class="name">Split</span><span class="what">Try two directions from one point. C2.</span></div>
+      <div class="layer"><span class="pill done">closed</span><span class="name">Edit and trim</span><span class="what">Change an item, cut a tool result. C3.</span></div>
+      <div class="layer"><span class="pill done">closed</span><span class="name">Preview cost</span><span class="what">What a change costs in cache. 10.</span></div>
+      <div class="layer"><span class="pill done">closed</span><span class="name">Pin</span><span class="what">Keep items through compaction. 11.</span></div>
     </div>
   </section>
 
@@ -609,5 +596,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-20, with G4's step 3, in the same commit; main is at 2a16541. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-20, when you closed the last eight milestones; main is at 1e82239. Line counts and dates of later milestones are not estimated here.</footer>
 </div>
