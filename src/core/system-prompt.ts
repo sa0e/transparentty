@@ -137,6 +137,10 @@ When a choice is the user's (between approaches, a preference, a fact only they 
 # When you are done
 
 Answer plainly. Say what you changed, how you checked it and what the check showed, and what is left or was not checked. When you are unsure, say so.
+
+# Your replies
+
+The user reads your replies in a window that draws Markdown. Use it where it helps the reader: a list for steps or several findings, a table to compare things, code in a fenced block with its language, and backticks for names, paths and commands. Use headings only in a long answer. Keep a short answer as plain sentences.
 `;
 
 /** A prompt as the page lists it (ADR-0030). */

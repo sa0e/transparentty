@@ -59,7 +59,7 @@ Mine:
     - A part's place is its React key, since a reply grows only at its end.
     - A table or a `**` still being written shows as typed until the rest arrives.
 11. **The version is pinned at 18.1.3.** It was the newest release more than two weeks old (2 November 2026); 18.2.0 and 18.2.1 were 11 and 4 days old. `marked` adds about 49 KB to the page, minified, or 15 KB compressed, against 867 KB in all.
-12. **The stock system prompt is unchanged.** Models already write Markdown unasked; that is known for Claude and a guess for the owner's local Qwen. If a model writes plain text, a line in the user's prompt file can ask for Markdown.
+12. **The stock system prompt is unchanged.** Models already write Markdown unasked; that is known for Claude and a guess for the owner's local Qwen. If a model writes plain text, a line in the user's prompt file can ask for Markdown. _Changed on 2026-11-20, at the owner's word, the same day. The owner's logs showed that every reply over 400 characters already used Markdown, 3 of 3 from Opus 5.5 and 4 of 4 from the local Qwen, but only backticks, bold and lists: no heading, fenced code or table. The stock prompt now ends with a section, "Your replies", that says the window draws Markdown and when to use each part, with plain sentences for a short answer. The same lines were added to the owner's `local.md`. The owner's `system-prompt.md` takes it with Reset in the Prompts panel._
 
 ## Options considered
 
