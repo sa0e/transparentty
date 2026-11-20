@@ -38,7 +38,7 @@ When the owner says they are stopping, rewrite `docs/agents/next-session.md`:
 - `bun run gui:build` — build the graphical interface into `gui/dist/`; `bun run start --serve` then serves it
 - `bun run desktop` — build the page and the desktop shell, then open the window (ADR-0033); it asks once which folder the agent works in, and remembers it
 - `bun run desktop:install` — add transparentty to the app menu, starting the window from this checkout; it names the two files it writes
-- `./update.fish` — the owner's one command after `main` moves: install, build, and refresh the app-menu entry; `./update.fish help` lists its steps (`install`, `build`, `menu`, `check`, `open`). Never run its `menu` step from a worktree: it would point the app menu at the worktree
+- `./update.fish` — the owner's one command after `main` moves: install, build, and refresh the app-menu entry; `./update.fish help` lists its steps (`install`, `build`, `menu`, `check`, `open`, `reset`). Never run its `menu` step from a worktree: it would point the app menu at the worktree. Never run its `reset` step (or `--reset`) on the owner's folders: once they type yes, it deletes their prompts, profiles, sessions and the window's state for good. Try it only with `HOME`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` all pointed at a stand-in
 
 ## Architecture rules
 
