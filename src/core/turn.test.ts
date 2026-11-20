@@ -2967,6 +2967,48 @@ describe("createTurns, with tools", () => {
       expect(calls.map((call) => call.maxTokens)).toEqual([100, 500]);
     });
 
+    test("reads a list again before each request where windows change, and asks by what it listed (ADR-0044)", async () => {
+      const log = createEventLog(() => 0);
+      const { provider: fixed, asked } = standIn([REPLY, REPLY]);
+      const provider: Provider = { ...fixed, windowsChange: true };
+      const reads: { provider: string; under: number }[] = [];
+      const turns = createTurns({
+        log,
+        providers: only(provider),
+        settings: SETTINGS,
+        rereadModels: async ({ name }, under) => {
+          reads.push({ provider: name, under });
+          const models = [{ id: "m", outputLimit: 200 + reads.length }];
+          log.append({ kind: "models_listed", provider: name, models });
+        },
+      });
+
+      await accepted(turns.submit("one", "client")).finished;
+      await accepted(turns.submit("two", "client")).finished;
+
+      const prompts = log.since().filter((event) => event.kind === "prompt_submitted");
+      expect(reads).toEqual(prompts.map(({ id }) => ({ provider: "test", under: id })));
+      expect(asked.map(({ request }) => request.maxTokens)).toEqual([201, 202]);
+    });
+
+    test("leaves the list alone where windows are fixed", async () => {
+      const log = createEventLog(() => 0);
+      const { provider } = standIn([REPLY]);
+      let reads = 0;
+      const turns = createTurns({
+        log,
+        providers: only(provider),
+        settings: SETTINGS,
+        rereadModels: async () => {
+          reads += 1;
+        },
+      });
+
+      await accepted(turns.submit("one", "client")).finished;
+
+      expect(reads).toBe(0);
+    });
+
     test("tells a cut reply so from the prompt file, runs none of its calls, and goes on", async () => {
       const { log, asked, turns } = cutting([CUT, REPLY], "Go on.");
 

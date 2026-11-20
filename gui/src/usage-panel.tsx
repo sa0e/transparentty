@@ -107,7 +107,7 @@ export function UsagePanel() {
 
 /** A bar and the share of the limit; the counts when the pointer rests on it. */
 function ContextCell({ row }: { row: UsageRow }) {
-  const { held, limit } = row;
+  const { held, limit, native } = row;
   if (held === undefined) return <td className="note">{NO_REQUEST_TEXT}</td>;
   if (limit === undefined) {
     return (
@@ -118,7 +118,7 @@ function ContextCell({ row }: { row: UsageRow }) {
   }
   const share = Math.min(held / limit, 1);
   return (
-    <td title={contextTitle(held, limit)}>
+    <td title={contextTitle(held, limit, native)}>
       <span className={share > NEAR_FULL ? "gauge near" : "gauge"}>
         {/* The share is a number, so it is set as a property the stylesheet uses for the width. */}
         <span className="share" style={{ "--share": share } as CSSProperties} />

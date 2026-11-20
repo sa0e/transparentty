@@ -261,6 +261,8 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
     const running = new Set<EventId>();
     /** The calls that wait for permission, by their item: a stop during a wait is said at once too. */
     const waiting = new Set<EventId>();
+    /** The lists read again before a request (ADR-0044): one that answers is not a line, every round. */
+    const rereads = new Set<EventId>();
 
     /**
      * Shows what was held back, closes the reply, and gets ready for the next
@@ -520,8 +522,10 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "models_asked":
           // What came of it is the line; the request itself shows with `--wire`.
+          if (event.why === "request") rereads.add(event.id);
           return;
         case "models_listed":
+          if (event.parent !== undefined && rereads.delete(event.parent)) return;
           notes(formatModelsListed(event.provider, event.models.length));
           return;
         case "models_unlisted":

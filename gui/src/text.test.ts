@@ -1190,6 +1190,13 @@ describe("the Usage panel's cells", () => {
       "Its newest request held 38,412 tokens of the 1,000,000 its model takes (4%).",
     );
     expect(unlimitedText(21_300)).toBe("21,300 · no limit listed");
+    // A server that loaded the model with less than it takes says both (ADR-0044).
+    expect(contextTitle(5240, 8448, 262_144)).toBe(
+      "Its newest request held 5,240 tokens of the 8,448 its model takes (62%). The server loaded it with 8,448; the model itself takes up to 262,144.",
+    );
+    expect(contextTitle(5240, 8448, 8448)).toBe(
+      "Its newest request held 5,240 tokens of the 8,448 its model takes (62%).",
+    );
   });
 
   test("say what rationing and summaries did, and what their calls cost", () => {

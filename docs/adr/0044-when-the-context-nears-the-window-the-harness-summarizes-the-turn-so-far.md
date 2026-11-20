@@ -52,12 +52,16 @@ The owner's, from the brief, each the recommended option:
    - **Kept:** in the user's settings across sessions, and each change is an event.
    - **Precedence:** a window the list gives is used as listed.
 
+   _Replaced in increment 2 (2026-11-19), by the owner's answers in its brief. The owner said the window on their server "is highly variable", and the server turned out to give it in its list: a loaded model's `context_length`, fitted when the model loads, with `native_context_length`, the most the model takes. So the window is read from that list, again before each request to a provider whose windows change, and there is no field for now. A field waits for a server that tells nothing._
+
 Mine, shown in the brief:
 
 4. **The ceiling is opencode's:** the window less the larger of 15% and 16,000 tokens. It is checked between rounds, before each request.
    - **The measure:** the newest request's input as the provider counted it (`contextOf`, ADR-0036), plus an estimate of what was added since.
    - **Worked out:** for Opus 5.5, 850,000 of 1,000,000. For a window of 65,536, 49,536 (76%).
    - **A model with no known window** has no ceiling.
+
+   _Increment 2 found the owner's model loaded with 8,448 tokens, less than the 16,000 this keeps free, and less than the 16,000 a request to it asks for as its output limit. Increment 4's brief scales both to the window._
 5. **A refusal for length, or a reply cut at the window, also brings relief once,** then the request is tried again. A second refusal ends the turn as it does today.
    - **The record:** each of the two becomes its own kind in the log, so the log says why, even where relief cannot help: a refusal for length as a failure of its own, and `model_context_window_exceeded` as a stop kind of its own.
    - **The local server's refusal** is recognised once a try has shown what it sends.
@@ -86,7 +90,7 @@ Mine, shown in the brief:
 The increments, as milestone A2, room to keep working. It is lettered as an inserted milestone, so 13 to 16 keep their numbers. Each has a brief of its own:
 
 1. **The window reached, recorded** (decision 5): the stop kind for `model_context_window_exceeded` and the failure kind for a refusal for length. The terminal and the page say so, and the turn still ends.
-2. **The window set on the page** (decision 3): the Usage panel's field, kept in the user's settings, each change an event, and read by core where a list gives none. Briefed with mockup D.
+2. **The window set on the page** (decision 3): the Usage panel's field, kept in the user's settings, each change an event, and read by core where a list gives none. Briefed with mockup D. _Became the window read from the server's list, before each request; see its note below._
 3. **A live probe on Anthropic,** with its cost given first:
    - whether the request after relief is accepted with the newest round kept and without its reasoning;
    - whether the summary call reads from the cache;
@@ -119,6 +123,21 @@ _Built:_
 - _No new event; a session written before keeps what it said._
 
 _Tried offline: the program, against a stand-in that answered as Anthropic, made one request that was refused and not retried, and the log held `window: true`; in a second run, a cut reply's `reply_completed` held `stop: "window"`. Not tried: Anthropic's real answers (increment 3), and the page in a window. About 90 lines of source._
+
+_Increment 2, 2026-11-19. The owner opened its brief with: "Know that context window on my server is highly variable". Read-only asks of the owner's server found that its `GET /models` now gives, for the one model it has loaded: `context_length` 8,448, `max_context_length` 8,448, `vram_fit_context_length` 8,448, and `native_context_length` 262,144. The four models it has not loaded give none. Its own `/props` and `/slots` say `n_ctx` 8,448 too; they are left alone, as one kind of server's. The recording of the list from 2026-11-12 has none of these fields. My guess from the names: the server fits the window to the machine's free memory each time it loads a model. Both answers were the recommended ones: read the list again before each request, and no field for now (decision 3's note)._
+
+_Built:_
+
+- _The OpenAI-compatible list reads `context_length` as `inputLimit` and `native_context_length` as a new `ListedModel.nativeLimit`, each only as a whole number above nought._
+- _A provider says `windowsChange` in its port; the OpenAI-compatible one does._
+- _Before each request to such a provider, the turn awaits `rereadModels`. `main.ts` records it as `models_asked` with the new reason `request`, under the turn's prompt, and its answer as `models_listed`, at most 5 seconds (`REREAD_SECONDS`), so the output limit, the Usage panel and later the ceiling read the window as loaded now._
+- _The fold does not show such a read as asking, so the model picker's line does not flicker, and a read that fails keeps the list as it was._
+- _The terminal says nothing for a read that answers, and still says when one gives no list._
+- _The Usage panel's hover names the most the model takes when the server loaded it with less. A model not loaded still reads "no limit listed", its hover saying a server gives a window only for a model it has loaded; the brief's mockup said "no window yet", which would need the page to know which providers' windows change._
+
+_Tried offline: the program, against a stand-in that played the owner's server and changed its window from 8,448 to 6,144 between two rounds, read the list before each of its two requests, and the log held both windows. Not tried: a run against the owner's server itself, and the page in a window. About 130 lines of source, over the brief's 100: the asking in `main.ts` moved into a function both askings share._
+
+_What 8,448 means: the local agent's first request on 2026-11-18 held 2,316 tokens before the longer stock prompt and `update_plan`, and the solitaire page is roughly 6,300 tokens to read, so it cannot hold that page with its prompt. Relief cannot help a single read past the room left; a longer context length in the server's settings can._
 
 ## Options considered
 

@@ -304,6 +304,30 @@ describe("createTerminalView and the protocol server", () => {
     );
   });
 
+  test("says nothing of a list read again before a request, unless it gave none (ADR-0044)", () => {
+    const { log, read } = setup(false);
+
+    const reread = { kind: "models_asked", provider: "openai-compatible", why: "request" } as const;
+    const first = log.append(reread).id;
+    log.append(
+      { kind: "models_listed", provider: "openai-compatible", models: [{ id: "a" }] },
+      first,
+    );
+    const second = log.append(reread).id;
+    log.append(
+      {
+        kind: "models_unlisted",
+        provider: "openai-compatible",
+        error: { name: "TimeoutError", message: "The operation timed out." },
+      },
+      second,
+    );
+
+    expect(read("notes")).toBe(
+      "[openai-compatible gave no list of models: The operation timed out.]\n",
+    );
+  });
+
   test("says how many models each provider listed, or why it gave none, and nothing for the asking", () => {
     const { log, read } = setup(false);
 

@@ -478,6 +478,13 @@ export type TurnsOptions = {
    * gives no text, such a reply ends its turn.
    */
   readonly outputLimitPrompt?: () => string | undefined;
+  /**
+   * Reads a provider's list of models again, recorded as `models_asked`
+   * with `request` under the event given, and settles once its answer is in
+   * the log (ADR-0044). Asked before each request to a provider whose
+   * windows change; without it, the list stays as it was.
+   */
+  readonly rereadModels?: (provider: Provider, under: EventId) => Promise<void>;
 };
 
 /** How many times one turn may answer a reply cut off by its output limit (ADR-0043, decision 7). */
@@ -1265,6 +1272,8 @@ export function createTurns(options: TurnsOptions): Turns {
   ): Promise<{ readonly end: TurnEnd; readonly call: EventId }> {
     const answering = choiceFor(turn.conversation);
     const { provider, model, silence } = answering;
+    // A window that changes is read again first, so the request is measured against the one loaded now (ADR-0044).
+    if (provider.windowsChange === true) await options.rereadModels?.(provider, turn.prompt);
     // The model's own limit from its newest list, else the setting (ADR-0043, decision 6).
     const maxTokens = listedModel(lists, provider.name, model)?.outputLimit ?? settings.maxTokens;
     const { name, settings: adapterSettings, reasoning } = provider;

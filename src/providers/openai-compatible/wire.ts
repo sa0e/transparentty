@@ -151,8 +151,11 @@ export class MalformedListError extends Error {
 /**
  * The answer to `GET /models` (ADR-0029): OpenAI's `{"data": [{"id": …}]}`.
  * A server that also names its models (`display_name`, which the owner's
- * does) has the name kept. Nothing says whether a model reasons, nor how
- * much input it holds (ADR-0036): the owner's server lists neither.
+ * does) has the name kept. Nothing says whether a model reasons. The window
+ * a model is loaded with, `context_length`, is its `inputLimit`, and the
+ * most it takes, `native_context_length`, its `nativeLimit` (ADR-0044): the
+ * owner's server gives both for a loaded model, and neither for the others.
+ * A count that is not a whole number above nought is left out.
  *
  * @throws {MalformedListError} if the answer is not a list of models with ids.
  */
@@ -160,10 +163,26 @@ export function readModelList(body: unknown): readonly ListedModel[] {
   const { data } = isRecord(body) ? body : {};
   if (!Array.isArray(data)) throw new MalformedListError('A list of models has no "data" array');
   return data.map((entry: unknown, index): ListedModel => {
-    const { id, display_name: name } = isRecord(entry) ? entry : {};
+    const {
+      id,
+      display_name: name,
+      context_length: loaded,
+      native_context_length: native,
+    } = isRecord(entry) ? entry : {};
     if (typeof id !== "string") {
       throw new MalformedListError(`data[${index}] is a model without an "id"`);
     }
-    return { id, ...(typeof name !== "string" || name === id ? {} : { name }) };
+    const inputLimit = positiveCount(loaded);
+    const nativeLimit = positiveCount(native);
+    return {
+      id,
+      ...(typeof name !== "string" || name === id ? {} : { name }),
+      ...(inputLimit === undefined ? {} : { inputLimit }),
+      ...(nativeLimit === undefined ? {} : { nativeLimit }),
+    };
   });
+}
+
+function positiveCount(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
 }

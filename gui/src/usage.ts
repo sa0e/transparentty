@@ -47,6 +47,8 @@ export type UsageRow = UsageCounts & {
   readonly held: number | undefined;
   /** Its model's input limit, when its provider's newest list gives one. */
   readonly limit: number | undefined;
+  /** The most its model itself takes, when a server loaded it with less (ADR-0044). */
+  readonly native: number | undefined;
 };
 
 /** Past this share of its limit a context is drawn in the waiting colour. */
@@ -68,6 +70,7 @@ export function usageRowsOf(
       ...countsOf(totals, work, agent.id),
       held: contextOf(totals, agent.id),
       limit: listed?.inputLimit,
+      native: listed?.nativeLimit,
     };
   });
 }

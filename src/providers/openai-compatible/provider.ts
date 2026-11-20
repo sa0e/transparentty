@@ -16,6 +16,11 @@ export class OpenAiCompatibleProvider implements Provider {
   readonly reasoning = "never";
   /** It has no settings of its own yet. */
   readonly settings = {};
+  /**
+   * The owner's server gives a model's window once it is loaded, fitted then
+   * to what the machine's memory holds, so it is read again before each request.
+   */
+  readonly windowsChange = true;
   readonly #client: OpenAiCompatibleClient;
 
   constructor(client: OpenAiCompatibleClient) {

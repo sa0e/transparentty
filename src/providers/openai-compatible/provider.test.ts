@@ -266,6 +266,32 @@ describe("listModels", () => {
     });
   });
 
+  test("keeps a loaded model's window and the most it takes, and none for a model not loaded (ADR-0044)", async () => {
+    // The fields the owner's server gave on 2026-11-19, for a loaded model and one not loaded.
+    const body = JSON.stringify({
+      data: [
+        {
+          id: "loaded",
+          context_length: 8448,
+          max_context_length: 8448,
+          vram_fit_context_length: 8448,
+          native_context_length: 262_144,
+          loaded: true,
+          status: { value: "loaded" },
+        },
+        { id: "unloaded", loaded: false, status: { value: "unloaded" } },
+        { id: "odd", context_length: 0, native_context_length: "lots" },
+      ],
+    });
+    const { provider } = setup(body);
+
+    expect(await provider.listModels()).toEqual([
+      { id: "loaded", inputLimit: 8448, nativeLimit: 262_144 },
+      { id: "unloaded" },
+      { id: "odd" },
+    ]);
+  });
+
   test("throws the endpoint's error for a server without the list, and refuses an answer that is not one", async () => {
     const missing = setup('{"error":{"message":"Not Found"}}', 404);
     expect(await missing.provider.listModels().catch((error: unknown) => error)).toBeInstanceOf(

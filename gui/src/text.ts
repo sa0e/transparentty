@@ -876,9 +876,14 @@ export function shareText(held: number, limit: number): string {
   return percent === 0 && held > 0 ? "<1%" : `${percent}%`;
 }
 
-/** What a context's cell says when the pointer rests on it: the counts behind its share. */
-export function contextTitle(held: number, limit: number): string {
-  return `Its newest request held ${tokenCountText(held)} of the ${numberText(limit)} its model takes (${shareText(held, limit)}).`;
+/**
+ * What a context's cell says when the pointer rests on it: the counts behind
+ * its share, and the most the model itself takes when a server loaded it with less (ADR-0044).
+ */
+export function contextTitle(held: number, limit: number, native?: number): string {
+  const counts = `Its newest request held ${tokenCountText(held)} of the ${numberText(limit)} its model takes (${shareText(held, limit)}).`;
+  if (native === undefined || native <= limit) return counts;
+  return `${counts} The server loaded it with ${numberText(limit)}; the model itself takes up to ${numberText(native)}.`;
 }
 
 /** A context whose model has no limit in its provider's list. */
@@ -887,7 +892,7 @@ export function unlimitedText(held: number): string {
 }
 
 export function unlimitedTitle(held: number, model: string | undefined): string {
-  return `Its newest request held ${tokenCountText(held)}. Its provider's list gives no limit for ${model ?? "its model"}. A provider that keeps its own cache may count only what it did not already hold, so this can be less than what the agent was given.`;
+  return `Its newest request held ${tokenCountText(held)}. Its provider's list gives no limit for ${model ?? "its model"}. A server that loads its models gives one only for a model it has loaded, which a request does. A provider that keeps its own cache may count only what it did not already hold, so this can be less than what the agent was given.`;
 }
 
 /** A count of tokens with its thousands set apart, as in "38,412 tokens" and "1 token". */

@@ -659,7 +659,7 @@ Its increments, each with a brief of its own:
 - **The owner's, each the recommended option:**
   - relief is a summary of the turn so far, the task's prompt and the newest round kept whole;
   - it takes effect at once and the turn goes on, shown on the desk, with Edit and Undo between turns;
-  - a window that no list gives is set on the page, in the Usage panel, kept across sessions, and each change is an event.
+  - a window that no list gives is set on the page, in the Usage panel, kept across sessions, and each change is an event. Replaced in increment 2, once the owner's server was found to give its window in its list: read again before each request, and no field for now.
 - **Mine:**
   - opencode's ceiling, the window less the larger of 15% and 16,000 tokens, checked between rounds;
   - relief once more after a refusal for length or a cut at the window, each recorded as its own kind;
@@ -676,7 +676,11 @@ Its increments, each with a brief of its own:
    - the stop kind `window`, and `ApiError.window` set by each adapter: Anthropic's for "prompt is too long", in the shape opencode's tests use, since none of Anthropic's answers is recorded; the OpenAI-compatible adapter's for the code `context_length_exceeded`;
    - the terminal's and the page's lines;
    - the owner's server tried once: it refused, inside a stream that had begun, and named its window, 8,448 tokens for the model the endpoint is set up with.
-2. The window set on the page: the Usage panel's field, kept in the user's settings, each change an event, and read by core where a list gives none. Briefed with the mockup drawn in A2's brief.
+2. The window set on the page: the Usage panel's field, kept in the user's settings, each change an event, and read by core where a list gives none. Briefed with the mockup drawn in A2's brief. Built otherwise, both answers the recommended ones, after the owner said their server's window "is highly variable" and the server turned out to list it:
+   - a loaded model's `context_length` kept as `inputLimit`, and `native_context_length` as `nativeLimit`, shown on the Usage panel's hover;
+   - a provider whose windows change (`windowsChange`, the OpenAI-compatible one) has its list read again before each request, recorded as `models_asked` with `request` under the prompt;
+   - such a read not shown as asking, a failed one keeping the list, and the terminal quiet for one that answers;
+   - no field for now.
 3. A live probe on Anthropic, with its cost given first:
    - whether the request after relief is accepted with the newest round kept and without its reasoning;
    - whether the summary call reads from the cache;

@@ -100,10 +100,15 @@ export type ListedModel = {
   readonly reasons?: boolean;
   /**
    * How many tokens of input one request to it may hold, its context window
-   * (ADR-0036). Absent when the list does not say: Anthropic's says, the
-   * local server's does not.
+   * (ADR-0036). Absent when the list does not say: Anthropic's says, and the
+   * owner's server says for a model it has loaded (ADR-0044).
    */
   readonly inputLimit?: number;
+  /**
+   * The most input the model itself takes, when a server loads it with a
+   * smaller window: shown beside `inputLimit`, never used in its place.
+   */
+  readonly nativeLimit?: number;
   /**
    * The most tokens one reply from it may hold, reasoning included, which a
    * request asks for in its place of the setting (ADR-0043, decision 6).
@@ -141,6 +146,12 @@ export interface Provider {
   readonly reasoning: ReasoningPolicy;
   /** Whether it takes cache markers (ADR-0031); one that caches by itself, or not at all, leaves it out. */
   readonly cacheMarkers?: true;
+  /**
+   * Whether the window its list gives can change between requests, as a
+   * server's does when it loads a model with what its memory holds, so the
+   * list is read again before each request (ADR-0044). Fixed windows leave it out.
+   */
+  readonly windowsChange?: true;
   /**
    * Asks for a reply and yields its events as they arrive. Nothing is sent
    * until the first event is asked for, and every failure is thrown from the

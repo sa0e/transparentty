@@ -180,12 +180,14 @@ export type EventBody =
   /**
    * The program asks a provider which models it offers (ADR-0029): `start`
    * when a session starts with a page to choose from, `refresh` when a
-   * client asks again. The exchange is recorded under it, then what came of it.
+   * client asks again, `request` before a request to a provider whose
+   * windows change (ADR-0044), under the prompt the request answers. The
+   * exchange is recorded under it, then what came of it.
    */
   | {
       readonly kind: "models_asked";
       readonly provider: string;
-      readonly why: "start" | "refresh";
+      readonly why: "start" | "refresh" | "request";
     }
   /** The models the provider listed, under its asking. */
   | {

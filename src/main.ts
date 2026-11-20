@@ -132,6 +132,8 @@ const EXIT_INTERRUPTED = 130;
 const EXIT_TERMINATED = 143;
 /** How long a provider has to give its list of models before it is recorded as giving none (ADR-0029). */
 const LIST_SECONDS = 15;
+/** How long a list read before a request may take; past it, the request goes out on the list as it was (ADR-0044). */
+const REREAD_SECONDS = 5;
 
 /** Where `bun run gui:build` puts the graphical interface's files. */
 const GUI_DIRECTORY = fileURLToPath(new URL("../gui/dist/", import.meta.url));
@@ -399,6 +401,9 @@ async function main(argv: string[], env: Environment): Promise<number> {
           workspace && readPrompt(promptsRoot, workspace.folder.root, OUTPUT_LIMIT_PROMPT)?.text
         );
       },
+      // A provider whose windows change is read again before each request, under its prompt (ADR-0044).
+      rereadModels: (provider, under) =>
+        askModelsOf(log, provider, "request", REREAD_SECONDS, under).answered,
       agent: (name) => {
         const found = workspace && readAgent(config.agentsRoot, workspace.folder.root, name);
         return found === undefined ? undefined : found.ok ? found.agent : "unusable_agent";
@@ -608,23 +613,39 @@ async function main(argv: string[], env: Environment): Promise<number> {
    * it. Not awaited: the answers arrive as events. Returns the askings' ids.
    */
   function askModels(log: EventLog, why: "start" | "refresh"): EventId[] {
-    return choices.map(({ provider }) => {
-      const asked = log.append({ kind: "models_asked", provider: provider.name, why }).id;
-      const answer =
-        provider.listModels?.({
-          signal: AbortSignal.timeout(LIST_SECONDS * 1000),
-          observer: createWireRecorder(log, undefined, asked),
-        }) ?? Promise.reject(new Error("This provider has no list of models"));
-      void answer.then(
-        (models) => log.append({ kind: "models_listed", provider: provider.name, models }, asked),
-        (error: unknown) =>
-          log.append(
-            { kind: "models_unlisted", provider: provider.name, error: describeError(error) },
-            asked,
-          ),
-      );
-      return asked;
-    });
+    return choices.map(({ provider }) => askModelsOf(log, provider, why, LIST_SECONDS).asked);
+  }
+
+  /**
+   * Asks one provider which models it offers, under the event given when
+   * there is one: the asking's id, and a promise that settles once what came
+   * of it is in the log.
+   */
+  function askModelsOf(
+    log: EventLog,
+    provider: Provider,
+    why: "start" | "refresh" | "request",
+    seconds: number,
+    under?: EventId,
+  ): { readonly asked: EventId; readonly answered: Promise<void> } {
+    const asked = log.append({ kind: "models_asked", provider: provider.name, why }, under).id;
+    const answer =
+      provider.listModels?.({
+        signal: AbortSignal.timeout(seconds * 1000),
+        observer: createWireRecorder(log, undefined, asked),
+      }) ?? Promise.reject(new Error("This provider has no list of models"));
+    const answered = answer.then(
+      (models) => {
+        log.append({ kind: "models_listed", provider: provider.name, models }, asked);
+      },
+      (error: unknown) => {
+        log.append(
+          { kind: "models_unlisted", provider: provider.name, error: describeError(error) },
+          asked,
+        );
+      },
+    );
+    return { asked, answered };
   }
 
   /**
