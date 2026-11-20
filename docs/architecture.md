@@ -736,6 +736,16 @@ Its increments:
    - `plainLines`, a text's words without marks, for an agent's line in the Session panel and a subagent's work lines;
    - tried in the page against a stand-in whose reasoning and reply held Markdown: both drawn, the Session panel's line plain, and an accepted desk summary drawn. A relief's note uses the same view and was not tried.
 
+**Rules in a profile were planned on 2026-11-20** ([ADR-0046](adr/0046-a-profile-carries-a-rule-for-each-tool-that-asks.md)). The owner asked for a Rules section in the Profiles panel: each tool that asks, with a drop-down, so that an agent running with that profile never asks about it. Not lettered as a milestone; the owner places it.
+
+- **The owner's:** set from the page, reversing ADR-0026's decision 2 for profiles; allow rules only for an agent the user starts, a subagent keeping only the deny rules; Ask each time, Always allow, Always deny; a rule as wide as its tool.
+- **Mine:** `"rules": {"write_file": "allow"}` in the profile file, checked strictly; the rules recorded on `agent_set`; a decision named by the profile and the tool, such as `coder:write_file`; deny rules first whatever their source, then the file's allow rules, the profile's and the run's.
+
+Its increments:
+
+1. A profile's rules in the harness: the field and its check, recorded on `agent_set`, and the turn deciding each agent's calls with its profile's rules joined to the file's and the run's, a subagent started by `delegate` keeping only the deny rules. Tried with a hand-written profile file against a stand-in.
+2. The page: the Rules section in the Profiles panel with a drop-down per tool that asks, saved by `save_agent`, which carries the rules; a project's profile showing them read-only; the Rules panel listing a running agent's profile rules with their source.
+
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). The desktop window is G2, planned above; themes are a later G milestone and come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
 ## Direction after the landscape check

@@ -5,10 +5,33 @@ import {
   isSimple,
   partsOf,
   problemsOf,
+  profileRules,
   type Rule,
   type RuledTool,
   ruleBook,
 } from "./rules.ts";
+
+describe("profileRules (ADR-0046)", () => {
+  const coder = { name: "coder", rules: { write_file: "allow", run_command: "deny" } } as const;
+
+  test("names each rule by the profile and its tool, the whole tool its match", () => {
+    expect(profileRules(coder, false)).toEqual([
+      { id: "coder:write_file", effect: "allow", tool: "write_file" },
+      { id: "coder:run_command", effect: "deny", tool: "run_command" },
+    ]);
+    expect(profileRules({ name: "plain" }, false)).toEqual([]);
+  });
+
+  test("a subagent keeps only the deny rules, and a deny still wins over the file's allow", () => {
+    expect(profileRules(coder, true)).toEqual([
+      { id: "coder:run_command", effect: "deny", tool: "run_command" },
+    ]);
+    const fileAllows: Rule = { id: "tests", effect: "allow", command: "bun test" };
+    const book = ruleBook([fileAllows, ...profileRules(coder, false)]);
+    expect(book.decide("run_command", { command: "bun test" })?.id).toBe("coder:run_command");
+    expect(book.decide("write_file", { path: "a.txt" })?.id).toBe("coder:write_file");
+  });
+});
 
 const allowSrc: Rule = { id: "edit-src", effect: "allow", tool: "edit_file", path: "src/**" };
 const noLock: Rule = {

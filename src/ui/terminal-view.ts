@@ -422,7 +422,14 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           notes(formatSessionWriteFailed(event.code, event.after));
           return;
         case "agent_set":
-          notes(formatAgentSet(event.agent.name, event.agent.file, event.agent.description));
+          notes(
+            formatAgentSet(
+              event.agent.name,
+              event.agent.file,
+              event.agent.description,
+              event.agent.rules,
+            ),
+          );
           return;
         case "session_archived":
           notes(`[closed session ${event.session}: its file is kept in ${event.file}]\n`);

@@ -821,8 +821,14 @@ export function decisionText(
 ): string | undefined {
   if (made !== undefined) return `you allowed it always · rule ${made} made for this run`;
   if (decision?.by !== "rule" || decision.rule === undefined) return undefined;
-  const from = decision.from === "run" ? "made this run" : "from the rules file";
-  return `rule ${decision.rule} · ${from}`;
+  // A rule of neither, a profile's (ADR-0046), is named alone until the page knows profiles' rules.
+  const from =
+    decision.from === "run"
+      ? " · made this run"
+      : decision.from === "file"
+        ? " · from the rules file"
+        : "";
+  return `rule ${decision.rule}${from}`;
 }
 
 /** The Rules panel's first line: how many rules, and where they came from. */

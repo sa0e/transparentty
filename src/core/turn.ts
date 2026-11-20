@@ -92,7 +92,9 @@ import {
   argumentFromAsk,
   type NoRule,
   problemsOf,
+  profileRules,
   type Rule,
+  type RuleBook,
   ruleBook,
   type Target,
 } from "./rules.ts";
@@ -645,6 +647,18 @@ export function createTurns(options: TurnsOptions): Turns {
     return part === undefined ? {} : { memory: part.file };
   }
 
+  /**
+   * The rules a conversation's calls are decided by: the file's, its
+   * profile's, then the run's, so a deny rule wins whatever its source and an
+   * allow rule names itself in that order (ADR-0046, decision 7). A subagent
+   * keeps its profile's deny rules alone (decision 2).
+   */
+  function rulesFor(conversation: EventId): RuleBook {
+    const agent = history.agents.get(conversation);
+    const own = agent === undefined ? [] : profileRules(agent, history.bosses.has(conversation));
+    return own.length === 0 ? rules : ruleBook([...fromFile, ...own, ...forTheRun]);
+  }
+
   /** An agent named for a conversation about to start, or why it cannot be. */
   function agentFor(name: string): Agent | AgentRefusal {
     return options.agent?.(name) ?? "unknown_agent";
@@ -740,13 +754,15 @@ export function createTurns(options: TurnsOptions): Turns {
           }
           continue;
         }
+        // The rules this conversation's calls are decided by, its profile's among them (ADR-0046).
+        const book = rulesFor(turn.conversation);
         // Every call's main argument is worked out before any call goes on, so the starts below keep the reply's order.
         const decided = await Promise.all(
           batch.map(async (each) => {
             const { name, input, parsed } = each;
             const prepared = prepareToolCall(tools, { name, parsed: parsed ?? parseInput(input) });
             const target = prepared.ok ? await targetOf(prepared.call) : undefined;
-            const rule = prepared.ok ? rules.decide(name, target) : undefined;
+            const rule = prepared.ok ? book.decide(name, target) : undefined;
             return { ...each, prepared, target, rule };
           }),
         );
@@ -764,7 +780,7 @@ export function createTurns(options: TurnsOptions): Turns {
             // A run is told what its conversation last read or wrote of each file, and what a walk leaves out.
             const context: RunContext = {
               seen: (path) => seenBy.get(turn.conversation)?.get(path),
-              hiding: rules.hiding(name),
+              hiding: book.hiding(name),
               ...memoryOf(turn.conversation),
             };
             // A deny rule ends any call at once, before anything is worked out (ADR-0026, decision 8).

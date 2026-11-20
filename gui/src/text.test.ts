@@ -891,6 +891,9 @@ describe("the words for rules", () => {
     expect(decisionText({ by: "rule", rule: "run-1", from: "run" }, undefined)).toBe(
       "rule run-1 · made this run",
     );
+    expect(decisionText({ by: "rule", rule: "coder:write_file" }, undefined)).toBe(
+      "rule coder:write_file",
+    );
     expect(decisionText({ by: "client" }, "run-2")).toBe(
       "you allowed it always · rule run-2 made for this run",
     );

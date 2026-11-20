@@ -35,6 +35,13 @@ export type ToolNeeds = {
   readonly profiles?: readonly ListedProfile[];
 };
 
+/**
+ * The tools that ask the user first: those that do not only read, but for
+ * `remember`, which writes its agent's memory alone. A profile names these in
+ * its rules (ADR-0046); the tools' test keeps the list true.
+ */
+export const ASKS_FIRST: readonly string[] = ["edit_file", "write_file", "run_command"];
+
 /** Every tool the run offers, in the order offered. `main.ts` wires them in with the loop. */
 export function createTools(needs: ToolNeeds): readonly Tool[] {
   const { now, wait, folder, resultChars, searchSeconds, commands, profiles = [] } = needs;

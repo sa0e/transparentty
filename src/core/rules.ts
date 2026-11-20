@@ -10,6 +10,7 @@
  * Everything here is strings: the core reads no file and runs no shell.
  */
 
+import type { ProfileRules } from "./agent-event.ts";
 import { globToRegExp } from "./glob.ts";
 
 export type Rule = {
@@ -89,6 +90,21 @@ export function ruleBook(rules: readonly Rule[]): RuleBook {
       );
     },
   };
+}
+
+/**
+ * A profile's rules as rules of the run's kind (ADR-0046): one per tool,
+ * named by the profile and the tool, as `coder:write_file`. An agent the
+ * model started as a subagent keeps only the deny rules (decision 2), so the
+ * model cannot choose a profile to escape an ask.
+ */
+export function profileRules(
+  agent: { readonly name: string; readonly rules?: ProfileRules },
+  subagent: boolean,
+): Rule[] {
+  return Object.entries(agent.rules ?? {}).flatMap(([tool, effect]): Rule[] =>
+    subagent && effect === "allow" ? [] : [{ id: `${agent.name}:${tool}`, effect, tool }],
+  );
 }
 
 /**

@@ -3243,6 +3243,12 @@ describe("createTurns, with tools", () => {
       description: "Reads.",
       prompt: "reader-prompt",
     };
+    /** A profile that always allows its own writing tool (ADR-0046), and that tool, which asks first. */
+    const writer: Agent = { ...reader, name: "writer", rules: { write: "allow" } };
+    const writing: Tool = {
+      ...fakeTool("write", async () => ({ text: "wrote", failed: false })),
+      readOnly: false,
+    };
 
     /**
      * Turns whose provider answers a subagent's task (a first prompt that
@@ -3253,6 +3259,7 @@ describe("createTurns, with tools", () => {
     function boss(
       calls: ReadonlyArray<readonly [string, string]>,
       held: Promise<void> = Promise.resolve(),
+      more: readonly Tool[] = [],
     ) {
       const asked: ModelRequest[] = [];
       const provider: Provider = {
@@ -3274,6 +3281,7 @@ describe("createTurns, with tools", () => {
             throw options?.signal?.reason;
           }
           if (said === "Task: nest") return yield* asking(["delegate", task("Task: deeper")]);
+          if (said === "Task: write") return yield* asking(["write", "{}"]);
           if (said.startsWith("Task:")) {
             await Promise.race([held, stopped(options?.signal)]);
             options?.signal?.throwIfAborted();
@@ -3291,10 +3299,16 @@ describe("createTurns, with tools", () => {
         log,
         providers: only(provider),
         settings: SETTINGS,
-        tools: [delegating, messaging],
+        tools: [delegating, messaging, ...more],
         canAsk: true,
         agent: (name) =>
-          name === "reader" ? reader : name === "broken" ? "unusable_agent" : undefined,
+          name === "reader"
+            ? reader
+            : name === "writer"
+              ? writer
+              : name === "broken"
+                ? "unusable_agent"
+                : undefined,
         systemPrompt: (prompt) => ({
           prompt: prompt ?? "system-prompt",
           parts: [
@@ -3342,6 +3356,37 @@ describe("createTurns, with tools", () => {
       const offered = asked.map(({ tools }) => tools?.map(({ name }) => name));
       const both = ["delegate", "message_subagent"];
       expect(offered).toEqual([both, undefined, both]);
+    });
+
+    test("decides the calls of an agent you start by its profile's rules, named by the profile and the tool (ADR-0046)", async () => {
+      const { log, turns } = boss([["write", "{}"]], Promise.resolve(), [writing]);
+      const started = turns.start(undefined, undefined, undefined, "writer");
+      if (!("accepted" in started)) throw new Error("expected the start to be taken");
+
+      await accepted(turns.submit("Do it", "client", started.accepted)).finished;
+
+      expect(kinds(log, "permission_answered")).toMatchObject([
+        { answer: "allow", by: "rule", rule: "writer:write" },
+      ]);
+      expect(kinds(log, "tool_run_finished")).toMatchObject([{ outcome: { kind: "done" } }]);
+    });
+
+    test("gives a subagent started as that profile none of its allow rules, so it still asks you", async () => {
+      const { log, turns } = boss(
+        [["delegate", task("Task: write", "writer")]],
+        Promise.resolve(),
+        [writing],
+      );
+      const ended = accepted(turns.submit("Do it", "client")).finished;
+      await until(() => kinds(log, "permission_asked").length === 1);
+
+      expect(kinds(log, "permission_answered")).toEqual([]);
+      const [ask] = kinds(log, "permission_asked");
+      turns.deny(ask?.id ?? 0, "Not now");
+      await ended;
+      expect(kinds(log, "permission_answered")).toMatchObject([
+        { answer: "deny", by: "client", text: "Not now" },
+      ]);
     });
 
     test("refuses a profile that is not there or does not fit, and starts nothing", async () => {

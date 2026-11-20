@@ -9,7 +9,7 @@ import { defineTool } from "./define.ts";
 import { openFolder } from "./folder.ts";
 import { s } from "./schema.ts";
 import { createTimer } from "./timer.ts";
-import { createTools } from "./tools.ts";
+import { ASKS_FIRST, createTools } from "./tools.ts";
 
 const going = new AbortController().signal;
 const NOV_13 = new Date("2026-11-13T13:05:09Z");
@@ -199,6 +199,9 @@ describe("createTools", () => {
       ["delegate", true],
       ["message_subagent", true],
     ]);
+    // What a profile's rules may name (ADR-0046): every tool that asks, and only those.
+    const asking = tools.filter(({ readOnly, memory }) => !readOnly && memory !== true);
+    expect(asking.map(({ name }) => name)).toEqual([...ASKS_FIRST]);
     expect(await call(tools, "stopwatch", {})).toMatchObject({
       text: 'There is no tool named "stopwatch". The tools are: clock, timer, read_file, list_files, search, edit_file, write_file, run_command, remember, ask_user, update_plan, delegate, message_subagent.',
     });

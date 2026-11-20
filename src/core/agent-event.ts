@@ -769,7 +769,12 @@ export type Agent = {
   readonly prompt: string;
   readonly provider?: string;
   readonly model?: string;
+  /** What its agents do about a tool that asks, by the tool's name (ADR-0046); a tool left out asks. */
+  readonly rules?: ProfileRules;
 };
+
+/** A profile's rules: a tool that asks, and whether it is always allowed or always denied (ADR-0046). */
+export type ProfileRules = Readonly<Record<string, "allow" | "deny">>;
 
 /** Who answers: a provider, as its adapter names itself, and the model it is asked for. */
 export type Answerer = { readonly provider: string; readonly model: string };

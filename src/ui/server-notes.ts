@@ -41,8 +41,16 @@ export function formatSystemPrompt(parts: readonly { name: string; file: string 
 }
 
 /** Says which agent a conversation is answered as, from which file, and what it is for (ADR-0030). */
-export function formatAgentSet(name: string, file: string, description: string): string {
-  return `[agent ${name} from ${file}: ${description}]\n`;
+export function formatAgentSet(
+  name: string,
+  file: string,
+  description: string,
+  rules: Readonly<Record<string, string>> = {},
+): string {
+  // The profile's rules as written (ADR-0046); each call's line says what decided it.
+  const named = Object.entries(rules).map(([tool, effect]) => `${tool} ${effect}`);
+  const ruled = named.length === 0 ? "" : ` · rules: ${named.join(", ")}`;
+  return `[agent ${name} from ${file}: ${description}${ruled}]\n`;
 }
 
 /** Says that one of the user's agents was saved from the page, and where (ADR-0030). */

@@ -7,6 +7,9 @@
  * start a conversation, but stops nothing else.
  *
  *     { "description": "Reviews a change", "prompt": "review", "provider": "anthropic", "model": "claude-opus-5-5" }
+ *
+ * It may also say what its agents do about each tool that asks (ADR-0046),
+ * as `"rules": {"write_file": "allow", "run_command": "deny"}`.
  */
 
 import {
@@ -19,9 +22,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import type { Agent } from "../core/agent-event.ts";
+import type { Agent, ProfileRules } from "../core/agent-event.ts";
 import { type ListedAgent, PROMPT_NAME } from "../core/system-prompt.ts";
 import { s } from "../tools/schema.ts";
+import { ASKS_FIRST } from "../tools/tools.ts";
 
 /** The project's profiles folder, relative to the project (ADR-0034). */
 export const PROJECT_AGENTS = ".transparentty/profiles";
@@ -47,7 +51,7 @@ export function moveOldProfiles(
   }
 }
 
-/** A definition's shape: the agent's name is its file's. */
+/** A definition's shape: the agent's name is its file's. Its rules are checked on their own, since their names are tools'. */
 const DEFINITION = s.object({
   description: s.string(),
   prompt: s.string(),
@@ -126,10 +130,12 @@ export type Memories = { readonly root: string; readonly projectFolder: string }
 export function saveAgent(
   userRoot: string,
   name: string,
-  fields: Pick<Agent, "description" | "prompt" | "provider" | "model">,
+  fields: Pick<Agent, "description" | "prompt" | "provider" | "model" | "rules">,
 ): FoundAgent {
   const file = userFile(userRoot, name);
-  const text = `${JSON.stringify(fields, null, 2)}\n`;
+  // A save that names no rules keeps the file's, so a page that does not show them cannot drop them.
+  const kept = fields.rules === undefined ? rulesIn(readText(file)) : undefined;
+  const text = `${JSON.stringify(kept === undefined ? fields : { ...fields, rules: kept }, null, 2)}\n`;
   const found = checkAgent({ name, from: "yours", file }, text);
   if (!found.ok) return found;
   mkdirSync(userRoot, { recursive: true, mode: 0o700 });
@@ -170,7 +176,9 @@ export function checkAgent(where: Pick<Agent, "name" | "from" | "file">, text: s
     const why = error instanceof Error ? error.message : String(error);
     return { ok: false, file, problems: [`It is not JSON: ${why}`] };
   }
-  const checked = DEFINITION.check(value);
+  const { rules, ...rest } = isRecord(value) ? value : {};
+  const checked = DEFINITION.check(isRecord(value) ? rest : value);
+  const ruled = rulesOf(rules);
   // The fields that have their type are checked for their meaning too, so every problem is given at once.
   const fields = checked.ok ? checked.value : textFieldsOf(value);
   const { description, prompt, provider, model } = fields;
@@ -185,6 +193,7 @@ export function checkAgent(where: Pick<Agent, "name" | "from" | "file">, text: s
     ...(model !== undefined && provider === undefined
       ? ['"model" needs a "provider": a model is named within one']
       : []),
+    ...ruled.problems,
   ];
   if (!checked.ok || problems.length > 0) return { ok: false, file, problems };
   return {
@@ -195,8 +204,42 @@ export function checkAgent(where: Pick<Agent, "name" | "from" | "file">, text: s
       prompt: checked.value.prompt,
       ...(provider === undefined ? {} : { provider }),
       ...(model === undefined ? {} : { model }),
+      ...(ruled.rules === undefined ? {} : { rules: ruled.rules }),
     },
   };
+}
+
+/** A profile's rules, or why they cannot be used: each must name a tool that asks, and say allow or deny. */
+function rulesOf(value: unknown): { readonly rules?: ProfileRules; readonly problems: string[] } {
+  if (value === undefined) return { problems: [] };
+  if (!isRecord(value))
+    return { problems: ['"rules" must be an object: a tool that asks, and "allow" or "deny"'] };
+  const asking = ASKS_FIRST.join(", ");
+  const problems = Object.entries(value).flatMap(([tool, effect]) => [
+    ...(ASKS_FIRST.includes(tool)
+      ? []
+      : [`"rules" names ${tool}, which does not ask; the tools that ask are ${asking}`]),
+    ...(effect === "allow" || effect === "deny"
+      ? []
+      : [`"rules.${tool}" must be "allow" or "deny"`]),
+  ]);
+  return problems.length > 0 ? { problems } : { rules: value as ProfileRules, problems };
+}
+
+/** The rules a file's text holds as written, checked or not; nothing when it holds none or is not JSON. */
+function rulesIn(text: string | undefined): unknown {
+  try {
+    const value: unknown = text === undefined ? undefined : JSON.parse(text);
+    if (!isRecord(value)) return undefined;
+    const { rules } = value;
+    return rules;
+  } catch {
+    return undefined;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** A definition's fields that hold text, from a value that does not have the whole shape. */

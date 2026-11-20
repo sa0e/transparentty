@@ -91,6 +91,32 @@ describe("checkAgent", () => {
       ],
     });
   });
+
+  test("takes rules for the tools that ask, each allow or deny, and refuses any other (ADR-0046)", () => {
+    const rules = { write_file: "allow", run_command: "deny" };
+    expect(
+      checkAgent(at("coder"), JSON.stringify({ description: "Codes", prompt: "p", rules })),
+    ).toMatchObject({ ok: true, agent: { rules } });
+    const wrong = checkAgent(
+      at("coder"),
+      JSON.stringify({
+        description: "",
+        prompt: "p",
+        rules: { read_file: "allow", edit_file: "yes" },
+      }),
+    );
+    expect(wrong.ok ? [] : wrong.problems).toEqual([
+      '"description" must say what the agent is for',
+      '"rules" names read_file, which does not ask; the tools that ask are edit_file, write_file, run_command',
+      '"rules.edit_file" must be "allow" or "deny"',
+    ]);
+    expect(
+      checkAgent(at("coder"), JSON.stringify({ description: "D", prompt: "p", rules: ["x"] })),
+    ).toMatchObject({
+      ok: false,
+      problems: [expect.stringContaining('"rules" must be an object')],
+    });
+  });
 });
 
 describe("readAgent and listAgents", () => {
@@ -167,6 +193,23 @@ describe("saveAgent, deleteAgent and saveMemory", () => {
 
     expect(deleteAgent(user, "notes")).toBe(file);
     expect(deleteAgent(user, "notes")).toBeUndefined();
+  });
+
+  test("keep a file's rules when a save names none, and write the rules a save names (ADR-0046)", async () => {
+    await write(user, "coder", {
+      description: "Codes",
+      prompt: "p",
+      rules: { write_file: "allow" },
+    });
+    const kept = saveAgent(user, "coder", { description: "Writes code", prompt: "p" });
+    expect(kept).toMatchObject({ ok: true, agent: { rules: { write_file: "allow" } } });
+    expect(JSON.parse(await readFile(join(user, "coder.json"), "utf8"))).toEqual({
+      description: "Writes code",
+      prompt: "p",
+      rules: { write_file: "allow" },
+    });
+    const changed = saveAgent(user, "coder", { description: "D", prompt: "p", rules: {} });
+    expect(changed).toMatchObject({ ok: true, agent: { rules: {} } });
   });
 
   test("write a memory whole, and list each agent with its memory when there is a folder for them", async () => {

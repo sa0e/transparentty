@@ -366,6 +366,7 @@ describe("createTerminalView and the protocol server", () => {
         file: "/a/reviewer.json",
         description: "Reviews",
         prompt: "p",
+        rules: { edit_file: "allow", run_command: "deny" },
       },
     });
     log.append({
@@ -385,7 +386,7 @@ describe("createTerminalView and the protocol server", () => {
         "[conversation 2: the provider is asked to keep its start for an hour, from its next request]\n" +
         "[conversation 2: the model is asked to work at xhigh effort, from its next request]\n" +
         "[saved the memory of reviewer in /m/reviewer.md; its next conversations read it]\n" +
-        "[agent reviewer from /a/reviewer.json: Reviews]\n" +
+        "[agent reviewer from /a/reviewer.json: Reviews · rules: edit_file allow, run_command deny]\n" +
         "[system prompt: system-prompt from /p/system-prompt.md; AGENTS.md from /w/AGENTS.md]\n",
     );
   });
