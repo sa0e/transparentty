@@ -65,7 +65,7 @@ Mine, shown in the brief:
 5. **A refusal for length, or a reply cut at the window, also brings relief once,** then the request is tried again. A second refusal ends the turn as it does today.
    - **The record:** each of the two becomes its own kind in the log, so the log says why, even where relief cannot help: a refusal for length as a failure of its own, and `model_context_window_exceeded` as a stop kind of its own.
    - **The local server's refusal** is recognised once a try has shown what it sends.
-6. **The summary's prompt is a new file, `relief.md`,** written from a stock draft when missing (ADR-0043, decision 2). It uses opencode's template as a guide, in our own words.
+6. **The summary's prompt is a new file, `relief.md`,** written from a stock draft when missing (ADR-0043, decision 2). It uses opencode's template as a guide, in our own words. _Increment 3's probe found that a summary of all the work, the kept round included, made the model read the kept round as a second look. So the draft tells the summarizer that the newest round stays whole, and is not to be summarized._
    - **It asks for:** a summary that says it is one, the task's state, the newest plan as it stands, and the files that matter.
    - **The model's own summary** is the only text it adds. There is no separate "go on" message.
 7. **The summary is written by the conversation's own model.**
@@ -81,10 +81,10 @@ Mine, shown in the brief:
 9. **Only the harness changes the context during a turn, and only by relief.**
    - **The user's own changes** (edits, removals, summaries, undoing relief) are still refused while a turn runs.
    - **This is the first change in the middle of a turn,** and each one is an event.
-10. **The reasoning written with the summarized items in view is left out,** by the rule that compares ids. Whether Anthropic accepts the kept round without its reasoning is checked by the probe in increment 3. If it refuses, the newest round goes into the summary too.
+10. **The reasoning written with the summarized items in view is left out,** by the rule that compares ids. Whether Anthropic accepts the kept round without its reasoning is checked by the probe in increment 3. If it refuses, the newest round goes into the summary too. _Increment 3's probe, 2026-11-19: accepted, and the answer was right. The round kept whole, its reasoning included, was refused as "bound to a different conversation", so the owner's account runs the history check, and the leaving out is required._
 11. **Pins hold:** a pinned item is kept whole beside the summary. How it is placed is settled in increment 4's brief.
 12. **Relief covers every agent, subagents included,** each against its own model's window.
-13. **The output limit is not fitted to the room left** (ADR-0043, increment 3, left this here). From what I know, current Anthropic models stop with `model_context_window_exceeded` rather than refuse a request whose output limit runs past the window. The probe checks it. Relief then covers the cut, by decision 5.
+13. **The output limit is not fitted to the room left** (ADR-0043, increment 3, left this here). From what I know, current Anthropic models stop with `model_context_window_exceeded` rather than refuse a request whose output limit runs past the window. The probe checks it. Relief then covers the cut, by decision 5. _Increment 3's probe, 2026-11-19: Claude Haiku 4.5 answered, not refused, a request of 195,973 tokens that asked for up to 64,000 more against its window of 200,000. Its model ended on its own after 123 tokens, so no cut at the window was seen._
 14. **Rationing is unchanged:** it still runs when a turn ends, where it is on.
 
 The increments, as milestone A2, room to keep working. It is lettered as an inserted milestone, so 13 to 16 keep their numbers. Each has a brief of its own:
@@ -123,6 +123,17 @@ _Built:_
 - _No new event; a session written before keeps what it said._
 
 _Tried offline: the program, against a stand-in that answered as Anthropic, made one request that was refused and not retried, and the log held `window: true`; in a second run, a cut reply's `reply_completed` held `stop: "window"`. Not tried: Anthropic's real answers (increment 3), and the page in a window. About 90 lines of source._
+
+_Increment 3, 2026-11-19: the live probe, [its note](../research/2026-11-19-relief-probe.md). The brief gave its cost first, about 35 to 37 cents. The owner chose to include the request whose output limit runs past the window ("Include it", against my recommendation to leave it out), and to send the billed run once the dry run passed (recommended). `scripts/probe-relief.ts` and its tested plan sent eight requests, six on Opus 5.5 and two on Claude Haiku 4.5, about 30 cents in all. Its findings:_
+
+- _A kept round without its reasoning is accepted (decision 10 holds)._
+- _A round kept whole is refused, because the owner's account runs the history check._
+- _The summary call read all 8,931 tokens before it from the cache (decision 7's recommended form holds)._
+- _A summary that also covers the kept round confuses the model (decision 6's note)._
+- _Anthropic's real refusal reads "prompt is too long: 212509 tokens > 200000 maximum", and increment 1's test and comment now use it._
+- _An output limit past the window is not refused, though no cut was seen (decision 13's note)._
+
+_Not tried: a real cut at the window, relief twice in a turn, and the `drop_block` setting._
 
 _Increment 2, 2026-11-19. The owner opened its brief with: "Know that context window on my server is highly variable". Read-only asks of the owner's server found that its `GET /models` now gives, for the one model it has loaded: `context_length` 8,448, `max_context_length` 8,448, `vram_fit_context_length` 8,448, and `native_context_length` 262,144. The four models it has not loaded give none. Its own `/props` and `/slots` say `n_ctx` 8,448 too; they are left alone, as one kind of server's. The recording of the list from 2026-11-12 has none of these fields. My guess from the names: the server fits the window to the machine's free memory each time it loads a model. Both answers were the recommended ones: read the list again before each request, and no field for now (decision 3's note)._
 

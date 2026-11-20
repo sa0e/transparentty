@@ -1,0 +1,190 @@
+{
+  "model": "claude-opus-5-5",
+  "haiku": "claude-haiku-4-5-20251001",
+  "version": "2026-10-21",
+  "sentTo": "Anthropic",
+  "madeUp": {
+    "round 1": false,
+    "round 2": false,
+    "summary": false
+  },
+  "counted": {
+    "refused": 212493,
+    "cut": 195973
+  },
+  "readings": {
+    "round 1": {
+      "status": 200,
+      "stopReason": "tool_use",
+      "counts": {
+        "input": 4,
+        "read": 0,
+        "written": 4072,
+        "written5m": 4072,
+        "written1h": 0,
+        "output": 53
+      },
+      "reads": ["notes-a.txt"],
+      "text": "",
+      "reasoned": false
+    },
+    "round 2": {
+      "status": 200,
+      "stopReason": "tool_use",
+      "counts": {
+        "input": 2,
+        "read": 4072,
+        "written": 4859,
+        "written5m": 4859,
+        "written1h": 0,
+        "output": 93
+      },
+      "reads": ["notes-b.txt"],
+      "text": "",
+      "reasoned": true
+    },
+    "summary": {
+      "status": 200,
+      "stopReason": "end_turn",
+      "counts": {
+        "input": 4,
+        "read": 8931,
+        "written": 912,
+        "written5m": 912,
+        "written1h": 0,
+        "output": 898
+      },
+      "reads": [],
+      "text": "## Summary\n\n**Task:** There are two files in /home/user/project, `notes-a.txt` and `notes-b.txt`. The user asked me to read them one at a time, `notes-a.txt` first and `notes-b.txt` only after that, then report the one number that appears in both. They asked for no code changes.\n\n**Done so far (in the required order):**\n1. I read `notes-a.txt` in full, without changing it. It has 240 lines of the form \"Shelf NNN holds X marbles.\" with shelves 001–240. The marble counts drop by 81 each step and wrap around within roughly 1000–8981. The only value outside that pattern is **line 158: \"Shelf 158 holds 9417 marbles.\"** By the pattern it would have been 4283.\n2. After that, I read `notes-b.txt` in full, without changing it. It has 40 lines of the form \"Box N weighs X grams.\" with boxes 1–40. The weights rise by 131 each step, from 20000 to 25109. The only value outside that pattern is **line 24: \"Box 24 weighs 9417 grams.\"** By the pattern it would have been 23013.\n\n**Finding:** The one number in both files is **9417**: Shelf 158's marble count in `notes-a.txt` (line 158) and Box 24's weight in `notes-b.txt` (line 24). No other counts or weights are shared. All other notes-a values are ≤ 8981, and all other notes-b values are ≥ 20000. The only other overlap is the shelf and box labels: shelf IDs are written zero-padded (001–240) and box IDs are 1–40. Those are just labels, not the data values.\n\n**Next step:** Give the user the answer 9417 and say where it appears in each file. I would also say that I read the files in the order they asked, and briefly mention the label caveat. No tools are needed.",
+      "reasoned": true
+    },
+    "shape A": {
+      "status": 200,
+      "stopReason": "end_turn",
+      "counts": {
+        "input": 2,
+        "read": 4072,
+        "written": 1376,
+        "written5m": 1376,
+        "written1h": 0,
+        "output": 366
+      },
+      "reads": [],
+      "text": "The number in both files is **9417**.\n\n- **notes-a.txt**, line 158: \"Shelf 158 holds 9417 marbles.\"\n- **notes-b.txt**, line 24: \"Box 24 weighs 9417 grams.\"\n\nI read notes-a.txt first and opened notes-b.txt only after that. I looked at notes-b.txt again just now and it is unchanged.\n\nNo other number appears in both files. All the other marble counts in notes-a.txt are 8981 or less, and all the other weights in notes-b.txt are 20000 or more, so they can't match. 9417 also doesn't follow the pattern in either file. Going by the pattern, shelf 158 would hold 4283 marbles and box 24 would weigh 2301…",
+      "reasoned": true
+    },
+    "shape B": {
+      "status": 400,
+      "error": {
+        "type": "invalid_request_error",
+        "message": "messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to \"drop_block\". That setting requires the `thinking-binding-controls-2026-08-01` value in the `anthropic-beta` header. Content before this block was rewritten since it was created, first at `messages.0.content.1`."
+      },
+      "counts": {},
+      "reads": [],
+      "text": "",
+      "reasoned": false
+    },
+    "shape C": {
+      "status": 200,
+      "stopReason": "end_turn",
+      "counts": {
+        "input": 4,
+        "read": 4072,
+        "written": 1336,
+        "written5m": 1336,
+        "written1h": 0,
+        "output": 331
+      },
+      "reads": [],
+      "text": "The number that appears in both files is **9417**.\n\n- **notes-a.txt, line 158:** \"Shelf 158 holds 9417 marbles.\" The other marble counts go down by 81 from one shelf to the next, so Shelf 158 would have held 4283.\n- **notes-b.txt, line 24:** \"Box 24 weighs 9417 grams.\" The other weights go up by 131 per box, from 20000 to 25109, so Box 24 would have weighed 23013.\n\nNo other count or weight appears in both files. Every other value in notes-a.txt is 8981 or below, and every other value in notes-b.txt is 20000 or above, so they can't overlap. Some shelf and box numbers are the same in both files,…",
+      "reasoned": true
+    },
+    "refused": {
+      "status": 400,
+      "error": {
+        "type": "invalid_request_error",
+        "message": "prompt is too long: 212509 tokens > 200000 maximum"
+      },
+      "counts": {},
+      "reads": [],
+      "text": "",
+      "reasoned": false
+    },
+    "cut": {
+      "status": 200,
+      "stopReason": "end_turn",
+      "counts": {
+        "input": 195973,
+        "read": 0,
+        "written": 0,
+        "written5m": 0,
+        "written1h": 0,
+        "output": 123
+      },
+      "reads": [],
+      "text": "I appreciate the creativity, but I'm not able to complete this request. Writing out the numbers 1 to 20,000 in English words would require approximately 200,000+ tokens, which would exceed my token limit and wouldn't be a practical use of our conversation.\n\nIf you're interested in something specific, I'd be happy to help with:\n- Writing numbers 1-100 (or another reasonable range) in English words\n- Explaining how to convert numbers to words\n- Discussing other topics or tasks\n\nWhat would be most helpful for you?",
+      "reasoned": false
+    }
+  },
+  "checks": [
+    {
+      "request": "round 1",
+      "expects": "asks to read notes-a.txt",
+      "held": true
+    },
+    {
+      "request": "round 2",
+      "expects": "asks to read notes-b.txt",
+      "held": true
+    },
+    {
+      "request": "summary",
+      "expects": "reads from the cache all that round 2 read and wrote",
+      "held": true
+    },
+    {
+      "request": "summary",
+      "expects": "answers in text and asks for no tool",
+      "held": true
+    },
+    {
+      "request": "shape A",
+      "expects": "is accepted, as ADR-0044 decision 10 plans",
+      "held": true
+    },
+    {
+      "request": "shape A",
+      "expects": "names the shared number",
+      "held": true
+    },
+    {
+      "request": "shape B",
+      "expects": "is recorded: refused only where the history check applies"
+    },
+    {
+      "request": "shape C",
+      "expects": "is accepted",
+      "held": true
+    },
+    {
+      "request": "shape C",
+      "expects": "names the shared number",
+      "held": true
+    },
+    {
+      "request": "cut",
+      "expects": "is answered, not refused, and stops at the window, which increment 1 reads as window",
+      "held": false
+    },
+    {
+      "request": "refused",
+      "expects": "is refused as invalid_request_error, which increment 1 marks as longer than the window",
+      "held": true
+    }
+  ],
+  "recorded": {
+    "refused": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"prompt is too long: 212509 tokens > 200000 maximum\"},\"request_id\":\"req_<redacted>\"}",
+    "cut": "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"stop_details\":null,\"container\":null},\"usage\":{\"input_tokens\":195973,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens\":123}       }"
+  },
+  "dollars": 0.29847640000000003
+}

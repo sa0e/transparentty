@@ -319,8 +319,8 @@ export type ErrorEnvelope = {
 /**
  * Whether an error says the request's context is longer than the model's
  * window (ADR-0044): an `invalid_request_error` whose message begins "prompt
- * is too long", as opencode's tests have it. No such answer is recorded yet;
- * A2's probe records one.
+ * is too long", as Anthropic answered A2's probe on 2026-11-19: "prompt is
+ * too long: 212509 tokens > 200000 maximum".
  */
 export function refusedForWindow({ errorType, message }: ErrorEnvelope): boolean {
   return errorType === "invalid_request_error" && /^prompt is too long/i.test(message ?? "");

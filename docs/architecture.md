@@ -685,6 +685,13 @@ Its increments, each with a brief of its own:
    - whether the request after relief is accepted with the newest round kept and without its reasoning;
    - whether the summary call reads from the cache;
    - whether an output limit past the window brings a cut rather than a refusal.
+     Ran on 2026-11-19 ([the note](research/2026-11-19-relief-probe.md)), about 30 cents, the cut included at the owner's choice:
+   - a kept round without its reasoning was accepted;
+   - one kept whole was refused, because the owner's account runs the history check;
+   - the summary call read everything before it from the cache;
+   - a summary that also covered the kept round confused the model, so `relief.md` will keep to what the summary replaces;
+   - Anthropic's real refusal recorded;
+   - an output limit past the window not refused, though no cut was seen.
 4. Relief in core: the ceiling, `relief.md`, the summary call and its events, the summary sent in place of the rounds, and one try again after a refusal or a cut. Proven offline against a stand-in.
 5. Relief on the page: the note under the round, and the desk's summary named as the harness's, with Edit and Undo between turns.
 6. A live check: the local model on a task long enough to need relief, its window set small on the page.

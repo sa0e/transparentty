@@ -138,10 +138,13 @@ describe("toCoreError", () => {
     });
   });
 
-  // The message as opencode's tests have it; no answer of Anthropic's is recorded yet (ADR-0044).
+  // Anthropic's answer to A2's probe on 2026-11-19, its request id left out (ADR-0044).
   const tooLong = {
     type: "error",
-    error: { type: "invalid_request_error", message: "prompt is too long: 210000 tokens" },
+    error: {
+      type: "invalid_request_error",
+      message: "prompt is too long: 212509 tokens > 200000 maximum",
+    },
   };
 
   test("marks a request refused as longer than the model's window, before the stream or in it", () => {
