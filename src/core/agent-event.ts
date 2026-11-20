@@ -178,6 +178,13 @@ export type EventBody =
   /** Nothing could show the file, under the asking. */
   | { readonly kind: "file_not_shown"; readonly tries: readonly ShowTry[] }
   /**
+   * The user clicked a link in a reply, to open it in the system's browser
+   * (ADR-0045, increment 2). What came of it follows under this event.
+   */
+  | { readonly kind: "link_open_asked"; readonly address: string }
+  /** The browser was handed the address, under the asking; `link_not_opened` when nothing took it. */
+  | { readonly kind: "link_opened" | "link_not_opened"; readonly tries: readonly ShowTry[] }
+  /**
    * The program asks a provider which models it offers (ADR-0029): `start`
    * when a session starts with a page to choose from, `refresh` when a
    * client asks again, `request` before a request to a provider whose

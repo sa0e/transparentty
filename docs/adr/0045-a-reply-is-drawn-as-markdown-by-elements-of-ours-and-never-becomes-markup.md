@@ -33,7 +33,12 @@ The owner's, from the brief:
    - in the desktop window, through the window;
    - in a browser tab, in a new tab.
 
-   Its real address is always shown beside its words.
+   Its real address is always shown beside its words. _Built otherwise in increment 2 (2026-11-20), by the owner's answers, each the recommended one:_
+   - _The agent opens it, not the window: the page sends `open_link` with the address, and the agent runs `xdg-open` without a shell, as it shows a file (ADR-0033, decision 2). The log has `link_open_asked`, then `link_opened` or `link_not_opened` under it, with how the program ended; the terminal prints a line for each._
+   - _One rule says which addresses open, `webAddress` in `src/core/link.ts`: http or https with a host, no space or control character, at most 2,048 characters. The page draws only such a link as clickable, and the agent checks the command against it again._
+   - _A click opens at once, since the address is beside the words and in the link's tooltip. The page never follows the link itself; when nothing could open it, the reply says so under it._
+   - _A picture's words open its address too; it is still never fetched._
+   - _Every code block has a bar with its language and a Copy button, which says "Copied" for two seconds. A copy changes nothing in the conversation, so it is no event._
 3. **No "As typed" switch** (against the recommendation). A reply's raw text stays in the Inspector, the Events panel and the desk.
 4. **Replies first, the rest later** (recommended). The model's replies are drawn in increments 1 and 2. Reasoning and summaries come in increment 3, once the owner has seen the replies.
 
@@ -81,7 +86,8 @@ Mine:
 
 ## Revisit when
 
-- **A link should open** (increment 2): the window's bridge, and which addresses it passes on.
+- **A link should open** (increment 2): the window's bridge, and which addresses it passes on. _Done on 2026-11-20 through the agent, not the window's bridge, with `webAddress` as the rule._
+- **A relative link names a file in the session's folder:** open it through the agent, as Show in file manager does.
 - **Reasoning and summaries should be drawn the same way** (increment 3).
 - **Code needs colour:** choose a highlighter that writes no markup into the page.
 - **A long reply stutters while it arrives:** read only its last parts again.

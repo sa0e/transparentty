@@ -2396,10 +2396,21 @@ details.section:not([open]) > .sectionname {
   background: var(--surface);
 }
 
-.markdown .codelanguage {
-  display: block;
-  padding: 2px 10px;
+/* A code block's bar: its language, if it names one, and the button that copies it. */
+.markdown .codebar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 2px 10px;
   border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.markdown .codeblock .codebar button {
+  padding: 0 8px;
+  background: none;
   color: var(--text-muted);
   font-size: 12px;
 }
@@ -2462,4 +2473,15 @@ details.section:not([open]) > .sectionname {
 .markdown .address {
   color: var(--text-muted);
   font-size: 0.88em;
+}
+
+/* A link's words that open its address in the browser, through the agent. */
+.markdown a.link {
+  color: var(--focus);
+  text-underline-offset: 2px;
+}
+
+.markdown a.link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }

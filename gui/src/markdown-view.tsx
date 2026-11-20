@@ -1,22 +1,43 @@
-import { Fragment, type ReactNode, useMemo } from "react";
+import {
+  createContext,
+  Fragment,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { webAddress } from "../../src/core/link.ts";
 import { type Block, type Inline, plainOf, readMarkdown } from "./markdown.ts";
-import { pictureText, TASK_MARKS } from "./text.ts";
+import {
+  CODE_COPIED_TEXT,
+  COPY_CODE_TEXT,
+  COPY_REFUSED_TEXT,
+  openLinkTitle,
+  pictureText,
+  TASK_MARKS,
+} from "./text.ts";
+
+/** Who opens a web address a link in the reply points to, when one may be opened. */
+const OpenContext = createContext<((address: string) => void) | undefined>(undefined);
 
 /**
  * A model's reply drawn as Markdown (ADR-0045). The reply is read again
  * whole each time it grows, and each part is drawn by an element of ours,
  * its words always given to React as text, never as markup, so nothing in a
- * reply can run. A link and a picture show their address; nothing opens, and
- * nothing is fetched.
+ * reply can run. A link and a picture show their address, and nothing is
+ * fetched; a web address is handed to `open` when its words are clicked.
  */
-export function MarkdownView({ text }: { text: string }) {
+export function MarkdownView({ text, open }: { text: string; open?: (address: string) => void }) {
   const blocks = useMemo(() => readMarkdown(text), [text]);
   return (
-    <div className="markdown">
-      {each(blocks, (block) => (
-        <BlockPart block={block} />
-      ))}
-    </div>
+    <OpenContext value={open}>
+      <div className="markdown">
+        {each(blocks, (block) => (
+          <BlockPart block={block} />
+        ))}
+      </div>
+    </OpenContext>
   );
 }
 
@@ -27,14 +48,7 @@ function BlockPart({ block }: { block: Block }): ReactNode {
     case "heading":
       return <Heading level={block.level}>{inlines(block.children)}</Heading>;
     case "code":
-      return (
-        <div className="codeblock">
-          {block.language !== undefined && <span className="codelanguage">{block.language}</span>}
-          <pre>
-            <code>{block.text}</code>
-          </pre>
-        </div>
-      );
+      return <CodeBlock language={block.language} text={block.text} />;
     case "quote":
       return (
         <blockquote>
@@ -94,6 +108,37 @@ function Heading({ level, children }: { level: number; children: ReactNode }) {
   return <Tag>{children}</Tag>;
 }
 
+/** Code on lines of its own, under a bar with its language and a button that copies it. */
+function CodeBlock({ language, text }: { language: string | undefined; text: string }) {
+  const [said, setSaid] = useState<string>();
+  useEffect(() => {
+    if (said === undefined) return;
+    const shown = setTimeout(() => setSaid(undefined), 2000);
+    return () => clearTimeout(shown);
+  }, [said]);
+  async function copy(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      setSaid(CODE_COPIED_TEXT);
+    } catch {
+      setSaid(COPY_REFUSED_TEXT);
+    }
+  }
+  return (
+    <div className="codeblock">
+      <div className="codebar">
+        <span>{language}</span>
+        <button type="button" onClick={() => void copy()}>
+          {said ?? COPY_CODE_TEXT}
+        </button>
+      </div>
+      <pre>
+        <code>{text}</code>
+      </pre>
+    </div>
+  );
+}
+
 function alignOf(block: Extract<Block, { kind: "table" }>, at: number): string | undefined {
   const align = block.align[at];
   return align === undefined ? undefined : `align${align}`;
@@ -119,20 +164,53 @@ function InlinePart({ inline }: { inline: Inline }): ReactNode {
       return <br />;
     case "link":
       // A link that only says its address shows it once.
-      return plainOf(inline.children) === inline.address ? (
-        <span className="address">{inline.address}</span>
-      ) : (
-        <>
-          {inlines(inline.children)} <span className="address">{inline.address}</span>
-        </>
+      return (
+        <LinkPart
+          words={plainOf(inline.children) === inline.address ? undefined : inlines(inline.children)}
+          address={inline.address}
+        />
       );
     case "picture":
-      return (
-        <>
-          {pictureText(inline.text)} <span className="address">{inline.address}</span>
-        </>
-      );
+      return <LinkPart words={pictureText(inline.text)} address={inline.address} />;
   }
+}
+
+/**
+ * A link's or a picture's words, then its address. When the address is a
+ * web address and the reply has someone to open it, the words are a link:
+ * a click hands the address to `open`, and the page never follows it itself.
+ * Its `href` is there for the keyboard and the browser's own menu.
+ */
+function LinkPart({ words, address }: { words: ReactNode | undefined; address: string }) {
+  const open = useContext(OpenContext);
+  const opened = webAddress(address);
+  const beside = words === undefined ? undefined : <span className="address">{address}</span>;
+  if (open === undefined || opened === undefined) {
+    return words === undefined ? (
+      <span className="address">{address}</span>
+    ) : (
+      <>
+        {words} {beside}
+      </>
+    );
+  }
+  return (
+    <>
+      <a
+        className="link"
+        href={opened}
+        rel="noreferrer noopener"
+        title={openLinkTitle(opened)}
+        onClick={(event) => {
+          event.preventDefault();
+          open(opened);
+        }}
+      >
+        {words ?? address}
+      </a>
+      {beside !== undefined && <> {beside}</>}
+    </>
+  );
 }
 
 /**

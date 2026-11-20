@@ -659,6 +659,24 @@ export function pictureText(words: string): string {
   return words === "" ? "Picture" : `Picture: ${words}`;
 }
 
+/** A code block's button in a reply (ADR-0045, increment 2), and what it says for two seconds after. */
+export const COPY_CODE_TEXT = "Copy";
+export const CODE_COPIED_TEXT = "Copied";
+export const COPY_REFUSED_TEXT = "Not allowed: select the code instead";
+
+/** What hovering over a link in a reply says: where a click sends it (ADR-0045, increment 2). */
+export function openLinkTitle(address: string): string {
+  return `Opens in your browser: ${address}`;
+}
+
+/** What the page says under a reply when nothing could open its link, with what each program said. */
+export function linkNotOpenedText(tries: readonly ShowTry[]): string {
+  const said = tries
+    .map(({ program, exit, problem }) => `${program}: ${problem ?? `exited with ${exit}`}`)
+    .join("; ");
+  return `The link couldn't be opened${said === "" ? "" : ` (${said})`}.`;
+}
+
 /** Each item's mark in a plan (ADR-0043): text, coloured by the page's tokens. */
 export const PLAN_MARKS: Readonly<Record<PlanState | "removed", string>> = {
   pending: "○",

@@ -105,6 +105,7 @@ import {
   trySessions,
   unarchiveSession,
 } from "./session/sessions.ts";
+import { openAddress } from "./system/browser.ts";
 import { runAttempt, showFile } from "./system/file-manager.ts";
 import { type Folder, openFolder } from "./tools/folder.ts";
 import { createTools } from "./tools/tools.ts";
@@ -625,6 +626,17 @@ async function main(argv: string[], env: Environment): Promise<number> {
     return { accepted: asked };
   }
 
+  /** Opens a reply's link in the system's browser (ADR-0045): the asking, then what came of it under it. */
+  function openLink(address: string): CommandOutcome {
+    const { log } = open;
+    const asked = log.append({ kind: "link_open_asked", address }).id;
+    void openAddress(address, process.platform, (attempt) => runAttempt(attempt, kept)).then(
+      ({ opened, tries }) =>
+        log.append({ kind: opened ? "link_opened" : "link_not_opened", tries }, asked),
+    );
+    return { accepted: asked };
+  }
+
   /** Records the last event of the open session, which also ends the streams that follow its log, and lets its file go. */
   function leave(next: string): EventId {
     const closed = open.log.append({ kind: "session_closed", session: open.session, next });
@@ -891,6 +903,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return chooseFolder(command.folder);
           case "show_in_file_manager":
             return showSessionFile(command.session);
+          case "open_link":
+            return openLink(command.address);
           case "reopen_session":
           case "delete_session": {
             const place = placeOfSession(root, command.session);

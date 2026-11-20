@@ -41,6 +41,8 @@ import {
   formatEffortSet,
   formatFileShowAsked,
   formatFileShown,
+  formatLinkOpenAsked,
+  formatLinkOpened,
   formatMemorySaved,
   formatModelsListed,
   formatModelsUnlisted,
@@ -448,6 +450,13 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           notes(
             formatFileShown(event.kind === "file_shown" ? event.selected : undefined, event.tries),
           );
+          return;
+        case "link_open_asked":
+          notes(formatLinkOpenAsked(event.address));
+          return;
+        case "link_opened":
+        case "link_not_opened":
+          notes(formatLinkOpened(event.kind === "link_opened", event.tries));
           return;
         case "summary_started":
           notes(

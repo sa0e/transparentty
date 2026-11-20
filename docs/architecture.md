@@ -723,7 +723,12 @@ Its increments:
    - headings, paragraphs, lists from where they start, tasks, code with its language, tables with their alignment, quotes and rules;
    - strong, emphasis, struck text, code in a line, and a kept line break;
    - tried in the page against a stand-in whose reply held every kind, HTML with a handler among them: it drew as text, and the page held no link.
-2. Links that open, and a Copy button on code: in the window, an http or https address goes to the system browser through the window's bridge; in a browser tab, a new tab.
+2. Links that open, and a Copy button on code. Built as one step, each answer the recommended one:
+   - the agent opens a link, not the window: `open_link`, carried out with `xdg-open` and no shell as a file is shown (ADR-0033), recorded as `link_open_asked`, then `link_opened` or `link_not_opened`;
+   - `webAddress` in `src/core/link.ts`, the one rule for which addresses open, used by the page and checked again by the agent;
+   - a click opens at once, the address beside the words and in the tooltip; a note under the reply when nothing could open it;
+   - a bar on every code block with its language and Copy;
+   - tried in the page against a stand-in `xdg-open`: the address handed over as one argument, the page not moving, both outcomes recorded, the note shown, and the block's exact text copied.
 3. Reasoning and summaries drawn the same way, if the owner wants them after seeing the replies.
 
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). The desktop window is G2, planned above; themes are a later G milestone and come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.

@@ -165,6 +165,20 @@ export function formatFileShown(selected: boolean | undefined, tries: readonly S
   return `[the file could not be shown: ${said}]\n`;
 }
 
+/** A link from a reply, which the user asked to open in the browser (ADR-0045). */
+export function formatLinkOpenAsked(address: string): string {
+  return `[asked the browser to open ${visible(address)}]\n`;
+}
+
+/** What came of opening a link: nothing to say when it was opened, unless a try failed first. */
+export function formatLinkOpened(opened: boolean, tries: readonly ShowTry[]): string {
+  const said = (opened ? tries.slice(0, -1) : tries)
+    .map(({ program, exit, problem }) => `${program}: ${visible(problem ?? `exited with ${exit}`)}`)
+    .join("; ");
+  if (opened) return `[the browser has it${said === "" ? "" : ` (${said})`}]\n`;
+  return `[the link could not be opened: ${said}]\n`;
+}
+
 /**
  * How to open the graphical interface. A token made for this run is shown
  * once, here, and is in no event: anyone who can read this terminal can drive

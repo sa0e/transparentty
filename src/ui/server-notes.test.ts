@@ -4,6 +4,8 @@ import {
   formatContextEdit,
   formatFileShowAsked,
   formatFileShown,
+  formatLinkOpenAsked,
+  formatLinkOpened,
   formatOpenAddress,
   formatRefusal,
   formatServerStarted,
@@ -123,6 +125,23 @@ describe("formatContextEdit", () => {
     expect(
       formatContextEdit({ kind: "context_item_edited", item: 7, text: "No.", id: 9, time: 0 }),
     ).toBe('[a client edited item 7 in what is sent to the model: "No." (now 3 characters)]\n');
+  });
+});
+
+describe("opening a link (ADR-0045)", () => {
+  const xdgOpen = { program: "xdg-open", args: ["https://example.com/"] };
+
+  test("names the address the browser was asked to open", () => {
+    expect(formatLinkOpenAsked("https://example.com/")).toBe(
+      "[asked the browser to open https://example.com/]\n",
+    );
+  });
+
+  test("says the browser has it, or what the opener said when it could not", () => {
+    expect(formatLinkOpened(true, [{ ...xdgOpen, exit: 0 }])).toBe("[the browser has it]\n");
+    expect(formatLinkOpened(false, [{ ...xdgOpen, exit: 4, problem: "no method" }])).toBe(
+      "[the link could not be opened: xdg-open: no method]\n",
+    );
   });
 });
 

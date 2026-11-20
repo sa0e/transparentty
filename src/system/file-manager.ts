@@ -68,13 +68,14 @@ export function gvariantString(text: string): string {
 }
 
 /** Runs the attempts for a file in turn, until one works. */
-export async function showFile(
-  file: string,
-  platform: string,
-  run: AttemptRunner,
-): Promise<Showing> {
+export function showFile(file: string, platform: string, run: AttemptRunner): Promise<Showing> {
+  return inTurn(attemptsFor(platform, file), run);
+}
+
+/** Runs attempts in turn until one works: every try, and whether the one that worked selects. */
+export async function inTurn(attempts: readonly Attempt[], run: AttemptRunner): Promise<Showing> {
   const tries: ShowTry[] = [];
-  for (const attempt of attemptsFor(platform, file)) {
+  for (const attempt of attempts) {
     const tried = await run(attempt);
     tries.push(tried);
     const worked = tried.exit === 0 || (attempt.anyExit === true && tried.exit !== undefined);

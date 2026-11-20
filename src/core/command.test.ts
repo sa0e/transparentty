@@ -330,6 +330,19 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts opening a web address, as it will be opened, and no other kind (ADR-0045)", () => {
+    expect(parseCommand({ kind: "open_link", address: "https://example.com/k" })).toStrictEqual({
+      ok: true,
+      command: { kind: "open_link", address: "https://example.com/k" },
+    });
+    for (const address of ["javascript:alert(1)", "file:///etc/passwd", "game.js", 7, undefined]) {
+      expect(parseCommand({ kind: "open_link", address })).toMatchObject({
+        ok: false,
+        problem: expect.stringContaining("an http or https address"),
+      });
+    }
+  });
+
   test("accepts choosing a folder by its whole path, and nothing without one (ADR-0034)", () => {
     expect(parseCommand({ kind: "choose_folder", folder: "/home/someone/web" })).toStrictEqual({
       ok: true,

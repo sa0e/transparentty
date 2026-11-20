@@ -9,6 +9,7 @@
 import type { EventId } from "./agent-event.ts";
 import type { CacheLifetime } from "./cache.ts";
 import { type Effort, isEffort } from "./effort.ts";
+import { MAX_ADDRESS, webAddress } from "./link.ts";
 import type { AnswerProblem, QuestionAnswer } from "./question.ts";
 import type { NoRule } from "./rules.ts";
 import { PROMPT_NAME } from "./system-prompt.ts";
@@ -181,6 +182,11 @@ export type Command =
    * on the strip or closed. A command names what to show, never a path.
    */
   | { readonly kind: "show_in_file_manager"; readonly session: string }
+  /**
+   * Open a link from a reply in the system's browser (ADR-0045, increment 2):
+   * a web address only, which the agent opens as it shows a file (ADR-0033).
+   */
+  | { readonly kind: "open_link"; readonly address: string }
   /**
    * Close the session open in this run and start a new one, which has no file
    * until its first conversation is started (ADR-0028). Refused while a reply
@@ -459,6 +465,17 @@ export function parseCommand(value: unknown): ParsedCommand {
       };
     }
     return { ok: true, command: { kind, session } };
+  }
+  if (kind === "open_link") {
+    const { address } = value as { readonly address?: unknown };
+    const opened = typeof address === "string" ? webAddress(address) : undefined;
+    if (opened === undefined) {
+      return {
+        ok: false,
+        problem: `An open_link command needs an "address": an http or https address of at most ${MAX_ADDRESS} characters`,
+      };
+    }
+    return { ok: true, command: { kind, address: opened } };
   }
   if (kind === "answer") return answerCommand(value);
   if (kind === "allow" || kind === "deny" || kind === "always_allow") {
