@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { EventId } from "../../src/core/agent-event.ts";
 import { EMPTY_HISTORY, type History, type Message } from "../../src/core/history.ts";
 import type { PlanItem } from "../../src/core/plan.ts";
-import { finished, plansOf } from "./plan.ts";
+import { finished, plansOf, stripPlan } from "./plan.ts";
 
 type Ended = "done" | "failed" | "denied";
 
@@ -53,7 +53,7 @@ describe("plansOf", () => {
 
   test("takes the newest call that was done, and gives the first its whole plan", () => {
     const plans = plansOf(lineOf(planCall(10, FIRST)));
-    expect(plans.newest).toEqual({ call: 10, items: FIRST });
+    expect(plans.newest).toEqual({ call: 10, items: FIRST, prompted: false });
     expect(plans.calls.get(10)).toMatchObject({ items: FIRST, first: true });
   });
 
@@ -64,7 +64,7 @@ describe("plansOf", () => {
       { text: "Check the script", state: "pending" },
     ];
     const plans = plansOf(lineOf(planCall(10, FIRST), planCall(20, second)));
-    expect(plans.newest).toEqual({ call: 20, items: second });
+    expect(plans.newest).toEqual({ call: 20, items: second, prompted: false });
     expect(plans.calls.get(20)).toEqual({
       items: second,
       first: false,
@@ -93,7 +93,33 @@ describe("plansOf", () => {
 
   test("keeps an empty plan as the newest, which clears the strip", () => {
     const plans = plansOf(lineOf(planCall(10, FIRST), planCall(20, [])));
-    expect(plans.newest).toEqual({ call: 20, items: [] });
+    expect(plans.newest).toEqual({ call: 20, items: [], prompted: false });
+    expect(stripPlan(plans)).toBeUndefined();
+  });
+});
+
+describe("stripPlan", () => {
+  const DONE: PlanItem[] = FIRST.map(({ text }) => ({ text, state: "done" }));
+  const said = (id: EventId, source: "client" | "harness" = "client"): Message[] => [
+    { role: "user", id, blocks: [{ id, type: "text", text: "Next" }], source },
+  ];
+
+  test("keeps a finished plan until the user's next prompt, then shows nothing until the model sends a plan again", () => {
+    expect(stripPlan(plansOf(lineOf(planCall(10, DONE))))).toEqual(DONE);
+    const prompted = plansOf(lineOf(planCall(10, DONE), said(30)));
+    expect(prompted.newest?.prompted).toBe(true);
+    expect(stripPlan(prompted)).toBeUndefined();
+    // A message the harness added is not the user's turn.
+    expect(stripPlan(plansOf(lineOf(planCall(10, DONE), said(30, "harness"))))).toEqual(DONE);
+    // The model's next plan, even a finished one, brings the strip back.
+    expect(stripPlan(plansOf(lineOf(planCall(10, DONE), said(30), planCall(40, DONE))))).toEqual(
+      DONE,
+    );
+  });
+
+  test("keeps an unfinished plan through the user's prompts", () => {
+    expect(stripPlan(plansOf(lineOf(planCall(10, FIRST), said(30))))).toEqual(FIRST);
+    expect(stripPlan(plansOf(lineOf()))).toBeUndefined();
   });
 });
 

@@ -42,7 +42,7 @@ import { DiffView } from "./diff-view.tsx";
 import { useFollow } from "./follow.ts";
 import { applyLinkEvent, NO_LINKS_NOT_OPENED } from "./links.ts";
 import { LinksNotOpenedContext, ModelText } from "./model-text.tsx";
-import { finished, type PlanCall, plansOf } from "./plan.ts";
+import { finished, type PlanCall, plansOf, stripPlan } from "./plan.ts";
 import { PromptBox } from "./prompt-box.tsx";
 import { waitingQuestionsIn } from "./questions.ts";
 import { AnswersList, QuestionsBox } from "./questions-box.tsx";
@@ -102,7 +102,7 @@ export function ConversationPanel() {
   const turns = turnsIn(conversation, line, shown);
   // The plan the agent keeps, for the strip above its prompt box and its cards (ADR-0043).
   const plans = plansOf(line);
-  const plan = shown === undefined ? undefined : plans.newest?.items;
+  const plan = shown === undefined ? undefined : stripPlan(plans);
   // What became of each call, read from core's own history, where the runs and their results are.
   const tools = toolStatesOf(history);
   // And what the page knows of each call beside: the ask it waits on, its change, its output so far.
@@ -211,7 +211,7 @@ export function ConversationPanel() {
           <p className="note split">{takenOverText(from)}</p>
         )}
       </div>
-      {plan !== undefined && plan.length > 0 && (
+      {plan !== undefined && (
         <PlanStrip key={shown} items={plan} folded={finished(plan) && here === "idle"} />
       )}
       {gone !== undefined && <p className="problem pad-x">{notSetUpText(gone)}</p>}
@@ -547,9 +547,10 @@ const PlanCallsContext = createContext<ReadonlyMap<EventId, PlanCall>>(new Map()
 /**
  * The newest plan, above the questions and the prompt box (ADR-0043): open
  * while work is left, folded to its line, which names the step in progress,
- * once every item is done or dropped and the agent is idle. `open` is set
- * only when that changes, so a fold the reader makes stays while the plan is
- * updated.
+ * once every item is done or dropped and the agent is idle, and gone from the
+ * user's next prompt until the model sends a plan again (`stripPlan`). `open`
+ * is set only when that changes, so a fold the reader makes stays while the
+ * plan is updated.
  */
 function PlanStrip({ items, folded }: { items: readonly PlanItem[]; folded: boolean }) {
   const doing = items.filter(({ state }) => state === "in_progress").map(({ text }) => text);

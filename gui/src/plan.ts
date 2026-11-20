@@ -26,8 +26,15 @@ export type PlanCall = {
 };
 
 export type Plans = {
-  /** The newest plan and its call; nothing before the first call that was done. */
-  readonly newest?: { readonly call: EventId; readonly items: readonly PlanItem[] };
+  /**
+   * The newest plan and its call, and whether the user sent a prompt after
+   * it; nothing before the first call that was done.
+   */
+  readonly newest?: {
+    readonly call: EventId;
+    readonly items: readonly PlanItem[];
+    readonly prompted: boolean;
+  };
   /** Each call of the tool whose result is done, by its id. */
   readonly calls: ReadonlyMap<EventId, PlanCall>;
 };
@@ -43,6 +50,10 @@ export function plansOf(line: History): Plans {
   const calls = new Map<EventId, PlanCall>();
   let newest: Plans["newest"];
   for (const message of line.messages) {
+    // A prompt of the user's, not a message the harness added, after the newest plan.
+    if (message.role === "user" && message.source !== "harness" && newest !== undefined) {
+      newest = { ...newest, prompted: true };
+    }
     if (message.role !== "assistant") continue;
     for (const block of message.blocks) {
       if (block.type !== "tool_call" || block.name !== PLAN_TOOL || !done.has(block.id)) continue;
@@ -50,10 +61,21 @@ export function plansOf(line: History): Plans {
       if (items === undefined) continue;
       const before = newest?.items;
       calls.set(block.id, { items, changes: changesOf(before ?? [], items), first: !before });
-      newest = { call: block.id, items };
+      newest = { call: block.id, items, prompted: false };
     }
   }
   return newest === undefined ? { calls } : { newest, calls };
+}
+
+/**
+ * The plan the strip above the prompt box shows (ADR-0043): the newest,
+ * unless it is empty, or finished with a prompt of the user's sent since,
+ * which ends it until the model sends a plan again (the owner's choice).
+ */
+export function stripPlan(plans: Plans): readonly PlanItem[] | undefined {
+  const { items, prompted } = plans.newest ?? { items: [], prompted: false };
+  if (items.length === 0 || (prompted && finished(items))) return undefined;
+  return items;
 }
 
 /** Whether nothing is left to do: every item done or dropped. */
