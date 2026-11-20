@@ -795,6 +795,30 @@ p {
   cursor: pointer;
 }
 
+/*
+ * The ask a call waits on, above the prompt box (ADR-0025), set off in the waiting colour like the
+ * questions. Never taller than part of the panel, and it shrinks before the prompt box would be
+ * pushed off: its diff, held to about a dozen lines, gives way first, down to three, then the box
+ * scrolls.
+ */
+.askbox {
+  max-height: 60%;
+  margin-top: 0;
+  padding: 12px 16px;
+  overflow-y: auto;
+  border-top: 1px solid var(--waiting-text);
+  background: var(--surface-raised);
+}
+
+.askbox .toolhead .toolstate {
+  color: var(--waiting-text);
+}
+
+.askbox .diff {
+  min-height: 3lh;
+  max-height: 12lh;
+}
+
 /* A command's output as it arrives, kept scrolled to its newest line. */
 .liveoutput {
   max-height: 16em;
