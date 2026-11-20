@@ -68,6 +68,33 @@ Write the summary so that you can go on with the task from it alone:
 Answer with the summary as text only, and ask for no tool.
 `;
 
+/**
+ * What the harness asks for at a turn's start, when the conversation is past
+ * its ceiling before the new prompt is answered (ADR-0044, increment 7): a
+ * second file, since there is no newest round to keep, only the new prompt.
+ */
+export const RELIEF_START_PROMPT = "relief-start";
+
+/** The text of the user's `relief-start.md` when the program writes it. As drafted, the owner's choice of 2026-11-19. */
+export const RELIEF_START_TEMPLATE = `Your context is nearly full. Before you answer the user's new message, the
+harness will put a summary in place of everything that came before it, and
+you write that summary now.
+
+The user's new message, just above, stays as it is and comes after the
+summary. Do not answer it yet, and do not summarize it.
+
+Write the summary so that you can go on from it alone:
+
+- What the user asked for in the earlier turns, and anything they asked for
+  or ruled out.
+- What you did and what you found: the files you read or changed, the
+  commands you ran and what they showed.
+- Every path, name, number or line of code you may need again, written exactly.
+- Anything left unfinished, and where it stood.
+
+Answer with the summary as text only, and ask for no tool.
+`;
+
 /** What a rationing call is asked about: the task, the call and its result (ADR-0032, decision 6). */
 export function rationInput(task: string, tool: string, input: string, result: string): string {
   return `The task:\n${task}\n\nThe call: ${tool} ${input}\n\nIts result:\n${result}`;

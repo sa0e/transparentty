@@ -74,6 +74,7 @@ describe("reliefIn and reliefSpan (ADR-0044)", () => {
     kind: "relief_started",
     conversation: 100,
     reason: "ceiling",
+    shape: "round",
     held: 5000,
     window: 8448,
     ceiling: 4224,
@@ -98,6 +99,7 @@ describe("reliefIn and reliefSpan (ADR-0044)", () => {
     expect(reliefIn(state, 100)).toEqual({
       id: 41,
       version: 41,
+      shape: "round",
       prompt: 1,
       through: 7,
       text: "Second.",
@@ -133,10 +135,20 @@ describe("reliefIn and reliefSpan (ADR-0044)", () => {
     { id: 6, role: "assistant" },
     { id: 7, role: "tool" },
   ] as const;
-  const relief = { id: 50, version: 50, prompt: 1, through: 5, text: "s" };
+  const relief = { id: 50, version: 50, shape: "round" as const, prompt: 1, through: 5, text: "s" };
 
   test("goes after the turn's prompt when the prompt stands among its messages", () => {
     expect(reliefSpan([...messages], relief)).toEqual({ start: 0, end: 5, anchor: 0 });
+  });
+
+  test("goes ahead of the new prompt that follows its messages, for a relief made at a turn's start", () => {
+    const start = { ...relief, shape: "start" as const, prompt: 7, through: 6 };
+    expect(reliefSpan([...messages, { id: 8, role: "user" }].slice(0, 7), { ...start })).toEqual({
+      start: 0,
+      end: 6,
+      anchor: 6,
+      ahead: true,
+    });
   });
 
   test("starts after the newest pin, going after it when it is a tool's, or alone after a reply", () => {

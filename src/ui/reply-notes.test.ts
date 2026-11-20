@@ -88,6 +88,7 @@ describe("the relief lines (ADR-0044)", () => {
     time: 0,
     conversation: 1,
     reason: "ceiling",
+    shape: "round",
     held: 4600,
     window: 8448,
     ceiling: 4224,

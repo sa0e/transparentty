@@ -334,7 +334,11 @@ export function selectContext(history: History, view: ContextView): Selection {
       continue;
     }
     // A summary goes out as the first block of the prompt that follows its turns.
-    const leading = waiting === undefined ? [] : [summaryBlock(waiting)];
+    const leading = [
+      // A relief made at a turn's start goes ahead of the prompt it was made for (ADR-0044).
+      ...(relieved?.ahead === true && index === relieved.anchor ? reliefBlock() : []),
+      ...(waiting === undefined ? [] : [summaryBlock(waiting)]),
+    ];
     waiting = undefined;
     if (message.role === "assistant" && message.outcome.status !== "completed") {
       omitted.push({ id: message.id, reason: message.outcome.status });
@@ -399,7 +403,9 @@ export function selectContext(history: History, view: ContextView): Selection {
       (block.type === "thinking" ? then?.thinking : then?.plain)?.push(block.id);
     }
     // The relief's summary follows what is kept of the message it goes after.
-    if (relieved !== undefined && index === relieved.anchor) blocks.push(...reliefBlock());
+    if (relieved !== undefined && relieved.ahead !== true && index === relieved.anchor) {
+      blocks.push(...reliefBlock());
+    }
     if (blocks.length > 0) messages.push({ role: message.role, blocks });
     // A prompt and its one block share an id, which then already has its reason.
     else if (!omitted.some(({ id }) => id === message.id)) {

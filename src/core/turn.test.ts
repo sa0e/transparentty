@@ -3642,7 +3642,9 @@ describe("createTurns, with relief (ADR-0044)", () => {
       providers: only(provider),
       settings: SETTINGS,
       tools: [clock],
-      ...(prompt === null ? {} : { reliefPrompt: () => prompt }),
+      ...(prompt === null
+        ? {}
+        : { reliefPrompt: () => prompt, reliefStartPrompt: () => "Summarize before." }),
     });
     return { log, asked, turns };
   }
@@ -3753,6 +3755,80 @@ describe("createTurns, with relief (ADR-0044)", () => {
     const later = accepted(turns.submit("Once more?", "client"));
     await later.finished;
     expect(said(asked.at(-1)?.request)?.[0]).toEqual(["Tell the time twice"]);
+  });
+
+  /** A turn's last reply, its request counted at `input` tokens. */
+  const ending = (input: number, text: string): readonly StreamEvent[] => [
+    { type: "message_start", id: "msg_e", model: "m", usage: { inputTokens: input } },
+    { type: "block_start", index: 0, block: { type: "text", text: "" } },
+    { type: "text_delta", index: 0, text },
+    { type: "block_stop", index: 0 },
+    { type: "message_delta", stop: "end", stopReason: "end_turn", usage: { outputTokens: 3 } },
+    { type: "message_end" },
+  ];
+
+  test("relieves a turn whose first request is past the ceiling, the summary ahead of the new prompt (increment 7)", async () => {
+    const { log, asked, turns } = relieving(
+      [asking(100, 1), ending(5000, "Noon."), saying("The summary."), saying("Done.")],
+      8448,
+    );
+    await accepted(turns.submit("Tell the time", "client")).finished;
+
+    await accepted(turns.submit("Again?", "client")).finished;
+
+    expect(asked).toHaveLength(4);
+    // The summary call: everything as it stands, relief-start.md after the new prompt.
+    expect(said(asked[2]?.request)?.at(-1)).toEqual(["Again?", "Summarize before."]);
+    // After it: one message, the summary ahead of the new prompt, nothing older.
+    expect(said(asked[3]?.request)).toEqual([["The summary.", "Again?"]]);
+    expect(kinds(log, "relief_started")).toMatchObject([
+      { reason: "ceiling", shape: "start", prompt: "relief-start", text: "Summarize before." },
+    ]);
+  });
+
+  test("reads the list again after a refusal, so a window that came with the refused request brings relief", async () => {
+    const refusal = new ApiError({
+      status: undefined,
+      message: "OpenAI-compatible endpoint error during the stream: Message too long",
+      errorType: "invalid_request_error",
+      requestId: undefined,
+      body: "{}",
+      window: true,
+    });
+    const log = createEventLog(() => 0);
+    const { provider: fixed, asked } = standIn([
+      asking(100, 1),
+      ending(5000, "Noon."),
+      [refusal],
+      saying("The summary."),
+      saying("Done."),
+    ]);
+    const provider: Provider = { ...fixed, windowsChange: true };
+    let reads = 0;
+    const turns = createTurns({
+      log,
+      providers: only(provider),
+      settings: SETTINGS,
+      tools: [clock],
+      reliefStartPrompt: () => "Summarize before.",
+      // The server gives the model's window only once the refused request has loaded it: the fourth read.
+      rereadModels: async ({ name }) => {
+        reads += 1;
+        if (reads >= 4)
+          log.append({
+            kind: "models_listed",
+            provider: name,
+            models: [{ id: "m", inputLimit: 8448 }],
+          });
+      },
+    });
+    await accepted(turns.submit("Tell the time", "client")).finished;
+
+    const end = await accepted(turns.submit("Again?", "client")).finished;
+
+    expect(end).toEqual({ completed: true });
+    expect(kinds(log, "relief_started")).toMatchObject([{ reason: "refused", shape: "start" }]);
+    expect(said(asked[4]?.request)).toEqual([["The summary.", "Again?"]]);
   });
 
   test("asks for no more output than the window has room for, and records the limit it fitted", async () => {

@@ -161,6 +161,7 @@ describe("contextOf, and totalsOf by kind", () => {
         kind: "relief_started",
         conversation,
         reason: "ceiling",
+        shape: "round",
         held: 5000,
         window: 8448,
         ceiling: 4224,

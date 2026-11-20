@@ -516,14 +516,14 @@ export function harnessSentText(prompt: string): string {
 }
 
 /** The line a relief is folded to under its round (ADR-0044): what set it off, and what came of it. */
-export function reliefNoteText({ reason, prompt, state, why, error }: ReliefNote): string {
-  if (state === "writing") return "Summarizing the turn so far…";
+export function reliefNoteText({ reason, shape, prompt, state, why, error }: ReliefNote): string {
+  const what = shape === "start" ? "the earlier turns" : "the turn so far";
+  if (state === "writing") return `Summarizing ${what}…`;
   const lead =
     reason === "ceiling"
       ? "The context neared its window"
       : "The request was refused as longer than the window";
-  if (state === "applied")
-    return `${lead} · the harness summarized the turn so far with ${prompt}.md`;
+  if (state === "applied") return `${lead} · the harness summarized ${what} with ${prompt}.md`;
   return `${lead} · relief gave no summary: ${reliefWhyText(why, error)}`;
 }
 
@@ -544,6 +544,7 @@ export function reliefWhyText(why: ReliefNote["why"], error?: string): string {
 /** What an opened relief note says above the summary: what was reckoned against what. */
 export function reliefFactsText({
   reason,
+  shape,
   held,
   window,
   ceiling,
@@ -555,7 +556,7 @@ export function reliefFactsText({
       ? `About ${numberText(held)} of the window's ${numberText(window)} tokens, past its ceiling of ${numberText(ceiling)}.`
       : `The window holds ${numberText(window)} tokens; the harness reckoned about ${numberText(held)}.`;
   return state === "applied" && text !== undefined
-    ? `${reckoned} The summary, ${numberText(text.length)} characters, now stands in for everything before this round but your prompt:`
+    ? `${reckoned} The summary, ${numberText(text.length)} characters, now stands in for everything ${shape === "start" ? "before your new prompt" : "before this round but your prompt"}:`
     : reckoned;
 }
 
@@ -1439,11 +1440,16 @@ export function promptChoiceText(id: number, text: string): string {
 }
 
 /** The relief in force on the desk (ADR-0044): whose it is, the turn it was made in, and how much it stands for. */
-export function reliefInForceText(prompt: string | undefined, messages: number): string {
+export function reliefInForceText(
+  prompt: string | undefined,
+  messages: number,
+  shape: "round" | "start" = "round",
+): string {
+  const where = shape === "start" ? "at the start of the turn" : "in the turn";
   const turn =
     prompt === undefined
       ? ""
-      : ` in the turn "${prompt.length > 40 ? `${prompt.slice(0, 40)}…` : prompt}"`;
+      : ` ${where} "${prompt.length > 40 ? `${prompt.slice(0, 40)}…` : prompt}"`;
   return `Relief · by the harness${turn} · stands for ${countOf(messages, "message")}`;
 }
 

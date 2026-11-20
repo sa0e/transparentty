@@ -473,6 +473,11 @@ export type EventBody =
       readonly kind: "relief_started";
       readonly conversation: EventId;
       readonly reason: "ceiling" | "refused";
+      /**
+       * What stays whole: the newest round and the turn's prompt, between
+       * rounds; or the new prompt alone, at a turn's start.
+       */
+      readonly shape: "round" | "start";
       /** What the harness reckoned the request held, and the window and the ceiling it was set against. */
       readonly held: number;
       readonly window: number;

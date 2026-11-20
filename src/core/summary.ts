@@ -28,6 +28,8 @@ export type Relief = {
   readonly id: EventId;
   /** The id sent in the summary's place: the `relief_applied` event's, or its newest edit's. */
   readonly version: EventId;
+  /** Whether it was made between rounds, or at a turn's start ahead of its prompt. */
+  readonly shape: "round" | "start";
   readonly prompt: EventId;
   readonly through: EventId;
   readonly after?: EventId;
@@ -125,10 +127,11 @@ export function applySummaryEvent(state: SummaryState, event: AgentEvent): Summa
     }
     case "relief_started": {
       if (event.parent === undefined) return state;
-      const { conversation, through, after } = event;
+      const { conversation, through, after, shape } = event;
       const asked = {
         conversation,
         prompt: event.parent,
+        shape,
         through,
         ...(after === undefined ? {} : { after }),
       };
@@ -187,14 +190,24 @@ export function pinsIn(state: SummaryState, conversation: EventId): ReadonlySet<
 /**
  * Where a relief's messages stand in a list of messages: from `start` up to,
  * not including, `end`, and the message its summary goes after, `anchor`.
- * The anchor is the turn's prompt when it stands among them; else the message
+ * The anchor is the turn's prompt when it stands among them, or, for a
+ * relief made at a turn's start, the prompt right after them, the summary
+ * then going ahead of it; else the message
  * before them, when that is the user's or a tool's; else none, and the summary
  * goes out alone where they stood. `undefined` when a message it names is not there.
  */
 export function reliefSpan(
   messages: readonly { readonly id: EventId; readonly role: string }[],
   relief: Relief,
-): { readonly start: number; readonly end: number; readonly anchor?: number } | undefined {
+):
+  | {
+      readonly start: number;
+      readonly end: number;
+      readonly anchor?: number;
+      /** Whether the summary goes ahead of the anchor's blocks: a relief made at a turn's start. */
+      readonly ahead?: true;
+    }
+  | undefined {
   const end = messages.findIndex(({ id }) => id === relief.through) + 1;
   const pinned =
     relief.after === undefined ? -1 : messages.findIndex(({ id }) => id === relief.after);
@@ -202,6 +215,9 @@ export function reliefSpan(
   const start = pinned + 1;
   const prompt = messages.findIndex(({ id }) => id === relief.prompt);
   if (prompt >= start && prompt < end) return { start, end, anchor: prompt };
+  // At a turn's start the prompt comes right after what the summary stands for, and the summary goes ahead of it.
+  if (relief.shape === "start" && prompt === end)
+    return { start, end, anchor: prompt, ahead: true };
   const before = messages[start - 1];
   return before !== undefined && before.role !== "assistant"
     ? { start, end, anchor: start - 1 }

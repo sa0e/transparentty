@@ -65,6 +65,8 @@ export type ReliefNote = {
   /** The `relief_started` event's id. */
   readonly id: EventId;
   readonly reason: "ceiling" | "refused";
+  /** Made between rounds, or at a turn's start, ahead of its first request. */
+  readonly shape: "round" | "start";
   readonly held: number;
   readonly window: number;
   readonly ceiling: number;
@@ -103,6 +105,8 @@ export type Turn = {
   readonly sent: HarnessMessage | undefined;
   /** Relief after the newest round's results, if any. */
   readonly relief: ReliefNote | undefined;
+  /** Relief made before the turn's first request, shown at its top (ADR-0044, increment 7). */
+  readonly opening: ReliefNote | undefined;
   /** The rounds before the newest, oldest first: each asked for tools, which ran before the next. */
   readonly earlier: readonly Round[];
 };
@@ -171,25 +175,40 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
       const at = conversation.turns.findIndex((turn) => turn.id === event.parent);
       const turn = conversation.turns[at];
       if (turn === undefined) return conversation;
-      const { id, reason, held, window, ceiling, prompt } = event;
-      const relief: ReliefNote = { id, reason, held, window, ceiling, prompt, state: "writing" };
-      return { ...conversation, turns: conversation.turns.with(at, { ...turn, relief }) };
+      const { id, reason, shape, held, window, ceiling, prompt } = event;
+      const relief: ReliefNote = {
+        id,
+        reason,
+        shape,
+        held,
+        window,
+        ceiling,
+        prompt,
+        state: "writing",
+      };
+      // Before the turn's first request there is no round yet: it opens the turn.
+      const next = turn.call === undefined ? { ...turn, opening: relief } : { ...turn, relief };
+      return { ...conversation, turns: conversation.turns.with(at, next) };
     }
     case "relief_applied":
     case "relief_failed": {
-      const at = conversation.turns.findIndex((turn) => turn.relief?.id === event.parent);
+      const at = conversation.turns.findIndex(
+        (turn) => turn.relief?.id === event.parent || turn.opening?.id === event.parent,
+      );
       const turn = conversation.turns[at];
-      if (turn?.relief === undefined) return conversation;
-      const relief: ReliefNote =
+      const asked = turn?.opening?.id === event.parent ? turn?.opening : turn?.relief;
+      if (turn === undefined || asked === undefined) return conversation;
+      const done: ReliefNote =
         event.kind === "relief_applied"
-          ? { ...turn.relief, state: "applied", text: event.text }
+          ? { ...asked, state: "applied", text: event.text }
           : {
-              ...turn.relief,
+              ...asked,
               state: "failed",
               why: event.why,
               ...(event.error === undefined ? {} : { error: event.error.message }),
             };
-      return { ...conversation, turns: conversation.turns.with(at, { ...turn, relief }) };
+      const next = asked === turn.opening ? { ...turn, opening: done } : { ...turn, relief: done };
+      return { ...conversation, turns: conversation.turns.with(at, next) };
     }
     case "reply_failed":
       return onTurn(conversation, event, (turn) => ({
@@ -282,6 +301,7 @@ function openTurn(id: EventId, prompt: string | undefined): Turn {
     starts: new Map(),
     sent: undefined,
     relief: undefined,
+    opening: undefined,
     earlier: [],
   };
 }

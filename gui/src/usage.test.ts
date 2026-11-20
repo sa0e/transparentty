@@ -120,6 +120,7 @@ describe("usageRowsOf, with relief (ADR-0044)", () => {
         kind: "relief_started",
         conversation: one,
         reason: "ceiling",
+        shape: "round",
         held: 5000,
         window: 8448,
         ceiling: 4224,

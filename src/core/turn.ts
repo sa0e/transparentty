@@ -115,7 +115,13 @@ import {
   transcriptOf,
   turnsSpan,
 } from "./summary.ts";
-import { OUTPUT_LIMIT_PROMPT, RATION_FLOOR, RELIEF_PROMPT, rationInput } from "./system-prompt.ts";
+import {
+  OUTPUT_LIMIT_PROMPT,
+  RATION_FLOOR,
+  RELIEF_PROMPT,
+  RELIEF_START_PROMPT,
+  rationInput,
+} from "./system-prompt.ts";
 import {
   type Delegated,
   offersOf,
@@ -502,6 +508,8 @@ export type TurnsOptions = {
    * without it, or when it gives no text, no relief is asked for.
    */
   readonly reliefPrompt?: () => string | undefined;
+  /** What it asks with at a turn's start, when there is no newest round to keep (increment 7). */
+  readonly reliefStartPrompt?: () => string | undefined;
   /**
    * Reads a provider's list of models again, recorded as `models_asked`
    * with `request` under the event given, and settles once its answer is in
@@ -1380,12 +1388,14 @@ export function createTurns(options: TurnsOptions): Turns {
   }
 
   /**
-   * Asks the conversation's own model for a summary of the turn so far, sent
-   * with the user's `relief.md` after the newest results, and puts it in place
-   * of what it stands for (ADR-0044): every message from the start, or from
-   * after the newest pin, up to the newest round, but the turn's prompt.
-   * Relief comes between rounds, so the newest message must hold results.
-   * Whether a summary was put in place.
+   * Asks the conversation's own model for a summary, and puts it in place of
+   * what it stands for (ADR-0044): every message from the start, or from
+   * after the newest pin, up to what is kept whole. It has two shapes. Between
+   * rounds, the newest message holds results: the newest round and the
+   * turn's prompt are kept, and the user's `relief.md` is sent after the
+   * results. At a turn's start, the newest message is the new prompt: it is
+   * kept, and `relief-start.md` is sent after it (increment 7). Whether a
+   * summary was put in place.
    */
   async function relieve(
     turn: RunningTurn,
@@ -1394,14 +1404,22 @@ export function createTurns(options: TurnsOptions): Turns {
     held: number,
     window: number,
   ): Promise<boolean> {
-    const text = options.reliefPrompt?.();
-    if (text === undefined || text.trim() === "") return false;
     // A reply that failed or was stopped holds nothing that goes out.
     const line = lineOf(history, turn.conversation).messages.filter(
       (message) => message.role !== "assistant" || message.outcome.status === "completed",
     );
-    if (line.at(-1)?.role !== "tool") return false;
-    const newest = line.findLastIndex(({ role }) => role === "assistant");
+    const shape =
+      line.at(-1)?.role === "tool"
+        ? "round"
+        : line.at(-1)?.id === turn.prompt
+          ? "start"
+          : undefined;
+    if (shape === undefined) return false;
+    const text = shape === "round" ? options.reliefPrompt?.() : options.reliefStartPrompt?.();
+    if (text === undefined || text.trim() === "") return false;
+    // What is kept whole begins at the newest round, or at the new prompt.
+    const newest =
+      shape === "round" ? line.findLastIndex(({ role }) => role === "assistant") : line.length - 1;
     const pins = pinsIn(summaries, turn.conversation);
     const pinned = line.findLastIndex(
       (message, index) => index < newest && message.blocks.some(({ id }) => pins.has(id)),
@@ -1416,6 +1434,7 @@ export function createTurns(options: TurnsOptions): Turns {
         kind: "relief_started",
         conversation: turn.conversation,
         reason,
+        shape,
         held,
         window,
         ceiling: ceilingOf(window),
@@ -1423,12 +1442,12 @@ export function createTurns(options: TurnsOptions): Turns {
         ...(after === undefined ? {} : { after: after.id }),
         provider: provider.name,
         model,
-        prompt: RELIEF_PROMPT,
+        prompt: shape === "round" ? RELIEF_PROMPT : RELIEF_START_PROMPT,
         text,
       },
       turn.prompt,
     );
-    // The conversation's own request as it stands, relief.md after the newest results, so it reads from the cache.
+    // The conversation's own request as it stands, the prompt file after its last message, so it reads from the cache.
     const built = requestFor(turn, answering);
     const limit = listedModel(lists, provider.name, model)?.outputLimit ?? settings.maxTokens;
     const request: ModelRequest = {
@@ -1481,6 +1500,10 @@ export function createTurns(options: TurnsOptions): Turns {
   /** Relief after a refusal for length, against the window the model's newest list gives. */
   async function relieveAfterRefusal(turn: RunningTurn): Promise<boolean> {
     const answering = choiceFor(turn.conversation);
+    // The refused request may have loaded the model with a window its list gave none for before (ADR-0044).
+    if (answering.provider.windowsChange === true) {
+      await options.rereadModels?.(answering.provider, turn.prompt);
+    }
     const window = listedModel(lists, answering.provider.name, answering.model)?.inputLimit;
     if (window === undefined) return false;
     const held = heldBy(turn, answering, requestFor(turn, answering));

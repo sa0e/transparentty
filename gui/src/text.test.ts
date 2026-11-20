@@ -1241,6 +1241,7 @@ describe("the relief texts (ADR-0044)", () => {
   const note = {
     id: 4,
     reason: "ceiling",
+    shape: "round",
     held: 4434,
     window: 3000,
     ceiling: 1500,
@@ -1261,6 +1262,15 @@ describe("the relief texts (ADR-0044)", () => {
     );
     expect(reliefFactsText(note)).toBe(
       "About 4,434 of the window's 3,000 tokens, past its ceiling of 1,500. The summary, 12 characters, now stands in for everything before this round but your prompt:",
+    );
+    expect(reliefNoteText({ ...note, shape: "start", prompt: "relief-start" })).toBe(
+      "The context neared its window · the harness summarized the earlier turns with relief-start.md",
+    );
+    expect(reliefFactsText({ ...note, shape: "start" })).toContain(
+      "now stands in for everything before your new prompt:",
+    );
+    expect(reliefInForceText("Again?", 4, "start")).toBe(
+      'Relief · by the harness at the start of the turn "Again?" · stands for 4 messages',
     );
     expect(reliefInForceText("Read notes.txt twice, then tell me the last shelf.", 2)).toBe(
       'Relief · by the harness in the turn "Read notes.txt twice, then tell me the l…" · stands for 2 messages',

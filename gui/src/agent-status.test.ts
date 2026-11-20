@@ -145,6 +145,7 @@ describe("agentStatusOf", () => {
       kind: "relief_started",
       conversation: 1,
       reason: "ceiling",
+      shape: "round",
       held: 5000,
       window: 8448,
       ceiling: 4224,

@@ -55,6 +55,7 @@ import {
   OUTPUT_LIMIT_PROMPT,
   RATION_PROMPT,
   RELIEF_PROMPT,
+  RELIEF_START_PROMPT,
   SUMMARY_PROMPT,
 } from "./core/system-prompt.ts";
 import { listingOf, type Tool } from "./core/tool.ts";
@@ -66,6 +67,7 @@ import {
   ensureOutputLimitPrompt,
   ensureRationPrompt,
   ensureReliefPrompt,
+  ensureReliefStartPrompt,
   ensureSummaryPrompt,
   ensureSystemPrompt,
   listPrompts,
@@ -412,6 +414,18 @@ async function main(argv: string[], env: Environment): Promise<number> {
           // As for ration.md.
         }
         return workspace && readPrompt(promptsRoot, workspace.folder.root, RELIEF_PROMPT)?.text;
+      },
+      // What a turn already past its ceiling at its start asks with: the user's relief-start.md (ADR-0044).
+      reliefStartPrompt: () => {
+        try {
+          const written = ensureReliefStartPrompt(promptsRoot);
+          if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
+        } catch {
+          // As for ration.md.
+        }
+        return (
+          workspace && readPrompt(promptsRoot, workspace.folder.root, RELIEF_START_PROMPT)?.text
+        );
       },
       // A provider whose windows change is read again before each request, under its prompt (ADR-0044).
       rereadModels: (provider, under) =>

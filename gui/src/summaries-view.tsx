@@ -173,7 +173,11 @@ export function SummariesView({
       {relief !== undefined && (
         <div className="summary" key={relief.id}>
           <p className="note">
-            {reliefInForceText(prompts.find(({ id }) => id === relief.prompt)?.text, stoodFor)}
+            {reliefInForceText(
+              prompts.find(({ id }) => id === relief.prompt)?.text,
+              stoodFor,
+              relief.shape,
+            )}
           </p>
           {editing === undefined ? (
             <p>{relief.text}</p>

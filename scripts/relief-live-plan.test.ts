@@ -67,6 +67,7 @@ describe("summaryOf and checksOf", () => {
         kind: "relief_started",
         conversation: 1,
         reason: "ceiling",
+        shape: "round",
         held: 140_000,
         window: 164_096,
         ceiling: 139_482,

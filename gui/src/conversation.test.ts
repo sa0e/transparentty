@@ -394,6 +394,7 @@ describe("a turn that used tools", () => {
       kind: "relief_started",
       conversation: 9,
       reason: "ceiling",
+      shape: "round",
       held: 4434,
       window: 3000,
       ceiling: 1500,
@@ -421,6 +422,32 @@ describe("a turn that used tools", () => {
 
     expect(roundsOf(turn).map((round) => round.relief?.state)).toEqual(["applied", undefined]);
     expect(roundsOf(turn)[0]?.relief?.text).toBe("The summary.");
+  });
+
+  test("opens a turn with a relief made before its first request (increment 7)", () => {
+    const events = [
+      prompt("Again?"),
+      {
+        kind: "relief_started",
+        conversation: 9,
+        reason: "ceiling",
+        shape: "start",
+        held: 5000,
+        window: 8448,
+        ceiling: 4224,
+        through: 0,
+        provider: "test",
+        model: "m",
+        prompt: "relief-start",
+        text: "Summarize before.",
+        parent: 1,
+      },
+      { kind: "relief_applied", text: "The summary.", usage: {}, parent: 2 },
+    ].map((body, index) => ({ ...body, id: index + 1, time: 0 }) as AgentEvent);
+    const [turn] = events.reduce(applyAgentEvent, EMPTY_CONVERSATION).turns;
+
+    expect(turn?.opening).toMatchObject({ shape: "start", state: "applied", text: "The summary." });
+    expect(turn?.relief).toBeUndefined();
   });
 
   test("remembers which event started each block, which is what a run names", () => {

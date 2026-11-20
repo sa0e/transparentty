@@ -236,6 +236,7 @@ function TurnView(props: {
         <Part label={label}>
           <p className="text">{turn.prompt}</p>
         </Part>
+        {turn.opening !== undefined && <ReliefNoteView relief={turn.opening} />}
       </article>
     );
   }
@@ -249,6 +250,8 @@ function TurnView(props: {
           <p className="text">{turn.prompt}</p>
         )}
       </Part>
+      {/* Relief made before the turn's first request opens it (ADR-0044). */}
+      {turn.opening !== undefined && <ReliefNoteView relief={turn.opening} />}
       {turn.retries.map((retry) => (
         <p className="note" key={retry.attempt}>
           {retryText(retry)}
