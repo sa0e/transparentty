@@ -3583,3 +3583,157 @@ describe("createTurns, with items edited", () => {
     expect(said(asked[2]?.request)).toEqual([["one"], ["Hello"], ["two, another way"]]);
   });
 });
+
+describe("createTurns, with relief (ADR-0044)", () => {
+  /** A reply that asks for the clock once, its request counted at `input` tokens, with reasoning when `thought`. */
+  const asking = (input: number, n: number, thought = false): readonly StreamEvent[] => [
+    { type: "message_start", id: `msg_${n}`, model: "m", usage: { inputTokens: input } },
+    ...(thought
+      ? ([
+          { type: "block_start", index: 0, block: { type: "thinking", text: "Hm." } },
+          { type: "block_metadata", index: 0, providerMetadata: { signature: "sig" } },
+          { type: "block_stop", index: 0 },
+        ] as const)
+      : []),
+    {
+      type: "block_start",
+      index: thought ? 1 : 0,
+      block: { type: "tool_call", callId: `call_${n}`, name: "clock", input: "" },
+    },
+    { type: "tool_input_delta", index: thought ? 1 : 0, text: "{}" },
+    { type: "block_stop", index: thought ? 1 : 0 },
+    { type: "message_delta", stop: "tool", stopReason: "tool_use", usage: { outputTokens: 5 } },
+    { type: "message_end" },
+  ];
+  /** A reply of one text: a summary call's, or a turn's last. */
+  const saying = (text: string): readonly StreamEvent[] => [
+    { type: "message_start", id: "msg_s", model: "m", usage: { inputTokens: 10 } },
+    { type: "block_start", index: 0, block: { type: "text", text: "" } },
+    { type: "text_delta", index: 0, text },
+    { type: "block_stop", index: 0 },
+    { type: "message_delta", stop: "end", stopReason: "end_turn", usage: { outputTokens: 3 } },
+    { type: "message_end" },
+  ];
+  /** What the clock answers: long enough that a summary is shorter than a round. */
+  const NOON = `noon${".".repeat(300)}`;
+  const clock: Tool = {
+    name: "clock",
+    description: "The clock",
+    inputSchema: { type: "object" },
+    check: (input) => ({ ok: true, value: input }),
+    readOnly: true,
+    run: async () => ({ text: NOON, failed: false }),
+  };
+
+  /** Turns whose model's list gives the window, and the limit when given, with relief.md's text. */
+  function relieving(
+    scripts: ReadonlyArray<readonly (StreamEvent | Error)[]>,
+    window: number,
+    { prompt = "Summarize.", limit }: { prompt?: string | null; limit?: number } = {},
+  ) {
+    const log = createEventLog(() => 0);
+    const { provider, asked } = standIn(scripts);
+    const models = [
+      { id: "m", inputLimit: window, ...(limit === undefined ? {} : { outputLimit: limit }) },
+    ];
+    log.append({ kind: "models_listed", provider: "test", models });
+    const turns = createTurns({
+      log,
+      providers: only(provider),
+      settings: SETTINGS,
+      tools: [clock],
+      ...(prompt === null ? {} : { reliefPrompt: () => prompt }),
+    });
+    return { log, asked, turns };
+  }
+
+  const kinds = (log: ReturnType<typeof createEventLog>, kind: AgentEvent["kind"]) =>
+    log.since().filter((event) => event.kind === kind);
+
+  test("summarizes the turn so far past the ceiling, and sends it after the prompt, the newest round kept", async () => {
+    // A window of 8,448 has its ceiling at 4,224, which the second round's count passes.
+    const { log, asked, turns } = relieving(
+      [asking(100, 1), asking(5000, 2, true), saying("The summary."), saying("Done.")],
+      8448,
+    );
+
+    const end = await accepted(turns.submit("Tell the time twice", "client")).finished;
+
+    expect(end).toEqual({ completed: true });
+    expect(asked).toHaveLength(4);
+    // The summary call: the conversation as it stands, relief.md after the newest result.
+    expect(said(asked[2]?.request)?.at(-1)).toEqual([NOON, "Summarize."]);
+    // After it: the prompt and the summary, then the newest round, its reasoning left out, and its result.
+    expect(said(asked[3]?.request)).toEqual([
+      ["Tell the time twice", "The summary."],
+      ["{}"],
+      [NOON],
+    ]);
+    const [started] = kinds(log, "relief_started");
+    expect(started).toMatchObject({ reason: "ceiling", window: 8448, ceiling: 4224 });
+    expect(started).toMatchObject({ prompt: "relief", text: "Summarize." });
+    expect(kinds(log, "relief_applied")).toMatchObject([
+      { parent: started?.id, text: "The summary." },
+    ]);
+  });
+
+  test("puts no summary in place that is no longer shorter, and asks for none again this turn", async () => {
+    const { log, asked, turns } = relieving(
+      [asking(100, 1), asking(5000, 2), saying("x".repeat(5000)), asking(6000, 3), saying("Done.")],
+      8448,
+    );
+
+    await accepted(turns.submit("Tell the time", "client")).finished;
+
+    expect(asked).toHaveLength(5);
+    expect(kinds(log, "relief_started")).toHaveLength(1);
+    expect(kinds(log, "relief_failed")).toMatchObject([{ why: "not_shorter" }]);
+    expect(kinds(log, "relief_applied")).toHaveLength(0);
+  });
+
+  test("asks for nothing without relief.md, and the request goes as it stands", async () => {
+    const { log, asked, turns } = relieving(
+      [asking(100, 1), asking(5000, 2), saying("Done.")],
+      8448,
+      { prompt: null },
+    );
+
+    await accepted(turns.submit("Tell the time", "client")).finished;
+
+    expect(asked).toHaveLength(3);
+    expect(kinds(log, "relief_started")).toHaveLength(0);
+  });
+
+  test("brings relief once after a refusal for length, and asks again", async () => {
+    const refusal = new ApiError({
+      status: 400,
+      message: "Anthropic API error 400: prompt is too long: 212509 tokens > 200000 maximum",
+      errorType: "invalid_request_error",
+      requestId: undefined,
+      body: "{}",
+      window: true,
+    });
+    const { log, asked, turns } = relieving(
+      [asking(100, 1), asking(200, 2), [refusal], saying("The summary."), saying("Done.")],
+      1_000_000,
+    );
+
+    const end = await accepted(turns.submit("Tell the time", "client")).finished;
+
+    expect(end).toEqual({ completed: true });
+    expect(asked).toHaveLength(5);
+    expect(kinds(log, "relief_started")).toMatchObject([{ reason: "refused" }]);
+    expect(said(asked[4]?.request)?.[0]).toEqual(["Tell the time", "The summary."]);
+  });
+
+  test("asks for no more output than the window has room for, and records the limit it fitted", async () => {
+    const { log, asked, turns } = relieving([REPLY], 2000, { limit: 5000 });
+
+    await accepted(turns.submit("Hi", "client")).finished;
+
+    const maxTokens = asked[0]?.request.maxTokens ?? 0;
+    expect(maxTokens).toBeLessThan(2000);
+    expect(maxTokens).toBeGreaterThanOrEqual(1024);
+    expect(kinds(log, "model_call_started")).toMatchObject([{ maxTokens, fittedFrom: 5000 }]);
+  });
+});

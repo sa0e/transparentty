@@ -139,6 +139,34 @@ describe("toChatRequest", () => {
       { role: "assistant", content: "Hi", reasoning_content: "Hm." },
     ]);
   });
+
+  test("sets a user's texts apart, and sends a text after a tool's results as the user's next message (ADR-0044)", () => {
+    const request: ModelRequest = {
+      ...REQUEST,
+      messages: [
+        {
+          role: "user",
+          blocks: [
+            { type: "text", text: "Read it." },
+            { type: "text", text: "The summary." },
+          ],
+        },
+        {
+          role: "tool",
+          blocks: [
+            { type: "tool_result", callId: "c1", text: "noon", failed: false },
+            { type: "text", text: "Summarize." },
+          ],
+        },
+      ],
+    };
+
+    expect(toChatRequest(request).messages).toEqual([
+      { role: "user", content: "Read it.\n\nThe summary." },
+      { role: "tool", tool_call_id: "c1", content: "noon" },
+      { role: "user", content: "Summarize." },
+    ]);
+  });
 });
 
 describe("readErrorEnvelope", () => {

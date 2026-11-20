@@ -54,6 +54,7 @@ import {
   fillPlaceholders,
   OUTPUT_LIMIT_PROMPT,
   RATION_PROMPT,
+  RELIEF_PROMPT,
   SUMMARY_PROMPT,
 } from "./core/system-prompt.ts";
 import { listingOf, type Tool } from "./core/tool.ts";
@@ -64,6 +65,7 @@ import {
   deletePrompt,
   ensureOutputLimitPrompt,
   ensureRationPrompt,
+  ensureReliefPrompt,
   ensureSummaryPrompt,
   ensureSystemPrompt,
   listPrompts,
@@ -400,6 +402,16 @@ async function main(argv: string[], env: Environment): Promise<number> {
         return (
           workspace && readPrompt(promptsRoot, workspace.folder.root, OUTPUT_LIMIT_PROMPT)?.text
         );
+      },
+      // What a turn whose context nears the window asks for a summary with: the user's relief.md (ADR-0044).
+      reliefPrompt: () => {
+        try {
+          const written = ensureReliefPrompt(promptsRoot);
+          if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
+        } catch {
+          // As for ration.md.
+        }
+        return workspace && readPrompt(promptsRoot, workspace.folder.root, RELIEF_PROMPT)?.text;
       },
       // A provider whose windows change is read again before each request, under its prompt (ADR-0044).
       rereadModels: (provider, under) =>

@@ -42,6 +42,32 @@ export const OUTPUT_LIMIT_PROMPT = "output-limit";
 export const OUTPUT_LIMIT_TEMPLATE = `Your last reply was cut off: it reached the most it may write at once, and the tool calls in it were not run. Go on from where it stopped, without repeating what you already wrote. If you were writing a large file or a long edit, do the rest in smaller pieces: several edits, or a file built in parts.
 `;
 
+/**
+ * What the harness asks the conversation's own model when its context nears
+ * the window during a turn (ADR-0044, decision 6): a file in the user's
+ * prompts folder, sent after the newest results only as `relief_started` records it.
+ */
+export const RELIEF_PROMPT = "relief";
+
+/** The text of the user's `relief.md` when the program writes it. As drafted, the owner's choice of 2026-11-19. */
+export const RELIEF_TEMPLATE = `Your context is nearly full. The harness will now put a summary in place of the
+earlier part of this conversation, and you write that summary.
+
+Two things stay as they are and are not part of the summary: the user's message
+that started this task, and your newest calls with their results, just above.
+Do not summarize them; the summary comes between them.
+
+Write the summary so that you can go on with the task from it alone:
+
+- What the user asked for in earlier turns, and anything they asked for or ruled out.
+- What you have done so far and what you found: the files you read or changed,
+  the commands you ran and what they showed.
+- Every path, name, number or line of code you will need again, written exactly.
+- Your plan as it stands, which steps are done, and what you were about to do next.
+
+Answer with the summary as text only, and ask for no tool.
+`;
+
 /** What a rationing call is asked about: the task, the call and its result (ADR-0032, decision 6). */
 export function rationInput(task: string, tool: string, input: string, result: string): string {
   return `The task:\n${task}\n\nThe call: ${tool} ${input}\n\nIts result:\n${result}`;

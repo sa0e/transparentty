@@ -35,11 +35,14 @@ export const NO_TOTALS: TokenTotals = {
   generated: 0,
 };
 
-/** What a model call was: one of its conversation's own turns, or a rationing or summarizing call made for it (ADR-0032). */
-export type CallKind = "turn" | "ration" | "summary";
+/**
+ * What a model call was: one of its conversation's own turns, or a rationing
+ * or summarizing call made for it (ADR-0032), or relief's summary during a turn (ADR-0044).
+ */
+export type CallKind = "turn" | "ration" | "summary" | "relief";
 
 /** Every kind of call: what the totals count unless told otherwise. */
-const ALL_KINDS: readonly CallKind[] = ["turn", "ration", "summary"];
+const ALL_KINDS: readonly CallKind[] = ["turn", "ration", "summary", "relief"];
 
 /** What the fold keeps: each call's counts so far and its kind, and the conversation each call and prompt belongs to. */
 export type TotalsState = {
@@ -107,6 +110,20 @@ export function applyTotalsEvent(state: TotalsState, event: AgentEvent): TotalsS
         counts: new Map(state.counts).set(event.id, {}),
         kinds: new Map(state.kinds).set(event.id, "ration"),
       };
+    }
+    case "relief_started":
+      // Relief's summary counts with the conversation it relieved, never as its context (ADR-0044).
+      return {
+        ...state,
+        callIn: new Map(state.callIn).set(event.id, event.conversation),
+        counts: new Map(state.counts).set(event.id, {}),
+        kinds: new Map(state.kinds).set(event.id, "relief"),
+      };
+    case "relief_applied":
+    case "relief_failed": {
+      const call = event.parent;
+      if (call === undefined || event.usage === undefined) return state;
+      return { ...state, counts: new Map(state.counts).set(call, { ...event.usage }) };
     }
     case "ration_finished": {
       const call = event.parent;

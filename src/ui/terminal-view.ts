@@ -17,6 +17,9 @@ import {
   formatPermissionAnswered,
   formatPermissionAsked,
   formatQuestionAsked,
+  formatReliefApplied,
+  formatReliefFailed,
+  formatReliefStarted,
   formatRetry,
   formatRoundLimit,
   formatRuleAdded,
@@ -473,6 +476,15 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           notes(formatRationingSet(event.parent, event.on, event.provider, event.model));
           return;
         case "ration_started":
+          return;
+        case "relief_started":
+          notes(formatReliefStarted(event));
+          return;
+        case "relief_applied":
+          notes(formatReliefApplied(event.text));
+          return;
+        case "relief_failed":
+          notes(formatReliefFailed(event));
           return;
         case "ration_finished": {
           const result = history.messages

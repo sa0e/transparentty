@@ -254,6 +254,11 @@ export type EventBody =
       readonly reasoning: ReasoningPolicy;
       /** The effort level the request names, when the model's list gives levels (ADR-0037). */
       readonly effort?: Effort;
+      /**
+       * The output limit before it was fitted to the room the window had left
+       * (ADR-0044), present only when `maxTokens` is less than it.
+       */
+      readonly fittedFrom?: number;
     }
   /** A request exactly as sent, credentials redacted, so it can be shown or built again. */
   | { readonly kind: "wire_request_sent"; readonly request: WireRequest }
@@ -457,6 +462,44 @@ export type EventBody =
    * parent is the conversation, and its id names the summary.
    */
   | { readonly kind: "summary_accepted"; readonly proposal: EventId; readonly text: string }
+  /**
+   * A running turn's context passed its ceiling below the model's window, or
+   * its request was refused as longer than the window, and the conversation's
+   * own model is asked for a summary of the turn so far, with the user's
+   * `relief.md` sent after the newest results (ADR-0044). Its parent is the
+   * turn's prompt; the request's wire hangs under it.
+   */
+  | {
+      readonly kind: "relief_started";
+      readonly conversation: EventId;
+      readonly reason: "ceiling" | "refused";
+      /** What the harness reckoned the request held, and the window and the ceiling it was set against. */
+      readonly held: number;
+      readonly window: number;
+      readonly ceiling: number;
+      /** The last message the summary stands for. The turn's prompt is kept whole. */
+      readonly through: EventId;
+      /** The newest pinned message, after which the summary starts; absent, it starts at the beginning. */
+      readonly after?: EventId;
+      readonly provider: string;
+      readonly model: string;
+      /** The prompt file sent, by its name, and its text as sent (ADR-0043, decision 2). */
+      readonly prompt: string;
+      readonly text: string;
+    }
+  /** The summary the model wrote, in force at once in place of what it stands for. Its parent is `relief_started`. */
+  | { readonly kind: "relief_applied"; readonly text: string; readonly usage: UsageReport }
+  /**
+   * No summary was put in place: the call failed, or its answer was empty,
+   * asked for a tool, or was no shorter than what it would replace. Its
+   * parent is `relief_started`.
+   */
+  | {
+      readonly kind: "relief_failed";
+      readonly why: "failed" | "empty" | "asked_for_tools" | "not_shorter";
+      readonly error?: ErrorDescription;
+      readonly usage?: UsageReport;
+    }
   /** A summary in force was undone: its turns are sent again. Its parent is the conversation. */
   | { readonly kind: "summary_undone"; readonly summary: EventId }
   /** An item is pinned: no summary may stand for it. Its parent is the conversation. */

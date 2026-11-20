@@ -142,4 +142,46 @@ describe("contextOf, and totalsOf by kind", () => {
     });
     expect(totalsOf(state(), undefined, ["turn"])).toMatchObject({ requests: 2, sent: 10 });
   });
+
+  test("counts relief's summary call with its conversation, and never as its context (ADR-0044)", () => {
+    const log = createEventLog(() => 0);
+    const add = (body: EventBody, parent?: EventId) => log.append(body, parent).id;
+    const conversation = add({ kind: "conversation_started" });
+    const prompt = add({ kind: "prompt_submitted", text: "p", source: "client" }, conversation);
+    const call = add(CALL, prompt);
+    add(
+      {
+        kind: "reply",
+        event: { type: "message_start", id: "x", model: "m", usage: { inputTokens: 900 } },
+      },
+      call,
+    );
+    const relief = add(
+      {
+        kind: "relief_started",
+        conversation,
+        reason: "ceiling",
+        held: 5000,
+        window: 8448,
+        ceiling: 4224,
+        through: 3,
+        provider: "p",
+        model: "m",
+        prompt: "relief",
+        text: "Summarize.",
+      },
+      prompt,
+    );
+    add(
+      { kind: "relief_applied", text: "s", usage: { cacheReadTokens: 4800, outputTokens: 300 } },
+      relief,
+    );
+    const state = log.since().reduce(applyTotalsEvent, EMPTY_TOTALS_STATE);
+    expect(contextOf(state, conversation)).toBe(900);
+    expect(totalsOf(state, conversation, ["relief"])).toMatchObject({
+      requests: 1,
+      read: 4800,
+      generated: 300,
+    });
+  });
 });

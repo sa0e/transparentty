@@ -692,7 +692,13 @@ Its increments, each with a brief of its own:
    - a summary that also covered the kept round confused the model, so `relief.md` will keep to what the summary replaces;
    - Anthropic's real refusal recorded;
    - an output limit past the window not refused, though no cut was seen.
-4. Relief in core: the ceiling, `relief.md`, the summary call and its events, the summary sent in place of the rounds, and one try again after a refusal or a cut. Proven offline against a stand-in.
+4. Relief in core: the ceiling, `relief.md`, the summary call and its events, the summary sent in place of the rounds, and one try again after a refusal or a cut. Proven offline against a stand-in. Built as one step, by the owner's choice; the ceiling capped at half the window, the output limit fitted to the room left, and `relief.md` as drafted, each recommended:
+   - `src/core/relief.ts`;
+   - the measure before each request, and `relieve`'s summary call with its events `relief_started`, `relief_applied` and `relief_failed`;
+   - the relief in force in the summaries fold, sent after the turn's prompt with the newest round kept;
+   - relief once after a refusal for length, not after a cut;
+   - `fittedFrom` on `model_call_started`;
+   - the local adapter fixed to send a text after a tool's results, and to set a user's texts apart.
 5. Relief on the page: the note under the round, and the desk's summary named as the harness's, with Edit and Undo between turns.
 6. A live check: the local model on a task long enough to need relief, its window set small on the page.
 

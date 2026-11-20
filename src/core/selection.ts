@@ -25,7 +25,7 @@ import type { AgentEvent, Answerer, EditedItem, EventId } from "./agent-event.ts
 import type { History, HistoryBlock } from "./history.ts";
 import type { ModelBlock, ModelMessage } from "./provider.ts";
 import { judgeReasoning, type ReasoningPolicy } from "./reasoning.ts";
-import { type Summary, turnsSpan } from "./summary.ts";
+import { type Relief, reliefSpan, type Summary, turnsSpan } from "./summary.ts";
 
 /**
  * Why something in the history is not in the request.
@@ -263,6 +263,8 @@ export type ContextView = ContextEdits & {
   readonly tools?: string;
   /** The summaries in force, each sent in place of the turns it stands for (ADR-0032). */
   readonly summaries?: readonly Summary[];
+  /** The relief in force, sent after the turn's prompt in place of what it stands for (ADR-0044). */
+  readonly relief?: Relief;
 };
 
 export function selectContext(history: History, view: ContextView): Selection {
@@ -302,7 +304,28 @@ export function selectContext(history: History, view: ContextView): Selection {
     now.plain.push(summary.id);
     return { type: "text", text: summary.text };
   };
+  // Where the relief's messages stand, and the message its summary goes after (ADR-0044).
+  const { relief } = view;
+  const relieved = relief === undefined ? undefined : reliefSpan(history.messages, relief);
+  const reliefBlock = (): ModelBlock[] => {
+    if (relief === undefined) return [];
+    sent.push(relief.id);
+    now.plain.push(relief.id);
+    return [{ type: "text", text: relief.text }];
+  };
   for (const [index, message] of history.messages.entries()) {
+    if (
+      relieved !== undefined &&
+      index >= relieved.start &&
+      index < relieved.end &&
+      index !== relieved.anchor
+    ) {
+      for (const block of message.blocks) omitted.push({ id: block.id, reason: "summarized" });
+      if (index === relieved.end - 1 && relieved.anchor === undefined) {
+        messages.push({ role: "user", blocks: reliefBlock() });
+      }
+      continue;
+    }
     const span = spans.find(({ start, end }) => index >= start && index < end);
     if (span !== undefined) {
       for (const block of message.blocks) omitted.push({ id: block.id, reason: "summarized" });
@@ -374,6 +397,8 @@ export function selectContext(history: History, view: ContextView): Selection {
       // The provider wrote a reply's later blocks with its earlier ones before it.
       (block.type === "thinking" ? then?.thinking : then?.plain)?.push(block.id);
     }
+    // The relief's summary follows what is kept of the message it goes after.
+    if (relieved !== undefined && index === relieved.anchor) blocks.push(...reliefBlock());
     if (blocks.length > 0) messages.push({ role: message.role, blocks });
     // A prompt and its one block share an id, which then already has its reason.
     else if (!omitted.some(({ id }) => id === message.id)) {

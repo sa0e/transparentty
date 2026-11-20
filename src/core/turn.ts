@@ -51,6 +51,7 @@ import {
 } from "./agent-event.ts";
 import { type CacheLifetime, cacheMarkersOf } from "./cache.ts";
 import { type Effort, effortFor } from "./effort.ts";
+import { ApiError } from "./errors.ts";
 import type { EventLog } from "./event-log.ts";
 import {
   applyHistoryEvent,
@@ -77,6 +78,14 @@ import {
   type Question,
   type QuestionAnswer,
 } from "./question.ts";
+import {
+  ceilingOf,
+  charactersOf,
+  fittedOutput,
+  reckonRequest,
+  tokensOf,
+  withAfter,
+} from "./relief.ts";
 import type { StopKind } from "./reply.ts";
 import { decideRetry, type RetryPolicy } from "./retry.ts";
 import {
@@ -101,11 +110,12 @@ import {
   applySummaryEvent,
   NO_SUMMARIES,
   pinsIn,
+  reliefIn,
   summariesIn,
   transcriptOf,
   turnsSpan,
 } from "./summary.ts";
-import { OUTPUT_LIMIT_PROMPT, RATION_FLOOR, rationInput } from "./system-prompt.ts";
+import { OUTPUT_LIMIT_PROMPT, RATION_FLOOR, RELIEF_PROMPT, rationInput } from "./system-prompt.ts";
 import {
   type Delegated,
   offersOf,
@@ -407,6 +417,10 @@ type RunningTurn = {
   stop: EventId | undefined;
   /** Settles when the turn's last questions are answered or stopped, so the next call's wait after them. */
   asking: Promise<unknown>;
+  /** Whether relief at the ceiling gave no summary this turn; it is not asked for again until a refusal (ADR-0044). */
+  reliefFailed: boolean;
+  /** Whether a refusal for length has already brought relief this turn; a second ends the turn. */
+  relievedAfterRefusal: boolean;
 };
 
 export type TurnsOptions = {
@@ -479,6 +493,12 @@ export type TurnsOptions = {
    */
   readonly outputLimitPrompt?: () => string | undefined;
   /**
+   * What the harness asks the conversation's own model for when a turn's
+   * context nears the window (ADR-0044, decision 6), read when it is needed;
+   * without it, or when it gives no text, no relief is asked for.
+   */
+  readonly reliefPrompt?: () => string | undefined;
+  /**
    * Reads a provider's list of models again, recorded as `models_asked`
    * with `request` under the event given, and settles once its answer is in
    * the log (ADR-0044). Asked before each request to a provider whose
@@ -486,6 +506,11 @@ export type TurnsOptions = {
    */
   readonly rereadModels?: (provider: Provider, under: EventId) => Promise<void>;
 };
+
+/** Whether a turn's request was refused as longer than the model's window (ADR-0044). */
+function refusedForWindow(end: TurnEnd): boolean {
+  return !end.completed && "error" in end && end.error instanceof ApiError && end.error.window;
+}
 
 /** How many times one turn may answer a reply cut off by its output limit (ADR-0043, decision 7). */
 export const MAX_CONTINUATIONS = 3;
@@ -650,6 +675,11 @@ export function createTurns(options: TurnsOptions): Turns {
     let continued = 0;
     for (let round = 1; ; round += 1) {
       const { end, call } = await ask(turn);
+      // A request refused as longer than the window brings relief once, and goes again (ADR-0044, decision 5).
+      if (refusedForWindow(end) && !turn.relievedAfterRefusal && turn.stop === undefined) {
+        turn.relievedAfterRefusal = true;
+        if (await relieveAfterRefusal(turn)) continue;
+      }
       const calls = end.completed ? callsAskedIn(call) : [];
       if (calls.length === 0) {
         // A reply its output limit cut off is told so from the user's prompt file, and the turn goes on;
@@ -1070,6 +1100,8 @@ export function createTurns(options: TurnsOptions): Turns {
       controller: new AbortController(),
       stop: undefined,
       asking: Promise.resolve(),
+      reliefFailed: false,
+      relievedAfterRefusal: false,
     };
     running.set(conversation, turn);
     const finished = answer(turn).finally(() => {
@@ -1267,6 +1299,190 @@ export function createTurns(options: TurnsOptions): Turns {
    * results so far included, and records everything about the call under one
    * event that names the prompt.
    */
+  /**
+   * A turn's next request as it stands, all but its output limit: what the
+   * selection sends, the system prompt, the tools, the cache's lifetime and
+   * the level, and the selection itself.
+   */
+  function requestFor(turn: RunningTurn, answering: ProviderChoice) {
+    const { provider, model } = answering;
+    const { name, reasoning } = provider;
+    // The level chosen, or the default, as far as the model's newest list takes it (ADR-0037).
+    const effort = effortFor(effortOf(history, turn.conversation), levelsOf(answering));
+    const level = effort === undefined ? {} : { effort };
+    // The system prompt the conversation started with, every request of it the same (ADR-0030).
+    const told = history.systems.get(turn.conversation)?.parts ?? [];
+    const offered = offersFor(turn.conversation);
+    const spoken = told.flatMap(({ text }) => (text.trim() === "" ? [] : [text]));
+    const relief = reliefIn(summaries, turn.conversation);
+    const selection = selectContext(lineOf(history, turn.conversation), {
+      ...editsIn(edits, turn.conversation),
+      reasoning,
+      asked: { provider: name, model },
+      system: systemKey(told),
+      ...withTools(toolsOfferedIn(history, turn.conversation)),
+      summaries: summariesIn(summaries, turn.conversation),
+      ...(relief === undefined ? {} : { relief }),
+    });
+    const lifetime = lifetimeOf(history, turn.conversation);
+    // A model whose list says it does not take the adapter's reasoning setting is asked for none.
+    const reasons = listedModel(lists, name, model)?.reasons;
+    const request: ModelRequest = {
+      ...settings,
+      model,
+      ...(offered.length === 0 ? {} : { tools: offered }),
+      messages: selection.messages,
+      // A part with no text, such as an emptied prompt, is recorded and not sent: Anthropic refuses an empty block.
+      ...(spoken.length === 0 ? {} : { system: spoken }),
+      ...(reasons === false ? { noReasoning: true as const } : {}),
+      ...(provider.cacheMarkers === true ? { cache: lifetime } : {}),
+      ...level,
+    };
+    return { selection, request, spoken, offered, lifetime, level };
+  }
+
+  /**
+   * What a turn's next request is reckoned to hold (ADR-0044, decision 4): the
+   * newest reply's count, and what came after it reckoned from its characters;
+   * with no count since the newest relief, the whole request reckoned.
+   */
+  function heldBy(
+    turn: RunningTurn,
+    answering: ProviderChoice,
+    built: ReturnType<typeof requestFor>,
+  ): number {
+    const line = lineOf(history, turn.conversation).messages;
+    const relief = reliefIn(summaries, turn.conversation);
+    const at = line.findLastIndex(
+      (message) =>
+        message.role === "assistant" &&
+        message.outcome.status === "completed" &&
+        message.outcome.usage.inputTokens !== undefined &&
+        (relief === undefined || message.id > relief.id),
+    );
+    const counted = line[at];
+    if (counted?.role !== "assistant" || counted.outcome.status !== "completed") {
+      return reckonRequest(built.spoken, built.offered, built.selection.messages);
+    }
+    const { inputTokens = 0, cacheReadTokens = 0, cacheWriteTokens = 0 } = counted.outcome.usage;
+    // Reasoning a provider never takes back is not sent, so it is not reckoned.
+    const never = answering.provider.reasoning === "never";
+    const since = line
+      .slice(at)
+      .flatMap(({ blocks }) => blocks)
+      .filter((block) => !(never && block.type === "thinking"));
+    const added = since.reduce((sum, block) => sum + charactersOf(block), 0);
+    return inputTokens + cacheReadTokens + cacheWriteTokens + tokensOf(added);
+  }
+
+  /**
+   * Asks the conversation's own model for a summary of the turn so far, sent
+   * with the user's `relief.md` after the newest results, and puts it in place
+   * of what it stands for (ADR-0044): every message from the start, or from
+   * after the newest pin, up to the newest round, but the turn's prompt.
+   * Relief comes between rounds, so the newest message must hold results.
+   * Whether a summary was put in place.
+   */
+  async function relieve(
+    turn: RunningTurn,
+    answering: ProviderChoice,
+    reason: "ceiling" | "refused",
+    held: number,
+    window: number,
+  ): Promise<boolean> {
+    const text = options.reliefPrompt?.();
+    if (text === undefined || text.trim() === "") return false;
+    // A reply that failed or was stopped holds nothing that goes out.
+    const line = lineOf(history, turn.conversation).messages.filter(
+      (message) => message.role !== "assistant" || message.outcome.status === "completed",
+    );
+    if (line.at(-1)?.role !== "tool") return false;
+    const newest = line.findLastIndex(({ role }) => role === "assistant");
+    const pins = pinsIn(summaries, turn.conversation);
+    const pinned = line.findLastIndex(
+      (message, index) => index < newest && message.blocks.some(({ id }) => pins.has(id)),
+    );
+    const stands = line.slice(pinned + 1, newest).filter(({ id }) => id !== turn.prompt);
+    const through = line[newest - 1];
+    if (stands.length === 0 || through === undefined) return false;
+    const after = line[pinned];
+    const { provider, model } = answering;
+    const started = log.append(
+      {
+        kind: "relief_started",
+        conversation: turn.conversation,
+        reason,
+        held,
+        window,
+        ceiling: ceilingOf(window),
+        through: through.id,
+        ...(after === undefined ? {} : { after: after.id }),
+        provider: provider.name,
+        model,
+        prompt: RELIEF_PROMPT,
+        text,
+      },
+      turn.prompt,
+    );
+    // The conversation's own request as it stands, relief.md after the newest results, so it reads from the cache.
+    const built = requestFor(turn, answering);
+    const limit = listedModel(lists, provider.name, model)?.outputLimit ?? settings.maxTokens;
+    const request: ModelRequest = {
+      ...built.request,
+      messages: withAfter(built.request.messages, text),
+      maxTokens: fittedOutput(limit, window, held),
+    };
+    const observer = options.observe?.(started.id, provider.name);
+    try {
+      let draft = EMPTY_DRAFT;
+      const during = {
+        signal: turn.controller.signal,
+        ...(observer === undefined ? {} : { observer }),
+      };
+      for await (const event of provider.stream(request, during))
+        draft = applyStreamEvent(draft, event);
+      const reply = completeReply(draft);
+      const { usage } = replyCompleted(reply) as Extract<EventBody, { kind: "reply_completed" }>;
+      const summary = reply.blocks
+        .flatMap((block) => (block.type === "text" ? [block.text] : []))
+        .join("")
+        .trim();
+      const replaced = stands
+        .flatMap(({ blocks }) => blocks)
+        .reduce((sum, block) => sum + charactersOf(block), 0);
+      const why = reply.blocks.some(({ type }) => type === "tool_call")
+        ? "asked_for_tools"
+        : summary === ""
+          ? "empty"
+          : summary.length >= replaced
+            ? "not_shorter"
+            : undefined;
+      if (why !== undefined) {
+        log.append({ kind: "relief_failed", why, usage }, started.id);
+        turn.reliefFailed = true;
+        return false;
+      }
+      log.append({ kind: "relief_applied", text: summary, usage }, started.id);
+      return true;
+    } catch (thrown) {
+      log.append(
+        { kind: "relief_failed", why: "failed", error: describeError(thrown) },
+        started.id,
+      );
+      turn.reliefFailed = true;
+      return false;
+    }
+  }
+
+  /** Relief after a refusal for length, against the window the model's newest list gives. */
+  async function relieveAfterRefusal(turn: RunningTurn): Promise<boolean> {
+    const answering = choiceFor(turn.conversation);
+    const window = listedModel(lists, answering.provider.name, answering.model)?.inputLimit;
+    if (window === undefined) return false;
+    const held = heldBy(turn, answering, requestFor(turn, answering));
+    return relieve(turn, answering, "refused", held, window);
+  }
+
   async function ask(
     turn: RunningTurn,
   ): Promise<{ readonly end: TurnEnd; readonly call: EventId }> {
@@ -1274,12 +1490,19 @@ export function createTurns(options: TurnsOptions): Turns {
     const { provider, model, silence } = answering;
     // A window that changes is read again first, so the request is measured against the one loaded now (ADR-0044).
     if (provider.windowsChange === true) await options.rereadModels?.(provider, turn.prompt);
-    // The model's own limit from its newest list, else the setting (ADR-0043, decision 6).
-    const maxTokens = listedModel(lists, provider.name, model)?.outputLimit ?? settings.maxTokens;
     const { name, settings: adapterSettings, reasoning } = provider;
-    // The level chosen, or the default, as far as the model's newest list takes it (ADR-0037).
-    const effort = effortFor(effortOf(history, turn.conversation), levelsOf(answering));
-    const level = effort === undefined ? {} : { effort };
+    // The window the model's newest list gives: past its ceiling, the turn so far is summarized first (ADR-0044).
+    const window = listedModel(lists, name, model)?.inputLimit;
+    if (window !== undefined && !turn.reliefFailed) {
+      const held = heldBy(turn, answering, requestFor(turn, answering));
+      if (held > ceilingOf(window)) await relieve(turn, answering, "ceiling", held, window);
+    }
+    const built = requestFor(turn, answering);
+    // The model's own limit from its newest list, else the setting (ADR-0043, decision 6),
+    // and no more than the room the window has left (ADR-0044).
+    const limit = listedModel(lists, name, model)?.outputLimit ?? settings.maxTokens;
+    const maxTokens =
+      window === undefined ? limit : fittedOutput(limit, window, heldBy(turn, answering, built));
     const started = log.append(
       {
         kind: "model_call_started",
@@ -1288,49 +1511,27 @@ export function createTurns(options: TurnsOptions): Turns {
         maxTokens,
         settings: adapterSettings,
         reasoning,
-        ...level,
+        ...built.level,
+        ...(maxTokens < limit ? { fittedFrom: limit } : {}),
       },
       turn.prompt,
     );
     const call = started.id;
     const ended = (end: TurnEnd) => ({ end, call });
-    const line = lineOf(history, turn.conversation);
-    const own = editsIn(edits, turn.conversation);
-    const asked = { provider: name, model };
-    // The system prompt the conversation started with, every request of it the same (ADR-0030).
-    const told = history.systems.get(turn.conversation)?.parts ?? [];
-    const offered = offersFor(turn.conversation);
-    const spoken = told.flatMap(({ text }) => (text.trim() === "" ? [] : [text]));
-    const { messages, sent, edited, omitted } = selectContext(line, {
-      ...own,
-      reasoning,
-      asked,
-      system: systemKey(told),
-      ...withTools(toolsOfferedIn(history, turn.conversation)),
-      summaries: summariesIn(summaries, turn.conversation),
-    });
+    const { sent, edited, omitted } = built.selection;
     const versions = edited.length === 0 ? {} : { edited };
     // The two cache markers, for a provider that takes them, and the conversation's lifetime (ADR-0031).
-    const lifetime = lifetimeOf(history, turn.conversation);
     const cache =
       provider.cacheMarkers === true
-        ? { cache: { lifetime, after: cacheMarkersOf(sent, spoken.length > 0) } }
+        ? {
+            cache: {
+              lifetime: built.lifetime,
+              after: cacheMarkersOf(sent, built.spoken.length > 0),
+            },
+          }
         : {};
     log.append({ kind: "context_selected", sent, ...versions, omitted, ...cache }, call);
-    // A model whose list says it does not take the adapter's reasoning setting is asked for none.
-    const reasons = listedModel(lists, name, model)?.reasons;
-    const request: ModelRequest = {
-      ...settings,
-      maxTokens,
-      model,
-      ...(offered.length === 0 ? {} : { tools: offered }),
-      messages,
-      // A part with no text, such as an emptied prompt, is recorded and not sent: Anthropic refuses an empty block.
-      ...(spoken.length === 0 ? {} : { system: spoken }),
-      ...(reasons === false ? { noReasoning: true as const } : {}),
-      ...(provider.cacheMarkers === true ? { cache: lifetime } : {}),
-      ...level,
-    };
+    const request: ModelRequest = { ...built.request, maxTokens };
     const stop = turn.controller.signal;
     const observer = options.observe?.(call, name);
     /** Whether any event of the reply is in the log. From then on the call is not sent again. */

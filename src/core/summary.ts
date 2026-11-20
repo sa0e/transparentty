@@ -18,6 +18,20 @@ export type Summary = {
   readonly text: string;
 };
 
+/**
+ * Relief in force (ADR-0044): a summary the harness put in place during a
+ * turn, its id the `relief_applied` event's. It stands for the messages after
+ * `after`, or from the start, through `through`, all but the turn's prompt,
+ * which is kept whole with the summary after it.
+ */
+export type Relief = {
+  readonly id: EventId;
+  readonly prompt: EventId;
+  readonly through: EventId;
+  readonly after?: EventId;
+  readonly text: string;
+};
+
 /** A summary written and waiting to be accepted, by its `summary_proposed` id. */
 export type Proposal = {
   /** The `summary_started` event of the call that wrote it. */
@@ -40,6 +54,13 @@ export type SummaryState = {
   readonly failed: ReadonlyMap<EventId, string>;
   /** The proposals already accepted, which wait no more. */
   readonly taken: ReadonlySet<EventId>;
+  /** Each relief asked for, by its `relief_started` id: its conversation and what it would stand for. */
+  readonly reliefs: ReadonlyMap<
+    EventId,
+    { readonly conversation: EventId } & Omit<Relief, "id" | "text">
+  >;
+  /** Each conversation's newest relief in force, which stands for the older ones too. */
+  readonly relieved: ReadonlyMap<EventId, Relief>;
 };
 
 export const NO_SUMMARIES: SummaryState = {
@@ -49,6 +70,8 @@ export const NO_SUMMARIES: SummaryState = {
   pinned: new Map(),
   failed: new Map(),
   taken: new Set(),
+  reliefs: new Map(),
+  relieved: new Map(),
 };
 
 export function applySummaryEvent(state: SummaryState, event: AgentEvent): SummaryState {
@@ -98,6 +121,24 @@ export function applySummaryEvent(state: SummaryState, event: AgentEvent): Summa
       );
       return { ...state, accepted: new Map(state.accepted).set(conversation, kept) };
     }
+    case "relief_started": {
+      if (event.parent === undefined) return state;
+      const { conversation, through, after } = event;
+      const asked = {
+        conversation,
+        prompt: event.parent,
+        through,
+        ...(after === undefined ? {} : { after }),
+      };
+      return { ...state, reliefs: new Map(state.reliefs).set(event.id, asked) };
+    }
+    case "relief_applied": {
+      const asked = event.parent === undefined ? undefined : state.reliefs.get(event.parent);
+      if (asked === undefined) return state;
+      const { conversation, ...stands } = asked;
+      const relief: Relief = { id: event.id, ...stands, text: event.text };
+      return { ...state, relieved: new Map(state.relieved).set(conversation, relief) };
+    }
     case "item_pinned":
     case "item_unpinned": {
       const conversation = event.parent;
@@ -117,9 +158,38 @@ export function summariesIn(state: SummaryState, conversation: EventId): readonl
   return state.accepted.get(conversation) ?? [];
 }
 
+/** A conversation's newest relief in force, when it has one (ADR-0044). */
+export function reliefIn(state: SummaryState, conversation: EventId): Relief | undefined {
+  return state.relieved.get(conversation);
+}
+
 /** A conversation's pinned items. */
 export function pinsIn(state: SummaryState, conversation: EventId): ReadonlySet<EventId> {
   return state.pinned.get(conversation) ?? new Set();
+}
+
+/**
+ * Where a relief's messages stand in a list of messages: from `start` up to,
+ * not including, `end`, and the message its summary goes after, `anchor`.
+ * The anchor is the turn's prompt when it stands among them; else the message
+ * before them, when that is the user's or a tool's; else none, and the summary
+ * goes out alone where they stood. `undefined` when a message it names is not there.
+ */
+export function reliefSpan(
+  messages: readonly { readonly id: EventId; readonly role: string }[],
+  relief: Relief,
+): { readonly start: number; readonly end: number; readonly anchor?: number } | undefined {
+  const end = messages.findIndex(({ id }) => id === relief.through) + 1;
+  const pinned =
+    relief.after === undefined ? -1 : messages.findIndex(({ id }) => id === relief.after);
+  if (end === 0 || (relief.after !== undefined && pinned < 0)) return undefined;
+  const start = pinned + 1;
+  const prompt = messages.findIndex(({ id }) => id === relief.prompt);
+  if (prompt >= start && prompt < end) return { start, end, anchor: prompt };
+  const before = messages[start - 1];
+  return before !== undefined && before.role !== "assistant"
+    ? { start, end, anchor: start - 1 }
+    : { start, end };
 }
 
 /**

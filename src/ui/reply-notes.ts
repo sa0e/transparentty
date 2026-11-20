@@ -154,6 +154,35 @@ export function formatHarnessMessage(prompt: string, count: number): string {
   return `[the reply reached its output limit; sent ${prompt}.md, ${count} of ${MAX_CONTINUATIONS}]\n`;
 }
 
+/** Says why relief was asked for, against what, and with which prompt file (ADR-0044). */
+export function formatReliefStarted(
+  event: Extract<AgentEvent, { kind: "relief_started" }>,
+): string {
+  const why =
+    event.reason === "ceiling"
+      ? `the context is about ${event.held} of the window's ${event.window} tokens, past its ceiling of ${event.ceiling}`
+      : `the request was refused as longer than the window's ${event.window} tokens`;
+  return `[relief: ${why}; asking ${event.provider} · ${event.model} for a summary with ${event.prompt}.md]\n`;
+}
+
+/** Says that relief's summary now stands in for the turn so far, and how long it is. */
+export function formatReliefApplied(text: string): string {
+  return `[relief: the summary, ${text.length} characters, now stands in for the turn so far]\n`;
+}
+
+/** Says why relief put no summary in place. */
+export function formatReliefFailed(event: Extract<AgentEvent, { kind: "relief_failed" }>): string {
+  const why =
+    event.why === "failed"
+      ? `the call failed: ${event.error?.message ?? "no reason given"}`
+      : event.why === "empty"
+        ? "the answer held no text"
+        : event.why === "asked_for_tools"
+          ? "the answer asked for a tool"
+          : "the summary was no shorter than what it would replace";
+  return `[relief: no summary put in place; ${why}]\n`;
+}
+
 /** Says that a prompt made as many model calls as it may, and the turn ended there. */
 export function formatRoundLimit(rounds: number): string {
   return `[this prompt reached its limit of ${rounds} rounds, so the turn ends here]\n`;

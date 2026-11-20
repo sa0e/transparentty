@@ -56,13 +56,13 @@ The owner's, from the brief, each the recommended option:
 
 Mine, shown in the brief:
 
-4. **The ceiling is opencode's:** the window less the larger of 15% and 16,000 tokens. It is checked between rounds, before each request.
+4. **The ceiling is opencode's:** the window less the larger of 15% and 16,000 tokens. It is checked between rounds, before each request. _Increment 4, by the owner's choice: the 16,000 is never more than half the window, so a window of 8,448 has its ceiling at 4,224._
    - **The measure:** the newest request's input as the provider counted it (`contextOf`, ADR-0036), plus an estimate of what was added since.
    - **Worked out:** for Opus 5.5, 850,000 of 1,000,000. For a window of 65,536, 49,536 (76%).
    - **A model with no known window** has no ceiling.
 
    _Increment 2 found the owner's model loaded with 8,448 tokens, less than the 16,000 this keeps free, and less than the 16,000 a request to it asks for as its output limit. Increment 4's brief scales both to the window._
-5. **A refusal for length, or a reply cut at the window, also brings relief once,** then the request is tried again. A second refusal ends the turn as it does today.
+5. **A refusal for length, or a reply cut at the window, also brings relief once,** then the request is tried again. A second refusal ends the turn as it does today. _Increment 4 brings relief after a refusal only. With the output limit fitted to the room left (decision 13's note), a reply cannot run past the window unless the reckoning ran low; one that does still ends the turn, recorded as increment 1 made it._
    - **The record:** each of the two becomes its own kind in the log, so the log says why, even where relief cannot help: a refusal for length as a failure of its own, and `model_context_window_exceeded` as a stop kind of its own.
    - **The local server's refusal** is recognised once a try has shown what it sends.
 6. **The summary's prompt is a new file, `relief.md`,** written from a stock draft when missing (ADR-0043, decision 2). It uses opencode's template as a guide, in our own words. _Increment 3's probe found that a summary of all the work, the kept round included, made the model read the kept round as a second look. So the draft tells the summarizer that the newest round stays whole, and is not to be summarized._
@@ -82,9 +82,9 @@ Mine, shown in the brief:
    - **The user's own changes** (edits, removals, summaries, undoing relief) are still refused while a turn runs.
    - **This is the first change in the middle of a turn,** and each one is an event.
 10. **The reasoning written with the summarized items in view is left out,** by the rule that compares ids. Whether Anthropic accepts the kept round without its reasoning is checked by the probe in increment 3. If it refuses, the newest round goes into the summary too. _Increment 3's probe, 2026-11-19: accepted, and the answer was right. The round kept whole, its reasoning included, was refused as "bound to a different conversation", so the owner's account runs the history check, and the leaving out is required._
-11. **Pins hold:** a pinned item is kept whole beside the summary. How it is placed is settled in increment 4's brief.
+11. **Pins hold:** a pinned item is kept whole beside the summary. How it is placed is settled in increment 4's brief. _Increment 4: the summary stands only for what comes after the newest pinned message, and goes after that message when it is the user's or a tool's._
 12. **Relief covers every agent, subagents included,** each against its own model's window.
-13. **The output limit is not fitted to the room left** (ADR-0043, increment 3, left this here). From what I know, current Anthropic models stop with `model_context_window_exceeded` rather than refuse a request whose output limit runs past the window. The probe checks it. Relief then covers the cut, by decision 5. _Increment 3's probe, 2026-11-19: Claude Haiku 4.5 answered, not refused, a request of 195,973 tokens that asked for up to 64,000 more against its window of 200,000. Its model ended on its own after 123 tokens, so no cut at the window was seen._
+13. **The output limit is not fitted to the room left** (ADR-0043, increment 3, left this here). From what I know, current Anthropic models stop with `model_context_window_exceeded` rather than refuse a request whose output limit runs past the window. The probe checks it. Relief then covers the cut, by decision 5. _Increment 3's probe, 2026-11-19: Claude Haiku 4.5 answered, not refused, a request of 195,973 tokens that asked for up to 64,000 more against its window of 200,000. Its model ended on its own after 123 tokens, so no cut at the window was seen. Reversed in increment 4 by the owner's answer, "fit it to the room left": where the window is known, a request asks for its limit or the room left, whichever is less, and never under 1,024 tokens. It changes nothing on Opus 5.5 under its ceiling._
 14. **Rationing is unchanged:** it still runs when a turn ends, where it is on.
 
 The increments, as milestone A2, room to keep working. It is lettered as an inserted milestone, so 13 to 16 keep their numbers. Each has a brief of its own:
@@ -149,6 +149,23 @@ _Built:_
 _Tried offline: the program, against a stand-in that played the owner's server and changed its window from 8,448 to 6,144 between two rounds, read the list before each of its two requests, and the log held both windows. Not tried: a run against the owner's server itself, and the page in a window. About 130 lines of source, over the brief's 100: the asking in `main.ts` moved into a function both askings share._
 
 _What 8,448 means: the local agent's first request on 2026-11-18 held 2,316 tokens before the longer stock prompt and `update_plan`, and the solitaire page is roughly 6,300 tokens to read, so it cannot hold that page with its prompt. Relief cannot help a single read past the room left; a longer context length in the server's settings can._
+
+_Increment 4, 2026-11-19. The brief proposed three steps; the owner chose "One step". The other three answers were the recommended ones: the ceiling capped at half the window, the output limit fitted to the room left, and `relief.md` taken as drafted._
+
+_Built:_
+
+- _`src/core/relief.ts`: `ceilingOf`, the reckoning (`tokensOf` at 3 characters a token, `charactersOf`, `reckonRequest`), `fittedOutput` with its floor of 1,024, and `withAfter`._
+- _The turn measures before each request. The newest reply's count is used when it came after the newest relief, with what came after it reckoned (reasoning left out where the provider never takes it back); with no such count, the whole request is reckoned._
+- _Past the ceiling, `relieve` makes the summary call: the conversation's own request as it stands, with `relief.md` after the newest results. It is recorded as `relief_started {conversation, reason, held, window, ceiling, through, after?, provider, model, prompt, text}`, its wire under it, then `relief_applied {text, usage}` or `relief_failed {why, error?, usage?}`. A summary that is empty, asks for a tool, or is no shorter than what it replaces is not used, and relief at the ceiling is then not asked for again that turn._
+- _A refusal for length brings relief once and the request goes again._
+- _`model_call_started` gains `fittedFrom`._
+- _The summaries fold keeps each conversation's newest relief in force (`reliefIn`). `reliefSpan` places it. The selection sends the turn's prompt with the summary after it, and the newest round and its results; the rule that compares ids leaves out the kept round's reasoning._
+- _The totals count relief's call as its own kind, never as the context. `relief.md` is written from its draft the first time it is needed. The terminal has a line for each relief event._
+- _Mine, not in the brief: the brief's `ceiling_passed` event is folded into `relief_started`, which carries the reckoning. Relief comes only between rounds, when the newest message holds results, so a turn's first request is never relieved._
+
+_The offline try found two faults in the local adapter's request, older than this step. A tool message's text block was dropped, so the summary call would never have carried `relief.md` to the owner's server. And a user message's texts were joined with nothing between them, which ran the prompt into the summary, and an ADR-0032 summary into the prompt after it. Now a text after a tool's results goes out as the user's message after them, and a user's texts are set apart by a blank line; a reply's texts are joined as before._
+
+_Tried offline: the program, against a stand-in that played the owner's server with a window of 3,000, read a file twice. It reckoned 4,434 tokens against the ceiling of 1,500, wrote `relief.md`, asked for and applied the summary, and sent the prompt with the summary, then the newest round and its result. Every request asked for 1,024 tokens of output, fitted from 16,000. Not tried: a real model writing a summary, relief on Anthropic past a real ceiling, relief twice in a turn, and a refusal from the owner's server mid-turn. About 490 lines of source added and 44 removed, against the brief's 330: the request's building moved into one function that relief, the measure and the request share, and the adapter's fix was not foreseen._
 
 ## Options considered
 

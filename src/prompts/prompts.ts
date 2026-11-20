@@ -16,6 +16,8 @@ import {
   PROMPT_NAME,
   RATION_PROMPT,
   RATION_TEMPLATE,
+  RELIEF_PROMPT,
+  RELIEF_TEMPLATE,
   STOCK_TEMPLATE,
   SUMMARY_PROMPT,
   SUMMARY_TEMPLATE,
@@ -56,6 +58,11 @@ export function ensureSummaryPrompt(userRoot: string): string | undefined {
 /** Writes the user's `output-limit.md` from its stock template when it is missing (ADR-0043); never over one there. */
 export function ensureOutputLimitPrompt(userRoot: string): string | undefined {
   return ensurePrompt(userRoot, OUTPUT_LIMIT_PROMPT, OUTPUT_LIMIT_TEMPLATE);
+}
+
+/** Writes the user's `relief.md` from its stock template when it is missing (ADR-0044); never over one there. */
+export function ensureReliefPrompt(userRoot: string): string | undefined {
+  return ensurePrompt(userRoot, RELIEF_PROMPT, RELIEF_TEMPLATE);
 }
 
 /** Writes one of the user's prompts from its template when it is missing, and returns the file it wrote. */

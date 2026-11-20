@@ -82,11 +82,16 @@ export function toChatRequest(request: ModelRequest): ChatRequest {
 
 function toChatMessages(message: ModelMessage): ChatMessage[] {
   if (message.role === "tool") {
-    return message.blocks.flatMap((block) =>
+    const results = message.blocks.flatMap((block) =>
       block.type === "tool_result"
         ? [{ role: "tool" as const, tool_call_id: block.callId, content: block.text }]
         : [],
     );
+    // A text after the results, as relief's ask (ADR-0044), goes out as the user's message after them.
+    const after = message.blocks.flatMap((block) => (block.type === "text" ? [block.text] : []));
+    return after.length === 0
+      ? results
+      : [...results, { role: "user" as const, content: after.join("\n\n") }];
   }
   const text = message.blocks.flatMap((block) => (block.type === "text" ? [block.text] : []));
   const reasoning = message.blocks.flatMap((block) =>
@@ -107,7 +112,8 @@ function toChatMessages(message: ModelMessage): ChatMessage[] {
   return [
     {
       role: message.role,
-      content: text.join(""),
+      // A user's texts, such as a prompt and a summary, are set apart; a reply's are its own, as they came.
+      content: text.join(message.role === "user" ? "\n\n" : ""),
       ...(reasoning.length === 0 ? {} : { reasoning_content: reasoning.join("") }),
       ...(calls.length === 0 ? {} : { tool_calls: calls }),
     },

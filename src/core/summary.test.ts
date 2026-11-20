@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "./agent-event.ts";
-import { applySummaryEvent, asksIn, NO_SUMMARIES, summariesIn, turnsSpan } from "./summary.ts";
+import {
+  applySummaryEvent,
+  asksIn,
+  NO_SUMMARIES,
+  reliefIn,
+  reliefSpan,
+  summariesIn,
+  turnsSpan,
+} from "./summary.ts";
 
 describe("turnsSpan", () => {
   // Two turns, the first with a tool round, then a third prompt not yet answered.
@@ -56,5 +64,64 @@ describe("asksIn and summariesIn", () => {
     expect(asksIn(accepted, 1).map(({ state: was }) => was)).toEqual(["writing", "failed"]);
     expect(summariesIn(accepted, 1)).toEqual([{ id: 15, from: 5, to: 5, text: "Five, edited." }]);
     expect(asksIn(accepted, 2)).toEqual([]);
+  });
+});
+
+describe("reliefIn and reliefSpan (ADR-0044)", () => {
+  const at = (id: number, parent: number) => ({ id, time: 0, parent });
+  const started = (id: number, through: number, after?: number): AgentEvent => ({
+    ...at(id, 1),
+    kind: "relief_started",
+    conversation: 100,
+    reason: "ceiling",
+    held: 5000,
+    window: 8448,
+    ceiling: 4224,
+    through,
+    ...(after === undefined ? {} : { after }),
+    provider: "p",
+    model: "m",
+    prompt: "relief",
+    text: "Summarize.",
+  });
+
+  test("holds a conversation's newest relief in force, none for one that failed", () => {
+    const events: AgentEvent[] = [
+      started(20, 3),
+      { ...at(21, 20), kind: "relief_applied", text: "First.", usage: {} },
+      started(30, 5),
+      { ...at(31, 30), kind: "relief_failed", why: "not_shorter", usage: {} },
+      started(40, 7),
+      { ...at(41, 40), kind: "relief_applied", text: "Second.", usage: {} },
+    ];
+    const state = events.reduce(applySummaryEvent, NO_SUMMARIES);
+    expect(reliefIn(state, 100)).toEqual({ id: 41, prompt: 1, through: 7, text: "Second." });
+    expect(reliefIn(state, 200)).toBeUndefined();
+  });
+
+  // A turn of three rounds: its prompt, two rounds that the summary stands for, and the newest.
+  const messages = [
+    { id: 1, role: "user" },
+    { id: 2, role: "assistant" },
+    { id: 3, role: "tool" },
+    { id: 4, role: "assistant" },
+    { id: 5, role: "tool" },
+    { id: 6, role: "assistant" },
+    { id: 7, role: "tool" },
+  ] as const;
+  const relief = { id: 50, prompt: 1, through: 5, text: "s" };
+
+  test("goes after the turn's prompt when the prompt stands among its messages", () => {
+    expect(reliefSpan([...messages], relief)).toEqual({ start: 0, end: 5, anchor: 0 });
+  });
+
+  test("starts after the newest pin, going after it when it is a tool's, or alone after a reply", () => {
+    expect(reliefSpan([...messages], { ...relief, after: 3 })).toEqual({
+      start: 3,
+      end: 5,
+      anchor: 2,
+    });
+    expect(reliefSpan([...messages], { ...relief, after: 2 })).toEqual({ start: 2, end: 5 });
+    expect(reliefSpan([...messages], { ...relief, through: 9 })).toBeUndefined();
   });
 });

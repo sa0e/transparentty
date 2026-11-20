@@ -3,6 +3,9 @@ import type { UsageReport } from "../core/agent-event.ts";
 import {
   formatFailure,
   formatQuestionAsked,
+  formatReliefApplied,
+  formatReliefFailed,
+  formatReliefStarted,
   formatRetry,
   formatStopReason,
   formatTotals,
@@ -74,6 +77,39 @@ describe("formatWindowReached", () => {
   test("says the reply reached the model's window, in the provider's word too (ADR-0044)", () => {
     expect(formatWindowReached("model_context_window_exceeded")).toBe(
       "[the reply reached the model's window: model_context_window_exceeded]\n",
+    );
+  });
+});
+
+describe("the relief lines (ADR-0044)", () => {
+  const started = {
+    kind: "relief_started",
+    id: 9,
+    time: 0,
+    conversation: 1,
+    reason: "ceiling",
+    held: 4600,
+    window: 8448,
+    ceiling: 4224,
+    through: 5,
+    provider: "openai-compatible",
+    model: "qwen",
+    prompt: "relief",
+    text: "Summarize.",
+  } as const;
+
+  test("say why relief was asked for, what came of it, and why it gave nothing", () => {
+    expect(formatReliefStarted(started)).toBe(
+      "[relief: the context is about 4600 of the window's 8448 tokens, past its ceiling of 4224; asking openai-compatible · qwen for a summary with relief.md]\n",
+    );
+    expect(formatReliefStarted({ ...started, reason: "refused" })).toContain(
+      "the request was refused as longer than the window's 8448 tokens",
+    );
+    expect(formatReliefApplied("The summary.")).toBe(
+      "[relief: the summary, 12 characters, now stands in for the turn so far]\n",
+    );
+    expect(formatReliefFailed({ kind: "relief_failed", id: 10, time: 0, why: "not_shorter" })).toBe(
+      "[relief: no summary put in place; the summary was no shorter than what it would replace]\n",
     );
   });
 });
