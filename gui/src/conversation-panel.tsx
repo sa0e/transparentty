@@ -40,6 +40,7 @@ import {
   shownConversation,
 } from "./conversations.ts";
 import { useFollow } from "./follow.ts";
+import { MarkdownView } from "./markdown-view.tsx";
 import { finished, type PlanCall, plansOf } from "./plan.ts";
 import { PromptBox } from "./prompt-box.tsx";
 import { waitingQuestionsIn } from "./questions.ts";
@@ -374,7 +375,8 @@ function factsLine(outcome: Extract<Outcome, { status: "completed" }>): string {
 
 /**
  * Text is always given to React as text, never as markup, so nothing in a
- * reply can run. Reasoning is set smaller, and open only while it is being
+ * reply can run; a reply's text is drawn as Markdown by elements of ours
+ * (ADR-0045). Reasoning is set smaller, and open only while it is being
  * written: once the model moves on it folds away, and the reader can open it
  * again. `open` is set only when `writing` changes, so a block the reader
  * opened stays open.
@@ -395,7 +397,7 @@ function BlockView(props: {
     case "text":
       return (
         <Part label="Model">
-          <p className="text">{block.text.trimEnd()}</p>
+          <MarkdownView text={block.text} />
         </Part>
       );
     case "thinking":

@@ -651,6 +651,14 @@ export function resultText(lines: number): string {
   return `Result · ${numberText(lines)} lines`;
 }
 
+/** A task's box in a reply's list (ADR-0045), ticked or not. */
+export const TASK_MARKS: Readonly<Record<"done" | "open", string>> = { done: "☑", open: "☐" };
+
+/** A picture in a reply (ADR-0045), which is never fetched: its words, then its address beside it. */
+export function pictureText(words: string): string {
+  return words === "" ? "Picture" : `Picture: ${words}`;
+}
+
 /** Each item's mark in a plan (ADR-0043): text, coloured by the page's tokens. */
 export const PLAN_MARKS: Readonly<Record<PlanState | "removed", string>> = {
   pending: "○",

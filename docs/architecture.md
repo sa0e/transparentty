@@ -118,7 +118,7 @@ What holds for both:
 - **Styling goes through semantic tokens** (`muted`, `error`, `toolName`), resolved in one place per interface. A theme is a different set of values.
 - **User-facing choices go through configuration** (layout, verbosity, key bindings) rather than constants, as each one comes up.
 
-Decided in [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md): the GUI is built in React and the agent serves its pages. Each panel has a view model, a pure fold over the event log that is tested without a browser, and a component that only draws it. Not decided: the docking layout, how model output is rendered as markdown without becoming script, how the GUI is packaged as a desktop window, and the theme format. Each gets its own design discussion and ADR. The docking layout is ADR-0011. The desktop window is [ADR-0033](adr/0033-the-desktop-window-is-electron-around-the-agent-and-the-agent-shows-files.md), planned on 2026-11-16: an Electron shell starts the agent as it is and opens a window on its address, and the page draws its own menus while the agent makes the system's calls.
+Decided in [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md): the GUI is built in React and the agent serves its pages. Each panel has a view model, a pure fold over the event log that is tested without a browser, and a component that only draws it. Not decided: the docking layout, how model output is rendered as markdown without becoming script, how the GUI is packaged as a desktop window, and the theme format. Each gets its own design discussion and ADR. The docking layout is ADR-0011. The desktop window is [ADR-0033](adr/0033-the-desktop-window-is-electron-around-the-agent-and-the-agent-shows-files.md), planned on 2026-11-16: an Electron shell starts the agent as it is and opens a window on its address, and the page draws its own menus while the agent makes the system's calls. Markdown is [ADR-0045](adr/0045-a-reply-is-drawn-as-markdown-by-elements-of-ours-and-never-becomes-markup.md), decided on 2026-11-20: a reply never becomes markup. A parser's tokens are read into a tree of ours, and each part is drawn by a React element with its words as text.
 
 ## Core types
 
@@ -389,6 +389,7 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | 12    | SDK swap                                                  | Testing the abstraction                       |
 | A1    | The agent at work                                         | Working until the task is done                |
 | A2    | Room to keep working                                      | Relief for a context that fills during a turn |
+| G4    | Replies drawn as Markdown                                 | Model text drawn by our elements, not markup  |
 | 13–16 | Slash commands and skills, hooks, MCP client              | Extension points                              |
 
 Milestones 0 to 8 and 12, G1, C1, C2 and C3 are complete. Each milestone begins with a short design discussion and may add ADRs.
@@ -710,6 +711,20 @@ Its increments, each with a brief of its own:
    - `relieve`'s second shape, the summary ahead of the new prompt in one message, and `shape` on `relief_started`;
    - the list read again after a refusal, before relief looks for the window;
    - the note at the top of the turn, and the desk's "at the start of the turn".
+
+**G4, replies drawn as Markdown, has its first increment built: its design discussion was held on 2026-11-20** ([ADR-0045](adr/0045-a-reply-is-drawn-as-markdown-by-elements-of-ours-and-never-becomes-markup.md)). The owner asked that the Agent panel draw a reply as Markdown, so that the models can answer in it; until then a reply was one paragraph as typed. It answers the question ADR-0010 left open: a reply's text never becomes markup. It is lettered as a GUI milestone, so 13 to 16 keep their numbers.
+
+- **The owner's:** `marked`, its parser only, drawn by our code; a link opening in the system browser, its address always shown; no "As typed" switch; replies first, reasoning and summaries later.
+- **Mine:** a tree of our own between the parser and the page; HTML and anything unknown shown as typed; nothing opened or fetched in increment 1; GitHub's Markdown with a single line break kept; a reply's headings set below the page's own; the version pinned at 18.1.3, the newest more than two weeks old.
+
+Its increments:
+
+1. Replies drawn as Markdown: the dependency, `gui/src/markdown.ts` reading the parser's tokens into `Block` and `Inline`, tested without a browser, and `gui/src/markdown-view.tsx` drawing them, styled through the page's tokens. Links and pictures are their words and their address, and nothing opens. Built:
+   - headings, paragraphs, lists from where they start, tasks, code with its language, tables with their alignment, quotes and rules;
+   - strong, emphasis, struck text, code in a line, and a kept line break;
+   - tried in the page against a stand-in whose reply held every kind, HTML with a handler among them: it drew as text, and the page held no link.
+2. Links that open, and a Copy button on code: in the window, an http or https address goes to the system browser through the window's bridge; in a browser tab, a new tab.
+3. Reasoning and summaries drawn the same way, if the owner wants them after seeing the replies.
 
 From then on each numbered milestone adds its panel or its part of one: the history panel with Milestone 3, tool calls and permission prompts with Milestones 5 to 7, session history with Milestone 8, and a panel of the agents you keep with Milestone 9 (see "Direction: agents you keep" below). The desktop window is G2, planned above; themes are a later G milestone and come last. On 2026-11-12, closing C1, the owner asked for a pass over the interface's look later, "making everything pretty"; it is not placed among these yet.
 
