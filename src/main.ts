@@ -53,7 +53,7 @@ import { ApiError, NetworkError, SilenceError, StreamProtocolError } from "./cor
 import { createEventLog, type EventLog } from "./core/event-log.ts";
 import type { SystemPrompt } from "./core/history.ts";
 import { maskable, type Secret } from "./core/mask.ts";
-import type { Provider } from "./core/provider.ts";
+import type { ListedModel, Provider } from "./core/provider.ts";
 import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
 import type { Rule } from "./core/rules.ts";
 import { closeUnfinished, summaryOf } from "./core/session.ts";
@@ -207,8 +207,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
       ...(settingsFile === undefined ? {} : { file: settingsFile }),
     });
   };
-  // Without a provider the harness serves, so one can be set up from the page; a prompt given here could not be answered.
-  if (prompt !== "" && config.providers.length === 0) throw new ConfigError(NO_PROVIDER_TEXT);
+  // Without a provider the harness serves, so one can be set up from the page; a prompt given here could not be
+  // answered, and here no list is waited for, so an endpoint needs its model in the environment (ADR-0050).
+  if (prompt !== "" && config.providers.every(({ model }) => model === undefined)) {
+    throw new ConfigError(NO_PROVIDER_TEXT);
+  }
   // Sessions are saved; without a folder for them, the program does not start (ADR-0027).
   if (config.sessionsRoot === undefined) {
     throw new ConfigError(
@@ -230,16 +233,29 @@ async function main(argv: string[], env: Environment): Promise<number> {
   // A timer that a signal ends early, so a request to stop does not wait out a retry or a watch.
   const wait = (ms: number, signal: AbortSignal): Promise<void> => sleep(ms, undefined, { signal });
   /** A provider the configuration sets up, with its model, its limit on silence and the reader of its requests. */
-  const choiceOf = (entry: ProviderConfig) => ({
-    ...build(entry),
-    model: entry.model,
+  const choiceOf = (entry: ProviderConfig, model: string, built = build(entry)) => ({
+    ...built,
+    model,
     ...(entry.silenceLimitMs === undefined
       ? {}
       : { silence: { limitMs: entry.silenceLimitMs, wait, now: Date.now } }),
   });
-  // Every provider set up is offered, none when none is; a conversation chooses among them, and the first answers one that names none.
-  // Built again when a save changes a provider's settings (ADR-0049, decision 4).
-  let choices = config.providers.map(choiceOf);
+  type Choice = ReturnType<typeof choiceOf>;
+  /** A provider set up without a model of its own, waiting for its list: its first listed model is its default (ADR-0050). */
+  type Waiting = { readonly entry: ProviderConfig; readonly built: ReturnType<typeof build> };
+  // Every provider set up and able to answer is offered, none when none is; a conversation chooses among them, and
+  // the first answers one that names none. Built again when a save changes a provider's settings (ADR-0049, decision 4).
+  let choices: Choice[] = [];
+  let waiting: Waiting[] = [];
+  const setUp = (providers: readonly ProviderConfig[]): void => {
+    choices = providers.flatMap((entry) =>
+      entry.model === undefined ? [] : [choiceOf(entry, entry.model)],
+    );
+    waiting = providers.flatMap((entry) =>
+      entry.model === undefined ? [{ entry, built: build(entry) }] : [],
+    );
+  };
+  setUp(config.providers);
   const readerOf = (name: string): RequestReader | undefined =>
     choices.find(({ provider }) => provider.name === name)?.reader;
   // The limits as they stand: a save changes them at once, and the tools are made again with them.
@@ -700,7 +716,22 @@ async function main(argv: string[], env: Environment): Promise<number> {
    * it. Not awaited: the answers arrive as events. Returns the askings' ids.
    */
   function askModels(log: EventLog, why: "start" | "refresh" | "settings"): EventId[] {
-    return choices.map(({ provider }) => askModelsOf(log, provider, why, LIST_SECONDS).asked);
+    const providers = [...choices, ...waiting.map(({ built }) => built)];
+    return providers.map(({ provider }) => askModelsOf(log, provider, why, LIST_SECONDS).asked);
+  }
+
+  /**
+   * A waiting provider whose list came: offered from now on, its first listed
+   * model its default, recorded as a new `providers_available` (ADR-0050). A
+   * list with no model leaves it waiting.
+   */
+  function adopt(log: EventLog, provider: Provider, models: readonly ListedModel[]): void {
+    const found = waiting.find(({ built }) => built.provider === provider);
+    const first = models[0]?.id;
+    if (found === undefined || first === undefined) return;
+    waiting = waiting.filter((each) => each !== found);
+    choices = [...choices, choiceOf(found.entry, first, found.built)];
+    log.append(providersAvailable(choices));
   }
 
   /**
@@ -724,6 +755,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     const answered = answer.then(
       (models) => {
         log.append({ kind: "models_listed", provider: provider.name, models }, asked);
+        adopt(log, provider, models);
       },
       (error: unknown) => {
         log.append(
@@ -809,7 +841,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
   function applySaved(next: Config, changed: readonly SettingChange[]): void {
     const names = new Set(changed.map(({ name }) => name));
     if (PROVIDER_SETTINGS.some((name) => names.has(name))) {
-      choices = next.providers.map(choiceOf);
+      setUp(next.providers);
       open.log.append(providersAvailable(choices));
       askModels(open.log, "settings");
     }
@@ -1109,10 +1141,8 @@ function limitsOf(config: Config): Limits {
 const PROVIDER_SETTINGS: readonly SettingName[] = [
   "ANTHROPIC_API_KEY",
   "ANTHROPIC_BASE_URL",
-  "ANTHROPIC_MODEL",
   "ANTHROPIC_THINKING",
   "OPENAI_BASE_URL",
-  "OPENAI_MODEL",
   "OPENAI_API_KEY",
   "TRANSPARENTTY_SILENCE_SECONDS",
 ];

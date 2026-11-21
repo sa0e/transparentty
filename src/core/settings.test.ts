@@ -17,19 +17,19 @@ describe("listSettings", () => {
 
   test("gives a value set with where it comes from, and else its default", () => {
     const given = {
-      values: { OPENAI_MODEL: "from-file", ANTHROPIC_MODEL: "from-env" },
+      values: { OPENAI_BASE_URL: "from-file", ANTHROPIC_BASE_URL: "from-env" },
       sources: new Map([
-        ["OPENAI_MODEL", "file"],
-        ["ANTHROPIC_MODEL", "environment"],
+        ["OPENAI_BASE_URL", "file"],
+        ["ANTHROPIC_BASE_URL", "environment"],
       ] as const),
-      defaults: { ANTHROPIC_MODEL: "the-default", TRANSPARENTTY_COMMAND_SECONDS: "120" },
+      defaults: { ANTHROPIC_BASE_URL: "the-default", TRANSPARENTTY_COMMAND_SECONDS: "120" },
     };
-    expect(listed("OPENAI_MODEL", given)).toEqual({
-      name: "OPENAI_MODEL",
+    expect(listed("OPENAI_BASE_URL", given)).toEqual({
+      name: "OPENAI_BASE_URL",
       source: "file",
       value: "from-file",
     });
-    expect(listed("ANTHROPIC_MODEL", given)?.value).toBe("from-env");
+    expect(listed("ANTHROPIC_BASE_URL", given)?.value).toBe("from-env");
     expect(listed("TRANSPARENTTY_COMMAND_SECONDS", given)).toEqual({
       name: "TRANSPARENTTY_COMMAND_SECONDS",
       source: "default",
@@ -76,18 +76,18 @@ describe("listSettings", () => {
 describe("listSettings, after a save", () => {
   test("marks what the file holds, and what differs from what the agent started with", () => {
     const given = {
-      values: { OPENAI_MODEL: "new", ANTHROPIC_MODEL: "env" },
+      values: { OPENAI_BASE_URL: "new", ANTHROPIC_BASE_URL: "env" },
       sources: new Map([
-        ["OPENAI_MODEL", "file"],
-        ["ANTHROPIC_MODEL", "environment"],
+        ["OPENAI_BASE_URL", "file"],
+        ["ANTHROPIC_BASE_URL", "environment"],
       ] as const),
       defaults: {},
-      filed: { OPENAI_MODEL: "new", ANTHROPIC_MODEL: "kept" },
-      inEffect: { OPENAI_MODEL: "old", ANTHROPIC_MODEL: "env", OPENAI_API_KEY: " " },
+      filed: { OPENAI_BASE_URL: "new", ANTHROPIC_BASE_URL: "kept" },
+      inEffect: { OPENAI_BASE_URL: "old", ANTHROPIC_BASE_URL: "env", OPENAI_API_KEY: " " },
     };
-    expect(listed("OPENAI_MODEL", given)).toMatchObject({ filed: true, pending: true });
-    expect(listed("ANTHROPIC_MODEL", given)).toEqual({
-      name: "ANTHROPIC_MODEL",
+    expect(listed("OPENAI_BASE_URL", given)).toMatchObject({ filed: true, pending: true });
+    expect(listed("ANTHROPIC_BASE_URL", given)).toEqual({
+      name: "ANTHROPIC_BASE_URL",
       source: "environment",
       value: "env",
       filed: true,
@@ -100,12 +100,12 @@ describe("listSettings, after a save", () => {
 describe("settingChanges", () => {
   test("names each setting changed, a value as it is, a secret only as set or cleared", () => {
     const changes = settingChanges(
-      { OPENAI_MODEL: "old", OPENAI_BASE_URL: "http://a/v1", ANTHROPIC_API_KEY: "old-key" },
-      { OPENAI_MODEL: "new", OPENAI_API_KEY: "new-key", ANTHROPIC_API_KEY: "old-key" },
+      { ANTHROPIC_BASE_URL: "old", OPENAI_BASE_URL: "http://a/v1", ANTHROPIC_API_KEY: "old-key" },
+      { ANTHROPIC_BASE_URL: "new", OPENAI_API_KEY: "new-key", ANTHROPIC_API_KEY: "old-key" },
     );
     expect(changes).toEqual([
+      { name: "ANTHROPIC_BASE_URL", value: "new" },
       { name: "OPENAI_BASE_URL", cleared: true },
-      { name: "OPENAI_MODEL", value: "new" },
       { name: "OPENAI_API_KEY", secret: "set" },
     ]);
     expect(settingChanges({ ANTHROPIC_API_KEY: "k" }, {})).toEqual([

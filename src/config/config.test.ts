@@ -98,13 +98,14 @@ describe("loadConfig", () => {
     ]);
   });
 
-  test("leaves out an OpenAI-compatible endpoint that has an address but no model", () => {
+  test("sets up an OpenAI-compatible endpoint from its address alone, its model left to its list", () => {
     const config = loadConfig({
       ANTHROPIC_API_KEY: "k",
       OPENAI_BASE_URL: "https://api.openai.com/v1",
     });
 
-    expect(config.providers.map(({ kind }) => kind)).toEqual(["anthropic"]);
+    expect(config.providers.map(({ kind }) => kind)).toEqual(["anthropic", "openai-compatible"]);
+    expect(config.providers[1]).not.toHaveProperty("model");
   });
 
   test.each([
@@ -327,7 +328,6 @@ describe("loadConfig", () => {
     ["nothing", {}],
     ["an empty key", { ANTHROPIC_API_KEY: "" }],
     ["a blank key", { ANTHROPIC_API_KEY: "   " }],
-    ["an address without a model", { OPENAI_BASE_URL: "https://api.openai.com/v1" }],
   ])(
     "sets up no provider with %s, and still gives a configuration to start with",
     (_label, env) => {
@@ -338,7 +338,6 @@ describe("loadConfig", () => {
   test("gives the defaults of this run where each is one value, the folders as found", () => {
     const defaults = defaultsIn(loadConfig({ HOME: "/h" }));
     expect(defaults).toMatchObject({
-      ANTHROPIC_MODEL: DEFAULT_MODEL,
       TRANSPARENTTY_COMMAND_SECONDS: "120",
       TRANSPARENTTY_SESSIONS_DIR: "/h/.local/share/transparentty/sessions",
       TRANSPARENTTY_MEMORY_DIR: "/h/.local/share/transparentty/memory",

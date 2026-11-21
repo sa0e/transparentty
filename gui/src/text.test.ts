@@ -1337,7 +1337,7 @@ describe("the Settings sheet", () => {
   });
 
   test("shows a value, a secret only as set, and what an unset one means", () => {
-    expect(settingValueText({ name: "OPENAI_MODEL", source: "file", value: "m" })).toBe("m");
+    expect(settingValueText({ name: "OPENAI_BASE_URL", source: "file", value: "m" })).toBe("m");
     expect(
       settingValueText({ name: "ANTHROPIC_API_KEY", source: "file", secret: true, ends: "wxyz" }),
     ).toBe("set · ends …wxyz");

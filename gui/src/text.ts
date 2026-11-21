@@ -339,7 +339,7 @@ export function modelOptionText(option: ModelOption): string {
   const { model, name, setUp, noReasoning } = option;
   const notes = [
     ...(name === undefined ? [] : [model]),
-    ...(setUp ? ["set up"] : []),
+    ...(setUp ? ["default"] : []),
     ...(noReasoning ? ["no reasoning asked for"] : []),
   ];
   return [name ?? model, ...notes].join(" · ");
@@ -365,7 +365,7 @@ export function notSetUpText(answerer: Answerer): string {
 
 /** Why a provider offers only its model set up. */
 export function unlistedText(provider: string, problem: string): string {
-  return `${provider} gave no list (${problem}): only the model set up is offered.`;
+  return `${provider} gave no list (${problem}): only its default model is offered.`;
 }
 
 /** The tab that starts a new session, and the line under it (ADR-0028). */
@@ -1724,11 +1724,11 @@ export const SETTING_GROUPS: readonly {
 }[] = [
   {
     heading: "Anthropic",
-    names: ["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL", "ANTHROPIC_THINKING"],
+    names: ["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_THINKING"],
   },
   {
     heading: "OpenAI-compatible endpoint",
-    names: ["OPENAI_BASE_URL", "OPENAI_MODEL", "OPENAI_API_KEY"],
+    names: ["OPENAI_BASE_URL", "OPENAI_API_KEY"],
   },
   {
     heading: "Limits",
@@ -1760,10 +1760,8 @@ export const SETTING_GROUPS: readonly {
 export const SETTING_LABELS: Readonly<Record<SettingName, string>> = {
   ANTHROPIC_API_KEY: "API key",
   ANTHROPIC_BASE_URL: "Address",
-  ANTHROPIC_MODEL: "Model",
   ANTHROPIC_THINKING: "Reasoning",
   OPENAI_BASE_URL: "Address",
-  OPENAI_MODEL: "Model",
   OPENAI_API_KEY: "API key",
   TRANSPARENTTY_MAX_ROUNDS: "Rounds per prompt",
   TRANSPARENTTY_SILENCE_SECONDS: "Silence, seconds",
@@ -1783,7 +1781,6 @@ const UNSET_TEXT: Readonly<Partial<Record<SettingName, string>>> = {
   ANTHROPIC_API_KEY: "not set: Anthropic is off",
   ANTHROPIC_BASE_URL: "Anthropic's own",
   OPENAI_BASE_URL: "not set: the endpoint is off",
-  OPENAI_MODEL: "not set: the endpoint is off",
   OPENAI_API_KEY: "not set: none is sent",
   TRANSPARENTTY_MAX_ROUNDS: "no limit",
   TRANSPARENTTY_SILENCE_SECONDS: "60 for Anthropic, 300 for the endpoint",

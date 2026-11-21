@@ -505,12 +505,16 @@ describe("parseCommand", () => {
   });
 
   test("accepts a save of the settings that names known settings once each, and refuses the rest", () => {
-    const save = { kind: "save_settings", set: { OPENAI_MODEL: "m" }, clear: ["OPENAI_API_KEY"] };
+    const save = {
+      kind: "save_settings",
+      set: { OPENAI_BASE_URL: "m" },
+      clear: ["OPENAI_API_KEY"],
+    };
     expect(parseCommand(save)).toStrictEqual({
       ok: true,
       command: {
         kind: "save_settings",
-        set: { OPENAI_MODEL: "m" },
+        set: { OPENAI_BASE_URL: "m" },
         clear: ["OPENAI_API_KEY"],
         keep: [],
       },
@@ -518,10 +522,10 @@ describe("parseCommand", () => {
     for (const bad of [
       { kind: "save_settings" },
       { kind: "save_settings", set: { NOT_A_SETTING: "x" } },
-      { kind: "save_settings", set: { OPENAI_MODEL: 5 } },
+      { kind: "save_settings", set: { OPENAI_BASE_URL: 5 } },
       { kind: "save_settings", set: [] },
       { kind: "save_settings", keep: ["HOME"] },
-      { kind: "save_settings", set: { OPENAI_MODEL: "m" }, clear: ["OPENAI_MODEL"] },
+      { kind: "save_settings", set: { OPENAI_BASE_URL: "m" }, clear: ["OPENAI_BASE_URL"] },
     ]) {
       expect(parseCommand(bad)).toMatchObject({ ok: false });
     }

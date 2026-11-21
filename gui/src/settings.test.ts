@@ -3,7 +3,7 @@ import type { AgentEvent } from "../../src/core/agent-event.ts";
 import type { ListedSetting } from "../../src/core/settings.ts";
 import { applySettingsSaveEvent, fieldValueOf, valuesToSave } from "./settings.ts";
 
-const filed: ListedSetting = { name: "OPENAI_MODEL", source: "file", value: "m", filed: true };
+const filed: ListedSetting = { name: "OPENAI_BASE_URL", source: "file", value: "m", filed: true };
 const unset: ListedSetting = { name: "TRANSPARENTTY_MAX_ROUNDS", source: "default" };
 const key: ListedSetting = {
   name: "ANTHROPIC_API_KEY",
@@ -20,11 +20,11 @@ describe("the Settings sheet's saving", () => {
 
   test("sends what changed, an emptied field to take a setting out, and never an empty secret", () => {
     const settings = [filed, unset, key];
-    expect(valuesToSave(settings, { OPENAI_MODEL: "m ", TRANSPARENTTY_MAX_ROUNDS: "" })).toEqual(
+    expect(valuesToSave(settings, { OPENAI_BASE_URL: "m ", TRANSPARENTTY_MAX_ROUNDS: "" })).toEqual(
       {},
     );
-    expect(valuesToSave(settings, { OPENAI_MODEL: "", ANTHROPIC_API_KEY: "" })).toEqual({
-      OPENAI_MODEL: "",
+    expect(valuesToSave(settings, { OPENAI_BASE_URL: "", ANTHROPIC_API_KEY: "" })).toEqual({
+      OPENAI_BASE_URL: "",
     });
     expect(
       valuesToSave(settings, { TRANSPARENTTY_MAX_ROUNDS: "40", ANTHROPIC_API_KEY: "k2" }),

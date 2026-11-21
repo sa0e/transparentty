@@ -34,7 +34,7 @@ import { EffortPicker } from "./effort-picker.tsx";
 import { Field, Fields, FoldingSection, Section } from "./field.tsx";
 import { LifetimePicker } from "./lifetime-picker.tsx";
 import { MenuButton } from "./menu-button.tsx";
-import { keyOf, levelsOf, startingChoice } from "./model-choice.ts";
+import { keyOf, levelsOf, savedPick, savePick, startingChoice } from "./model-choice.ts";
 import { ModelPicker, useModelGroups } from "./model-picker.tsx";
 import { ProfilePicker } from "./profile-picker.tsx";
 import { PromptPicker } from "./prompt-picker.tsx";
@@ -209,7 +209,7 @@ function SessionActions({ session, token }: { session: string; token: string }) 
  * starts open and folds to its name.
  */
 function NewConversation() {
-  const { token, chooseConversation } = useSession();
+  const { token, chooseConversation, preferences } = useSession();
   const { agents } = useAgents();
   const groups = useModelGroups();
   const [chosenProfile, setProfile] = useState<string>();
@@ -218,9 +218,11 @@ function NewConversation() {
   const [cache, setCache] = useState<CacheLifetime>();
   const [effort, setEffort] = useState<Effort>();
   const [problem, setProblem] = useState<string>();
+  // The model picked last, which a new agent starts on while it is still offered (ADR-0050).
+  const [picked, setPicked] = useState(() => savedPick(preferences));
   // A profile that went, or stopped fitting, since it was chosen counts as none.
   const profile = agents.find((each) => each.name === chosenProfile && canStartAs(each));
-  const starting = startingChoice(groups, profile?.agent ?? {});
+  const starting = startingChoice(groups, profile?.agent ?? {}, picked);
   const answerer = by ?? starting.chosen;
   // Always a level for a model that takes one: the one chosen, as far as the model takes it, else high (ADR-0037).
   const levels = levelsOf(groups, answerer);
@@ -243,6 +245,7 @@ function NewConversation() {
       setProblem(result.problem);
       return;
     }
+    if (answerer !== undefined) setPicked(savePick(preferences, picked, answerer));
     setProblem(undefined);
     chooseConversation(result.events[0]);
   }

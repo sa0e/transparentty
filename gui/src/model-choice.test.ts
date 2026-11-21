@@ -7,6 +7,9 @@ import {
   groupsOf,
   keyOf,
   levelsOf,
+  NO_LAST_PICK,
+  savedPick,
+  savePick,
   startingChoice,
 } from "./model-choice.ts";
 import { listsText, modelOptionText, noEffortText, unlistedText } from "./text.ts";
@@ -117,20 +120,66 @@ describe("a choice", () => {
     });
   });
 
+  test("starts a new agent on the model picked last while it is offered, and a provider alone on its last pick", () => {
+    const groups = groupsOf(PROVIDERS, LISTS);
+    const fable = { provider: "anthropic", model: "claude-fable-5-2" };
+    const picked = { last: fable, byProvider: { anthropic: "claude-fable-5-2" } };
+    expect(startingChoice(groups, {}, picked)).toEqual({ chosen: fable, passedOver: false });
+    expect(startingChoice(groups, { provider: "anthropic" }, picked)).toEqual({
+      chosen: fable,
+      passedOver: false,
+    });
+    // A pick no longer offered gives way to the first choice.
+    const gone = { last: { provider: "anthropic", model: "retired" }, byProvider: {} };
+    expect(startingChoice(groups, {}, gone).chosen).toEqual({
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+    });
+  });
+
+  test("keeps the last pick in the window's storage, and starts with none from nothing, damage or storage that fails", () => {
+    const kept = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    };
+    const once = savePick(storage, NO_LAST_PICK, { provider: "local", model: "coder" });
+    const twice = savePick(storage, once, { provider: "anthropic", model: "claude-opus-5-5" });
+    expect(savedPick(storage)).toEqual(twice);
+    expect(twice.byProvider).toEqual({ local: "coder", anthropic: "claude-opus-5-5" });
+    kept.set("transparentty.pick.1", "{not json");
+    expect(savedPick(storage)).toEqual(NO_LAST_PICK);
+    const failing = {
+      getItem: () => {
+        throw new Error("off");
+      },
+      setItem: () => {
+        throw new Error("off");
+      },
+      removeItem: () => {},
+    };
+    expect(savedPick(failing)).toEqual(NO_LAST_PICK);
+    expect(savePick(failing, NO_LAST_PICK, { provider: "local", model: "coder" }).last).toEqual({
+      provider: "local",
+      model: "coder",
+    });
+  });
+
   test("reads as a model's name and id, what sets it apart, and each provider's list", () => {
     const [anthropic, local] = groupsOf(PROVIDERS, LISTS);
     expect(anthropic?.options.map(modelOptionText)).toEqual([
-      "Claude Opus 5.5 · claude-opus-5-5 · set up",
+      "Claude Opus 5.5 · claude-opus-5-5 · default",
       "Claude Fable 5.2 · claude-fable-5-2",
       "Claude Haiku 4.5 · claude-haiku-4-5-20251001 · no reasoning asked for",
     ]);
-    expect(local?.options.map(modelOptionText)).toEqual(["coder · set up"]);
+    expect(local?.options.map(modelOptionText)).toEqual(["coder · default"]);
     expect(listsText(groupsOf(PROVIDERS, LISTS))).toBe("anthropic 3 models · local no list");
     expect(listsText(groupsOf(PROVIDERS, new Map([["local", { asking: true }]])))).toBe(
       "anthropic no list · local asking…",
     );
     expect(unlistedText("local", "Not Found")).toBe(
-      "local gave no list (Not Found): only the model set up is offered.",
+      "local gave no list (Not Found): only its default model is offered.",
     );
   });
 });

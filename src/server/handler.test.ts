@@ -528,7 +528,7 @@ describe("GET /events", () => {
   test("serves the settings at /settings behind the token, when it has them", async () => {
     const listing = {
       file: "/c/transparentty/settings.json",
-      settings: [{ name: "OPENAI_MODEL" as const, source: "file" as const, value: "m" }],
+      settings: [{ name: "OPENAI_BASE_URL" as const, source: "file" as const, value: "m" }],
     };
     const handle = createProtocolHandler({
       log: createEventLog(() => 0),

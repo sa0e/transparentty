@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import type { EventId } from "../../src/core/agent-event.ts";
 import type { DesktopBridge } from "./desktop.ts";
 import type { EventStore } from "./event-store.ts";
+import type { Preferences } from "./layout.ts";
 
 /** What every panel needs from the session it is shown in. */
 export type Session = {
@@ -35,6 +36,8 @@ export type Session = {
   readonly chooseCall: (item: EventId, conversation: EventId | undefined) => void;
   /** The desktop window's bridge, for what only the window can do, such as its folder dialog; absent in a browser. */
   readonly desktop: DesktopBridge | undefined;
+  /** The window's storage, for what the reader chose that outlasts a session, such as the last model picked. */
+  readonly preferences: Preferences;
 };
 
 /**

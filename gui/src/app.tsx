@@ -118,8 +118,9 @@ function Session({ token, preferences, desktop, onRefused, onNewSession }: Sessi
       chosenCall: choices.call,
       chooseCall,
       desktop,
+      preferences,
     }),
-    [store, token, choices, chooseRequest, chooseConversation, chooseCall, desktop],
+    [store, token, choices, chooseRequest, chooseConversation, chooseCall, desktop, preferences],
   );
 
   // Runs after the session first appears, and its returned function when it goes away.

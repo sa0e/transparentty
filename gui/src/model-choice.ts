@@ -8,6 +8,7 @@
 import type { Answerer, ProviderOffer } from "../../src/core/agent-event.ts";
 import type { Effort } from "../../src/core/effort.ts";
 import type { ModelLists } from "../../src/core/models.ts";
+import type { Preferences } from "./layout.ts";
 
 /** One model as the picker offers it. */
 export type ModelOption = Answerer & {
@@ -95,23 +96,90 @@ export function choiceOf(key: string): Answerer {
 /** What a profile prefers to be answered by: a provider and model, a provider alone, or nothing. */
 export type Preference = { readonly provider?: string; readonly model?: string };
 
+/** The model the reader picked last, overall and for each provider (ADR-0050). */
+export type LastPick = {
+  readonly last?: Answerer;
+  readonly byProvider: Readonly<Record<string, string>>;
+};
+
+export const NO_LAST_PICK: LastPick = { byProvider: {} };
+
 /**
- * What a new agent from a profile is answered by before the reader chooses
- * (ADR-0030, decision 6): its preferred model when the picker offers it, a
- * provider alone meaning the model set up for it; else the first choice, and
- * then the preference is said to be passed over.
+ * What a new agent is answered by before the reader chooses. From a profile
+ * (ADR-0030, decision 6): its preferred model when the picker offers it; a
+ * provider alone meaning the model last picked for it, else its default;
+ * else the first choice, and the preference is said to be passed over.
+ * Without a profile: the model picked last when it is still offered (ADR-0050),
+ * else the first choice.
  */
 export function startingChoice(
   groups: readonly ModelGroup[],
   { provider, model }: Preference,
+  picked: LastPick = NO_LAST_PICK,
 ): { readonly chosen: Answerer | undefined; readonly passedOver: boolean } {
+  const optionsOf = (name: string) =>
+    groups.find((group) => group.provider === name)?.options ?? [];
+  const offered = (name: string, id: string | undefined) =>
+    id === undefined ? undefined : optionsOf(name).find((each) => each.model === id);
   const first = groups[0]?.options[0];
   const fallback =
     first === undefined ? undefined : { provider: first.provider, model: first.model };
-  if (provider === undefined) return { chosen: fallback, passedOver: false };
-  const options = groups.find((group) => group.provider === provider)?.options ?? [];
-  const offered = model === undefined ? options[0] : options.find((each) => each.model === model);
-  return offered === undefined
+  if (provider === undefined) {
+    const { last } = picked;
+    const again = last === undefined ? undefined : offered(last.provider, last.model);
+    return {
+      chosen: again === undefined || last === undefined ? fallback : last,
+      passedOver: false,
+    };
+  }
+  const own =
+    model === undefined
+      ? (offered(provider, picked.byProvider[provider]) ?? optionsOf(provider)[0])
+      : offered(provider, model);
+  return own === undefined
     ? { chosen: fallback, passedOver: true }
-    : { chosen: { provider, model: offered.model }, passedOver: false };
+    : { chosen: { provider, model: own.model }, passedOver: false };
+}
+
+/** The number changes when a saved pick can no longer be read by a newer page. */
+const PICK_KEY = "transparentty.pick.1";
+
+/** The pick saved earlier; none when there is none, or what is kept cannot be read. */
+export function savedPick(preferences: Preferences): LastPick {
+  try {
+    const saved: unknown = JSON.parse(preferences.getItem(PICK_KEY) ?? "null");
+    if (typeof saved !== "object" || saved === null) return NO_LAST_PICK;
+    const { last, byProvider } = saved as { last?: unknown; byProvider?: unknown };
+    const pairs =
+      typeof byProvider === "object" && byProvider !== null
+        ? Object.entries(byProvider).filter(
+            (pair): pair is [string, string] => typeof pair[1] === "string",
+          )
+        : [];
+    const answerer =
+      typeof last === "object" &&
+      last !== null &&
+      typeof (last as Answerer).provider === "string" &&
+      typeof (last as Answerer).model === "string"
+        ? { provider: (last as Answerer).provider, model: (last as Answerer).model }
+        : undefined;
+    return {
+      ...(answerer === undefined ? {} : { last: answerer }),
+      byProvider: Object.fromEntries(pairs),
+    };
+  } catch {
+    return NO_LAST_PICK; // storage is switched off, or what it holds is damaged
+  }
+}
+
+/** The pick with this one made last, saved; storage that fails is let go, as the page works without it. */
+export function savePick(preferences: Preferences, picked: LastPick, chosen: Answerer): LastPick {
+  const next = {
+    last: chosen,
+    byProvider: { ...picked.byProvider, [chosen.provider]: chosen.model },
+  };
+  try {
+    preferences.setItem(PICK_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
 }

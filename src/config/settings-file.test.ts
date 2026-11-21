@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ConfigError, loadConfig } from "./config.ts";
+import { ConfigError, DEFAULT_MODEL, loadConfig } from "./config.ts";
 import {
   layered,
   readSettingsFile,
@@ -50,9 +50,9 @@ describe("readSettingsFile", () => {
   });
 
   test("gives each setting the file names", async () => {
-    await writeFile(file, '{ "OPENAI_MODEL": "m", "TRANSPARENTTY_MAX_ROUNDS": "50" }');
+    await writeFile(file, '{ "OPENAI_BASE_URL": "m", "TRANSPARENTTY_MAX_ROUNDS": "50" }');
     expect(await readSettingsFile(file)).toEqual({
-      OPENAI_MODEL: "m",
+      OPENAI_BASE_URL: "m",
       TRANSPARENTTY_MAX_ROUNDS: "50",
     });
   });
@@ -76,6 +76,12 @@ describe("readSettingsFile", () => {
     );
   });
 
+  test("refuses a model it once could hold, saying a model is chosen in the Session panel", async () => {
+    expect(await refusal('{ "OPENAI_MODEL": "m" }')).toBe(
+      `${file} does not fit: "OPENAI_MODEL" is no longer a setting: a model is chosen in the Session panel (ADR-0050); take the line out.`,
+    );
+  });
+
   test("refuses a file that is there and cannot be read", async () => {
     await mkdir(file);
     const error = await readSettingsFile(file).catch((thrown: unknown) => thrown);
@@ -87,18 +93,22 @@ describe("readSettingsFile", () => {
 describe("layered", () => {
   test("lays the environment over the file, a blank value of it letting the file's through", () => {
     const { env, sources } = layered(
-      { OPENAI_BASE_URL: "http://file/v1", OPENAI_MODEL: "from-file", OPENAI_API_KEY: "file-key" },
-      { OPENAI_MODEL: "from-env", OPENAI_API_KEY: "", HOME: "/h" },
+      {
+        OPENAI_BASE_URL: "http://file/v1",
+        ANTHROPIC_BASE_URL: "from-file",
+        OPENAI_API_KEY: "file-key",
+      },
+      { ANTHROPIC_BASE_URL: "from-env", OPENAI_API_KEY: "", HOME: "/h" },
     );
     expect(env).toEqual({
       OPENAI_BASE_URL: "http://file/v1",
-      OPENAI_MODEL: "from-env",
+      ANTHROPIC_BASE_URL: "from-env",
       OPENAI_API_KEY: "file-key",
       HOME: "/h",
     });
     expect(Object.fromEntries(sources)).toEqual({
       OPENAI_BASE_URL: "file",
-      OPENAI_MODEL: "environment",
+      ANTHROPIC_BASE_URL: "environment",
       OPENAI_API_KEY: "file",
     });
   });
@@ -113,11 +123,11 @@ describe("layered", () => {
   });
 
   test("sets up a provider from the file alone", () => {
-    const { env } = layered({ ANTHROPIC_API_KEY: "file-key", ANTHROPIC_MODEL: "m" }, {});
+    const { env } = layered({ ANTHROPIC_API_KEY: "file-key" }, {});
     expect(loadConfig(env).providers[0]).toMatchObject({
       kind: "anthropic",
       apiKey: "file-key",
-      model: "m",
+      model: DEFAULT_MODEL,
     });
   });
 });
@@ -130,8 +140,8 @@ describe("writeSettingsFile", () => {
       '{\n  "ANTHROPIC_API_KEY": "k",\n  "TRANSPARENTTY_MAX_ROUNDS": "5"\n}\n',
     );
     expect((await stat(inside)).mode & 0o777).toBe(0o600);
-    await writeSettingsFile(inside, { OPENAI_MODEL: "m" });
-    expect(await readSettingsFile(inside)).toEqual({ OPENAI_MODEL: "m" });
+    await writeSettingsFile(inside, { OPENAI_BASE_URL: "m" });
+    expect(await readSettingsFile(inside)).toEqual({ OPENAI_BASE_URL: "m" });
     expect(await readdir(join(base, "transparentty"))).toEqual(["settings.json"]);
   });
 });
@@ -139,12 +149,12 @@ describe("writeSettingsFile", () => {
 describe("withSettingsFile", () => {
   test("gives a script the settings file under its environment, as the agent reads them", async () => {
     await writeSettingsFile(join(base, "transparentty", "settings.json"), {
-      OPENAI_MODEL: "from-file",
+      ANTHROPIC_BASE_URL: "from-file",
       OPENAI_BASE_URL: "http://file/v1",
     });
-    const env = await withSettingsFile({ XDG_CONFIG_HOME: base, OPENAI_MODEL: "from-env" });
-    const { OPENAI_MODEL, OPENAI_BASE_URL } = env;
-    expect([OPENAI_MODEL, OPENAI_BASE_URL]).toEqual(["from-env", "http://file/v1"]);
+    const env = await withSettingsFile({ XDG_CONFIG_HOME: base, ANTHROPIC_BASE_URL: "from-env" });
+    const { ANTHROPIC_BASE_URL, OPENAI_BASE_URL } = env;
+    expect([ANTHROPIC_BASE_URL, OPENAI_BASE_URL]).toEqual(["from-env", "http://file/v1"]);
     expect(await withSettingsFile({})).toEqual({});
   });
 });

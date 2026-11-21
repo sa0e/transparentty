@@ -31,6 +31,12 @@ export type Layered = {
 
 const KNOWN: ReadonlySet<string> = new Set(SETTING_NAMES);
 
+/** Names the file held once and may not any more, each with why; refused, saying so, rather than read. */
+const RETIRED: Readonly<Record<string, string>> = {
+  ANTHROPIC_MODEL: "a model is chosen in the Session panel (ADR-0050); take the line out",
+  OPENAI_MODEL: "a model is chosen in the Session panel (ADR-0050); take the line out",
+};
+
 /** `$XDG_CONFIG_HOME/transparentty/settings.json`, else under `~/.config`; `undefined` when neither can be named. */
 export function settingsFileOf(env: Environment): string | undefined {
   const { XDG_CONFIG_HOME, HOME } = env;
@@ -69,7 +75,9 @@ export async function readSettingsFile(file: string): Promise<Settings> {
   const settings: Partial<Record<SettingName, string>> = {};
   const problems: string[] = [];
   for (const [name, setting] of Object.entries(value)) {
-    if (!isSettingName(name)) problems.push(`"${name}" is not a setting`);
+    const retired = RETIRED[name];
+    if (retired !== undefined) problems.push(`"${name}" is no longer a setting: ${retired}`);
+    else if (!isSettingName(name)) problems.push(`"${name}" is not a setting`);
     else if (typeof setting !== "string") problems.push(`"${name}" must be a string`);
     else settings[name] = setting;
   }

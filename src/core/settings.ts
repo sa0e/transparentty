@@ -8,15 +8,14 @@
  * Every setting the settings file may hold, by the environment's names, in
  * the page's groups: providers, limits, the local server and folders. The
  * profiles folder's old name, `TRANSPARENTTY_AGENTS_DIR`, is read from the
- * environment alone.
+ * environment alone, and so are `ANTHROPIC_MODEL` and `OPENAI_MODEL`: a model
+ * is chosen in the Session panel, from its provider's list (ADR-0050).
  */
 export const SETTING_NAMES = [
   "ANTHROPIC_API_KEY",
   "ANTHROPIC_BASE_URL",
-  "ANTHROPIC_MODEL",
   "ANTHROPIC_THINKING",
   "OPENAI_BASE_URL",
-  "OPENAI_MODEL",
   "OPENAI_API_KEY",
   "TRANSPARENTTY_MAX_ROUNDS",
   "TRANSPARENTTY_SILENCE_SECONDS",

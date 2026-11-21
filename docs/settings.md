@@ -1,13 +1,13 @@
 # Settings
 
-The program's settings are set in the **Settings** sheet, behind the gear at the foot of the rail ([ADR-0049](adr/0049-settings-are-a-file-of-ours-set-from-the-page-with-the-environment-over-them.md)). This page lists them by name, for anyone who sets one in the environment or reads the file.
+The program's settings are set in the **Settings** sheet, behind the gear at the foot of the rail ([ADR-0049](adr/0049-settings-are-a-file-of-ours-set-from-the-page-with-the-environment-over-them.md)). This page lists the 16 by name, for anyone who sets one in the environment or reads the file.
 
 ## Where they are kept
 
 - **The file:** `$XDG_CONFIG_HOME/transparentty/settings.json`, else `~/.config/transparentty/settings.json`. Only the agent writes it, as a file only you can read (mode 600). It holds the names below, each value a string:
 
   ```json
-  { "OPENAI_BASE_URL": "http://127.0.0.1:1234/v1", "OPENAI_MODEL": "qwen3.6-27b" }
+  { "OPENAI_BASE_URL": "http://127.0.0.1:1234/v1", "TRANSPARENTTY_MAX_ROUNDS": "50" }
   ```
 
   A name that is not one of these, or a value that is not a string, stops the start with a message that names the file.
@@ -20,19 +20,24 @@ The program's settings are set in the **Settings** sheet, behind the gear at the
 
 ## Providers
 
-The program has no provider or model of its own. It offers every provider whose settings are complete. The first one set up answers a conversation that names none: Anthropic before the OpenAI-compatible endpoint. With none set up, the agent starts anyway, and the page asks for one.
+The program has no provider of its own. It offers every provider set up: Anthropic by its key, the OpenAI-compatible endpoint by its address. With none, the agent starts anyway, and the page asks for one. A model is not a setting: each agent's is chosen in the Session panel's picker, from its provider's list, and the picker starts on the one picked last (ADR-0050).
 
-| Name                 | What it does                                                                                                                                                                     | Without it              |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `ANTHROPIC_API_KEY`  | Sets up Anthropic's Messages API, reached through the official SDK (ADR-0041). A key.                                                                                            | Anthropic is off        |
-| `ANTHROPIC_BASE_URL` | Points Anthropic's requests at a proxy or gateway.                                                                                                                               | Anthropic's own address |
-| `ANTHROPIC_MODEL`    | The model a conversation starts with.                                                                                                                                            | `claude-opus-5-5`       |
-| `ANTHROPIC_THINKING` | `summarized` asks for a readable summary of the reasoning; `omitted` sends no thinking setting.                                                                                  | `summarized`            |
-| `OPENAI_BASE_URL`    | An OpenAI-compatible endpoint (OpenAI, OpenRouter, Ollama, a local llama.cpp server), up to and including its version: `http://<host>:8080/v1`. Set up only with `OPENAI_MODEL`. | The endpoint is off     |
-| `OPENAI_MODEL`       | The model's name, exactly as `GET <OPENAI_BASE_URL>/models` lists it.                                                                                                            | The endpoint is off     |
-| `OPENAI_API_KEY`     | Sent when set; a local server may need none. A key. A hosted endpoint is billed.                                                                                                 | None is sent            |
+| Name                 | What it does                                                                                                                                                                                                                                               | Without it              |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `ANTHROPIC_API_KEY`  | Sets up Anthropic's Messages API, reached through the official SDK (ADR-0041). A key.                                                                                                                                                                      | Anthropic is off        |
+| `ANTHROPIC_BASE_URL` | Points Anthropic's requests at a proxy or gateway.                                                                                                                                                                                                         | Anthropic's own address |
+| `ANTHROPIC_THINKING` | `summarized` asks for a readable summary of the reasoning; `omitted` sends no thinking setting.                                                                                                                                                            | `summarized`            |
+| `OPENAI_BASE_URL`    | An OpenAI-compatible endpoint (OpenAI, OpenRouter, Ollama, LM Studio, a local llama.cpp server), up to and including its version: `http://<host>:8080/v1`. It is offered once `GET <address>/models` lists a model; its first listed model is its default. | The endpoint is off     |
+| `OPENAI_API_KEY`     | Sent when set; a local server may need none. A key. A hosted endpoint is billed.                                                                                                                                                                           | None is sent            |
 
 `ANTHROPIC_CUSTOM_HEADERS` must not be set: the SDK would add it to every request.
+
+**In the environment only,** for a prompt typed in the terminal and for the probe scripts, which have no picker:
+
+- `ANTHROPIC_MODEL`: Anthropic's default model; without it, `claude-opus-5-5`.
+- `OPENAI_MODEL`: the endpoint's default model, exactly as its list names it. The terminal waits for no list, so it uses the endpoint only with this set, and so does a server that lists no models.
+
+The settings file refuses both.
 
 ## Limits
 

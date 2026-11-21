@@ -40,7 +40,11 @@ export type ProviderConfig =
       readonly baseUrl: string;
       /** A local server may need none. */
       readonly apiKey?: string;
-      readonly model: string;
+      /**
+       * `OPENAI_MODEL`, set in the environment. Without it the endpoint's
+       * first listed model is its default, once its list arrives (ADR-0050).
+       */
+      readonly model?: string;
       readonly silenceLimitMs?: number;
     };
 
@@ -141,7 +145,7 @@ export type Environment = Readonly<Record<string, string | undefined>>;
 
 /** What a prompt given on the command line is told when no provider could answer it. */
 export const NO_PROVIDER_TEXT =
-  "No provider is set up. Set ANTHROPIC_API_KEY for Anthropic, or OPENAI_BASE_URL and OPENAI_MODEL for an OpenAI-compatible endpoint, in ~/.config/transparentty/settings.json or in the environment.";
+  "No provider can answer here. Set ANTHROPIC_API_KEY for Anthropic, or OPENAI_BASE_URL and OPENAI_MODEL for an OpenAI-compatible endpoint, in the environment; the key and the address can be kept in Settings instead.";
 
 /** The configuration is missing something required or holds an unusable value. */
 export class ConfigError extends Error {
@@ -208,12 +212,11 @@ export function loadConfig(env: Environment): Config {
 
 /**
  * What a setting left unset comes to in this run, where that is one value,
- * for the page to show beside "default" (ADR-0049): a model, a rule for
- * reasoning, the three limits, and the four folders as this run found them.
+ * for the page to show beside "default" (ADR-0049): a rule for reasoning,
+ * the three limits, and the four folders as this run found them.
  */
 export function defaultsIn(config: Config): Partial<Record<SettingName, string>> {
   const defaults: Partial<Record<SettingName, string>> = {
-    ANTHROPIC_MODEL: DEFAULT_MODEL,
     ANTHROPIC_THINKING: "summarized",
     TRANSPARENTTY_COMMAND_SECONDS: String(DEFAULT_COMMAND_SECONDS),
     TRANSPARENTTY_SEARCH_SECONDS: String(DEFAULT_SEARCH_SECONDS),
@@ -281,18 +284,18 @@ function readAnthropic(env: Environment): ProviderConfig | undefined {
   };
 }
 
-/** An OpenAI-compatible endpoint is in the list when its address and its model are both set. */
+/** An OpenAI-compatible endpoint is in the list when its address is set (ADR-0050). */
 function readOpenAiCompatible(env: Environment): ProviderConfig | undefined {
   const baseUrl = read(env, "OPENAI_BASE_URL");
+  if (baseUrl === undefined) return undefined;
   const model = read(env, "OPENAI_MODEL");
-  if (baseUrl === undefined || model === undefined) return undefined;
   const apiKey = read(env, "OPENAI_API_KEY");
   const silenceLimitMs = readSilenceLimit(env, DEFAULT_SILENCE_SECONDS["openai-compatible"]);
   return {
     kind: "openai-compatible",
     baseUrl,
     ...(apiKey === undefined ? {} : { apiKey }),
-    model,
+    ...(model === undefined ? {} : { model }),
     ...(silenceLimitMs === undefined ? {} : { silenceLimitMs }),
   };
 }

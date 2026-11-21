@@ -1,6 +1,6 @@
 # ADR-0049: Settings are a file of ours, set from the page, with the environment over them
 
-**Status:** Accepted
+**Status:** Accepted; decision 3 amended by [ADR-0050](0050-a-model-is-chosen-in-the-picker-and-settings-set-up-only-the-endpoints.md) (the models leave the sheet: 16 settings, the endpoints only)
 **Date:** 2026-11-20
 **Deciders:** Project owner
 
