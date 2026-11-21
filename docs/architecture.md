@@ -963,6 +963,32 @@ Its increments, each with a brief of its own:
    - `CLAUDE.md`'s rule names `settings.json`.
    - `./update.fish reset` names it among what it deletes.
 
+## Gemini, a third provider
+
+On 2026-11-21 the owner asked for Google's models as a third provider, beside Anthropic and the OpenAI-compatible endpoint, which keeps its slot. A probe the same day ([its answers](research/2026-11-21-gemini-probe.md)) found that a tool round works through Google's Interactions API with nothing stored on Google's side. Decided the same day in [ADR-0051](adr/0051-gemini-is-a-third-provider-reached-through-the-interactions-api-with-nothing-stored.md).
+
+- **The Interactions API, every request `store: false`,** the whole conversation sent each time.
+- **Hand-written,** in `src/providers/gemini/`, sharing the SSE reader; no new dependency.
+- **Reasoning goes back always,** a thought step with its signature.
+- **The models offered are the list's, narrowed by a table of the adapter's,** which gives each model's levels of thinking.
+- **Two settings,** `GEMINI_API_KEY` and `GEMINI_BASE_URL`, in a "Google Gemini" group of the Settings sheet.
+
+Its increments, each with a brief of its own:
+
+1. **The request.** `wire.ts` turns a `ModelRequest` into an Interactions body, step by step, `store: false` held by its type and a test. `UnsendableRequestError` and the reading of a call's input move to `src/providers/unsendable.ts`, shared with Anthropic's adapter.
+   - **1b. The outline.** `outline.ts` reads the body back for the log and the desk. Split from 1 on 2026-11-21, when the body alone filled an increment.
+2. **The stream.** `stream.ts` turns Interactions events into our `StreamEvent`s: steps into blocks, the status into a stop, the counts into usage, an `error` event into an `ApiError`. Tested on the probe's recording.
+3. **The client and the provider.** `client.ts` and `provider.ts`: the address, the headers, the error envelope and retries; the list of models narrowed by the table, with each model's window, output limit and levels; the shared contract suite.
+4. **Set up from the page.**
+   - The two settings: the key as a secret, masked like the others.
+   - The configuration and `main.ts` build the provider.
+   - The sheet's group with its note on free keys, and the picker's group.
+   - The silence default, and `docs/settings.md`.
+5. **A live check.**
+   - The whole program against a stand-in, then against Google with the owner's key: a prompt, a tool round and a second turn, in the window.
+   - A harder prompt, to see whether thought summaries come.
+   - The notes go in `docs/research/`.
+
 ## Known weak spots to revisit
 
 - The canonical model is Anthropic-shaped; a third provider with a different structure (for example a stateful responses-style API) would test it hard.

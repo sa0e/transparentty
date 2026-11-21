@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ModelRequest } from "../../core/provider.ts";
+import { UnsendableRequestError } from "../unsendable.ts";
 import {
   type AnthropicSettings,
   MalformedResponseError,
@@ -7,7 +8,6 @@ import {
   parseUsageUpdate,
   readErrorEnvelope,
   toMessagesRequest,
-  UnsendableRequestError,
 } from "./wire.ts";
 
 const PROMPT: ModelRequest = {

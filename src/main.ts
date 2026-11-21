@@ -96,11 +96,12 @@ import {
 } from "./prompts/prompts.ts";
 import { outlineMessagesRequest } from "./providers/anthropic/outline.ts";
 import { AnthropicSdkProvider } from "./providers/anthropic/provider.ts";
-import { MalformedResponseError, UnsendableRequestError } from "./providers/anthropic/wire.ts";
+import { MalformedResponseError } from "./providers/anthropic/wire.ts";
 import { OpenAiCompatibleClient } from "./providers/openai-compatible/client.ts";
 import { outlineChatRequest } from "./providers/openai-compatible/outline.ts";
 import { OpenAiCompatibleProvider } from "./providers/openai-compatible/provider.ts";
 import { MalformedChunkError } from "./providers/openai-compatible/stream.ts";
+import { UnsendableRequestError } from "./providers/unsendable.ts";
 import { LOOPBACK } from "./server/handler.ts";
 import { startProtocolServer } from "./server/listener.ts";
 import { loadPages } from "./server/pages.ts";

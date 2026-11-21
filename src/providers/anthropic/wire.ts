@@ -12,6 +12,7 @@ import { EFFORTS, type Effort } from "../../core/effort.ts";
 import type { ListedModel, ModelBlock, ModelMessage, ModelRequest } from "../../core/provider.ts";
 import { hourOf, type UsageUpdate } from "../../core/usage.ts";
 import { isRecord, type JsonObject } from "../json.ts";
+import { inputObjectOf, UnsendableRequestError } from "../unsendable.ts";
 
 /**
  * The API version this request body is written for. The SDK sends its own,
@@ -66,11 +67,6 @@ export type MessagesRequest = {
   /** Asks for the reply as a server-sent event stream. The client sets it; callers leave it out. */
   stream?: boolean;
 };
-
-/** A request holds something this adapter cannot put on the wire. Nothing was sent. */
-export class UnsendableRequestError extends Error {
-  override readonly name = "UnsendableRequestError";
-}
 
 /**
  * This adapter's own settings, which core passes through unread (ADR-0022).
@@ -175,7 +171,7 @@ function toWireBlock(block: ModelBlock, at: number): WireRequestBlock {
     }
     case "tool_call": {
       const { callId, name, providerMetadata } = block;
-      const input = inputOf(block.input, at);
+      const input = inputObjectOf(block.input, at);
       const extra = isRecord(providerMetadata) ? providerMetadata : {};
       return { type: "tool_use", id: callId, name, input, ...extra };
     }
@@ -189,22 +185,6 @@ function toWireBlock(block: ModelBlock, at: number): WireRequestBlock {
       };
     }
   }
-}
-
-/** A call's input as the API takes it: an object. The text that arrived empty is an empty object. */
-function inputOf(text: string, at: number): JsonObject {
-  let value: unknown;
-  try {
-    value = text.trim() === "" ? {} : JSON.parse(text);
-  } catch {
-    value = undefined;
-  }
-  if (!isRecord(value)) {
-    throw new UnsendableRequestError(
-      `Message ${at + 1} holds a tool call whose input is not a JSON object, which the API would refuse.`,
-    );
-  }
-  return value;
 }
 
 // ── Response ───────────────────────────────────────────────────────────────
