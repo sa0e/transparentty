@@ -67,8 +67,8 @@ export function Rail({ rail, change }: { rail: RailState; change: (rail: RailSta
 }
 
 /**
- * The open panel's sheet, between the rail and the session's frame, which it
- * pushes aside. Its heading names the folder whose panel it is, the folder of
+ * The open panel's sheet, beside the rail, lying over the session's frame
+ * rather than pushing it aside. Its heading names the folder whose panel it is, the folder of
  * the session in front. It closes from its ×, from the rail, or with Escape
  * outside a field; its edge is dragged, or moved with the arrow keys, to
  * change its width, which is saved when the drag ends.

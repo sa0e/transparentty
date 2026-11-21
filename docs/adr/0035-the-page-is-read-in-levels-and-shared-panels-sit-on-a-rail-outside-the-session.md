@@ -1,6 +1,6 @@
 # ADR-0035: The page is read in levels, and the shared panels sit on a rail outside the session
 
-**Status:** Accepted; decision 5 amended by [ADR-0049](0049-settings-are-a-file-of-ours-set-from-the-page-with-the-environment-over-them.md) (a gear at the rail's foot opens Settings, the rail's first icon)
+**Status:** Accepted; decision 2 changed on 2026-11-21 (the sheet lies over the session's frame), and decision 5 amended by [ADR-0049](0049-settings-are-a-file-of-ours-set-from-the-page-with-the-environment-over-them.md) (a gear at the rail's foot opens Settings, the rail's first icon)
 **Date:** 2026-11-17
 **Deciders:** Project owner
 
@@ -23,6 +23,8 @@ The owner's, from the redesign's discussion:
 
 1. **The page is read in three levels:** what the sessions of a folder share (Profiles, Prompts, Rules, Tools); the session (the Session panel with each agent's status line, Calls, Events); and the agent chosen in the Session panel (Agent, History, Context, Inspector). The Calls panel and the status lines were the first two steps of this redesign.
 2. **The shared panels are opened from a rail outside the session's frame,** one at a time in a sheet beside it, which pushes the frame aside rather than covering it, so a rule or a prompt can be edited while an agent is watched (the owner's choice of the recommended option).
+
+   _Changed by the owner on 2026-11-21: "All the left panels should appear over-top any other panels instead of shifting all other panels to the right." The sheet now lies over the frame's left part, with a shadow, and the frame keeps its width; the part of the frame it does not cover can still be used. It closes as before: its ×, its button on the rail, or Escape._
 3. **A saved arrangement keeps what it held, minus the four panels** (the owner's choice, against my recommendation of starting once from the default arrangement). `withoutPanels` in `layout.ts` takes them out each time an arrangement is restored, with a group or a branch left empty.
 4. **The counts stay, labelled "in this session"** (the owner's choice of the recommended option), until the Calls panel's filters can take their place.
 

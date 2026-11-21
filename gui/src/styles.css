@@ -22,6 +22,8 @@
   --chosen-surface: #e4eefa;
   --hover-surface: rgb(0 0 0 / 0.04);
   --drop-surface: rgb(47 111 190 / 0.18);
+  /* What an open rail sheet casts on the session's frame it lies over. */
+  --sheet-shadow: rgb(0 0 0 / 0.18);
   /* The Monitor panel's parts of a context (ADR-0047), and the room relief keeps. */
   --part-prompt: #185fa5;
   --part-instructions: #534ab7;
@@ -50,6 +52,7 @@
     --chosen-surface: #1d3350;
     --hover-surface: rgb(255 255 255 / 0.05);
     --drop-surface: rgb(133 183 235 / 0.22);
+    --sheet-shadow: rgb(0 0 0 / 0.55);
     --part-prompt: #378add;
     --part-instructions: #7f77dd;
     --part-memory: #d4537e;
@@ -1085,8 +1088,11 @@ button:disabled {
   color: var(--text-muted);
 }
 
-/* Below the bar: the rail, the open sheet, then the session's frame (ADR-0035). */
+/* Below the bar: the rail, then the session's frame, with the open sheet over its left part (ADR-0035). */
 .levels {
+  --rail-width: 76px;
+
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -1098,7 +1104,7 @@ button:disabled {
   flex: none;
   flex-direction: column;
   gap: 2px;
-  width: 76px;
+  width: var(--rail-width);
   padding: 8px 6px;
   border-right: 1px solid var(--border);
   background: var(--surface);
@@ -1123,14 +1129,21 @@ button:disabled {
   color: var(--text);
 }
 
-/* The open shared panel, as wide as the reader dragged it, pushing the session's frame aside. */
+/*
+ * The open shared panel, as wide as the reader dragged it, lying over the session's frame
+ * beside the rail rather than pushing it aside (the owner's choice of 2026-11-21).
+ */
 .sheet {
-  position: relative;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--rail-width);
+  z-index: 1;
   display: flex;
-  flex: none;
   flex-direction: column;
   border-right: 1px solid var(--border);
   background: var(--surface-raised);
+  box-shadow: 6px 0 18px var(--sheet-shadow);
 }
 
 .sheethead {
@@ -1188,6 +1201,8 @@ button:disabled {
 
 /* The session's frame: its tabs and the panels that show it, inside one border. */
 .frame {
+  /* The docking library's own stacking stays inside the frame, so an open sheet lies over all of it. */
+  isolation: isolate;
   display: flex;
   flex: 1;
   flex-direction: column;
