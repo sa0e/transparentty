@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { anthropicOf, ConfigError, DEFAULT_MODEL, loadConfig } from "./config.ts";
+import { anthropicOf, ConfigError, DEFAULT_MODEL, defaultsIn, loadConfig } from "./config.ts";
 
 describe("loadConfig", () => {
   test("keeps sessions where the setting says, else in the XDG data folder, else under the home folder", () => {
@@ -334,6 +334,18 @@ describe("loadConfig", () => {
       expect(loadConfig(env).providers).toEqual([]);
     },
   );
+
+  test("gives the defaults of this run where each is one value, the folders as found", () => {
+    const defaults = defaultsIn(loadConfig({ HOME: "/h" }));
+    expect(defaults).toMatchObject({
+      ANTHROPIC_MODEL: DEFAULT_MODEL,
+      TRANSPARENTTY_COMMAND_SECONDS: "120",
+      TRANSPARENTTY_SESSIONS_DIR: "/h/.local/share/transparentty/sessions",
+      TRANSPARENTTY_MEMORY_DIR: "/h/.local/share/transparentty/memory",
+    });
+    expect(defaults).not.toHaveProperty("TRANSPARENTTY_MAX_ROUNDS");
+    expect(defaultsIn(loadConfig({}))).not.toHaveProperty("TRANSPARENTTY_SESSIONS_DIR");
+  });
 
   test("says Anthropic's key is missing to a script that needs Anthropic", () => {
     const config = loadConfig({ OPENAI_BASE_URL: "http://192.0.2.1/v1", OPENAI_MODEL: "m" });

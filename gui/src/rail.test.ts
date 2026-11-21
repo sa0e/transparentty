@@ -28,6 +28,7 @@ describe("the rail", () => {
     expect(rules).toEqual({ open: "rules", width: 500 });
     expect(toggled(rules, "tools")).toEqual({ open: "tools", width: 500 });
     expect(toggled(rules, "rules")).toEqual({ width: 500 });
+    expect(toggled(rules, "settings")).toEqual({ open: "settings", width: 500 });
   });
 
   test("keeps a width within the sheet's limits, in whole pixels", () => {
@@ -42,6 +43,8 @@ describe("the rail", () => {
     saveRail(kept, { open: "prompts", width: 520 });
 
     expect(savedRail(kept)).toEqual({ open: "prompts", width: 520 });
+    const settings = preferences({ "transparentty.rail.1": '{"open":"settings","width":400}' });
+    expect(savedRail(settings)).toEqual({ open: "settings", width: 400 });
     expect(savedRail(preferences())).toEqual(CLOSED_RAIL);
     expect(savedRail(preferences({ "transparentty.rail.1": "{not json" }))).toEqual(CLOSED_RAIL);
     expect(

@@ -1,20 +1,29 @@
 import { type FunctionComponent, type KeyboardEvent, type PointerEvent, useState } from "react";
 import { AgentsPanel } from "./agents-panel.tsx";
 import { PromptsPanel } from "./prompts-panel.tsx";
-import { type RailState, SHARED, type SharedId, toggled, widthWithin } from "./rail.ts";
+import {
+  type RailState,
+  SETTINGS_SHEET,
+  SHARED,
+  type SheetId,
+  toggled,
+  widthWithin,
+} from "./rail.ts";
 import { RulesPanel } from "./rules-panel.tsx";
 import { useSession } from "./session.ts";
 import { applySessionFolderEvent, folderName, NO_FOLDER } from "./session-folder.ts";
+import { SettingsPanel } from "./settings-panel.tsx";
 import { CLOSE_SHEET_LABEL, SHARED_LABEL, SHEET_WIDTH_LABEL, sheetTitleText } from "./text.ts";
 import { ToolsPanel } from "./tools-panel.tsx";
 import { useFold } from "./use-fold.ts";
 
 /** The component a sheet shows, by the panel's id. */
-const SHEETS: Record<SharedId, FunctionComponent> = {
+const SHEETS: Record<SheetId, FunctionComponent> = {
   profiles: AgentsPanel,
   prompts: PromptsPanel,
   rules: RulesPanel,
   tools: ToolsPanel,
+  settings: SettingsPanel,
 };
 
 /** How far an arrow key moves the sheet's edge, in pixels. */
@@ -38,6 +47,21 @@ export function Rail({ rail, change }: { rail: RailState; change: (rail: RailSta
           {title}
         </button>
       ))}
+      {/* Yours on this machine, a level above the folder: apart, at the foot (ADR-0049). */}
+      <button
+        type="button"
+        className="gear"
+        aria-label={SETTINGS_SHEET.title}
+        title={SETTINGS_SHEET.title}
+        aria-pressed={rail.open === SETTINGS_SHEET.id}
+        onClick={() => change(toggled(rail, SETTINGS_SHEET.id))}
+      >
+        <svg className="gearicon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.6" strokeWidth="3" strokeDasharray="3.4 3.35" />
+          <circle cx="12" cy="12" r="6" strokeWidth="2.6" />
+          <circle cx="12" cy="12" r="2.4" strokeWidth="2" />
+        </svg>
+      </button>
     </nav>
   );
 }
@@ -54,7 +78,9 @@ export function Sheet({ rail, change }: { rail: RailState; change: (rail: RailSt
   const { folder } = useFold(store, applySessionFolderEvent, NO_FOLDER);
   // The width while the edge is dragged; the rail takes it when the drag ends.
   const [dragged, setDragged] = useState<number>();
-  const shown = SHARED.find(({ id }) => id === rail.open);
+  const shown = [...SHARED, SETTINGS_SHEET].find(({ id }) => id === rail.open);
+  // Settings are the machine's, so their heading names no folder.
+  const whose = shown?.id === SETTINGS_SHEET.id ? undefined : folder;
   if (shown === undefined) return null;
   const Panel = SHEETS[shown.id];
   const width = dragged ?? rail.width;
@@ -97,8 +123,8 @@ export function Sheet({ rail, change }: { rail: RailState; change: (rail: RailSt
   return (
     <aside className="sheet" style={{ width }} aria-label={shown.title} onKeyDown={onKeyDown}>
       <header className="sheethead">
-        <h2 title={folder}>
-          {sheetTitleText(shown.title, folder === undefined ? undefined : folderName(folder))}
+        <h2 title={whose}>
+          {sheetTitleText(shown.title, whose === undefined ? undefined : folderName(whose))}
         </h2>
         <button type="button" className="icon" aria-label={CLOSE_SHEET_LABEL} onClick={close}>
           {"×"}

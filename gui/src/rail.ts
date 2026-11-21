@@ -10,6 +10,12 @@ import type { Preferences } from "./layout.ts";
 
 export type SharedId = "profiles" | "prompts" | "rules" | "tools";
 
+/** A sheet the rail opens: a panel the folder's sessions share, or Settings, yours on this machine (ADR-0049). */
+export type SheetId = SharedId | "settings";
+
+/** Settings: at the rail's foot, behind a gear, a level above the folder. */
+export const SETTINGS_SHEET = { id: "settings", title: "Settings" } as const;
+
 /** In the order the rail lists them. */
 export const SHARED: readonly { readonly id: SharedId; readonly title: string }[] = [
   { id: "profiles", title: "Profiles" },
@@ -20,7 +26,7 @@ export const SHARED: readonly { readonly id: SharedId; readonly title: string }[
 
 export type RailState = {
   /** The panel whose sheet is open; none when the rail stands alone. */
-  readonly open?: SharedId;
+  readonly open?: SheetId;
   /** The sheet's width in pixels, kept while it is closed. */
   readonly width: number;
 };
@@ -40,7 +46,7 @@ export function widthWithin(width: number): number {
 }
 
 /** The rail with this panel's sheet opened, or closed when it was the one open. */
-export function toggled(rail: RailState, id: SharedId): RailState {
+export function toggled(rail: RailState, id: SheetId): RailState {
   return rail.open === id ? { width: rail.width } : { ...rail, open: id };
 }
 
@@ -50,7 +56,7 @@ export function savedRail(preferences: Preferences): RailState {
     const saved: unknown = JSON.parse(preferences.getItem(KEY) ?? "null");
     if (typeof saved !== "object" || saved === null) return CLOSED_RAIL;
     const { open, width } = saved as { open?: unknown; width?: unknown };
-    const shown = SHARED.find(({ id }) => id === open);
+    const shown = [...SHARED, SETTINGS_SHEET].find(({ id }) => id === open);
     const kept = { width: widthWithin(typeof width === "number" ? width : SHEET_WIDTH.first) };
     return shown === undefined ? kept : { ...kept, open: shown.id };
   } catch {

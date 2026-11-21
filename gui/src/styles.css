@@ -360,11 +360,11 @@ p {
   gap: 10px;
 }
 
-.settings dt {
+.settings .settingname {
   color: var(--text-muted);
 }
 
-.settings dd {
+.settings .settingvalue {
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -2751,4 +2751,85 @@ details.section:not([open]) > .sectionname {
 
 .monitor .kind-off {
   --part-colour: var(--border);
+}
+
+/* Settings, at the rail's foot behind a gear: yours on this machine (ADR-0049). */
+.rail .gear {
+  display: grid;
+  margin-top: auto;
+  place-items: center;
+}
+
+.gearicon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+}
+
+.settingsheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 10px 12px;
+  overflow: auto;
+  /* A path is one long word: it breaks anywhere rather than widen the sheet. */
+  overflow-wrap: anywhere;
+}
+
+.settingsheet h3 {
+  margin: 0 0 4px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.settingsheet dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.settingsheet .setting {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.settingsheet .settinglabel {
+  color: var(--text-muted);
+}
+
+.settingsheet .settingshown {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+  margin: 0;
+}
+
+.settingsheet .value {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.settingsheet .from-default .value,
+.settingsheet .source {
+  color: var(--text-muted);
+}
+
+.settingsheet .source {
+  flex: none;
+  font-size: 11px;
+}
+
+/* The environment wins over the file, so a value from it is marked: the file cannot change it. */
+.settingsheet .from-environment .source {
+  color: var(--waiting-text);
 }

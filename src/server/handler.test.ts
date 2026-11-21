@@ -507,6 +507,24 @@ describe("GET /events", () => {
     expect((await without(request("/prompts"))).status).toBe(404);
   });
 
+  test("serves the settings at /settings behind the token, when it has them", async () => {
+    const listing = {
+      file: "/c/transparentty/settings.json",
+      settings: [{ name: "OPENAI_MODEL" as const, source: "file" as const, value: "m" }],
+    };
+    const handle = createProtocolHandler({
+      log: createEventLog(() => 0),
+      token: TOKEN,
+      port: PORT,
+      submit: () => ({ accepted: 1 }),
+      settings: () => listing,
+    });
+    expect(await (await handle(request("/settings"))).json()).toEqual(listing);
+    expect((await handle(request("/settings", { without: ["authorization"] }))).status).toBe(401);
+    const { handle: without } = setup();
+    expect((await without(request("/settings"))).status).toBe(404);
+  });
+
   test("serves the closed sessions at /sessions/closed behind the token, when it has them", async () => {
     const closed = [
       {

@@ -12,8 +12,9 @@
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { SETTING_NAMES, type SettingName } from "../core/settings.ts";
 import { codeOf } from "../tools/folder.ts";
-import { ConfigError, type Environment, SETTING_NAMES, type SettingName } from "./config.ts";
+import { ConfigError, type Environment } from "./config.ts";
 
 /** What the file holds, by name. */
 export type Settings = Readonly<Partial<Record<SettingName, string>>>;

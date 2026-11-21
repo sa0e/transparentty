@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { SETTING_NAMES } from "../../src/core/settings.ts";
 import type { CallRow } from "./call-feed.ts";
 import type { Exchange } from "./exchanges.ts";
 import type { RuleRow, RulesView } from "./rules.ts";
@@ -73,6 +74,9 @@ import {
   ruleFromText,
   ruleMatchText,
   rulesSummaryText,
+  SETTING_GROUPS,
+  SETTING_LABELS,
+  settingValueText,
   shareText,
   showShortfallText,
   sideTokensText,
@@ -1322,5 +1326,29 @@ describe("the Monitor panel's numbers", () => {
   test("gives a speed in whole tokens a second, written in full", () => {
     expect(speedText(1234.6)).toBe("1,235 tok/s");
     expect(speedText(undefined)).toBe("—");
+  });
+});
+
+describe("the Settings sheet", () => {
+  test("puts every setting in one group, once, with a label", () => {
+    const grouped = SETTING_GROUPS.flatMap(({ names }) => names);
+    expect([...grouped].sort()).toEqual([...SETTING_NAMES].sort());
+    for (const name of SETTING_NAMES) expect(SETTING_LABELS[name]).not.toBe("");
+  });
+
+  test("shows a value, a secret only as set, and what an unset one means", () => {
+    expect(settingValueText({ name: "OPENAI_MODEL", source: "file", value: "m" })).toBe("m");
+    expect(
+      settingValueText({ name: "ANTHROPIC_API_KEY", source: "file", secret: true, ends: "wxyz" }),
+    ).toBe("set · ends …wxyz");
+    expect(settingValueText({ name: "OPENAI_API_KEY", source: "environment", secret: true })).toBe(
+      "set",
+    );
+    expect(settingValueText({ name: "ANTHROPIC_API_KEY", source: "default", secret: true })).toBe(
+      "not set: Anthropic is off",
+    );
+    expect(settingValueText({ name: "TRANSPARENTTY_MAX_ROUNDS", source: "default" })).toBe(
+      "no limit",
+    );
   });
 });

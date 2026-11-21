@@ -21,6 +21,7 @@ import { CHARS_PER_TOKEN } from "../../src/core/relief.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { Rule } from "../../src/core/rules.ts";
 import type { OmissionReason } from "../../src/core/selection.ts";
+import type { ListedSetting, SettingName, SettingSource } from "../../src/core/settings.ts";
 import type { TokenTotals } from "../../src/core/totals.ts";
 import type {
   Happened,
@@ -1417,9 +1418,9 @@ export function refusedText(count: number): string {
 export const NO_CONVERSATION_TEXT = "No agent yet";
 export const START_ONE_TEXT = "Start one in the Session panel; then it answers here.";
 export const SHOW_CONVERSATIONS_TEXT = "Show the Session panel";
-/** Where an agent would be started, when the run has no provider (ADR-0049); increment 3 points at the gear. */
+/** Where an agent would be started, when the run has no provider (ADR-0049); until saving, the file is where. */
 export const NO_PROVIDER_TEXT =
-  "No provider is set up. Add one to ~/.config/transparentty/settings.json, then start the agent again.";
+  "No provider is set up. Settings, behind the gear at the foot of the rail, names the file to add one to; then start the agent again.";
 
 /** The Session panel's parts (ADR-0034, G3 increment 3). */
 export const FOLDER_HEADING = "Folder";
@@ -1708,4 +1709,111 @@ export function rateText(rate: Rate): string {
   }
   const { tokens, characters } = rate.from;
   return `Each part is its characters at the newest count's rate: the provider counted ${numberText(tokens)} tokens for ${numberText(characters)} characters, ${(1 / rate.perCharacter).toFixed(1)} characters a token.`;
+}
+
+// --- Settings (ADR-0049) ---
+
+export const SETTINGS_LOADING_TEXT = "Reading the settings…";
+
+/** The sheet's groups, each a heading and its settings in order. */
+export const SETTING_GROUPS: readonly {
+  readonly heading: string;
+  readonly names: readonly SettingName[];
+}[] = [
+  {
+    heading: "Anthropic",
+    names: ["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL", "ANTHROPIC_THINKING"],
+  },
+  {
+    heading: "OpenAI-compatible endpoint",
+    names: ["OPENAI_BASE_URL", "OPENAI_MODEL", "OPENAI_API_KEY"],
+  },
+  {
+    heading: "Limits",
+    names: [
+      "TRANSPARENTTY_MAX_ROUNDS",
+      "TRANSPARENTTY_SILENCE_SECONDS",
+      "TRANSPARENTTY_COMMAND_SECONDS",
+      "TRANSPARENTTY_SEARCH_SECONDS",
+      "TRANSPARENTTY_RESULT_CHARS",
+    ],
+  },
+  { heading: "Local server", names: ["TRANSPARENTTY_SERVER_PORT", "TRANSPARENTTY_SERVER_TOKEN"] },
+  {
+    heading: "Folders",
+    names: [
+      "TRANSPARENTTY_SESSIONS_DIR",
+      "TRANSPARENTTY_PROMPTS_DIR",
+      "TRANSPARENTTY_PROFILES_DIR",
+      "TRANSPARENTTY_MEMORY_DIR",
+    ],
+  },
+];
+
+export const SETTING_LABELS: Readonly<Record<SettingName, string>> = {
+  ANTHROPIC_API_KEY: "API key",
+  ANTHROPIC_BASE_URL: "Address",
+  ANTHROPIC_MODEL: "Model",
+  ANTHROPIC_THINKING: "Reasoning",
+  OPENAI_BASE_URL: "Address",
+  OPENAI_MODEL: "Model",
+  OPENAI_API_KEY: "API key",
+  TRANSPARENTTY_MAX_ROUNDS: "Rounds per prompt",
+  TRANSPARENTTY_SILENCE_SECONDS: "Silence, seconds",
+  TRANSPARENTTY_COMMAND_SECONDS: "Command, seconds",
+  TRANSPARENTTY_SEARCH_SECONDS: "Search, seconds",
+  TRANSPARENTTY_RESULT_CHARS: "Result, characters",
+  TRANSPARENTTY_SERVER_PORT: "Port",
+  TRANSPARENTTY_SERVER_TOKEN: "Token",
+  TRANSPARENTTY_SESSIONS_DIR: "Sessions",
+  TRANSPARENTTY_PROMPTS_DIR: "Prompts",
+  TRANSPARENTTY_PROFILES_DIR: "Profiles",
+  TRANSPARENTTY_MEMORY_DIR: "Memory",
+};
+
+/** What a setting left unset means, where its default is not one value. */
+const UNSET_TEXT: Readonly<Partial<Record<SettingName, string>>> = {
+  ANTHROPIC_API_KEY: "not set: Anthropic is off",
+  ANTHROPIC_BASE_URL: "Anthropic's own",
+  OPENAI_BASE_URL: "not set: the endpoint is off",
+  OPENAI_MODEL: "not set: the endpoint is off",
+  OPENAI_API_KEY: "not set: none is sent",
+  TRANSPARENTTY_MAX_ROUNDS: "no limit",
+  TRANSPARENTTY_SILENCE_SECONDS: "60 for Anthropic, 300 for the endpoint",
+  TRANSPARENTTY_SERVER_PORT: "chosen at each start",
+  TRANSPARENTTY_SERVER_TOKEN: "made at each start",
+};
+
+/** A setting's value as the sheet shows it: the value; a secret as set, never its value; or what unset means. */
+export function settingValueText(setting: ListedSetting): string {
+  const unset = UNSET_TEXT[setting.name] ?? "not set";
+  if (setting.secret === true) {
+    if (setting.source === "default") return unset;
+    return setting.ends === undefined ? "set" : `set · ends …${setting.ends}`;
+  }
+  return setting.value ?? unset;
+}
+
+/** Where a value comes from, in a word beside it. */
+export const SETTING_SOURCES: Readonly<Record<SettingSource, string>> = {
+  file: "settings.json",
+  environment: "environment",
+  default: "default",
+};
+
+/** A setting's row on hover: its name in the environment and the file, and where its value comes from. */
+export function settingTitleText(setting: ListedSetting): string {
+  const from = {
+    file: "from the settings file",
+    environment: "from the environment, which wins over the settings file",
+    default: "not set: its default",
+  }[setting.source];
+  return `${setting.name}, ${from}`;
+}
+
+/** Under the settings: the file they are read from, and how to change one until the sheet can. */
+export function settingsFileText(file: string | undefined): string {
+  if (file === undefined)
+    return "There is no settings file: neither XDG_CONFIG_HOME nor HOME is set.";
+  return `Read from ${file} when the agent starts. Read only here for now: edit the file, then start the agent again.`;
 }

@@ -14,6 +14,7 @@ import type { RefusalReason } from "../core/agent-event.ts";
 import { type CommandHandler, parseCommand, type Refusal } from "../core/command.ts";
 import type { EventLog } from "../core/event-log.ts";
 import type { SessionSummary } from "../core/session.ts";
+import type { SettingsListing } from "../core/settings.ts";
 import type { ListedAgent, ListedPrompt } from "../core/system-prompt.ts";
 import type { Pages } from "./pages.ts";
 
@@ -47,6 +48,8 @@ export type ProtocolHandlerOptions = {
   prompts?: () => readonly ListedPrompt[];
   /** The project's agents and the user's, each with its problems, for `GET /agents` (ADR-0030). */
   agents?: () => readonly ListedAgent[];
+  /** Every setting, a secret only as set or not, for `GET /settings` (ADR-0049). Without it, nothing is served there. */
+  settings?: () => SettingsListing;
   /**
    * Tries proposed rules against this folder's saved sessions, for
    * `POST /rules/try` (ADR-0027, decision 4): the body's value in, what was
@@ -84,8 +87,18 @@ const PAGE_HEADERS = {
 };
 
 export function createProtocolHandler(options: ProtocolHandlerOptions): ProtocolHandler {
-  const { port, submit, pages, session, sessions, closedSessions, prompts, agents, tryRules } =
-    options;
+  const {
+    port,
+    submit,
+    pages,
+    session,
+    sessions,
+    closedSessions,
+    prompts,
+    agents,
+    settings,
+    tryRules,
+  } = options;
   const { log: given } = options;
   const logNow = typeof given === "function" ? given : () => given;
   const hosts = [`${LOOPBACK}:${port}`, `localhost:${port}`];
@@ -140,6 +153,7 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
       pathname === "/sessions/closed" ||
       pathname === "/prompts" ||
       pathname === "/agents" ||
+      pathname === "/settings" ||
       pathname === "/rules/try";
     // A page is this program's own code and holds no secret. It is served
     // without the token, because a browser cannot send one when an address is opened.
@@ -164,6 +178,9 @@ export function createProtocolHandler(options: ProtocolHandlerOptions): Protocol
     }
     if (request.method === "GET" && pathname === "/agents" && agents !== undefined) {
       return json(200, agents());
+    }
+    if (request.method === "GET" && pathname === "/settings" && settings !== undefined) {
+      return json(200, settings());
     }
     if (request.method === "POST" && pathname === "/commands") {
       return receiveCommand(request, submit);
@@ -342,9 +359,9 @@ const REFUSALS: Record<Refusal, string> = {
   pinned: "A pinned item stands in those turns; let it go first, or summarize around it",
   provider_not_set_up:
     "That agent is answered by a provider this run has not set up; split it to go on with another",
-  // Until the Settings sheet can set one (ADR-0049, increment 3), the file is where.
+  // Until the Settings sheet can save one (ADR-0049, increment 4), the file it names is where.
   no_provider:
-    "No provider is set up: add one to ~/.config/transparentty/settings.json, then start the agent again",
+    "No provider is set up: Settings, behind the gear, names the file to add one to; then start the agent again",
   unknown_model:
     "That provider has no such model: it is neither the one set up for it nor one its newest list holds",
   unknown_effort:

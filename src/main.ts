@@ -24,6 +24,7 @@ import {
 import {
   type Config,
   ConfigError,
+  defaultsIn,
   type Environment,
   loadConfig,
   MAX_COMMAND_SECONDS,
@@ -50,6 +51,7 @@ import type { Provider } from "./core/provider.ts";
 import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
 import type { Rule } from "./core/rules.ts";
 import { closeUnfinished, summaryOf } from "./core/session.ts";
+import { listSettings } from "./core/settings.ts";
 import {
   DEFAULT_PROMPT,
   dateText,
@@ -170,7 +172,15 @@ async function main(argv: string[], env: Environment): Promise<number> {
   // The settings file, with the environment over it (ADR-0049). A command still gets the environment alone.
   const settingsFile = settingsFileOf(env);
   const settings = settingsFile === undefined ? {} : await readSettingsFile(settingsFile);
-  const config = loadConfig(layered(settings, env).env);
+  const layers = layered(settings, env);
+  const config = loadConfig(layers.env);
+  // What the page is told of them: what this run started with, a secret only as set or not.
+  const settingsListing = listSettings({
+    values: layers.env,
+    sources: layers.sources,
+    defaults: defaultsIn(config),
+    ...(settingsFile === undefined ? {} : { file: settingsFile }),
+  });
   // Without a provider the harness serves, so one can be set up from the page; a prompt given here could not be answered.
   if (prompt !== "" && config.providers.length === 0) throw new ConfigError(NO_PROVIDER_TEXT);
   // Sessions are saved; without a folder for them, the program does not start (ADR-0027).
@@ -796,6 +806,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       sessions: () => listEverySession(root, open.file === undefined ? undefined : open.session),
       closedSessions: () => listEveryClosedSession(root),
       prompts: () => listPrompts(promptsRoot, open.folder),
+      settings: () => settingsListing,
       agents: () =>
         listAgents(
           config.agentsRoot,

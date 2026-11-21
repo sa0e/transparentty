@@ -7,6 +7,7 @@
 import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
 import type { Command } from "../../src/core/command.ts";
 import type { SessionSummary } from "../../src/core/session.ts";
+import type { SettingsListing } from "../../src/core/settings.ts";
 import { createSseParser } from "../../src/core/sse.ts";
 import type { ListedAgent, ListedPrompt } from "../../src/core/system-prompt.ts";
 import type { TriedSessions } from "../../src/core/try-rules.ts";
@@ -242,6 +243,31 @@ export async function fetchAgents(
 > {
   const listed = await fetchList("/agents", token, fetcher);
   return listed.ok ? { ok: true, agents: listed.items as ListedAgent[] } : listed;
+}
+
+export type SettingsResult =
+  | { readonly ok: true; readonly listing: SettingsListing }
+  | { readonly ok: false; readonly problem: string };
+
+/** Reads every setting with `GET /settings`, a secret only as set or not (ADR-0049). */
+export async function fetchSettings(
+  token: string,
+  fetcher: typeof fetch = fetch,
+): Promise<SettingsResult> {
+  let response: Response;
+  try {
+    response = await fetcher("/settings", { headers: { authorization: `Bearer ${token}` } });
+  } catch {
+    return { ok: false, problem: "The harness could not be reached" };
+  }
+  if (response.status === 401) return { ok: false, problem: "The harness refused the token" };
+  const answer = (await response.json().catch(() => undefined)) as
+    | { readonly settings?: unknown }
+    | undefined;
+  if (!response.ok || !Array.isArray(answer?.settings)) {
+    return { ok: false, problem: `HTTP ${response.status}` };
+  }
+  return { ok: true, listing: answer as SettingsListing };
 }
 
 /** A list the agent serves behind the token, or why it could not be read. */

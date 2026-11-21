@@ -7,36 +7,9 @@
  * any values. Only the composition root touches the real environment.
  */
 
+import type { SettingName } from "../core/settings.ts";
+
 export const DEFAULT_MODEL = "claude-opus-5-5";
-
-/**
- * Every setting the settings file may hold (ADR-0049), by the environment's
- * names, in the page's four groups: providers, limits, the local server and
- * folders. The profiles folder's old name, `TRANSPARENTTY_AGENTS_DIR`, is read
- * from the environment alone.
- */
-export const SETTING_NAMES = [
-  "ANTHROPIC_API_KEY",
-  "ANTHROPIC_BASE_URL",
-  "ANTHROPIC_MODEL",
-  "ANTHROPIC_THINKING",
-  "OPENAI_BASE_URL",
-  "OPENAI_MODEL",
-  "OPENAI_API_KEY",
-  "TRANSPARENTTY_MAX_ROUNDS",
-  "TRANSPARENTTY_SILENCE_SECONDS",
-  "TRANSPARENTTY_COMMAND_SECONDS",
-  "TRANSPARENTTY_SEARCH_SECONDS",
-  "TRANSPARENTTY_RESULT_CHARS",
-  "TRANSPARENTTY_SERVER_TOKEN",
-  "TRANSPARENTTY_SERVER_PORT",
-  "TRANSPARENTTY_SESSIONS_DIR",
-  "TRANSPARENTTY_PROMPTS_DIR",
-  "TRANSPARENTTY_PROFILES_DIR",
-  "TRANSPARENTTY_MEMORY_DIR",
-] as const;
-
-export type SettingName = (typeof SETTING_NAMES)[number];
 
 /** The most a single reply may generate, thinking included. Room for a full answer. */
 const DEFAULT_MAX_TOKENS = 16_000;
@@ -233,7 +206,29 @@ export function loadConfig(env: Environment): Config {
   };
 }
 
-/** Where sessions are kept: the setting, else the XDG data folder, else the home folder's. */
+/**
+ * What a setting left unset comes to in this run, where that is one value,
+ * for the page to show beside "default" (ADR-0049): a model, a rule for
+ * reasoning, the three limits, and the four folders as this run found them.
+ */
+export function defaultsIn(config: Config): Partial<Record<SettingName, string>> {
+  const defaults: Partial<Record<SettingName, string>> = {
+    ANTHROPIC_MODEL: DEFAULT_MODEL,
+    ANTHROPIC_THINKING: "summarized",
+    TRANSPARENTTY_COMMAND_SECONDS: String(DEFAULT_COMMAND_SECONDS),
+    TRANSPARENTTY_SEARCH_SECONDS: String(DEFAULT_SEARCH_SECONDS),
+    TRANSPARENTTY_RESULT_CHARS: String(DEFAULT_RESULT_CHARS),
+  };
+  const folders = [
+    ["TRANSPARENTTY_SESSIONS_DIR", config.sessionsRoot],
+    ["TRANSPARENTTY_PROMPTS_DIR", config.promptsRoot],
+    ["TRANSPARENTTY_PROFILES_DIR", config.agentsRoot],
+    ["TRANSPARENTTY_MEMORY_DIR", config.memoryRoot],
+  ] as const;
+  for (const [name, folder] of folders) if (folder !== undefined) defaults[name] = folder;
+  return defaults;
+}
+
 /** A folder of the user's data: the setting named, else under XDG's data folder, else under the home folder. */
 function readDataFolder(env: Environment, setting: string, name: string): string | undefined {
   const set = read(env, setting);
