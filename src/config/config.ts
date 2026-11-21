@@ -85,10 +85,11 @@ type AnthropicSetUp = {
 export type Config = {
   /**
    * The providers whose settings are present, in the list's order: Anthropic,
-   * then an OpenAI-compatible endpoint. Never empty. Until a conversation can
-   * choose its own (Milestone 4 increment 6), the first answers.
+   * then an OpenAI-compatible endpoint. The first answers a conversation that
+   * names none. Empty when none is set up: the harness still starts, so that
+   * one can be set up from the page (ADR-0049, decision 10).
    */
-  providers: readonly [ProviderConfig, ...ProviderConfig[]];
+  providers: readonly ProviderConfig[];
   maxTokens: number;
   /**
    * The token a client of the local protocol server must present. When it is
@@ -165,6 +166,10 @@ export const MAX_COMMAND_SECONDS = 600;
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
+/** What a prompt given on the command line is told when no provider could answer it. */
+export const NO_PROVIDER_TEXT =
+  "No provider is set up. Set ANTHROPIC_API_KEY for Anthropic, or OPENAI_BASE_URL and OPENAI_MODEL for an OpenAI-compatible endpoint, in ~/.config/transparentty/settings.json or in the environment.";
+
 /** The configuration is missing something required or holds an unusable value. */
 export class ConfigError extends Error {
   override readonly name = "ConfigError";
@@ -197,12 +202,6 @@ export function loadConfig(env: Environment): Config {
   const providers = [readAnthropic(env), readOpenAiCompatible(env)].filter(
     (provider) => provider !== undefined,
   );
-  const [first, ...others] = providers;
-  if (first === undefined) {
-    throw new ConfigError(
-      "No provider is set up. Set ANTHROPIC_API_KEY for Anthropic, or OPENAI_BASE_URL and OPENAI_MODEL for an OpenAI-compatible endpoint. Copy .env.example to .env to start.",
-    );
-  }
   const serverToken = readServerToken(env);
   const serverPort = readServerPort(env);
   const maxRounds = readMaxRounds(env);
@@ -218,7 +217,7 @@ export function loadConfig(env: Environment): Config {
       : undefined;
   const memoryRoot = readDataFolder(env, "TRANSPARENTTY_MEMORY_DIR", "memory");
   return {
-    providers: [first, ...others],
+    providers,
     maxTokens: DEFAULT_MAX_TOKENS,
     resultChars: readResultChars(env),
     searchSeconds: readSearchSeconds(env),

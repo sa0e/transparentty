@@ -27,6 +27,7 @@ import {
   type Environment,
   loadConfig,
   MAX_COMMAND_SECONDS,
+  NO_PROVIDER_TEXT,
   type ProviderConfig,
 } from "./config/config.ts";
 import { checkRules, RULES_FILE, readRulesFile } from "./config/rules-file.ts";
@@ -170,6 +171,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const settingsFile = settingsFileOf(env);
   const settings = settingsFile === undefined ? {} : await readSettingsFile(settingsFile);
   const config = loadConfig(layered(settings, env).env);
+  // Without a provider the harness serves, so one can be set up from the page; a prompt given here could not be answered.
+  if (prompt !== "" && config.providers.length === 0) throw new ConfigError(NO_PROVIDER_TEXT);
   // Sessions are saved; without a folder for them, the program does not start (ADR-0027).
   if (config.sessionsRoot === undefined) {
     throw new ConfigError(
@@ -198,11 +201,10 @@ async function main(argv: string[], env: Environment): Promise<number> {
       ? {}
       : { silence: { limitMs: entry.silenceLimitMs, wait, now: Date.now } }),
   });
-  // Every provider set up is offered; a conversation chooses among them, and the first answers one that names none.
-  const [head, ...tail] = config.providers;
-  const choices = [choiceOf(head), ...tail.map(choiceOf)] as const;
-  const readerOf = (name: string): RequestReader =>
-    (choices.find(({ provider }) => provider.name === name) ?? choices[0]).reader;
+  // Every provider set up is offered, none when none is; a conversation chooses among them, and the first answers one that names none.
+  const choices = config.providers.map(choiceOf);
+  const readerOf = (name: string): RequestReader | undefined =>
+    choices.find(({ provider }) => provider.name === name)?.reader;
   const { resultChars, searchSeconds, commandSeconds } = config;
   // A command gets the user's environment without the program's own variables (ADR-0025, decision 8).
   const { kept, withheld } = commandEnvironment(env);

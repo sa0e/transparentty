@@ -1412,6 +1412,27 @@ describe("createTurns, with more than one provider", () => {
     expect(said(first[0]?.request)).toEqual([["earlier"], ["again"]]);
   });
 
+  test("with no provider set up, refuses whatever would ask a model, and records nothing", () => {
+    const log = createEventLog(() => 0);
+    const turns = createTurns({ log, providers: [], settings: SETTINGS });
+    // As a session saved by a run that had a provider.
+    const saved = log.append({ kind: "conversation_started", provider: "gone", model: "g1" }).id;
+    const prompt = log.append(
+      { kind: "prompt_submitted", text: "earlier", source: "client" },
+      saved,
+    );
+    const count = log.since().length;
+
+    expect(turns.submit("hello", "client")).toEqual({ refused: "no_provider" });
+    expect(turns.submit("again", "client", saved)).toEqual({ refused: "no_provider" });
+    expect(turns.start()).toEqual({ refused: "no_provider" });
+    expect(turns.fork(prompt.id, saved)).toEqual({ refused: "no_provider" });
+    expect(turns.summarize(prompt.id, prompt.id, saved)).toEqual({ refused: "no_provider" });
+    expect(turns.setRationing(true, saved)).toEqual({ refused: "no_provider" });
+    expect(turns.setEffort("high", saved)).toEqual({ refused: "no_provider" });
+    expect(log.since()).toHaveLength(count);
+  });
+
   test("refuses a split for a provider that is not set up, and records nothing", async () => {
     const { log, turns } = twoProviders();
     await accepted(turns.submit("one", "client")).finished;

@@ -342,6 +342,9 @@ const REFUSALS: Record<Refusal, string> = {
   pinned: "A pinned item stands in those turns; let it go first, or summarize around it",
   provider_not_set_up:
     "That agent is answered by a provider this run has not set up; split it to go on with another",
+  // Until the Settings sheet can set one (ADR-0049, increment 3), the file is where.
+  no_provider:
+    "No provider is set up: add one to ~/.config/transparentty/settings.json, then start the agent again",
   unknown_model:
     "That provider has no such model: it is neither the one set up for it nor one its newest list holds",
   unknown_effort:

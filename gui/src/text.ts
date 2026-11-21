@@ -1417,6 +1417,9 @@ export function refusedText(count: number): string {
 export const NO_CONVERSATION_TEXT = "No agent yet";
 export const START_ONE_TEXT = "Start one in the Session panel; then it answers here.";
 export const SHOW_CONVERSATIONS_TEXT = "Show the Session panel";
+/** Where an agent would be started, when the run has no provider (ADR-0049); increment 3 points at the gear. */
+export const NO_PROVIDER_TEXT =
+  "No provider is set up. Add one to ~/.config/transparentty/settings.json, then start the agent again.";
 
 /** The Session panel's parts (ADR-0034, G3 increment 3). */
 export const FOLDER_HEADING = "Folder";

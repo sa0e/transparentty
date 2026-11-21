@@ -3,6 +3,7 @@ import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
 import { historyOf } from "../../src/core/history.ts";
 import {
   answererNotSetUp,
+  applyNoProviderEvent,
   applyProvidersEvent,
   inConversation,
   NO_PROVIDERS,
@@ -143,6 +144,17 @@ describe("applyProvidersEvent", () => {
     );
 
     expect(events.reduce(applyProvidersEvent, NO_PROVIDERS)).toEqual(offered);
+  });
+});
+
+describe("applyNoProviderEvent", () => {
+  test("says none is set up only once the log offers none", () => {
+    const offered = [{ name: "anthropic", model: "opus", reasoning: "while_unchanged" }] as const;
+    const none = log([{ kind: "providers_available", providers: [] }], [started]);
+    const some = log([{ kind: "providers_available", providers: offered }]);
+    expect(none.reduce(applyNoProviderEvent, false)).toBe(true);
+    expect(some.reduce(applyNoProviderEvent, false)).toBe(false);
+    expect(log([started]).reduce(applyNoProviderEvent, false)).toBe(false);
   });
 });
 

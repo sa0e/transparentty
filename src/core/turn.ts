@@ -166,9 +166,15 @@ export type Submission =
    * no queue yet. `unknown_conversation`: the log holds no such conversation.
    * `provider_not_set_up`: the conversation is answered by a provider this
    * run has not set up; a split that names one goes on (ADR-0027).
+   * `no_provider`: the run has no provider set up at all (ADR-0049).
    */
   | {
-      readonly refused: "busy" | "unknown_conversation" | "provider_not_set_up" | "unknown_prompt";
+      readonly refused:
+        | "busy"
+        | "unknown_conversation"
+        | "provider_not_set_up"
+        | "unknown_prompt"
+        | "no_provider";
     }
   | {
       /** The id of the `prompt_submitted` event. */
@@ -203,9 +209,11 @@ export type Fork =
    * provider nor one the provider's newest list in the log holds.
    * `provider_not_set_up`: none is named, and the conversation's own is not set up.
    * `unknown_effort`: the model's newest list does not give the effort named (ADR-0037).
+   * `no_provider`: the run has no provider set up at all (ADR-0049).
    */
   | {
       readonly refused:
+        | "no_provider"
         | "unknown_item"
         | "arriving"
         | "unknown_conversation"
@@ -280,7 +288,9 @@ export type Turns = {
     conversation?: EventId,
   ):
     | { readonly accepted: EventId }
-    | { readonly refused: "unknown_conversation" | "unknown_effort" | "no_change" };
+    | {
+        readonly refused: "unknown_conversation" | "unknown_effort" | "no_change" | "no_provider";
+      };
   /**
    * Switches a conversation's rationing on or off, the first one when none is
    * named (ADR-0032), by the provider and model named, or else its own.
@@ -308,7 +318,13 @@ export type Turns = {
     model?: string,
   ):
     | { readonly accepted: EventId }
-    | { readonly refused: "unknown_conversation" | "unknown_provider" | "unknown_model" };
+    | {
+        readonly refused:
+          | "unknown_conversation"
+          | "unknown_provider"
+          | "unknown_model"
+          | "no_provider";
+      };
   restore(item: EventId, conversation?: EventId): ContextEdit;
   /**
    * Changes the text of an item in what the conversation named, or else the
@@ -364,9 +380,10 @@ type Answer =
 export type Start =
   /** The id of the `conversation_started` event: the new conversation. */
   | { readonly accepted: EventId }
-  /** `unknown_provider`, `unknown_model` and `unknown_effort` as for a split. */
+  /** `unknown_provider`, `unknown_model`, `unknown_effort` and `no_provider` as for a split. */
   | {
       readonly refused:
+        | "no_provider"
         | "unknown_provider"
         | "unknown_model"
         | "unknown_effort"
@@ -385,11 +402,13 @@ export type AgentRefusal = "unknown_agent" | "unusable_agent";
  * conversation is answering. `unknown_item`: no such prompt, item, proposal
  * or summary there. `pinned`: a pinned item stands in the turns. `no_change`:
  * already so. `unknown_prompt`: no summarizing prompt can be read.
+ * `no_provider`: no provider is set up to write a summary (ADR-0049).
  */
 export type SummaryChange =
   | { readonly accepted: EventId }
   | {
       readonly refused:
+        | "no_provider"
         | "busy"
         | "unknown_conversation"
         | "unknown_item"
@@ -437,8 +456,12 @@ type RunningTurn = {
 
 export type TurnsOptions = {
   readonly log: EventLog;
-  /** Every provider a conversation can be answered by. The first answers a conversation that names none. */
-  readonly providers: readonly [ProviderChoice, ...ProviderChoice[]];
+  /**
+   * Every provider a conversation can be answered by. The first answers a
+   * conversation that names none. With none, everything that would ask a
+   * model is refused as `no_provider` (ADR-0049, decision 10).
+   */
+  readonly providers: readonly ProviderChoice[];
   readonly settings: TurnSettings;
   /**
    * Makes the observer for one model call's HTTP traffic, given the id of the
@@ -598,14 +621,24 @@ export function createTurns(options: TurnsOptions): Turns {
 
   /**
    * The provider that answers a conversation, with the conversation's own
-   * model (ADR-0029): the one it names, or else the first.
+   * model (ADR-0029): the one it names, or else the first; none when none is set up.
    */
-  function choiceFor(conversation: EventId): ProviderChoice {
+  function choiceFor(conversation: EventId): ProviderChoice | undefined {
     const named = history.answeredBy.get(conversation);
     const choice = providers.find(({ provider }) => provider.name === named?.provider);
     return choice === undefined || named === undefined
       ? providers[0]
       : { ...choice, model: named.model };
+  }
+
+  /**
+   * The provider a running turn asks. A turn starts only for a provider set
+   * up, and the list does not change while the harness runs, so none is a bug.
+   */
+  function answeringOf(turn: RunningTurn): ProviderChoice {
+    const choice = choiceFor(turn.conversation);
+    if (choice === undefined) throw new Error("A turn is running with no provider to ask.");
+    return choice;
   }
 
   /**
@@ -1069,7 +1102,8 @@ export function createTurns(options: TurnsOptions): Turns {
     const profile = history.agents.get(subagent)?.name;
     const named = {
       subagent,
-      model: history.answeredBy.get(subagent)?.model ?? choiceFor(subagent).model,
+      // Every conversation records who answers it when it starts; the rest is for a log without it.
+      model: history.answeredBy.get(subagent)?.model ?? choiceFor(subagent)?.model ?? "",
       ...(profile === undefined ? {} : { profile }),
     };
     const submitted = submitTurn(text, "agent", subagent, run);
@@ -1108,12 +1142,15 @@ export function createTurns(options: TurnsOptions): Turns {
     named: EventId | undefined,
     run?: EventId,
   ): Submission {
+    // With no provider set up, nothing can answer (ADR-0049, decision 10).
+    const [firstChoice] = providers;
+    if (firstChoice === undefined) return { refused: "no_provider" };
     // A prompt that names none, with no conversation yet, starts one with the first provider (ADR-0028).
     let conversation = named ?? firstConversation(history);
     if (conversation === undefined) {
       const system = systemFor(undefined);
       if (system === "unknown_prompt") return { refused: "unknown_prompt" };
-      conversation = begin({ kind: "conversation_started", ...answererOf(providers[0]) }, system);
+      conversation = begin({ kind: "conversation_started", ...answererOf(firstChoice) }, system);
     }
     if (!history.conversations.has(conversation)) return { refused: "unknown_conversation" };
     if (running.has(conversation)) return { refused: "busy" };
@@ -1515,7 +1552,7 @@ export function createTurns(options: TurnsOptions): Turns {
 
   /** Relief after a refusal for length, against the window the model's newest list gives. */
   async function relieveAfterRefusal(turn: RunningTurn): Promise<boolean> {
-    const answering = choiceFor(turn.conversation);
+    const answering = answeringOf(turn);
     // The refused request may have loaded the model with a window its list gave none for before (ADR-0044).
     if (answering.provider.windowsChange === true) {
       await options.rereadModels?.(answering.provider, turn.prompt);
@@ -1529,7 +1566,7 @@ export function createTurns(options: TurnsOptions): Turns {
   async function ask(
     turn: RunningTurn,
   ): Promise<{ readonly end: TurnEnd; readonly call: EventId }> {
-    const answering = choiceFor(turn.conversation);
+    const answering = answeringOf(turn);
     const { provider, model, silence } = answering;
     // A window that changes is read again first, so the request is measured against the one loaded now (ADR-0044).
     if (provider.windowsChange === true) await options.rereadModels?.(provider, turn.prompt);
@@ -1660,6 +1697,7 @@ export function createTurns(options: TurnsOptions): Turns {
       return { accepted };
     },
     fork(after, named, wanted, model, prompt, agentName, effort) {
+      if (providers.length === 0) return { refused: "no_provider" };
       if (named !== undefined && !history.conversations.has(named)) {
         return { refused: "unknown_conversation" };
       }
@@ -1714,6 +1752,7 @@ export function createTurns(options: TurnsOptions): Turns {
       return { accepted: begin(started, system, answeredAs, effort) };
     },
     start(wanted, model, prompt, agentName, effort) {
+      if (providers.length === 0) return { refused: "no_provider" };
       const agent = agentName === undefined ? undefined : agentFor(agentName);
       if (typeof agent === "string") return { refused: agent };
       if (agent !== undefined) {
@@ -1740,6 +1779,7 @@ export function createTurns(options: TurnsOptions): Turns {
       if (conversation === undefined || !history.conversations.has(conversation)) {
         return { refused: "unknown_conversation" };
       }
+      if (providers.length === 0) return { refused: "no_provider" };
       if (running.has(conversation)) return { refused: "busy" };
       const line = lineOf(history, conversation).messages;
       const span = turnsSpan(line, from, to);
@@ -1755,6 +1795,7 @@ export function createTurns(options: TurnsOptions): Turns {
       const setting = rationingOf(history, conversation);
       const own = choiceFor(conversation);
       const choice = providers.find(({ provider }) => provider.name === setting?.provider) ?? own;
+      if (choice === undefined) return { refused: "no_provider" };
       const model = setting?.provider === choice.provider.name ? setting.model : choice.model;
       const { provider } = choice;
       const started = log.append(
@@ -1840,6 +1881,7 @@ export function createTurns(options: TurnsOptions): Turns {
       if (conversation === undefined || !history.conversations.has(conversation)) {
         return { refused: "unknown_conversation" };
       }
+      if (providers.length === 0) return { refused: "no_provider" };
       const choice =
         wanted === undefined
           ? choiceFor(conversation)
@@ -1861,7 +1903,9 @@ export function createTurns(options: TurnsOptions): Turns {
       if (conversation === undefined || !history.conversations.has(conversation)) {
         return { refused: "unknown_conversation" };
       }
-      const levels = levelsOf(choiceFor(conversation));
+      const choice = choiceFor(conversation);
+      if (choice === undefined) return { refused: "no_provider" };
+      const levels = levelsOf(choice);
       if (!levels?.includes(effort)) return { refused: "unknown_effort" };
       if (effortFor(effortOf(history, conversation), levels) === effort) {
         return { refused: "no_change" };

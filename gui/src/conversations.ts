@@ -132,6 +132,15 @@ export function applyProvidersEvent(
 }
 
 /**
+ * Whether the log says the run has no provider set up at all (ADR-0049,
+ * decision 10). Before it says what the run can ask, that is not known, so
+ * nothing is said about it.
+ */
+export function applyNoProviderEvent(none: boolean, event: AgentEvent): boolean {
+  return event.kind === "providers_available" ? event.providers.length === 0 : none;
+}
+
+/**
  * Who answers a conversation, when that is a provider this run has not set
  * up: a session saved by a run that had it. A prompt there is refused, and a
  * split that names a provider goes on (ADR-0027). `undefined` otherwise.

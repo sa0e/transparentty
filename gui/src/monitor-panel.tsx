@@ -7,7 +7,12 @@ import { agentStatusOf, applySideCallsEvent, NO_SIDE_CALLS } from "./agent-statu
 import { type CallRow, callRowsOf } from "./call-feed.ts";
 import { applyCallsEvent, NO_CALLS } from "./calls.ts";
 import { applyContextEvent, EMPTY_CONTEXTS } from "./context.ts";
-import { type ConversationRow, inConversation, rowsOf } from "./conversations.ts";
+import {
+  applyNoProviderEvent,
+  type ConversationRow,
+  inConversation,
+  rowsOf,
+} from "./conversations.ts";
 import { answererOf, applyDeskEvent, deskOf, EMPTY_DESK_VIEW } from "./desk.ts";
 import {
   applyArrivalEvent,
@@ -36,6 +41,7 @@ import {
   NO_AGENTS_TEXT,
   NO_CALLS_YET_TEXT,
   NO_PROMPT_YET_TEXT,
+  NO_PROVIDER_TEXT,
   numberText,
   partDetailText,
   partLabelText,
@@ -83,6 +89,7 @@ export function MonitorPanel() {
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
   const calls = useFold(store, applyCallsEvent, NO_CALLS);
   const side = useFold(store, applySideCallsEvent, NO_SIDE_CALLS);
+  const none = useFold(store, applyNoProviderEvent, false);
   const [open, setOpen] = useState<ReadonlySet<EventId>>(new Set());
   useTick(1000);
 
@@ -91,7 +98,7 @@ export function MonitorPanel() {
   if (rows.length === 0) {
     return (
       <section className="panel" aria-label={MONITOR_LABEL}>
-        <p className="empty pad">{NO_AGENTS_TEXT}</p>
+        <p className="empty pad">{none ? NO_PROVIDER_TEXT : NO_AGENTS_TEXT}</p>
       </section>
     );
   }

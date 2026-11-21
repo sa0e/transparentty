@@ -239,6 +239,7 @@ export type CommandOutcome =
  * - `unknown_model`: the model named is neither the one set up for its provider nor one the provider's newest list holds.
  * - `unknown_effort`: the model's newest list does not give that effort level, or gives none (ADR-0037).
  * - `provider_not_set_up`: the conversation is answered by a provider this run has not set up; a split that names one goes on.
+ * - `no_provider`: the run has no provider set up at all, so nothing that asks a model can go on (ADR-0049).
  * - `unknown_prompt`: neither prompts folder holds a prompt of that name that can be read, or, to delete, the user's holds none.
  * - `unwritable_prompt`: the user's prompts folder cannot be written.
  * - `unknown_agent`: neither agents folder holds an agent of that name.
@@ -270,6 +271,7 @@ export type Refusal =
   | "unknown_model"
   | "unknown_effort"
   | "provider_not_set_up"
+  | "no_provider"
   | "unknown_prompt"
   | "unwritable_prompt"
   | "unknown_agent"

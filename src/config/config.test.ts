@@ -328,12 +328,12 @@ describe("loadConfig", () => {
     ["an empty key", { ANTHROPIC_API_KEY: "" }],
     ["a blank key", { ANTHROPIC_API_KEY: "   " }],
     ["an address without a model", { OPENAI_BASE_URL: "https://api.openai.com/v1" }],
-  ])("refuses a configuration with %s, saying what each provider needs", (_label, env) => {
-    expect(() => loadConfig(env)).toThrow(ConfigError);
-    expect(() => loadConfig(env)).toThrow(
-      "No provider is set up. Set ANTHROPIC_API_KEY for Anthropic, or OPENAI_BASE_URL and OPENAI_MODEL",
-    );
-  });
+  ])(
+    "sets up no provider with %s, and still gives a configuration to start with",
+    (_label, env) => {
+      expect(loadConfig(env).providers).toEqual([]);
+    },
+  );
 
   test("says Anthropic's key is missing to a script that needs Anthropic", () => {
     const config = loadConfig({ OPENAI_BASE_URL: "http://192.0.2.1/v1", OPENAI_MODEL: "m" });

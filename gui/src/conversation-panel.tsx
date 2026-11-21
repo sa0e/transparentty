@@ -32,6 +32,7 @@ import {
 } from "./conversation.ts";
 import {
   answererNotSetUp,
+  applyNoProviderEvent,
   applyProvidersEvent,
   firstPromptsOf,
   inConversation,
@@ -60,6 +61,7 @@ import {
   firstLine,
   harnessSentText,
   NO_CONVERSATION_TEXT,
+  NO_PROVIDER_TEXT,
   NO_REASONING_TEXT,
   notSetUpText,
   OPEN_BOSS_TEXT,
@@ -97,6 +99,7 @@ export function ConversationPanel() {
   const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
   const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
+  const none = useFold(store, applyNoProviderEvent, false);
   const shown = shownConversation(history, chosenConversation);
   const line = lineOf(history, shown);
   const turns = turnsIn(conversation, line, shown);
@@ -167,10 +170,16 @@ export function ConversationPanel() {
         {shown === undefined && (
           <div className="no-conversation">
             <p className="heading">{NO_CONVERSATION_TEXT}</p>
-            <p>{START_ONE_TEXT}</p>
-            <button type="button" onClick={() => showPanel("conversations")}>
-              {SHOW_CONVERSATIONS_TEXT}
-            </button>
+            {none ? (
+              <p>{NO_PROVIDER_TEXT}</p>
+            ) : (
+              <>
+                <p>{START_ONE_TEXT}</p>
+                <button type="button" onClick={() => showPanel("conversations")}>
+                  {SHOW_CONVERSATIONS_TEXT}
+                </button>
+              </>
+            )}
           </div>
         )}
         {boss !== undefined && bossName !== undefined && (

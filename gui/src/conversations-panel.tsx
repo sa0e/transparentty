@@ -22,6 +22,7 @@ import { callRowsOf } from "./call-feed.ts";
 import { applyCallsEvent, NO_CALLS } from "./calls.ts";
 import { sendCommand } from "./connection.ts";
 import {
+  applyNoProviderEvent,
   applyProvidersEvent,
   type ConversationRow,
   NO_PROVIDERS,
@@ -59,6 +60,7 @@ import {
   LIFETIME_FIELD,
   MODEL_FIELD,
   NEW_AGENT_HEADING,
+  NO_PROVIDER_TEXT,
   PROMPT_LABEL,
   preferenceText,
   SHOW_IN_FILE_MANAGER_TEXT,
@@ -84,6 +86,7 @@ export function ConversationsPanel() {
   const calls = useFold(store, applyCallsEvent, NO_CALLS);
   const side = useFold(store, applySideCallsEvent, NO_SIDE_CALLS);
   const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
+  const none = useFold(store, applyNoProviderEvent, false);
   const rows = rowsOf(history);
   // What each agent is doing, worked out from its calls as the Calls panel lists them.
   const callRows = callRowsOf(history, calls);
@@ -115,6 +118,7 @@ export function ConversationsPanel() {
         )}
       </Section>
       {providers.length > 0 && <NewConversation />}
+      {none && <p className="note pad">{NO_PROVIDER_TEXT}</p>}
       {opened.session !== undefined && <SessionActions session={opened.session} token={token} />}
     </section>
   );
