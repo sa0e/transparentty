@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigError, loadConfig } from "./config.ts";
-import { layered, readSettingsFile, settingsFileOf } from "./settings-file.ts";
+import { layered, readSettingsFile, settingsFileOf, writeSettingsFile } from "./settings-file.ts";
 
 let base: string;
 let file: string;
@@ -113,5 +113,19 @@ describe("layered", () => {
       apiKey: "file-key",
       model: "m",
     });
+  });
+});
+
+describe("writeSettingsFile", () => {
+  test("writes the settings whole, in the page's order, readable by its owner alone, and leaves nothing beside", async () => {
+    const inside = join(base, "transparentty", "settings.json");
+    await writeSettingsFile(inside, { TRANSPARENTTY_MAX_ROUNDS: "5", ANTHROPIC_API_KEY: "k" });
+    expect(await readFile(inside, "utf8")).toBe(
+      '{\n  "ANTHROPIC_API_KEY": "k",\n  "TRANSPARENTTY_MAX_ROUNDS": "5"\n}\n',
+    );
+    expect((await stat(inside)).mode & 0o777).toBe(0o600);
+    await writeSettingsFile(inside, { OPENAI_MODEL: "m" });
+    expect(await readSettingsFile(inside)).toEqual({ OPENAI_MODEL: "m" });
+    expect(await readdir(join(base, "transparentty"))).toEqual(["settings.json"]);
   });
 });

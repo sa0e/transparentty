@@ -321,7 +321,13 @@ async function receiveCommand(request: Request, submit: CommandHandler): Promise
   if (!parsed.ok) return problem(400, parsed.problem);
 
   const outcome = await submit(parsed.command);
-  if ("refused" in outcome) return problem(409, REFUSALS[outcome.refused]);
+  if ("refused" in outcome) {
+    const { refused, detail } = outcome;
+    return problem(
+      409,
+      detail === undefined ? REFUSALS[refused] : `${REFUSALS[refused]}: ${detail}`,
+    );
+  }
   const { accepted } = outcome;
   // A stop can be recorded by several events, one per reply it stops.
   return json(202, typeof accepted === "number" ? { event: accepted } : { events: accepted });
@@ -353,6 +359,9 @@ const REFUSALS: Record<Refusal, string> = {
   already_new: "The open session is new: it holds no agent yet",
   unknown_prompt: "No prompt of that name can be read, in the project's prompts or yours",
   unwritable_prompt: "Your prompts folder cannot be written",
+  unusable_settings: "The settings were not saved",
+  unwritable_settings:
+    "The settings file cannot be written, or no config folder can be named for it",
   unknown_agent: "No profile of that name, in the project's profiles or yours",
   unusable_agent: "That profile does not fit; the list of profiles says why",
   unwritable_agent: "Your profiles folder, or the folder of memories, cannot be written",

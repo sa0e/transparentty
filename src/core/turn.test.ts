@@ -1879,7 +1879,7 @@ describe("createTurns, with tools", () => {
     scripts: ReadonlyArray<readonly StreamEvent[]>,
     tools: readonly Tool[],
     maxRounds?: number,
-    secrets?: readonly Secret[],
+    secrets?: readonly Secret[] | (() => readonly Secret[]),
     canAsk?: boolean,
     rules?: readonly Rule[],
   ) {
@@ -2208,6 +2208,27 @@ describe("createTurns, with tools", () => {
     });
     expect(JSON.stringify(log.since())).not.toContain(key.value);
     expect(asked[1]?.request.messages[2]?.blocks).toMatchObject([{ text: masked }]);
+  });
+
+  test("masks a secret given while the harness runs, from then on", async () => {
+    const known: Secret[] = [];
+    const key = { name: "OPENAI_API_KEY", value: "saved-from-the-page-0123" };
+    const leaky = fakeTool("cat", async () => ({ text: `key ${key.value}`, failed: false }));
+    const { log, turns } = loop(
+      [asking(["cat", "{}"]), REPLY, asking(["cat", "{}"]), REPLY],
+      [leaky],
+      undefined,
+      () => known,
+    );
+    await accepted(turns.submit("Before", "client")).finished;
+    known.push(key);
+    await accepted(turns.submit("After", "client")).finished;
+
+    const runs = log.since().filter(({ kind }) => kind === "tool_run_finished");
+    expect(runs).toMatchObject([
+      { outcome: { text: `key ${key.value}` } },
+      { outcome: { text: "key [the value of OPENAI_API_KEY]" }, masked: 1 },
+    ]);
   });
 
   test("records a command's main argument with the program's own secrets masked", async () => {

@@ -17,6 +17,7 @@ import type { ReasoningPolicy } from "./reasoning.ts";
 import type { AssistantReply, StopKind } from "./reply.ts";
 import type { Argument, Rule, Target } from "./rules.ts";
 import type { Omission } from "./selection.ts";
+import type { SettingChange } from "./settings.ts";
 import type { StreamEvent } from "./stream-event.ts";
 import type { FileChange, Preview, Seen, ToolOutcome } from "./tool.ts";
 import type { WireHeaders, WireRequest } from "./wire-observer.ts";
@@ -547,6 +548,15 @@ export type EventBody =
       readonly name: string;
       readonly file: string;
       readonly text: string;
+    }
+  /**
+   * The settings file written from the page (ADR-0049): each setting changed,
+   * a secret only as set or cleared, never its value.
+   */
+  | {
+      readonly kind: "settings_saved";
+      readonly file: string;
+      readonly changed: readonly SettingChange[];
     }
   /** One of the user's prompts deleted from the page; a deleted `system-prompt` comes back from the template. */
   | { readonly kind: "prompt_deleted"; readonly name: string; readonly file: string }

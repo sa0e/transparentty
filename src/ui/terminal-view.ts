@@ -58,6 +58,7 @@ import {
   formatSessionFolderSet,
   formatSessionStarted,
   formatSessionWriteFailed,
+  formatSettingsSaved,
   formatSplit,
   formatStarted,
   formatSubagentTask,
@@ -547,6 +548,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "prompt_deleted":
           notes(formatPromptDeleted(event.name, event.file));
+          return;
+        case "settings_saved":
+          notes(formatSettingsSaved(event.file, event.changed));
           return;
         case "call_target":
           // The decision that follows is the line; the main argument is for trying rules later.

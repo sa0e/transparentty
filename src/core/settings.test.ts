@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { listSettings, SETTING_NAMES, type SettingName } from "./settings.ts";
+import { listSettings, SETTING_NAMES, type SettingName, settingChanges } from "./settings.ts";
 
 /** The listing of one setting, out of a listing of all of them. */
 function listed(name: SettingName, given: Parameters<typeof listSettings>[0]) {
@@ -70,5 +70,46 @@ describe("listSettings", () => {
       source: "default",
       secret: true,
     });
+  });
+});
+
+describe("listSettings, after a save", () => {
+  test("marks what the file holds, and what differs from what the agent started with", () => {
+    const given = {
+      values: { OPENAI_MODEL: "new", ANTHROPIC_MODEL: "env" },
+      sources: new Map([
+        ["OPENAI_MODEL", "file"],
+        ["ANTHROPIC_MODEL", "environment"],
+      ] as const),
+      defaults: {},
+      filed: { OPENAI_MODEL: "new", ANTHROPIC_MODEL: "kept" },
+      inEffect: { OPENAI_MODEL: "old", ANTHROPIC_MODEL: "env", OPENAI_API_KEY: " " },
+    };
+    expect(listed("OPENAI_MODEL", given)).toMatchObject({ filed: true, pending: true });
+    expect(listed("ANTHROPIC_MODEL", given)).toEqual({
+      name: "ANTHROPIC_MODEL",
+      source: "environment",
+      value: "env",
+      filed: true,
+    });
+    // A blank value the agent started with is no value: nothing changed.
+    expect(listed("OPENAI_API_KEY", given)).not.toHaveProperty("pending");
+  });
+});
+
+describe("settingChanges", () => {
+  test("names each setting changed, a value as it is, a secret only as set or cleared", () => {
+    const changes = settingChanges(
+      { OPENAI_MODEL: "old", OPENAI_BASE_URL: "http://a/v1", ANTHROPIC_API_KEY: "old-key" },
+      { OPENAI_MODEL: "new", OPENAI_API_KEY: "new-key", ANTHROPIC_API_KEY: "old-key" },
+    );
+    expect(changes).toEqual([
+      { name: "OPENAI_BASE_URL", cleared: true },
+      { name: "OPENAI_MODEL", value: "new" },
+      { name: "OPENAI_API_KEY", secret: "set" },
+    ]);
+    expect(settingChanges({ ANTHROPIC_API_KEY: "k" }, {})).toEqual([
+      { name: "ANTHROPIC_API_KEY", secret: "cleared" },
+    ]);
   });
 });

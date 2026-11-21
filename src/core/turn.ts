@@ -483,7 +483,7 @@ export type TurnsOptions = {
   /** The tools every request offers. Without them, a turn is one request and one reply. */
   readonly tools?: readonly Tool[];
   /** Values no result may carry, masked before a result is recorded; see `maskable`. */
-  readonly secrets?: readonly Secret[];
+  readonly secrets?: readonly Secret[] | (() => readonly Secret[]);
   /**
    * How many model calls one prompt may make, 1 or more. Without it there is
    * no limit, and only a stop ends a turn that keeps asking for tools (ADR-0043).
@@ -554,7 +554,9 @@ export const MAX_CONTINUATIONS = 3;
 
 export function createTurns(options: TurnsOptions): Turns {
   const { log, providers, settings, tools = [], maxRounds } = options;
-  const secrets = maskable(options.secrets ?? []);
+  // Asked each time a value is masked, so a key saved while the harness runs is masked from then on (ADR-0049).
+  const secretsNow = (): readonly Secret[] =>
+    maskable(typeof options.secrets === "function" ? options.secrets() : (options.secrets ?? []));
   const canAsk = options.canAsk ?? false;
   // The file's rules, then those Always allow makes, which last until the program stops.
   const fromFile = options.rules ?? [];
@@ -804,7 +806,7 @@ export function createTurns(options: TurnsOptions): Turns {
         for (const { id, name, target } of decided) {
           if (target === undefined) continue;
           log.append(
-            { kind: "call_target", item: id, name, target: maskedTarget(target, secrets) },
+            { kind: "call_target", item: id, name, target: maskedTarget(target, secretsNow()) },
             call,
           );
         }
@@ -835,7 +837,7 @@ export function createTurns(options: TurnsOptions): Turns {
                 if (!previewed.ok) {
                   const started = log.append({ kind: "tool_run_started", item: id, name }, call);
                   log.append(
-                    { kind: "tool_run_finished", ...maskedRun(previewed.ran, secrets) },
+                    { kind: "tool_run_finished", ...maskedRun(previewed.ran, secretsNow()) },
                     started.id,
                   );
                   return;
@@ -857,7 +859,7 @@ export function createTurns(options: TurnsOptions): Turns {
             // Each start of a group is recorded before the first run awaits anything, so the starts keep the reply's order.
             const started = log.append({ kind: "tool_run_started", item: id, name }, call);
             // Output as it arrives is recorded under the run's start, held to whole lines and masked.
-            const live = liveOutput(log, started.id, secrets);
+            const live = liveOutput(log, started.id, secretsNow());
             const ran: Ran = prepared.ok
               ? await runPreparedCall(prepared.call, turn.controller.signal, {
                   ...context,
@@ -875,7 +877,7 @@ export function createTurns(options: TurnsOptions): Turns {
                 })
               : { outcome: prepared.outcome };
             live.flush();
-            log.append({ kind: "tool_run_finished", ...maskedRun(ran, secrets) }, started.id);
+            log.append({ kind: "tool_run_finished", ...maskedRun(ran, secretsNow()) }, started.id);
           }),
         );
       }
@@ -895,7 +897,7 @@ export function createTurns(options: TurnsOptions): Turns {
     preview: Preview | undefined,
     target: Target | undefined,
   ): Promise<Answer> {
-    const shown = preview === undefined ? {} : maskedPreview(preview, secrets);
+    const shown = preview === undefined ? {} : maskedPreview(preview, secretsNow());
     const asked = log.append({ kind: "permission_asked", item, name, ...shown }, call);
     if (!canAsk) {
       log.append({ kind: "permission_answered", answer: "deny", by: "nobody" }, asked.id);
@@ -926,7 +928,7 @@ export function createTurns(options: TurnsOptions): Turns {
     preview: Preview | undefined,
     rule: Rule,
   ): Answer {
-    const shown = preview === undefined ? {} : maskedPreview(preview, secrets);
+    const shown = preview === undefined ? {} : maskedPreview(preview, secretsNow());
     const asked = log.append({ kind: "permission_asked", item, name, ...shown }, call);
     const text = rule.effect === "deny" && rule.reason !== undefined ? { text: rule.reason } : {};
     const by = { by: "rule", rule: rule.id } as const;

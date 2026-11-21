@@ -1811,9 +1811,17 @@ export function settingTitleText(setting: ListedSetting): string {
   return `${setting.name}, ${from}`;
 }
 
-/** Under the settings: the file they are read from, and how to change one until the sheet can. */
+/** Under the settings: the file they are kept in, and how the environment stands over it. */
 export function settingsFileText(file: string | undefined): string {
   if (file === undefined)
     return "There is no settings file: neither XDG_CONFIG_HOME nor HOME is set.";
-  return `Read from ${file} when the agent starts. Read only here for now: edit the file, then start the agent again.`;
+  return `Kept in ${file}, which only you can read once it is saved from here. A value set in the environment wins over the file's.`;
 }
+
+export const SAVE_SETTINGS_TEXT = "Save";
+export const CLEAR_SETTING_TEXT = "Clear";
+export const KEEP_SETTING_TEXT = "Keep in file";
+export const ALSO_FILED_TEXT = "also in the file";
+/** Beside a setting saved since the agent started; increment 5 applies the providers and limits at once. */
+export const PENDING_SETTING_TEXT = "saved · next start";
+export const SETTINGS_SAVED_TEXT = "Saved. The agent uses saved settings from its next start.";

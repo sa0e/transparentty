@@ -121,6 +121,12 @@ export function formatPromptSaved(name: string, file: string): string {
   return `[saved your prompt ${name} in ${file}; new conversations use it]\n`;
 }
 
+/** Says which settings were saved from the page, a key only by its name (ADR-0049). */
+export function formatSettingsSaved(file: string, changed: readonly { name: string }[]): string {
+  const names = changed.map(({ name }) => name).join(", ");
+  return `[saved ${names} in ${file}; the agent uses them from its next start]\n`;
+}
+
 /** Says that one of the user's prompts was deleted from the page. */
 export function formatPromptDeleted(name: string, file: string): string {
   return `[deleted your prompt ${name}, ${file}]\n`;

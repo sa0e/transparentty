@@ -504,6 +504,29 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts a save of the settings that names known settings once each, and refuses the rest", () => {
+    const save = { kind: "save_settings", set: { OPENAI_MODEL: "m" }, clear: ["OPENAI_API_KEY"] };
+    expect(parseCommand(save)).toStrictEqual({
+      ok: true,
+      command: {
+        kind: "save_settings",
+        set: { OPENAI_MODEL: "m" },
+        clear: ["OPENAI_API_KEY"],
+        keep: [],
+      },
+    });
+    for (const bad of [
+      { kind: "save_settings" },
+      { kind: "save_settings", set: { NOT_A_SETTING: "x" } },
+      { kind: "save_settings", set: { OPENAI_MODEL: 5 } },
+      { kind: "save_settings", set: [] },
+      { kind: "save_settings", keep: ["HOME"] },
+      { kind: "save_settings", set: { OPENAI_MODEL: "m" }, clear: ["OPENAI_MODEL"] },
+    ]) {
+      expect(parseCommand(bad)).toMatchObject({ ok: false });
+    }
+  });
+
   test("accepts saving a prompt whole, empty included, and deleting one, each by a prompt's name", () => {
     expect(parseCommand({ kind: "save_prompt", name: "notes", text: "" })).toStrictEqual({
       ok: true,

@@ -12,6 +12,7 @@ import { type Effort, isEffort } from "./effort.ts";
 import { MAX_ADDRESS, webAddress } from "./link.ts";
 import type { AnswerProblem, QuestionAnswer } from "./question.ts";
 import type { NoRule } from "./rules.ts";
+import { SETTING_NAMES, type SettingName } from "./settings.ts";
 import { PROMPT_NAME } from "./system-prompt.ts";
 
 export type Command =
@@ -122,6 +123,17 @@ export type Command =
   | { readonly kind: "save_prompt"; readonly name: string; readonly text: string }
   /** Delete one of the user's prompts; `system-prompt` comes back from the stock template. */
   | { readonly kind: "delete_prompt"; readonly name: string }
+  /**
+   * Change the settings file (ADR-0049): values to set, settings to take out,
+   * and settings whose environment value is to be kept in the file, which the
+   * harness copies, since the page never has a key's value.
+   */
+  | {
+      readonly kind: "save_settings";
+      readonly set: Readonly<Partial<Record<SettingName, string>>>;
+      readonly clear: readonly SettingName[];
+      readonly keep: readonly SettingName[];
+    }
   /** Write one of the user's agents, whole, from its fields (ADR-0030, decision 14). */
   | {
       readonly kind: "save_agent";
@@ -212,7 +224,8 @@ export type ParsedCommand =
  */
 export type CommandOutcome =
   | { readonly accepted: EventId | readonly EventId[] }
-  | { readonly refused: Refusal };
+  /** `detail` says more than the refusal's own words, where it can: which setting, and why. */
+  | { readonly refused: Refusal; readonly detail?: string };
 
 /**
  * Why a command was not taken.
@@ -242,6 +255,8 @@ export type CommandOutcome =
  * - `no_provider`: the run has no provider set up at all, so nothing that asks a model can go on (ADR-0049).
  * - `unknown_prompt`: neither prompts folder holds a prompt of that name that can be read, or, to delete, the user's holds none.
  * - `unwritable_prompt`: the user's prompts folder cannot be written.
+ * - `unusable_settings`: the settings would not fit, or the file as it is cannot be read; the detail says how.
+ * - `unwritable_settings`: there is no settings file to write, as no config folder can be named, or it cannot be written.
  * - `unknown_agent`: neither agents folder holds an agent of that name.
  * - `unusable_agent`: that agent's definition does not fit; `GET /agents` lists why.
  * - `pinned`: a pinned item stands in the turns a summary would stand for.
@@ -274,6 +289,8 @@ export type Refusal =
   | "no_provider"
   | "unknown_prompt"
   | "unwritable_prompt"
+  | "unusable_settings"
+  | "unwritable_settings"
   | "unknown_agent"
   | "unusable_agent"
   | "unwritable_agent"
@@ -454,6 +471,7 @@ export function parseCommand(value: unknown): ParsedCommand {
   if (kind === "save_agent" || kind === "delete_agent" || kind === "save_memory") {
     return agentCommand(kind, value);
   }
+  if (kind === "save_settings") return settingsCommand(value);
   if (
     kind === "open_session" ||
     kind === "close_session" ||
@@ -708,4 +726,53 @@ function isLifetime(value: unknown): value is CacheLifetime {
 /** An event is named by its id, a whole number from 1. */
 function isEventId(value: unknown): value is EventId {
   return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
+/** Checks a save of the settings: known names only, each in one list, values as strings, and something to do. */
+function settingsCommand(value: object): ParsedCommand {
+  const {
+    set = {},
+    clear = [],
+    keep = [],
+  } = value as {
+    readonly set?: unknown;
+    readonly clear?: unknown;
+    readonly keep?: unknown;
+  };
+  const known: ReadonlySet<string> = new Set(SETTING_NAMES);
+  const isName = (name: unknown): name is SettingName =>
+    typeof name === "string" && known.has(name);
+  if (typeof set !== "object" || set === null || Array.isArray(set)) {
+    return { ok: false, problem: 'A save_settings command\'s "set" must be an object of settings' };
+  }
+  const entries = Object.entries(set);
+  if (!entries.every(([name, given]) => isName(name) && typeof given === "string")) {
+    return {
+      ok: false,
+      problem: 'Each field of "set" must be a setting\'s name, its value a string',
+    };
+  }
+  if (
+    !Array.isArray(clear) ||
+    !clear.every(isName) ||
+    !Array.isArray(keep) ||
+    !keep.every(isName)
+  ) {
+    return { ok: false, problem: '"clear" and "keep" must each be a list of settings\' names' };
+  }
+  const named = [...entries.map(([name]) => name), ...clear, ...keep];
+  if (named.length === 0)
+    return { ok: false, problem: "A save_settings command must change something" };
+  if (new Set(named).size !== named.length) {
+    return { ok: false, problem: "A setting may be named once in a save_settings command" };
+  }
+  return {
+    ok: true,
+    command: {
+      kind: "save_settings",
+      set: Object.fromEntries(entries) as Partial<Record<SettingName, string>>,
+      clear,
+      keep,
+    },
+  };
 }

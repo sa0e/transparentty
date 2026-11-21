@@ -2805,6 +2805,7 @@ details.section:not([open]) > .sectionname {
 
 .settingsheet .settingshown {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: baseline;
   min-width: 0;
@@ -2832,4 +2833,27 @@ details.section:not([open]) > .sectionname {
 /* The environment wins over the file, so a value from it is marked: the file cannot change it. */
 .settingsheet .from-environment .source {
   color: var(--waiting-text);
+}
+
+.settingsheet input {
+  /* Wide enough for a model's name; past that, the word and the button wrap below. */
+  flex: 1 1 16ch;
+  min-width: 16ch;
+  padding: 2px 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.settingbutton {
+  flex: none;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+/* Save, with what came of the last save beside it. */
+.settingsave {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
 }

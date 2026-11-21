@@ -10,8 +10,9 @@
  *     { "OPENAI_BASE_URL": "http://127.0.0.1:1234/v1", "TRANSPARENTTY_MAX_ROUNDS": "50" }
  */
 
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { SETTING_NAMES, type SettingName } from "../core/settings.ts";
 import { codeOf } from "../tools/folder.ts";
 import { ConfigError, type Environment } from "./config.ts";
@@ -74,6 +75,24 @@ export async function readSettingsFile(file: string): Promise<Settings> {
   }
   if (problems.length > 0) throw new ConfigError(`${file} does not fit: ${problems.join("; ")}.`);
   return settings;
+}
+
+/**
+ * Writes the settings, whole, in the page's order, as a file only its owner
+ * can read: a new file made with mode 600 and renamed over the old one, so
+ * the file is never half written (ADR-0049). Makes its folder when missing.
+ */
+export async function writeSettingsFile(file: string, settings: Settings): Promise<void> {
+  const ordered = Object.fromEntries(
+    SETTING_NAMES.flatMap((name) => {
+      const value = settings[name];
+      return value === undefined ? [] : [[name, value]];
+    }),
+  );
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+  const fresh = `${file}.${randomUUID()}.tmp`;
+  await writeFile(fresh, `${JSON.stringify(ordered, null, 2)}\n`, { flag: "wx", mode: 0o600 });
+  await rename(fresh, file);
 }
 
 /** The environment with the file's settings under it: a setting the environment leaves unset or blank takes the file's value. */

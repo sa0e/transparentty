@@ -32,7 +32,13 @@ import {
   type ProviderConfig,
 } from "./config/config.ts";
 import { checkRules, RULES_FILE, readRulesFile } from "./config/rules-file.ts";
-import { layered, readSettingsFile, settingsFileOf } from "./config/settings-file.ts";
+import {
+  layered,
+  readSettingsFile,
+  type Settings,
+  settingsFileOf,
+  writeSettingsFile,
+} from "./config/settings-file.ts";
 import type { Agent } from "./core/agent-event.ts";
 import {
   type AgentEvent,
@@ -51,7 +57,14 @@ import type { Provider } from "./core/provider.ts";
 import { DEFAULT_RETRY_POLICY } from "./core/retry.ts";
 import type { Rule } from "./core/rules.ts";
 import { closeUnfinished, summaryOf } from "./core/session.ts";
-import { listSettings } from "./core/settings.ts";
+import {
+  listSettings,
+  SECRET_SETTINGS,
+  SETTING_NAMES,
+  type SettingName,
+  type SettingsListing,
+  settingChanges,
+} from "./core/settings.ts";
 import {
   DEFAULT_PROMPT,
   dateText,
@@ -174,13 +187,22 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const settings = settingsFile === undefined ? {} : await readSettingsFile(settingsFile);
   const layers = layered(settings, env);
   const config = loadConfig(layers.env);
-  // What the page is told of them: what this run started with, a secret only as set or not.
-  const settingsListing = listSettings({
-    values: layers.env,
-    sources: layers.sources,
-    defaults: defaultsIn(config),
-    ...(settingsFile === undefined ? {} : { file: settingsFile }),
-  });
+  // What the file holds now: saves from the page change it; the run keeps what it started with (ADR-0049).
+  let filed: Settings = settings;
+  // Keys saved from the page, masked from then on beside the ones the run started with.
+  const savedKeys: Secret[] = [];
+  /** What the page is told of the settings: the file now under the environment, a secret only as set or not. */
+  const settingsNow = (): SettingsListing => {
+    const now = layered(filed, env);
+    return listSettings({
+      values: now.env,
+      sources: now.sources,
+      defaults: defaultsIn(config),
+      filed,
+      inEffect: layers.env,
+      ...(settingsFile === undefined ? {} : { file: settingsFile }),
+    });
+  };
   // Without a provider the harness serves, so one can be set up from the page; a prompt given here could not be answered.
   if (prompt !== "" && config.providers.length === 0) throw new ConfigError(NO_PROVIDER_TEXT);
   // Sessions are saved; without a folder for them, the program does not start (ADR-0027).
@@ -383,7 +405,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       observe: (call, provider) => createWireRecorder(log, readerOf(provider), call),
       retry: { policy: DEFAULT_RETRY_POLICY, wait, random: Math.random },
       tools: workspace?.tools ?? [],
-      secrets,
+      secrets: () => [...secrets, ...savedKeys],
       // Only a client of the local server can answer a wait; a run without one denies at once (ADR-0004).
       canAsk: values.serve,
       // Offered every call before it waits; a deny rule first, then an allow rule, then the user.
@@ -703,6 +725,60 @@ async function main(argv: string[], env: Environment): Promise<number> {
   }
 
   /**
+   * Changes the settings file from the page (ADR-0049): the file as it is
+   * now, so a hand edit is kept, with the change made; checked as the start
+   * checks it; written whole; and recorded, a key only as set or cleared.
+   */
+  async function saveSettings(
+    command: Extract<Command, { kind: "save_settings" }>,
+  ): Promise<CommandOutcome> {
+    if (settingsFile === undefined) return { refused: "unwritable_settings" };
+    const refusal = (error: unknown): CommandOutcome => {
+      if (error instanceof ConfigError)
+        return { refused: "unusable_settings", detail: error.message };
+      throw error;
+    };
+    let before: Settings;
+    try {
+      before = await readSettingsFile(settingsFile);
+    } catch (error) {
+      return refusal(error);
+    }
+    const after: Partial<Record<SettingName, string>> = { ...before };
+    for (const name of SETTING_NAMES) {
+      const value = command.set[name]?.trim();
+      if (value === "") delete after[name];
+      else if (value !== undefined) after[name] = value;
+    }
+    for (const name of command.clear) delete after[name];
+    for (const name of command.keep) {
+      const value = env[name]?.trim();
+      if (value === undefined || value === "") {
+        return { refused: "unusable_settings", detail: `${name} is not set in the environment` };
+      }
+      after[name] = value;
+    }
+    const changed = settingChanges(before, after);
+    if (changed.length === 0) return { refused: "no_change" };
+    try {
+      // The file's values alone must pass the start's checks, whatever the environment stands over them.
+      loadConfig(after);
+      await writeSettingsFile(settingsFile, after);
+    } catch (error) {
+      if (error instanceof ConfigError) return refusal(error);
+      return { refused: "unwritable_settings" };
+    }
+    filed = after;
+    for (const name of SECRET_SETTINGS) {
+      const value = after[name];
+      if (value !== undefined) savedKeys.push({ name, value });
+    }
+    return {
+      accepted: open.log.append({ kind: "settings_saved", file: settingsFile, changed }).id,
+    };
+  }
+
+  /**
    * Writes or deletes one of the user's prompts from the page, the only files
    * the page writes (ADR-0030, decision 14), and records it, the whole text
    * saved, in the open session's log.
@@ -806,7 +882,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       sessions: () => listEverySession(root, open.file === undefined ? undefined : open.session),
       closedSessions: () => listEveryClosedSession(root),
       prompts: () => listPrompts(promptsRoot, open.folder),
-      settings: () => settingsListing,
+      settings: settingsNow,
       agents: () =>
         listAgents(
           config.agentsRoot,
@@ -894,6 +970,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
           case "save_prompt":
           case "delete_prompt":
             return writePrompt(command);
+          case "save_settings":
+            return saveSettings(command);
           case "remove":
             return turns.remove(command.item, command.conversation);
           case "restore":

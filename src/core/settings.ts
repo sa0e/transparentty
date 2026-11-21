@@ -56,7 +56,31 @@ export type ListedSetting = {
   readonly secret?: true;
   /** A secret's last four characters, when it is set and long enough. */
   readonly ends?: string;
+  /** The settings file holds a value for it, which the environment's may stand over. */
+  readonly filed?: true;
+  /** Saved since the agent started, and not in effect until it starts again. */
+  readonly pending?: true;
 };
+
+/** One setting a save changed, as the log keeps it: a secret only as set or cleared (ADR-0049, decision 9). */
+export type SettingChange =
+  | { readonly name: SettingName; readonly value: string }
+  | { readonly name: SettingName; readonly cleared: true }
+  | { readonly name: SettingName; readonly secret: "set" | "cleared" };
+
+/** What the file held before a save and holds after it, setting by setting, in the page's order. */
+export function settingChanges(
+  before: Readonly<Partial<Record<SettingName, string>>>,
+  after: Readonly<Partial<Record<SettingName, string>>>,
+): readonly SettingChange[] {
+  return SETTING_NAMES.flatMap((name): SettingChange[] => {
+    const value = after[name];
+    if (before[name] === value) return [];
+    if (SECRET_SETTINGS.has(name))
+      return [{ name, secret: value === undefined ? "cleared" : "set" }];
+    return [value === undefined ? { name, cleared: true } : { name, value }];
+  });
+}
 
 /** What `GET /settings` answers: the file the settings are kept in, and every setting in the page's order. */
 export type SettingsListing = {
@@ -70,21 +94,37 @@ export type SettingsListing = {
  * only as set or not, with its last four characters when it is long enough.
  */
 export function listSettings(given: {
-  /** The environment with the settings file under it, as the configuration was read from. */
+  /** The environment with the settings file under it, as it stands now. */
   readonly values: Readonly<Record<string, string | undefined>>;
   readonly sources: ReadonlyMap<SettingName, "environment" | "file">;
   readonly defaults: Readonly<Partial<Record<SettingName, string>>>;
   readonly file?: string;
+  /** What the file holds now. Without it, nothing is marked as in the file. */
+  readonly filed?: Readonly<Partial<Record<SettingName, string>>>;
+  /** The values the agent started with. Without it, nothing is marked as waiting for a start. */
+  readonly inEffect?: Readonly<Record<string, string | undefined>>;
 }): SettingsListing {
   const settings = SETTING_NAMES.map((name): ListedSetting => {
     const source = given.sources.get(name) ?? "default";
     const set = source === "default" ? undefined : given.values[name]?.trim();
+    const marks = {
+      ...(given.filed?.[name] === undefined ? {} : { filed: true as const }),
+      ...(given.inEffect !== undefined && unlessBlank(given.inEffect[name]) !== set
+        ? { pending: true as const }
+        : {}),
+    };
     if (SECRET_SETTINGS.has(name)) {
       const ends = set !== undefined && set.length >= SHOWS_ENDS_FROM ? set.slice(-4) : undefined;
-      return { name, source, secret: true, ...(ends === undefined ? {} : { ends }) };
+      return { name, source, secret: true, ...(ends === undefined ? {} : { ends }), ...marks };
     }
     const value = set ?? given.defaults[name];
-    return { name, source, ...(value === undefined ? {} : { value }) };
+    return { name, source, ...(value === undefined ? {} : { value }), ...marks };
   });
   return { ...(given.file === undefined ? {} : { file: given.file }), settings };
+}
+
+/** A value, with a blank one counted as none, as the configuration reads it. */
+function unlessBlank(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed === "" ? undefined : trimmed;
 }

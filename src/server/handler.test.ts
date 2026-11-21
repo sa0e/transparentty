@@ -507,6 +507,24 @@ describe("GET /events", () => {
     expect((await without(request("/prompts"))).status).toBe(404);
   });
 
+  test("says a refusal's detail after its own words", async () => {
+    const handle = createProtocolHandler({
+      log: createEventLog(() => 0),
+      token: TOKEN,
+      port: PORT,
+      submit: () => ({
+        refused: "unusable_settings",
+        detail: "TRANSPARENTTY_MAX_ROUNDS must be 1 or more.",
+      }),
+    });
+    const save = { kind: "save_settings", set: { TRANSPARENTTY_MAX_ROUNDS: "0" } };
+    const response = await handle(command(JSON.stringify(save)));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      problem: "The settings were not saved: TRANSPARENTTY_MAX_ROUNDS must be 1 or more.",
+    });
+  });
+
   test("serves the settings at /settings behind the token, when it has them", async () => {
     const listing = {
       file: "/c/transparentty/settings.json",
