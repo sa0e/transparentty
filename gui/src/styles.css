@@ -2059,6 +2059,18 @@ details.section:not([open]) > .sectionname {
   font-size: 13px;
 }
 
+/*
+ * The Panels menu sits inside the window's title bar, whose drag region the
+ * menu and its backdrop inherit. The backdrop covers the whole window, so it
+ * made every click start moving the window, and none reached the page to
+ * close the menu. While a menu is open, no part of the window moves it.
+ */
+.context-menu,
+.context-menu::backdrop {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
 .context-menu [role^="menuitem"] {
   display: flex;
   flex-direction: column;
