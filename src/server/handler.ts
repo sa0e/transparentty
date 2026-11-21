@@ -360,6 +360,8 @@ const REFUSALS: Record<Refusal, string> = {
   unknown_prompt: "No prompt of that name can be read, in the project's prompts or yours",
   unwritable_prompt: "Your prompts folder cannot be written",
   unusable_settings: "The settings were not saved",
+  provider_in_use:
+    "An agent is answering, and the save would take away the provider it asks; stop it or wait, then save. The provider",
   unwritable_settings:
     "The settings file cannot be written, or no config folder can be named for it",
   unknown_agent: "No profile of that name, in the project's profiles or yours",
@@ -368,9 +370,7 @@ const REFUSALS: Record<Refusal, string> = {
   pinned: "A pinned item stands in those turns; let it go first, or summarize around it",
   provider_not_set_up:
     "That agent is answered by a provider this run has not set up; split it to go on with another",
-  // Until the Settings sheet can save one (ADR-0049, increment 4), the file it names is where.
-  no_provider:
-    "No provider is set up: Settings, behind the gear, names the file to add one to; then start the agent again",
+  no_provider: "No provider is set up: set one up in Settings, behind the gear",
   unknown_model:
     "That provider has no such model: it is neither the one set up for it nor one its newest list holds",
   unknown_effort:

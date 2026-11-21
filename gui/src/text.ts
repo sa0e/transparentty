@@ -1418,9 +1418,9 @@ export function refusedText(count: number): string {
 export const NO_CONVERSATION_TEXT = "No agent yet";
 export const START_ONE_TEXT = "Start one in the Session panel; then it answers here.";
 export const SHOW_CONVERSATIONS_TEXT = "Show the Session panel";
-/** Where an agent would be started, when the run has no provider (ADR-0049); until saving, the file is where. */
+/** Where an agent would be started, when the run has no provider (ADR-0049). */
 export const NO_PROVIDER_TEXT =
-  "No provider is set up. Settings, behind the gear at the foot of the rail, names the file to add one to; then start the agent again.";
+  "No provider is set up. Set one up in Settings, behind the gear at the foot of the rail.";
 
 /** The Session panel's parts (ADR-0034, G3 increment 3). */
 export const FOLDER_HEADING = "Folder";
@@ -1718,6 +1718,8 @@ export const SETTINGS_LOADING_TEXT = "Reading the settings…";
 /** The sheet's groups, each a heading and its settings in order. */
 export const SETTING_GROUPS: readonly {
   readonly heading: string;
+  /** Beside the heading, when its settings wait for the next start (ADR-0049, decision 5). */
+  readonly note?: string;
   readonly names: readonly SettingName[];
 }[] = [
   {
@@ -1738,9 +1740,14 @@ export const SETTING_GROUPS: readonly {
       "TRANSPARENTTY_RESULT_CHARS",
     ],
   },
-  { heading: "Local server", names: ["TRANSPARENTTY_SERVER_PORT", "TRANSPARENTTY_SERVER_TOKEN"] },
+  {
+    heading: "Local server",
+    note: "at the next start",
+    names: ["TRANSPARENTTY_SERVER_PORT", "TRANSPARENTTY_SERVER_TOKEN"],
+  },
   {
     heading: "Folders",
+    note: "at the next start",
     names: [
       "TRANSPARENTTY_SESSIONS_DIR",
       "TRANSPARENTTY_PROMPTS_DIR",
@@ -1822,6 +1829,7 @@ export const SAVE_SETTINGS_TEXT = "Save";
 export const CLEAR_SETTING_TEXT = "Clear";
 export const KEEP_SETTING_TEXT = "Keep in file";
 export const ALSO_FILED_TEXT = "also in the file";
-/** Beside a setting saved since the agent started; increment 5 applies the providers and limits at once. */
+/** Beside a setting saved since the agent started that waits for its next start: the server's, and the folders. */
 export const PENDING_SETTING_TEXT = "saved · next start";
-export const SETTINGS_SAVED_TEXT = "Saved. The agent uses saved settings from its next start.";
+export const SETTINGS_SAVED_TEXT =
+  "Saved. Providers and limits apply now; the local server and the folders at the next start.";

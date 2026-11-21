@@ -11,6 +11,7 @@ import {
   formatServerStarted,
   formatSessionFolderGone,
   formatSessionFolderSet,
+  formatSettingsSaved,
   formatSplit,
   formatStarted,
   formatSubagentTask,
@@ -24,6 +25,19 @@ const REFUSAL = {
   method: "GET",
   path: "/events",
 } as const;
+
+describe("formatSettingsSaved", () => {
+  test("says which settings are in effect now and which wait for the next start", () => {
+    const changed = [
+      { name: "OPENAI_MODEL" as const },
+      { name: "TRANSPARENTTY_SERVER_PORT" as const },
+      { name: "TRANSPARENTTY_MAX_ROUNDS" as const },
+    ];
+    expect(formatSettingsSaved("/c/settings.json", changed)).toBe(
+      "[saved in /c/settings.json: OPENAI_MODEL, TRANSPARENTTY_MAX_ROUNDS in effect now; TRANSPARENTTY_SERVER_PORT from the next start]\n",
+    );
+  });
+});
 
 describe("formatServerStarted", () => {
   test("gives the address a client connects to", () => {

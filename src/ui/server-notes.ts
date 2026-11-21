@@ -1,4 +1,5 @@
 import type { AgentEvent, ConversationOrigin, EventId, ShowTry } from "../core/agent-event.ts";
+import { NEXT_START_SETTINGS, type SettingName } from "../core/settings.ts";
 import { spelledOut } from "./text.ts";
 
 /**
@@ -121,10 +122,22 @@ export function formatPromptSaved(name: string, file: string): string {
   return `[saved your prompt ${name} in ${file}; new conversations use it]\n`;
 }
 
-/** Says which settings were saved from the page, a key only by its name (ADR-0049). */
-export function formatSettingsSaved(file: string, changed: readonly { name: string }[]): string {
-  const names = changed.map(({ name }) => name).join(", ");
-  return `[saved ${names} in ${file}; the agent uses them from its next start]\n`;
+/** Says which settings were saved from the page, a key only by its name, and which wait for the next start (ADR-0049). */
+export function formatSettingsSaved(
+  file: string,
+  changed: readonly { readonly name: SettingName }[],
+): string {
+  const names = (wait: boolean) =>
+    changed
+      .flatMap(({ name }) => (NEXT_START_SETTINGS.has(name) === wait ? [name] : []))
+      .join(", ");
+  const now = names(false);
+  const later = names(true);
+  const when = [
+    ...(now === "" ? [] : [`${now} in effect now`]),
+    ...(later === "" ? [] : [`${later} from the next start`]),
+  ].join("; ");
+  return `[saved in ${file}: ${when}]\n`;
 }
 
 /** Says that one of the user's prompts was deleted from the page. */

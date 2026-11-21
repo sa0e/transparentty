@@ -2210,6 +2210,35 @@ describe("createTurns, with tools", () => {
     expect(asked[1]?.request.messages[2]?.blocks).toMatchObject([{ text: masked }]);
   });
 
+  test("asks for its providers and its round limit each time, so a save counts from the next call", async () => {
+    const log = createEventLog(() => 0);
+    const first = standIn([REPLY]);
+    const second = standIn([asking(["clock", "{}"]), REPLY]);
+    let providers: readonly { provider: Provider; model: string }[] = [];
+    let maxRounds: number | undefined;
+    const turns = createTurns({
+      log,
+      providers: () => providers,
+      settings: SETTINGS,
+      tools: [fakeTool("clock", async () => ({ text: "noon", failed: false }))],
+      maxRounds: () => maxRounds,
+    });
+    expect(turns.submit("none yet", "client")).toEqual({ refused: "no_provider" });
+
+    providers = only(first.provider);
+    await accepted(turns.submit("one", "client")).finished;
+    // The same provider built again, as a saved key builds it, and a limit of one round.
+    providers = only(second.provider);
+    maxRounds = 1;
+    await accepted(turns.submit("two", "client")).finished;
+
+    expect([first.asked.length, second.asked.length]).toEqual([1, 1]);
+    expect(log.since().find(({ kind }) => kind === "tool_run_skipped")).toMatchObject({
+      reason: "round_limit",
+      rounds: 1,
+    });
+  });
+
   test("masks a secret given while the harness runs, from then on", async () => {
     const known: Secret[] = [];
     const key = { name: "OPENAI_API_KEY", value: "saved-from-the-page-0123" };

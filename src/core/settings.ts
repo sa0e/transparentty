@@ -40,6 +40,20 @@ export const SECRET_SETTINGS: ReadonlySet<SettingName> = new Set([
   "TRANSPARENTTY_SERVER_TOKEN",
 ]);
 
+/**
+ * The settings a save does not put into effect at once (ADR-0049, decision
+ * 5): the page talks to the agent through the server's port and token, and
+ * open sessions hold files in the folders. They count from the next start.
+ */
+export const NEXT_START_SETTINGS: ReadonlySet<SettingName> = new Set([
+  "TRANSPARENTTY_SERVER_TOKEN",
+  "TRANSPARENTTY_SERVER_PORT",
+  "TRANSPARENTTY_SESSIONS_DIR",
+  "TRANSPARENTTY_PROMPTS_DIR",
+  "TRANSPARENTTY_PROFILES_DIR",
+  "TRANSPARENTTY_MEMORY_DIR",
+]);
+
 /** A key this long or longer shows its last four characters; four of a shorter one would give too much away. */
 const SHOWS_ENDS_FROM = 16;
 

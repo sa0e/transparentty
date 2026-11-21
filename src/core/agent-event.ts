@@ -195,7 +195,7 @@ export type EventBody =
   | {
       readonly kind: "models_asked";
       readonly provider: string;
-      readonly why: "start" | "refresh" | "request";
+      readonly why: "start" | "refresh" | "request" | "settings";
     }
   /** The models the provider listed, under its asking. */
   | {

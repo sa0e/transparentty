@@ -256,6 +256,7 @@ export type CommandOutcome =
  * - `unknown_prompt`: neither prompts folder holds a prompt of that name that can be read, or, to delete, the user's holds none.
  * - `unwritable_prompt`: the user's prompts folder cannot be written.
  * - `unusable_settings`: the settings would not fit, or the file as it is cannot be read; the detail says how.
+ * - `provider_in_use`: the save would take away a provider while an agent is answering; the detail names it.
  * - `unwritable_settings`: there is no settings file to write, as no config folder can be named, or it cannot be written.
  * - `unknown_agent`: neither agents folder holds an agent of that name.
  * - `unusable_agent`: that agent's definition does not fit; `GET /agents` lists why.
@@ -291,6 +292,7 @@ export type Refusal =
   | "unwritable_prompt"
   | "unusable_settings"
   | "unwritable_settings"
+  | "provider_in_use"
   | "unknown_agent"
   | "unusable_agent"
   | "unwritable_agent"

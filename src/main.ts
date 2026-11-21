@@ -59,8 +59,10 @@ import type { Rule } from "./core/rules.ts";
 import { closeUnfinished, summaryOf } from "./core/session.ts";
 import {
   listSettings,
+  NEXT_START_SETTINGS,
   SECRET_SETTINGS,
   SETTING_NAMES,
+  type SettingChange,
   type SettingName,
   type SettingsListing,
   settingChanges,
@@ -187,8 +189,10 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const settings = settingsFile === undefined ? {} : await readSettingsFile(settingsFile);
   const layers = layered(settings, env);
   const config = loadConfig(layers.env);
-  // What the file holds now: saves from the page change it; the run keeps what it started with (ADR-0049).
+  // What the file holds now: saves from the page change it (ADR-0049).
   let filed: Settings = settings;
+  // What is in effect: what the run started with, and each provider or limit saved since.
+  let inEffect: Readonly<Record<string, string | undefined>> = layers.env;
   // Keys saved from the page, masked from then on beside the ones the run started with.
   const savedKeys: Secret[] = [];
   /** What the page is told of the settings: the file now under the environment, a secret only as set or not. */
@@ -199,7 +203,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       sources: now.sources,
       defaults: defaultsIn(config),
       filed,
-      inEffect: layers.env,
+      inEffect,
       ...(settingsFile === undefined ? {} : { file: settingsFile }),
     });
   };
@@ -234,13 +238,14 @@ async function main(argv: string[], env: Environment): Promise<number> {
       : { silence: { limitMs: entry.silenceLimitMs, wait, now: Date.now } }),
   });
   // Every provider set up is offered, none when none is; a conversation chooses among them, and the first answers one that names none.
-  const choices = config.providers.map(choiceOf);
+  // Built again when a save changes a provider's settings (ADR-0049, decision 4).
+  let choices = config.providers.map(choiceOf);
   const readerOf = (name: string): RequestReader | undefined =>
     choices.find(({ provider }) => provider.name === name)?.reader;
-  const { resultChars, searchSeconds, commandSeconds } = config;
+  // The limits as they stand: a save changes them at once, and the tools are made again with them.
+  let limits = limitsOf(config);
   // A command gets the user's environment without the program's own variables (ADR-0025, decision 8).
   const { kept, withheld } = commandEnvironment(env);
-  const commands = { env: kept, seconds: commandSeconds, maxSeconds: MAX_COMMAND_SECONDS };
   // A token made here exists only in this process and on the user's terminal. No token is ever appended to the log.
   const token = config.serverToken ?? randomBytes(32).toString("base64url");
   // No result may carry the program's own keys or token: an allowed command can read them.
@@ -278,17 +283,20 @@ async function main(argv: string[], env: Environment): Promise<number> {
             },
           ],
     );
-    const tools = createTools({
-      now,
-      wait,
-      folder,
-      resultChars,
-      searchSeconds,
-      commands,
-      profiles,
-    });
+    // The tools, with the limits given; made again, with the same profiles, when the limits change.
+    const remake = (given: Limits): readonly Tool[] =>
+      createTools({
+        now,
+        wait,
+        folder,
+        resultChars: given.resultChars,
+        searchSeconds: given.searchSeconds,
+        commands: { env: kept, seconds: given.commandSeconds, maxSeconds: MAX_COMMAND_SECONDS },
+        profiles,
+      });
+    const tools = remake(limits);
     const { found, rules } = await readRulesFile(folder.root, tools);
-    return { folder, tools, found, rules };
+    return { folder, tools, limits, remake, found, rules };
   }
   /** Folders of profiles moved from their old name, waiting to be recorded in the log at hand. */
   const moves: { readonly from: string; readonly to: string }[] = [];
@@ -318,7 +326,9 @@ async function main(argv: string[], env: Environment): Promise<number> {
   }
 
   /** What a session can do in its folder: recorded when it starts there, and again when it moves. */
-  function recordWorkspace(log: EventLog, { folder, tools, found, rules }: Workspace): void {
+  function recordWorkspace(log: EventLog, workspace: Workspace): void {
+    const { folder, tools, found, rules } = workspace;
+    const { resultChars, searchSeconds, commandSeconds } = workspace.limits;
     log.append({
       kind: "tools_available",
       tools: listingOf(tools),
@@ -326,7 +336,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       resultChars,
       searchSeconds,
       commandSeconds,
-      ...(config.maxRounds === undefined ? {} : { maxRounds: config.maxRounds }),
+      ...(limits.maxRounds === undefined ? {} : { maxRounds: limits.maxRounds }),
       withheldFromCommands: withheld,
       secretsMasked: secrets.map(({ name }) => name),
     });
@@ -399,12 +409,13 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const turnsOf = (log: EventLog, workspace: Workspace | undefined): Turns =>
     createTurns({
       log,
-      providers: choices,
+      // Asked each time, as they stand: a save puts providers, tools and the round limit into effect at once.
+      providers: () => choices,
       settings: { maxTokens: config.maxTokens },
       // One recorder per model call, so each request is recorded under the call it was sent for.
       observe: (call, provider) => createWireRecorder(log, readerOf(provider), call),
       retry: { policy: DEFAULT_RETRY_POLICY, wait, random: Math.random },
-      tools: workspace?.tools ?? [],
+      tools: () => workspace?.tools ?? [],
       secrets: () => [...secrets, ...savedKeys],
       // Only a client of the local server can answer a wait; a run without one denies at once (ADR-0004).
       canAsk: values.serve,
@@ -473,7 +484,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
         const found = workspace && readAgent(config.agentsRoot, workspace.folder.root, name);
         return found === undefined ? undefined : found.ok ? found.agent : "unusable_agent";
       },
-      ...(config.maxRounds === undefined ? {} : { maxRounds: config.maxRounds }),
+      maxRounds: () => limits.maxRounds,
     });
 
   // The app opens with no session saved and no conversation (ADR-0028): a log of its own, and an id
@@ -688,7 +699,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
    * (ADR-0029): each asking recorded, its exchange under it, then what came of
    * it. Not awaited: the answers arrive as events. Returns the askings' ids.
    */
-  function askModels(log: EventLog, why: "start" | "refresh"): EventId[] {
+  function askModels(log: EventLog, why: "start" | "refresh" | "settings"): EventId[] {
     return choices.map(({ provider }) => askModelsOf(log, provider, why, LIST_SECONDS).asked);
   }
 
@@ -700,7 +711,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
   function askModelsOf(
     log: EventLog,
     provider: Provider,
-    why: "start" | "refresh" | "request",
+    why: "start" | "refresh" | "request" | "settings",
     seconds: number,
     under?: EventId,
   ): { readonly asked: EventId; readonly answered: Promise<void> } {
@@ -760,12 +771,23 @@ async function main(argv: string[], env: Environment): Promise<number> {
     }
     const changed = settingChanges(before, after);
     if (changed.length === 0) return { refused: "no_change" };
+    let next: Config;
     try {
       // The file's values alone must pass the start's checks, whatever the environment stands over them.
       loadConfig(after);
-      await writeSettingsFile(settingsFile, after);
+      next = loadConfig(layered(after, env).env);
     } catch (error) {
-      if (error instanceof ConfigError) return refusal(error);
+      return refusal(error);
+    }
+    // No provider is taken away while a turn runs: the turn would lose it half way. A provider's name is its kind.
+    const staying = new Set<string>(next.providers.map(({ kind }) => kind));
+    const gone = choices.map(({ provider }) => provider.name).filter((name) => !staying.has(name));
+    if (gone.length > 0 && open.turns.busy()) {
+      return { refused: "provider_in_use", detail: gone.join(", ") };
+    }
+    try {
+      await writeSettingsFile(settingsFile, after);
+    } catch {
       return { refused: "unwritable_settings" };
     }
     filed = after;
@@ -773,9 +795,36 @@ async function main(argv: string[], env: Environment): Promise<number> {
       const value = after[name];
       if (value !== undefined) savedKeys.push({ name, value });
     }
-    return {
-      accepted: open.log.append({ kind: "settings_saved", file: settingsFile, changed }).id,
-    };
+    const saved = open.log.append({ kind: "settings_saved", file: settingsFile, changed }).id;
+    applySaved(next, changed);
+    return { accepted: saved };
+  }
+
+  /**
+   * Puts a save into effect at once (ADR-0049, decision 4): the providers
+   * built again when a provider's settings changed, the tools made again when
+   * a limit did, each recorded as a start records it. The server's port and
+   * token, and the folders, wait for the next start.
+   */
+  function applySaved(next: Config, changed: readonly SettingChange[]): void {
+    const names = new Set(changed.map(({ name }) => name));
+    if (PROVIDER_SETTINGS.some((name) => names.has(name))) {
+      choices = next.providers.map(choiceOf);
+      open.log.append(providersAvailable(choices));
+      askModels(open.log, "settings");
+    }
+    if (LIMIT_SETTINGS.some((name) => names.has(name))) {
+      limits = limitsOf(next);
+      for (const workspace of new Set([open.workspace, started])) {
+        if (workspace === undefined) continue;
+        workspace.tools = workspace.remake(limits);
+        workspace.limits = limits;
+      }
+      if (open.workspace !== undefined) recordWorkspace(open.log, open.workspace);
+    }
+    const now = layered(filed, env).env;
+    const applied = [...names].filter((name) => !NEXT_START_SETTINGS.has(name));
+    inEffect = { ...inEffect, ...Object.fromEntries(applied.map((name) => [name, now[name]])) };
   }
 
   /**
@@ -1035,10 +1084,46 @@ async function main(argv: string[], env: Environment): Promise<number> {
 /** What the harness works with in one folder (ADR-0034): the folder, its file tools, and its rules file. */
 type Workspace = {
   readonly folder: Folder;
-  readonly tools: readonly Tool[];
+  /** Made with `limits`; made again, in place, when a save changes them (ADR-0049). */
+  tools: readonly Tool[];
+  limits: Limits;
+  readonly remake: (limits: Limits) => readonly Tool[];
   readonly found: boolean;
   readonly rules: readonly Rule[];
 };
+
+/** The limits a save puts into effect at once: the tools' three, and the rounds a prompt may make. */
+type Limits = {
+  readonly resultChars: number;
+  readonly searchSeconds: number;
+  readonly commandSeconds: number;
+  readonly maxRounds: number | undefined;
+};
+
+function limitsOf(config: Config): Limits {
+  const { resultChars, searchSeconds, commandSeconds, maxRounds } = config;
+  return { resultChars, searchSeconds, commandSeconds, maxRounds };
+}
+
+/** The settings that change a provider: built again when one is saved. */
+const PROVIDER_SETTINGS: readonly SettingName[] = [
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_BASE_URL",
+  "ANTHROPIC_MODEL",
+  "ANTHROPIC_THINKING",
+  "OPENAI_BASE_URL",
+  "OPENAI_MODEL",
+  "OPENAI_API_KEY",
+  "TRANSPARENTTY_SILENCE_SECONDS",
+];
+
+/** The limits of the tools and of a turn: the tools made again when one is saved. */
+const LIMIT_SETTINGS: readonly SettingName[] = [
+  "TRANSPARENTTY_MAX_ROUNDS",
+  "TRANSPARENTTY_COMMAND_SECONDS",
+  "TRANSPARENTTY_SEARCH_SECONDS",
+  "TRANSPARENTTY_RESULT_CHARS",
+];
 
 /** The session this run has open: its log and turns, and, once it has begun, its file and its lock. */
 type OpenSession = {

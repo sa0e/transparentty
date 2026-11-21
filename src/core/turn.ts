@@ -454,6 +454,13 @@ type RunningTurn = {
   relievedAfterRefusal: boolean;
 };
 
+/** A value as it is, or a function that gives it as it stands now, asked each time it is needed. */
+export type Live<T> = T | (() => T);
+
+function current<T>(value: Live<T>): T {
+  return typeof value === "function" ? (value as () => T)() : value;
+}
+
 export type TurnsOptions = {
   readonly log: EventLog;
   /**
@@ -461,7 +468,7 @@ export type TurnsOptions = {
    * conversation that names none. With none, everything that would ask a
    * model is refused as `no_provider` (ADR-0049, decision 10).
    */
-  readonly providers: readonly ProviderChoice[];
+  readonly providers: Live<readonly ProviderChoice[]>;
   readonly settings: TurnSettings;
   /**
    * Makes the observer for one model call's HTTP traffic, given the id of the
@@ -481,14 +488,14 @@ export type TurnsOptions = {
     readonly random: () => number;
   };
   /** The tools every request offers. Without them, a turn is one request and one reply. */
-  readonly tools?: readonly Tool[];
+  readonly tools?: Live<readonly Tool[]>;
   /** Values no result may carry, masked before a result is recorded; see `maskable`. */
-  readonly secrets?: readonly Secret[] | (() => readonly Secret[]);
+  readonly secrets?: Live<readonly Secret[]>;
   /**
    * How many model calls one prompt may make, 1 or more. Without it there is
    * no limit, and only a stop ends a turn that keeps asking for tools (ADR-0043).
    */
-  readonly maxRounds?: number;
+  readonly maxRounds?: Live<number | undefined>;
   /**
    * Whether a client can answer a wait for permission. Without one, a call
    * whose tool does not only read is denied at once (ADR-0004).
@@ -553,10 +560,12 @@ function refusedForWindow(end: TurnEnd): boolean {
 export const MAX_CONTINUATIONS = 3;
 
 export function createTurns(options: TurnsOptions): Turns {
-  const { log, providers, settings, tools = [], maxRounds } = options;
+  const { log, settings } = options;
+  // Asked each time, so a provider, a tool or a limit saved from the page counts from the next call (ADR-0049).
+  const providersNow = (): readonly ProviderChoice[] => current(options.providers);
+  const toolsNow = (): readonly Tool[] => current(options.tools ?? []);
   // Asked each time a value is masked, so a key saved while the harness runs is masked from then on (ADR-0049).
-  const secretsNow = (): readonly Secret[] =>
-    maskable(typeof options.secrets === "function" ? options.secrets() : (options.secrets ?? []));
+  const secretsNow = (): readonly Secret[] => maskable(current(options.secrets ?? []));
   const canAsk = options.canAsk ?? false;
   // The file's rules, then those Always allow makes, which last until the program stops.
   const fromFile = options.rules ?? [];
@@ -627,15 +636,16 @@ export function createTurns(options: TurnsOptions): Turns {
    */
   function choiceFor(conversation: EventId): ProviderChoice | undefined {
     const named = history.answeredBy.get(conversation);
-    const choice = providers.find(({ provider }) => provider.name === named?.provider);
+    const choice = providersNow().find(({ provider }) => provider.name === named?.provider);
     return choice === undefined || named === undefined
-      ? providers[0]
+      ? providersNow()[0]
       : { ...choice, model: named.model };
   }
 
   /**
    * The provider a running turn asks. A turn starts only for a provider set
-   * up, and the list does not change while the harness runs, so none is a bug.
+   * up, and the harness refuses to take one away while a turn runs (ADR-0049),
+   * so none is a bug.
    */
   function answeringOf(turn: RunningTurn): ProviderChoice {
     const choice = choiceFor(turn.conversation);
@@ -706,7 +716,8 @@ export function createTurns(options: TurnsOptions): Turns {
   function providerGone(conversation: EventId): boolean {
     const named = history.answeredBy.get(conversation);
     return (
-      named !== undefined && !providers.some(({ provider }) => provider.name === named.provider)
+      named !== undefined &&
+      !providersNow().some(({ provider }) => provider.name === named.provider)
     );
   }
 
@@ -735,6 +746,8 @@ export function createTurns(options: TurnsOptions): Turns {
     // How many replies of this turn reached their output limit and were told so.
     let continued = 0;
     for (let round = 1; ; round += 1) {
+      // The limit as it stands now: one saved from the page counts from the next round.
+      const maxRounds = current(options.maxRounds);
       const { end, call } = await ask(turn);
       // A request refused as longer than the window brings relief once, and goes again (ADR-0044, decision 5).
       if (refusedForWindow(end) && !turn.relievedAfterRefusal && turn.stop === undefined) {
@@ -779,7 +792,7 @@ export function createTurns(options: TurnsOptions): Turns {
         return end;
       }
       // Calls together whose tools only read run side by side; any other runs alone, in the reply's order (ADR-0025, decision 9).
-      for (const batch of batchesOf(calls, tools)) {
+      for (const batch of batchesOf(calls, toolsNow())) {
         if (turn.stop !== undefined) {
           for (const { id, name } of batch) {
             log.append(
@@ -795,7 +808,10 @@ export function createTurns(options: TurnsOptions): Turns {
         const decided = await Promise.all(
           batch.map(async (each) => {
             const { name, input, parsed } = each;
-            const prepared = prepareToolCall(tools, { name, parsed: parsed ?? parseInput(input) });
+            const prepared = prepareToolCall(toolsNow(), {
+              name,
+              parsed: parsed ?? parseInput(input),
+            });
             const target = prepared.ok ? await targetOf(prepared.call) : undefined;
             const rule = prepared.ok ? book.decide(name, target) : undefined;
             return { ...each, prepared, target, rule };
@@ -1002,7 +1018,7 @@ export function createTurns(options: TurnsOptions): Turns {
     const memory = hasMemory(history, conversation);
     const subagent = history.bosses.has(conversation);
     return offersOf(
-      tools.filter(
+      toolsNow().filter(
         (tool) => (memory || tool.memory !== true) && (!subagent || tool.delegates !== true),
       ),
     );
@@ -1032,7 +1048,7 @@ export function createTurns(options: TurnsOptions): Turns {
     const wanted =
       agent?.provider === undefined
         ? own
-        : providers.find(({ provider }) => provider.name === agent.provider);
+        : providersNow().find(({ provider }) => provider.name === agent.provider);
     const answerer =
       wanted === undefined ? undefined : withModel(wanted, agent?.model ?? wanted.model);
     const system = systemFor(agent?.prompt, agent);
@@ -1145,7 +1161,7 @@ export function createTurns(options: TurnsOptions): Turns {
     run?: EventId,
   ): Submission {
     // With no provider set up, nothing can answer (ADR-0049, decision 10).
-    const [firstChoice] = providers;
+    const [firstChoice] = providersNow();
     if (firstChoice === undefined) return { refused: "no_provider" };
     // A prompt that names none, with no conversation yet, starts one with the first provider (ADR-0028).
     let conversation = named ?? firstConversation(history);
@@ -1235,7 +1251,7 @@ export function createTurns(options: TurnsOptions): Turns {
     if ("refused" in argument) return argument;
     const rule: Rule = { id: freeId(), effect: "allow", tool: wait.name, ...argument };
     // Made by the program, so a problem here is a fault; it would be refused like a bad file's rule.
-    if (problemsOf([rule], tools).length > 0) return { refused: "no_rule" };
+    if (problemsOf([rule], toolsNow()).length > 0) return { refused: "no_rule" };
     const answered = log.append(
       { kind: "permission_answered", answer: "allow", by: "client", always: true },
       ask,
@@ -1269,7 +1285,7 @@ export function createTurns(options: TurnsOptions): Turns {
     const setting = rationingOf(history, turn.conversation);
     if (setting?.on !== true || calls.length === 0) return;
     const prompt = options.rationPrompt?.();
-    const choice = providers.find(({ provider }) => provider.name === setting.provider);
+    const choice = providersNow().find(({ provider }) => provider.name === setting.provider);
     if (prompt === undefined || choice === undefined) return;
     const task = history.messages.find((message) => message.id === turn.prompt);
     const taskText = task?.blocks.flatMap((block) => (block.type === "text" ? [block.text] : []));
@@ -1699,7 +1715,7 @@ export function createTurns(options: TurnsOptions): Turns {
       return { accepted };
     },
     fork(after, named, wanted, model, prompt, agentName, effort) {
-      if (providers.length === 0) return { refused: "no_provider" };
+      if (providersNow().length === 0) return { refused: "no_provider" };
       if (named !== undefined && !history.conversations.has(named)) {
         return { refused: "unknown_conversation" };
       }
@@ -1718,7 +1734,7 @@ export function createTurns(options: TurnsOptions): Turns {
       const choice =
         wanted === undefined
           ? choiceFor(conversation)
-          : providers.find(({ provider }) => provider.name === wanted);
+          : providersNow().find(({ provider }) => provider.name === wanted);
       if (choice === undefined) return { refused: "unknown_provider" };
       const answerer = withModel(choice, model);
       if (answerer === undefined) return { refused: "unknown_model" };
@@ -1754,7 +1770,7 @@ export function createTurns(options: TurnsOptions): Turns {
       return { accepted: begin(started, system, answeredAs, effort) };
     },
     start(wanted, model, prompt, agentName, effort) {
-      if (providers.length === 0) return { refused: "no_provider" };
+      if (providersNow().length === 0) return { refused: "no_provider" };
       const agent = agentName === undefined ? undefined : agentFor(agentName);
       if (typeof agent === "string") return { refused: agent };
       if (agent !== undefined) {
@@ -1764,8 +1780,8 @@ export function createTurns(options: TurnsOptions): Turns {
       }
       const choice =
         wanted === undefined
-          ? providers[0]
-          : providers.find(({ provider }) => provider.name === wanted);
+          ? providersNow()[0]
+          : providersNow().find(({ provider }) => provider.name === wanted);
       if (choice === undefined) return { refused: "unknown_provider" };
       const answerer = withModel(choice, model);
       if (answerer === undefined) return { refused: "unknown_model" };
@@ -1781,7 +1797,7 @@ export function createTurns(options: TurnsOptions): Turns {
       if (conversation === undefined || !history.conversations.has(conversation)) {
         return { refused: "unknown_conversation" };
       }
-      if (providers.length === 0) return { refused: "no_provider" };
+      if (providersNow().length === 0) return { refused: "no_provider" };
       if (running.has(conversation)) return { refused: "busy" };
       const line = lineOf(history, conversation).messages;
       const span = turnsSpan(line, from, to);
@@ -1796,7 +1812,8 @@ export function createTurns(options: TurnsOptions): Turns {
       // The model that rations the conversation summarizes it too, or else the one that answers it.
       const setting = rationingOf(history, conversation);
       const own = choiceFor(conversation);
-      const choice = providers.find(({ provider }) => provider.name === setting?.provider) ?? own;
+      const choice =
+        providersNow().find(({ provider }) => provider.name === setting?.provider) ?? own;
       if (choice === undefined) return { refused: "no_provider" };
       const model = setting?.provider === choice.provider.name ? setting.model : choice.model;
       const { provider } = choice;
@@ -1883,11 +1900,11 @@ export function createTurns(options: TurnsOptions): Turns {
       if (conversation === undefined || !history.conversations.has(conversation)) {
         return { refused: "unknown_conversation" };
       }
-      if (providers.length === 0) return { refused: "no_provider" };
+      if (providersNow().length === 0) return { refused: "no_provider" };
       const choice =
         wanted === undefined
           ? choiceFor(conversation)
-          : providers.find(({ provider }) => provider.name === wanted);
+          : providersNow().find(({ provider }) => provider.name === wanted);
       if (choice === undefined) return { refused: "unknown_provider" };
       const answerer = withModel(choice, model);
       if (answerer === undefined) return { refused: "unknown_model" };
