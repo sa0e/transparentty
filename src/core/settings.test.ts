@@ -65,8 +65,8 @@ describe("listSettings", () => {
       source: "file",
       secret: true,
     });
-    expect(listed("TRANSPARENTTY_SERVER_TOKEN", given)).toEqual({
-      name: "TRANSPARENTTY_SERVER_TOKEN",
+    expect(listed("OPENAI_API_KEY", NOTHING)).toEqual({
+      name: "OPENAI_API_KEY",
       source: "default",
       secret: true,
     });

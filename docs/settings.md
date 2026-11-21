@@ -1,6 +1,6 @@
 # Settings
 
-The program's settings are set in the **Settings** sheet, behind the gear at the foot of the rail ([ADR-0049](adr/0049-settings-are-a-file-of-ours-set-from-the-page-with-the-environment-over-them.md)). This page lists the 16 by name, for anyone who sets one in the environment or reads the file.
+The program's settings are set in the **Settings** sheet, behind the gear at the foot of the rail ([ADR-0049](adr/0049-settings-are-a-file-of-ours-set-from-the-page-with-the-environment-over-them.md)). This page lists the 14 by name, for anyone who sets one in the environment or reads the file, and the four read from the environment alone.
 
 ## Where they are kept
 
@@ -14,7 +14,7 @@ The program's settings are set in the **Settings** sheet, behind the gear at the
 
 - **The environment, over the file.** A setting set in the environment wins for that run, and the sheet shows it locked, "environment". A blank value does not count. This is for one run: a test against a stand-in, a probe script, a container. The window passes the repository's `.env` to the agent while one exists, and "Keep in file" in the sheet moves its values over, one at a time.
 
-- **When a change counts.** A provider or a limit saved from the sheet applies at once; the agent records a new `providers_available` or `tools_available`. The local server's port and token, and the four folders, count from the next start.
+- **When a change counts.** A provider or a limit saved from the sheet applies at once; the agent records a new `providers_available` or `tools_available`. The four folders count from the next start.
 
 - **Keys** are never sent to the page or written to the log. The sheet shows one as "set · ends …a1b2", and the log as `"secret": "set"` or `"cleared"`.
 
@@ -51,7 +51,7 @@ The settings file refuses both.
 
 ## The local server
 
-These count from the next start. In the window, the shell sets both on every start, so its values win.
+**In the environment only.** The window sets both on every start: the port it used last when that port is free, kept in `~/.config/transparentty/desktop.json`, and a new token. They are for `bun run start --serve` from a terminal, opened in a browser. The settings file refuses both, and the sheet does not show them: in the window, a value saved there would never be used.
 
 | Name                         | What it does                                                                                           | Without it                                                   |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |

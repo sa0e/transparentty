@@ -82,6 +82,16 @@ describe("readSettingsFile", () => {
     );
   });
 
+  test("refuses the local server's port and token, which the window sets at each start", async () => {
+    const why =
+      "the window sets the local server's port and token at each start, and a start from a terminal reads them from the environment; take the line out";
+    expect(
+      await refusal('{ "TRANSPARENTTY_SERVER_PORT": "4100", "TRANSPARENTTY_SERVER_TOKEN": "t" }'),
+    ).toBe(
+      `${file} does not fit: "TRANSPARENTTY_SERVER_PORT" is no longer a setting: ${why}; "TRANSPARENTTY_SERVER_TOKEN" is no longer a setting: ${why}.`,
+    );
+  });
+
   test("refuses a file that is there and cannot be read", async () => {
     await mkdir(file);
     const error = await readSettingsFile(file).catch((thrown: unknown) => thrown);

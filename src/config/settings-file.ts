@@ -31,10 +31,16 @@ export type Layered = {
 
 const KNOWN: ReadonlySet<string> = new Set(SETTING_NAMES);
 
+/** Why the local server's port and token are no longer settings (ADR-0049, decision 3, as amended). */
+const SERVER_SET_BY =
+  "the window sets the local server's port and token at each start, and a start from a terminal reads them from the environment; take the line out";
+
 /** Names the file held once and may not any more, each with why; refused, saying so, rather than read. */
 const RETIRED: Readonly<Record<string, string>> = {
   ANTHROPIC_MODEL: "a model is chosen in the Session panel (ADR-0050); take the line out",
   OPENAI_MODEL: "a model is chosen in the Session panel (ADR-0050); take the line out",
+  TRANSPARENTTY_SERVER_PORT: SERVER_SET_BY,
+  TRANSPARENTTY_SERVER_TOKEN: SERVER_SET_BY,
 };
 
 /** `$XDG_CONFIG_HOME/transparentty/settings.json`, else under `~/.config`; `undefined` when neither can be named. */

@@ -6,10 +6,12 @@
 
 /**
  * Every setting the settings file may hold, by the environment's names, in
- * the page's groups: providers, limits, the local server and folders. The
- * profiles folder's old name, `TRANSPARENTTY_AGENTS_DIR`, is read from the
- * environment alone, and so are `ANTHROPIC_MODEL` and `OPENAI_MODEL`: a model
- * is chosen in the Session panel, from its provider's list (ADR-0050).
+ * the page's groups: providers, limits and folders. The profiles folder's old
+ * name, `TRANSPARENTTY_AGENTS_DIR`, is read from the environment alone, and
+ * so are `ANTHROPIC_MODEL` and `OPENAI_MODEL`, since a model is chosen in the
+ * Session panel from its provider's list (ADR-0050), and the local server's
+ * `TRANSPARENTTY_SERVER_PORT` and `TRANSPARENTTY_SERVER_TOKEN`, which the
+ * window sets at each start (ADR-0049, decision 3, as amended).
  */
 export const SETTING_NAMES = [
   "ANTHROPIC_API_KEY",
@@ -22,8 +24,6 @@ export const SETTING_NAMES = [
   "TRANSPARENTTY_COMMAND_SECONDS",
   "TRANSPARENTTY_SEARCH_SECONDS",
   "TRANSPARENTTY_RESULT_CHARS",
-  "TRANSPARENTTY_SERVER_TOKEN",
-  "TRANSPARENTTY_SERVER_PORT",
   "TRANSPARENTTY_SESSIONS_DIR",
   "TRANSPARENTTY_PROMPTS_DIR",
   "TRANSPARENTTY_PROFILES_DIR",
@@ -36,17 +36,13 @@ export type SettingName = (typeof SETTING_NAMES)[number];
 export const SECRET_SETTINGS: ReadonlySet<SettingName> = new Set([
   "ANTHROPIC_API_KEY",
   "OPENAI_API_KEY",
-  "TRANSPARENTTY_SERVER_TOKEN",
 ]);
 
 /**
  * The settings a save does not put into effect at once (ADR-0049, decision
- * 5): the page talks to the agent through the server's port and token, and
- * open sessions hold files in the folders. They count from the next start.
+ * 5): open sessions hold files in the folders. They count from the next start.
  */
 export const NEXT_START_SETTINGS: ReadonlySet<SettingName> = new Set([
-  "TRANSPARENTTY_SERVER_TOKEN",
-  "TRANSPARENTTY_SERVER_PORT",
   "TRANSPARENTTY_SESSIONS_DIR",
   "TRANSPARENTTY_PROMPTS_DIR",
   "TRANSPARENTTY_PROFILES_DIR",

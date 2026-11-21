@@ -30,11 +30,11 @@ describe("formatSettingsSaved", () => {
   test("says which settings are in effect now and which wait for the next start", () => {
     const changed = [
       { name: "OPENAI_BASE_URL" as const },
-      { name: "TRANSPARENTTY_SERVER_PORT" as const },
+      { name: "TRANSPARENTTY_SESSIONS_DIR" as const },
       { name: "TRANSPARENTTY_MAX_ROUNDS" as const },
     ];
     expect(formatSettingsSaved("/c/settings.json", changed)).toBe(
-      "[saved in /c/settings.json: OPENAI_BASE_URL, TRANSPARENTTY_MAX_ROUNDS in effect now; TRANSPARENTTY_SERVER_PORT from the next start]\n",
+      "[saved in /c/settings.json: OPENAI_BASE_URL, TRANSPARENTTY_MAX_ROUNDS in effect now; TRANSPARENTTY_SESSIONS_DIR from the next start]\n",
     );
   });
 });

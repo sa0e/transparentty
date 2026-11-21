@@ -1741,11 +1741,6 @@ export const SETTING_GROUPS: readonly {
     ],
   },
   {
-    heading: "Local server",
-    note: "requires restart",
-    names: ["TRANSPARENTTY_SERVER_PORT", "TRANSPARENTTY_SERVER_TOKEN"],
-  },
-  {
     heading: "Folders",
     note: "requires restart",
     names: [
@@ -1768,8 +1763,6 @@ export const SETTING_LABELS: Readonly<Record<SettingName, string>> = {
   TRANSPARENTTY_COMMAND_SECONDS: "Command, seconds",
   TRANSPARENTTY_SEARCH_SECONDS: "Search, seconds",
   TRANSPARENTTY_RESULT_CHARS: "Result, characters",
-  TRANSPARENTTY_SERVER_PORT: "Port",
-  TRANSPARENTTY_SERVER_TOKEN: "Token",
   TRANSPARENTTY_SESSIONS_DIR: "Sessions",
   TRANSPARENTTY_PROMPTS_DIR: "Prompts",
   TRANSPARENTTY_PROFILES_DIR: "Profiles",
@@ -1784,8 +1777,6 @@ const UNSET_TEXT: Readonly<Partial<Record<SettingName, string>>> = {
   OPENAI_API_KEY: "not set: none is sent",
   TRANSPARENTTY_MAX_ROUNDS: "no limit",
   TRANSPARENTTY_SILENCE_SECONDS: "60 for Anthropic, 300 for the endpoint",
-  TRANSPARENTTY_SERVER_PORT: "chosen at each start",
-  TRANSPARENTTY_SERVER_TOKEN: "made at each start",
 };
 
 /** A setting's value as the sheet shows it: the value; a secret as set, never its value; or what unset means. */
@@ -1826,7 +1817,7 @@ export const SAVE_SETTINGS_TEXT = "Save";
 export const CLEAR_SETTING_TEXT = "Clear";
 export const KEEP_SETTING_TEXT = "Keep in file";
 export const ALSO_FILED_TEXT = "also in the file";
-/** Beside a setting saved since the agent started that waits for its next start: the server's, and the folders. */
+/** Beside a setting saved since the agent started that waits for its next start: a folder. */
 export const PENDING_SETTING_TEXT = "saved · requires restart";
 export const SETTINGS_SAVED_TEXT =
-  "Saved. Providers and limits apply now; the local server and the folders require a restart.";
+  "Saved. Providers and limits apply now; the folders require a restart.";

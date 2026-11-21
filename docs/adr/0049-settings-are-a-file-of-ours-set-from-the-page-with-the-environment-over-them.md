@@ -1,6 +1,6 @@
 # ADR-0049: Settings are a file of ours, set from the page, with the environment over them
 
-**Status:** Accepted; decision 3 amended by [ADR-0050](0050-a-model-is-chosen-in-the-picker-and-settings-set-up-only-the-endpoints.md) (the models leave the sheet: 16 settings, the endpoints only)
+**Status:** Accepted; decision 3 amended by [ADR-0050](0050-a-model-is-chosen-in-the-picker-and-settings-set-up-only-the-endpoints.md) (the models leave the sheet: 16 settings, the endpoints only); decisions 3 and 5 amended on 2026-11-21 (the local server's port and token leave the sheet: 14 settings)
 **Date:** 2026-11-20
 **Deciders:** Project owner
 
@@ -31,8 +31,12 @@ The owner's:
 1. **The settings are kept in `settings.json` in the config folder:** `$XDG_CONFIG_HOME/transparentty/settings.json`, else `~/.config/transparentty/settings.json`, mode 600 (recommended, over the keyring for keys, and over a `.env` written by the page).
 2. **The `.env` file is retired, and the environment stays as an override for one run** (recommended, over reading no environment at all). A value set in the environment wins over the file, and the page shows it locked, saying where it comes from, so a save is never silently ignored. This is .NET's order: environment variables over `appsettings.json`. It keeps the stand-ins of test runs, the probe scripts' keys, and the way containers and CI hand in secrets. The owner asked whether it made sense to get rid of `.env` "at this point"; this was the answer they took.
 3. **The page covers all 18 settings** (over the providers and limits only, which I recommended, and over the providers alone).
+
+   _Amended by the owner on 2026-11-21: asked "do we even need to show them?" of the port and the token, they answered "Yes, take them off". The window sets both on every start, so in the window a value saved in the sheet was never used, and the sheet offered "Keep in file" for them, which would have written the window's one-time token into the file for a later start from a terminal. Both are read from the environment alone, and the file refuses them, as it refuses the models (ADR-0050, decision 5). The sheet holds 14 settings._
 4. **A saved change to a provider or a limit applies at once,** without a restart (over Save restarting the agent, which I recommended). The agent builds its providers again and appends a new `providers_available`; each conversation's next call uses them.
 5. **The server's port and token, and the four folders, apply at the next start** (recommended). The page talks to the agent through the port and the token, and open sessions hold files and locks in the sessions folder. The page marks each "applies at the next start".
+
+   _Since 2026-11-21 this holds for the four folders alone, which the sheet marks "requires restart"; the port and the token are no longer settings (decision 3)._
 6. **The gear sits at the foot of the rail,** below Profiles, Prompts, Rules and Tools, and opens Settings in a sheet like theirs. It is the rail's first icon, which amends [ADR-0035](0035-the-page-is-read-in-levels-and-shared-panels-sit-on-a-rail-outside-the-session.md), decision 5, for this one button.
 
 Mine, shown in the brief:
