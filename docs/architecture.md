@@ -937,6 +937,32 @@ On 2026-11-20 the owner asked for the Context panel to be redone from scratch, a
 - **The same day it became Monitor** ([ADR-0048](adr/0048-the-monitor-panel-shows-every-agent-live.md)): a section for every agent of the session, a subagent under its boss. Each section has its context bar, which opens into the parts; its current turn's In, Out, Speed, Rounds and Time, moving while a reply arrives; and its 4 newest tool calls, with how long ago each was taken up.
 - **The old panel** is kept as "Context-old", and its pieces move over as the owner chooses.
 
+## Settings, set from the page
+
+On 2026-11-20 the owner asked for a Settings sheet behind a gear at the foot of the rail: every setting `.env` holds, set from the page, so that no one has to edit a `.env`. Decided the same day in [ADR-0049](adr/0049-settings-are-a-file-of-ours-set-from-the-page-with-the-environment-over-them.md).
+
+- **The settings are kept in `~/.config/transparentty/settings.json`,** mode 600, written by the agent alone.
+- **The `.env` file is retired.** The environment stays as an override for one run, over the file, and the page shows such a value locked.
+- **All 18 settings are on the page.** A provider or a limit applies at once; the port, the token and the folders apply at the next start.
+- **A key never goes back to the page or into the log:** the page sees "set · ends …a1b2", and the log "set" or "cleared".
+
+Its increments, each with a brief of its own:
+
+1. **The file under the environment.** The agent reads `settings.json` and puts the environment over it before `loadConfig`. Each setting knows where its value came from. A file that cannot be read stops the start with a message naming it.
+2. **Starting without a provider.** The agent starts with none set up and offers none. A prompt is refused with a message that points to Settings, and the page says so where a prompt is typed.
+3. **The Settings sheet, read only.** The gear at the rail's foot opens a sheet that lists all 18 settings in their four groups, each with its value and where it comes from, and the keys as "set · ends …". A mockup was shown in the brief.
+4. **Saving.**
+   - The fields can be edited, and Save sends the change.
+   - The agent writes the file and appends `settings_saved`; a key saved is masked from then on.
+   - A value from the environment can be kept in the file.
+   - The port, the token and the folders are marked "applies at the next start".
+5. **Applied live.** A saved provider or limit is built again at once, under a new `providers_available`. Each conversation's next call uses it; a conversation whose provider went away says so.
+6. **`.env` retired.**
+   - `.env.example` goes, and the start's messages name Settings.
+   - The docs list the names for an override.
+   - `CLAUDE.md`'s rule names `settings.json`.
+   - `./update.fish reset` names it among what it deletes.
+
 ## Known weak spots to revisit
 
 - The canonical model is Anthropic-shaped; a third provider with a different structure (for example a stateful responses-style API) would test it hard.

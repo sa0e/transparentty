@@ -1,6 +1,6 @@
 # ADR-0035: The page is read in levels, and the shared panels sit on a rail outside the session
 
-**Status:** Accepted
+**Status:** Accepted; decision 5 amended by [ADR-0049](0049-settings-are-a-file-of-ours-set-from-the-page-with-the-environment-over-them.md) (a gear at the rail's foot opens Settings, the rail's first icon)
 **Date:** 2026-11-17
 **Deciders:** Project owner
 
