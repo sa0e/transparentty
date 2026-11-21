@@ -30,6 +30,13 @@ The lists of models were made on 2026-11-15 for Milestone 8 increment 2d ([ADR-0
 | `anthropic/models.json`         | Fourteen models on one page, each with its `capabilities`; two take no adaptive thinking (Opus and Haiku 4.5) |
 | `openai-compatible/models.json` | Two made-up models, one whose `display_name` is a name and one whose is its id                                |
 
+The Gemini recordings were made on 2026-11-21 with `scripts/probe-gemini.ts`, from `gemini-3.8-flash`, before the Gemini provider's ADR ([the answers](../../docs/research/2026-11-21-gemini-probe.md)). Both were offered one made-up tool, `get_time`. Google's ids are replaced with `<redacted>`, and each signature with its length, `<504 characters>`. Each is the response body as one piece of text.
+
+| File                                | What it shows                                                                                                                |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `gemini/interactions-tool-call.sse` | The Interactions API with `store: false`: three keep-alives, then a thought holding only a signature, then one function call |
+| `gemini/generate-tool-call.sse`     | generateContent: the function call with its signature and counts, then an empty text part with finish `STOP`                 |
+
 `fake-clock.ts` is not a recording but a helper: a clock and a wait that a test moves by hand, for code that is handed its time from outside (`src/core/silence.ts`, the turn's retries).
 
 `wire.ts` is a helper as well: stand-ins for `fetch`, response bodies cut into pieces, and an observer that keeps every report, shared by the tests of the stream code, of each client and of the contract suite.

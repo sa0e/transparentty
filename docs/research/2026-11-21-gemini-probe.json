@@ -1,0 +1,820 @@
+{
+  "model": "gemini-3.8-flash",
+  "listed": {
+    "version": "3.0",
+    "displayName": "Gemini 3.8 Flash",
+    "description": "Gemini 3.8 Flash",
+    "inputTokenLimit": 1048576,
+    "outputTokenLimit": 65536,
+    "supportedGenerationMethods": [
+      "generateContent",
+      "countTokens",
+      "createCachedContent",
+      "batchGenerateContent"
+    ],
+    "temperature": 1,
+    "topP": 0.95,
+    "topK": 64,
+    "maxTemperature": 2,
+    "thinking": true,
+    "name": "gemini-3.8-flash"
+  },
+  "modelsListed": 65,
+  "generating": [
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+    "gemini-2.5-flash-preview-tts",
+    "gemini-2.5-pro-preview-tts",
+    "gemma-4-26b-a4b-it",
+    "gemma-4-31b-it",
+    "gemini-flash-latest",
+    "gemini-flash-lite-latest",
+    "gemini-pro-latest",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash-image",
+    "gemini-3-flash-preview",
+    "gemini-3.1-pro-preview",
+    "gemini-3.1-pro-preview-customtools",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3.1-flash-lite",
+    "gemini-3-pro-image-preview",
+    "gemini-3-pro-image",
+    "nano-banana-pro-preview",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-nano-banana-2.1",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-omni-flash-preview",
+    "gemini-omni-1.1-flash",
+    "gemini-omni-1.2-flash",
+    "gemini-3.5-transcribe",
+    "gemini-3.6-flash",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
+    "gemini-4-argon",
+    "gemini-4-carbon",
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
+    "lyria-3-clip-preview",
+    "lyria-3-pro-preview",
+    "lyria-3.5",
+    "gemini-3.1-flash-tts-preview",
+    "gemini-3.8-flash-tts",
+    "gemini-3.8-flash-lite-tts",
+    "gemini-robotics-er-2-preview",
+    "gemini-2.5-computer-use-preview-10-2025",
+    "antigravity-preview-05-2026",
+    "antigravity-preview-09-2026",
+    "antigravity-preview-latest",
+    "deep-research-max-preview-04-2026",
+    "deep-research-preview-04-2026"
+  ],
+  "sent": [
+    {
+      "probe": "I1",
+      "sends": "\"What time is it in Oslo? Use the tool.\", one tool, stored nowhere",
+      "asks": "What do a thought and a tool call look like in the stream?",
+      "path": "/interactions",
+      "request": {
+        "model": "gemini-3.8-flash",
+        "stream": true,
+        "store": false,
+        "input": [
+          {
+            "type": "user_input",
+            "content": [
+              {
+                "type": "text",
+                "text": "What time is it in Oslo? Use the tool."
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "name": "get_time",
+            "description": "The current local time in a city.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "The city's name in English"
+                },
+                "days_ahead": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Days from today; 0 is today"
+                }
+              },
+              "required": ["city"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "generation_config": {
+          "max_output_tokens": 4000,
+          "thinking_summaries": "auto"
+        }
+      },
+      "status": 200,
+      "runs": [
+        {
+          "shape": "interaction.created",
+          "count": 1
+        },
+        {
+          "shape": "interaction.status_update",
+          "count": 1
+        },
+        {
+          "shape": "step.start:thought",
+          "count": 1
+        },
+        {
+          "shape": "step.delta:thought_signature",
+          "count": 1
+        },
+        {
+          "shape": "step.stop",
+          "count": 1
+        },
+        {
+          "shape": "step.start:function_call",
+          "count": 1
+        },
+        {
+          "shape": "step.delta:arguments_delta",
+          "count": 1
+        },
+        {
+          "shape": "step.stop",
+          "count": 1
+        },
+        {
+          "shape": "interaction.completed:requires_action",
+          "count": 1
+        }
+      ],
+      "outcome": {
+        "end": "requires_action",
+        "usage": {
+          "total_tokens": 174,
+          "total_input_tokens": 96,
+          "input_tokens_by_modality": [
+            {
+              "modality": "text",
+              "tokens": 96
+            }
+          ],
+          "total_cached_tokens": 0,
+          "total_output_tokens": 23,
+          "total_tool_use_tokens": 0,
+          "total_thought_tokens": 55,
+          "initial_input_tokens": 96
+        }
+      },
+      "timing": {
+        "sent": 0,
+        "firstByte": 15060,
+        "end": 52562
+      }
+    },
+    {
+      "probe": "I2",
+      "sends": "I1's steps and the call's result, the whole conversation, stored nowhere",
+      "asks": "Does a tool round work with nothing stored on Google's side?",
+      "path": "/interactions",
+      "request": {
+        "model": "gemini-3.8-flash",
+        "stream": true,
+        "store": false,
+        "input": [
+          {
+            "type": "user_input",
+            "content": [
+              {
+                "type": "text",
+                "text": "What time is it in Oslo? Use the tool."
+              }
+            ]
+          },
+          {
+            "type": "thought",
+            "signature": "<504 characters>"
+          },
+          {
+            "id": "<redacted>",
+            "type": "function_call",
+            "name": "get_time",
+            "arguments": {
+              "city": "Oslo",
+              "days_ahead": 0
+            }
+          },
+          {
+            "type": "function_result",
+            "name": "get_time",
+            "call_id": "<redacted>",
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\"city\":\"Oslo\",\"time\":\"14:05\"}"
+                }
+              ]
+            }
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "name": "get_time",
+            "description": "The current local time in a city.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "The city's name in English"
+                },
+                "days_ahead": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Days from today; 0 is today"
+                }
+              },
+              "required": ["city"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "generation_config": {
+          "max_output_tokens": 4000,
+          "thinking_summaries": "auto"
+        }
+      },
+      "status": 200,
+      "runs": [
+        {
+          "shape": "interaction.created",
+          "count": 1
+        },
+        {
+          "shape": "interaction.status_update",
+          "count": 1
+        },
+        {
+          "shape": "step.start:thought",
+          "count": 1
+        },
+        {
+          "shape": "step.delta:thought_signature",
+          "count": 1
+        },
+        {
+          "shape": "step.stop",
+          "count": 1
+        },
+        {
+          "shape": "step.start:model_output",
+          "count": 1
+        },
+        {
+          "shape": "step.delta:text",
+          "count": 1
+        },
+        {
+          "shape": "step.stop",
+          "count": 1
+        },
+        {
+          "shape": "interaction.completed:completed",
+          "count": 1
+        }
+      ],
+      "outcome": {
+        "text": "The current time in Oslo is 14:05 (2:05 PM).",
+        "end": "completed",
+        "usage": {
+          "total_tokens": 258,
+          "total_input_tokens": 210,
+          "input_tokens_by_modality": [
+            {
+              "modality": "text",
+              "tokens": 210
+            }
+          ],
+          "total_cached_tokens": 0,
+          "total_output_tokens": 19,
+          "total_tool_use_tokens": 0,
+          "total_thought_tokens": 29,
+          "initial_input_tokens": 210
+        }
+      },
+      "timing": {
+        "sent": 52563,
+        "firstByte": 15070,
+        "end": 17436
+      }
+    },
+    {
+      "probe": "I3",
+      "sends": "the same, with the first prompt changed",
+      "asks": "Is a thought's signature still taken after an earlier message changed?",
+      "path": "/interactions",
+      "request": {
+        "model": "gemini-3.8-flash",
+        "stream": true,
+        "store": false,
+        "input": [
+          {
+            "type": "user_input",
+            "content": [
+              {
+                "type": "text",
+                "text": "What is the time in Oslo now? Use the tool."
+              }
+            ]
+          },
+          {
+            "type": "thought",
+            "signature": "<504 characters>"
+          },
+          {
+            "id": "<redacted>",
+            "type": "function_call",
+            "name": "get_time",
+            "arguments": {
+              "city": "Oslo",
+              "days_ahead": 0
+            }
+          },
+          {
+            "type": "function_result",
+            "name": "get_time",
+            "call_id": "<redacted>",
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\"city\":\"Oslo\",\"time\":\"14:05\"}"
+                }
+              ]
+            }
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "name": "get_time",
+            "description": "The current local time in a city.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "The city's name in English"
+                },
+                "days_ahead": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Days from today; 0 is today"
+                }
+              },
+              "required": ["city"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "generation_config": {
+          "max_output_tokens": 4000,
+          "thinking_summaries": "auto"
+        }
+      },
+      "status": 200,
+      "runs": [
+        {
+          "shape": "interaction.created",
+          "count": 1
+        },
+        {
+          "shape": "interaction.status_update",
+          "count": 1
+        },
+        {
+          "shape": "step.start:thought",
+          "count": 1
+        },
+        {
+          "shape": "step.delta:thought_signature",
+          "count": 1
+        },
+        {
+          "shape": "step.stop",
+          "count": 1
+        },
+        {
+          "shape": "step.start:model_output",
+          "count": 1
+        },
+        {
+          "shape": "step.delta:text",
+          "count": 1
+        },
+        {
+          "shape": "step.stop",
+          "count": 1
+        },
+        {
+          "shape": "interaction.completed:completed",
+          "count": 1
+        }
+      ],
+      "outcome": {
+        "text": "The current time in Oslo is 14:05.",
+        "end": "completed",
+        "usage": {
+          "total_tokens": 242,
+          "total_input_tokens": 211,
+          "input_tokens_by_modality": [
+            {
+              "modality": "text",
+              "tokens": 211
+            }
+          ],
+          "total_cached_tokens": 0,
+          "total_output_tokens": 13,
+          "total_tool_use_tokens": 0,
+          "total_thought_tokens": 18,
+          "initial_input_tokens": 211
+        }
+      },
+      "timing": {
+        "sent": 70000,
+        "firstByte": 15056,
+        "end": 44382
+      }
+    },
+    {
+      "probe": "I4",
+      "sends": "\"Say hi in five words.\" at thinking level xhigh",
+      "asks": "What does a model do with a level it may not take: refuse, or use another?",
+      "path": "/interactions",
+      "request": {
+        "model": "gemini-3.8-flash",
+        "stream": true,
+        "store": false,
+        "input": [
+          {
+            "type": "user_input",
+            "content": [
+              {
+                "type": "text",
+                "text": "Say hi in five words."
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "name": "get_time",
+            "description": "The current local time in a city.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "The city's name in English"
+                },
+                "days_ahead": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Days from today; 0 is today"
+                }
+              },
+              "required": ["city"],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "generation_config": {
+          "max_output_tokens": 4000,
+          "thinking_summaries": "auto",
+          "thinking_level": "xhigh"
+        }
+      },
+      "status": 400,
+      "outcome": {
+        "error": {
+          "message": "Thinking level THINKING_LEVEL_XHIGH is not supported for this model. Please retry with other thinking level.",
+          "code": "invalid_request"
+        }
+      },
+      "timing": {
+        "sent": 114382,
+        "firstByte": 124,
+        "end": 124
+      }
+    },
+    {
+      "probe": "G1",
+      "sends": "\"What time is it in Oslo? Use the tool.\", one tool",
+      "asks": "Where do thoughts, the call and its signature come in the chunks?",
+      "path": "/models/gemini-3.8-flash:streamGenerateContent?alt=sse",
+      "request": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "What time is it in Oslo? Use the tool."
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "get_time",
+                "description": "The current local time in a city.",
+                "parametersJsonSchema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string",
+                      "description": "The city's name in English"
+                    },
+                    "days_ahead": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Days from today; 0 is today"
+                    }
+                  },
+                  "required": ["city"],
+                  "additionalProperties": false
+                }
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "maxOutputTokens": 4000,
+          "thinkingConfig": {
+            "includeThoughts": true
+          }
+        }
+      },
+      "status": 200,
+      "runs": [
+        {
+          "shape": "call+sig+usage",
+          "count": 1
+        },
+        {
+          "shape": "empty+finish:STOP+usage",
+          "count": 1
+        }
+      ],
+      "outcome": {
+        "end": "STOP",
+        "usage": {
+          "promptTokenCount": 96,
+          "candidatesTokenCount": 23,
+          "totalTokenCount": 193,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 96
+            }
+          ],
+          "thoughtsTokenCount": 74,
+          "serviceTier": "standard"
+        }
+      },
+      "timing": {
+        "sent": 114507,
+        "firstByte": 117944,
+        "end": 117958
+      }
+    },
+    {
+      "probe": "G2",
+      "sends": "G1's parts as they came, and the call's result",
+      "asks": "Does the round end in an answer?",
+      "path": "/models/gemini-3.8-flash:streamGenerateContent?alt=sse",
+      "request": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "What time is it in Oslo? Use the tool."
+              }
+            ]
+          },
+          {
+            "role": "model",
+            "parts": [
+              {
+                "functionCall": {
+                  "name": "get_time",
+                  "args": {
+                    "days_ahead": 0,
+                    "city": "Oslo"
+                  },
+                  "id": "<redacted>"
+                },
+                "thoughtSignature": "<640 characters>"
+              },
+              {
+                "text": ""
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "functionResponse": {
+                  "id": "<redacted>",
+                  "name": "get_time",
+                  "response": {
+                    "city": "Oslo",
+                    "time": "14:05"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "get_time",
+                "description": "The current local time in a city.",
+                "parametersJsonSchema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string",
+                      "description": "The city's name in English"
+                    },
+                    "days_ahead": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Days from today; 0 is today"
+                    }
+                  },
+                  "required": ["city"],
+                  "additionalProperties": false
+                }
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "maxOutputTokens": 4000,
+          "thinkingConfig": {
+            "includeThoughts": true
+          }
+        }
+      },
+      "status": 200,
+      "runs": [
+        {
+          "shape": "text+usage",
+          "count": 1
+        },
+        {
+          "shape": "empty+sig+finish:STOP+usage",
+          "count": 1
+        }
+      ],
+      "outcome": {
+        "text": "The current time in Oslo is 14:05 (2:05 PM).",
+        "end": "STOP",
+        "usage": {
+          "promptTokenCount": 218,
+          "candidatesTokenCount": 19,
+          "totalTokenCount": 262,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 218
+            }
+          ],
+          "thoughtsTokenCount": 25,
+          "serviceTier": "standard"
+        }
+      },
+      "timing": {
+        "sent": 232465,
+        "firstByte": 27605,
+        "end": 27633
+      }
+    },
+    {
+      "probe": "G3",
+      "sends": "the same, with every signature taken out",
+      "asks": "Is the round refused without the call's signature?",
+      "path": "/models/gemini-3.8-flash:streamGenerateContent?alt=sse",
+      "request": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "What time is it in Oslo? Use the tool."
+              }
+            ]
+          },
+          {
+            "role": "model",
+            "parts": [
+              {
+                "functionCall": {
+                  "name": "get_time",
+                  "args": {
+                    "days_ahead": 0,
+                    "city": "Oslo"
+                  },
+                  "id": "<redacted>"
+                }
+              },
+              {
+                "text": ""
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "functionResponse": {
+                  "id": "<redacted>",
+                  "name": "get_time",
+                  "response": {
+                    "city": "Oslo",
+                    "time": "14:05"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "get_time",
+                "description": "The current local time in a city.",
+                "parametersJsonSchema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string",
+                      "description": "The city's name in English"
+                    },
+                    "days_ahead": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Days from today; 0 is today"
+                    }
+                  },
+                  "required": ["city"],
+                  "additionalProperties": false
+                }
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "maxOutputTokens": 4000,
+          "thinkingConfig": {
+            "includeThoughts": true
+          }
+        }
+      },
+      "status": 400,
+      "outcome": {
+        "error": {
+          "code": 400,
+          "message": "Function call is missing a thought_signature in functionCall parts. This is required for tools to work correctly, and missing thought_signature may lead to degraded model performance. Additional data, function call `default_api:get_time` , position 2. Please refer to https://aistudio.google.com/docs/thought-signatures for more details.",
+          "status": "INVALID_ARGUMENT"
+        }
+      },
+      "timing": {
+        "sent": 260098,
+        "firstByte": 92,
+        "end": 92
+      }
+    }
+  ]
+}
