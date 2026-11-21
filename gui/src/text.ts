@@ -1742,12 +1742,12 @@ export const SETTING_GROUPS: readonly {
   },
   {
     heading: "Local server",
-    note: "at the next start",
+    note: "requires restart",
     names: ["TRANSPARENTTY_SERVER_PORT", "TRANSPARENTTY_SERVER_TOKEN"],
   },
   {
     heading: "Folders",
-    note: "at the next start",
+    note: "requires restart",
     names: [
       "TRANSPARENTTY_SESSIONS_DIR",
       "TRANSPARENTTY_PROMPTS_DIR",
@@ -1827,6 +1827,6 @@ export const CLEAR_SETTING_TEXT = "Clear";
 export const KEEP_SETTING_TEXT = "Keep in file";
 export const ALSO_FILED_TEXT = "also in the file";
 /** Beside a setting saved since the agent started that waits for its next start: the server's, and the folders. */
-export const PENDING_SETTING_TEXT = "saved · next start";
+export const PENDING_SETTING_TEXT = "saved · requires restart";
 export const SETTINGS_SAVED_TEXT =
-  "Saved. Providers and limits apply now; the local server and the folders at the next start.";
+  "Saved. Providers and limits apply now; the local server and the folders require a restart.";
