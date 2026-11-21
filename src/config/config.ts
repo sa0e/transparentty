@@ -1,5 +1,6 @@
 /**
- * Runtime configuration, read from environment variables.
+ * Runtime configuration, read from environment variables, with the settings
+ * file laid under them by the composition root (ADR-0049).
  *
  * `loadConfig` takes the environment as an argument instead of reading
  * `process.env` itself, so it stays a pure function that tests can call with
@@ -7,6 +8,35 @@
  */
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
+
+/**
+ * Every setting the settings file may hold (ADR-0049), by the environment's
+ * names, in the page's four groups: providers, limits, the local server and
+ * folders. The profiles folder's old name, `TRANSPARENTTY_AGENTS_DIR`, is read
+ * from the environment alone.
+ */
+export const SETTING_NAMES = [
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_BASE_URL",
+  "ANTHROPIC_MODEL",
+  "ANTHROPIC_THINKING",
+  "OPENAI_BASE_URL",
+  "OPENAI_MODEL",
+  "OPENAI_API_KEY",
+  "TRANSPARENTTY_MAX_ROUNDS",
+  "TRANSPARENTTY_SILENCE_SECONDS",
+  "TRANSPARENTTY_COMMAND_SECONDS",
+  "TRANSPARENTTY_SEARCH_SECONDS",
+  "TRANSPARENTTY_RESULT_CHARS",
+  "TRANSPARENTTY_SERVER_TOKEN",
+  "TRANSPARENTTY_SERVER_PORT",
+  "TRANSPARENTTY_SESSIONS_DIR",
+  "TRANSPARENTTY_PROMPTS_DIR",
+  "TRANSPARENTTY_PROFILES_DIR",
+  "TRANSPARENTTY_MEMORY_DIR",
+] as const;
+
+export type SettingName = (typeof SETTING_NAMES)[number];
 
 /** The most a single reply may generate, thinking included. Room for a full answer. */
 const DEFAULT_MAX_TOKENS = 16_000;

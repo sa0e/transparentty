@@ -1,0 +1,107 @@
+/**
+ * The settings file (ADR-0049): `settings.json` in the config folder, the
+ * environment's names with string values. The environment is laid over it,
+ * so a value set there wins for the run; a blank one does not count, as
+ * `loadConfig` reads a blank value as unset. No file means no settings. A
+ * file that cannot be read, is not JSON or does not fit stops the start,
+ * with every problem at once, since a misspelled name would otherwise be
+ * dropped without a word.
+ *
+ *     { "OPENAI_BASE_URL": "http://127.0.0.1:1234/v1", "TRANSPARENTTY_MAX_ROUNDS": "50" }
+ */
+
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { codeOf } from "../tools/folder.ts";
+import { ConfigError, type Environment, SETTING_NAMES, type SettingName } from "./config.ts";
+
+/** What the file holds, by name. */
+export type Settings = Readonly<Partial<Record<SettingName, string>>>;
+
+/** Where a setting's value comes from. A setting with neither has its default. */
+export type Source = "environment" | "file";
+
+/** The environment the configuration is read from, with the file under it, and where each setting set came from. */
+export type Layered = {
+  readonly env: Environment;
+  readonly sources: ReadonlyMap<SettingName, Source>;
+};
+
+const KNOWN: ReadonlySet<string> = new Set(SETTING_NAMES);
+
+/** `$XDG_CONFIG_HOME/transparentty/settings.json`, else under `~/.config`; `undefined` when neither can be named. */
+export function settingsFileOf(env: Environment): string | undefined {
+  const { XDG_CONFIG_HOME, HOME } = env;
+  const config = given(XDG_CONFIG_HOME);
+  if (config !== undefined) return join(config, "transparentty", "settings.json");
+  const home = given(HOME);
+  return home === undefined ? undefined : join(home, ".config", "transparentty", "settings.json");
+}
+
+/**
+ * The settings `file` holds; none when there is no file.
+ *
+ * @throws {ConfigError} when the file cannot be read, is not JSON, or does not fit.
+ */
+export async function readSettingsFile(file: string): Promise<Settings> {
+  let text: string;
+  try {
+    text = await readFile(file, "utf8");
+  } catch (error) {
+    const code = codeOf(error);
+    if (code === "ENOENT" || code === "ENOTDIR") return {};
+    throw new ConfigError(`${file} cannot be read (${code}).`);
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    // A parser's message can quote the text, and the text can hold a key.
+    throw new ConfigError(`${file} is not JSON. Its text is not shown, as it may hold a key.`);
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new ConfigError(
+      `${file} must hold one object: each field a setting's name, its value a string.`,
+    );
+  }
+  const settings: Partial<Record<SettingName, string>> = {};
+  const problems: string[] = [];
+  for (const [name, setting] of Object.entries(value)) {
+    if (!isSettingName(name)) problems.push(`"${name}" is not a setting`);
+    else if (typeof setting !== "string") problems.push(`"${name}" must be a string`);
+    else settings[name] = setting;
+  }
+  if (problems.length > 0) throw new ConfigError(`${file} does not fit: ${problems.join("; ")}.`);
+  return settings;
+}
+
+/** The environment with the file's settings under it: a setting the environment leaves unset or blank takes the file's value. */
+export function layered(settings: Settings, env: Environment): Layered {
+  const merged: Record<string, string | undefined> = { ...env };
+  const sources = new Map<SettingName, Source>();
+  for (const name of SETTING_NAMES) {
+    if (setInEnvironment(env, name)) sources.set(name, "environment");
+    else if (given(settings[name]) !== undefined) {
+      merged[name] = settings[name];
+      sources.set(name, "file");
+    }
+  }
+  return { env: merged, sources };
+}
+
+/** Whether the environment sets this one, the profiles folder by its old name too, which `loadConfig` still reads. */
+function setInEnvironment(env: Environment, name: SettingName): boolean {
+  if (given(env[name]) !== undefined) return true;
+  const { TRANSPARENTTY_AGENTS_DIR: oldName } = env;
+  return name === "TRANSPARENTTY_PROFILES_DIR" && given(oldName) !== undefined;
+}
+
+function isSettingName(name: string): name is SettingName {
+  return KNOWN.has(name);
+}
+
+/** A value, with a blank one counted as none. */
+function given(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed === "" ? undefined : trimmed;
+}

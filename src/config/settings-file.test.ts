@@ -1,0 +1,117 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ConfigError, loadConfig } from "./config.ts";
+import { layered, readSettingsFile, settingsFileOf } from "./settings-file.ts";
+
+let base: string;
+let file: string;
+
+beforeEach(async () => {
+  base = await realpath(await mkdtemp(join(tmpdir(), "transparentty-settings-")));
+  file = join(base, "settings.json");
+});
+
+afterEach(async () => {
+  await rm(base, { recursive: true, force: true });
+});
+
+/** The message of what reading `file` throws, after writing `text` into it. */
+async function refusal(text: string): Promise<string> {
+  await writeFile(file, text);
+  const error = await readSettingsFile(file).catch((thrown: unknown) => thrown);
+  expect(error).toBeInstanceOf(ConfigError);
+  return (error as ConfigError).message;
+}
+
+describe("settingsFileOf", () => {
+  test("is in the XDG config folder, else under the home folder's .config, else nowhere", () => {
+    expect(settingsFileOf({ XDG_CONFIG_HOME: "/x", HOME: "/h" })).toBe(
+      "/x/transparentty/settings.json",
+    );
+    expect(settingsFileOf({ XDG_CONFIG_HOME: " ", HOME: "/h" })).toBe(
+      "/h/.config/transparentty/settings.json",
+    );
+    expect(settingsFileOf({})).toBeUndefined();
+  });
+});
+
+describe("readSettingsFile", () => {
+  test("gives no settings when there is no file", async () => {
+    expect(await readSettingsFile(file)).toEqual({});
+    expect(await readSettingsFile(join(base, "not-a-folder", "settings.json"))).toEqual({});
+  });
+
+  test("gives each setting the file names", async () => {
+    await writeFile(file, '{ "OPENAI_MODEL": "m", "TRANSPARENTTY_MAX_ROUNDS": "50" }');
+    expect(await readSettingsFile(file)).toEqual({
+      OPENAI_MODEL: "m",
+      TRANSPARENTTY_MAX_ROUNDS: "50",
+    });
+  });
+
+  test("refuses a file that is not JSON, naming the file and never quoting its text", async () => {
+    const message = await refusal('{ "ANTHROPIC_API_KEY": sk-ant-not-quoted }');
+    expect(message).toStartWith(`${file} is not JSON.`);
+    expect(message).not.toContain("sk-ant");
+  });
+
+  test("refuses anything but one object", async () => {
+    for (const text of ["[]", '"ANTHROPIC_API_KEY"', "null"]) {
+      expect(await refusal(text)).toContain("must hold one object");
+    }
+  });
+
+  test("names every name that is not a setting and every value that is not a string, at once", async () => {
+    const message = await refusal('{ "ANTHROPIC_API_KY": "k", "TRANSPARENTTY_MAX_ROUNDS": 50 }');
+    expect(message).toBe(
+      `${file} does not fit: "ANTHROPIC_API_KY" is not a setting; "TRANSPARENTTY_MAX_ROUNDS" must be a string.`,
+    );
+  });
+
+  test("refuses a file that is there and cannot be read", async () => {
+    await mkdir(file);
+    const error = await readSettingsFile(file).catch((thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(ConfigError);
+    expect((error as ConfigError).message).toBe(`${file} cannot be read (EISDIR).`);
+  });
+});
+
+describe("layered", () => {
+  test("lays the environment over the file, a blank value of it letting the file's through", () => {
+    const { env, sources } = layered(
+      { OPENAI_BASE_URL: "http://file/v1", OPENAI_MODEL: "from-file", OPENAI_API_KEY: "file-key" },
+      { OPENAI_MODEL: "from-env", OPENAI_API_KEY: "", HOME: "/h" },
+    );
+    expect(env).toEqual({
+      OPENAI_BASE_URL: "http://file/v1",
+      OPENAI_MODEL: "from-env",
+      OPENAI_API_KEY: "file-key",
+      HOME: "/h",
+    });
+    expect(Object.fromEntries(sources)).toEqual({
+      OPENAI_BASE_URL: "file",
+      OPENAI_MODEL: "environment",
+      OPENAI_API_KEY: "file",
+    });
+  });
+
+  test("leaves the file's profiles folder under the environment's old name for it", () => {
+    const { env, sources } = layered(
+      { TRANSPARENTTY_PROFILES_DIR: "/from-file" },
+      { TRANSPARENTTY_AGENTS_DIR: "/from-env" },
+    );
+    expect(env).not.toHaveProperty("TRANSPARENTTY_PROFILES_DIR");
+    expect(sources.get("TRANSPARENTTY_PROFILES_DIR")).toBe("environment");
+  });
+
+  test("sets up a provider from the file alone", () => {
+    const { env } = layered({ ANTHROPIC_API_KEY: "file-key", ANTHROPIC_MODEL: "m" }, {});
+    expect(loadConfig(env).providers[0]).toMatchObject({
+      kind: "anthropic",
+      apiKey: "file-key",
+      model: "m",
+    });
+  });
+});

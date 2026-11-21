@@ -30,6 +30,7 @@ import {
   type ProviderConfig,
 } from "./config/config.ts";
 import { checkRules, RULES_FILE, readRulesFile } from "./config/rules-file.ts";
+import { layered, readSettingsFile, settingsFileOf } from "./config/settings-file.ts";
 import type { Agent } from "./core/agent-event.ts";
 import {
   type AgentEvent,
@@ -165,7 +166,10 @@ async function main(argv: string[], env: Environment): Promise<number> {
     return EXIT_USAGE;
   }
 
-  const config = loadConfig(env);
+  // The settings file, with the environment over it (ADR-0049). A command still gets the environment alone.
+  const settingsFile = settingsFileOf(env);
+  const settings = settingsFile === undefined ? {} : await readSettingsFile(settingsFile);
+  const config = loadConfig(layered(settings, env).env);
   // Sessions are saved; without a folder for them, the program does not start (ADR-0027).
   if (config.sessionsRoot === undefined) {
     throw new ConfigError(
