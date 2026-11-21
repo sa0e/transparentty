@@ -238,11 +238,11 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
 <div class="wrap">
 
 <header class="top">
-  <div class="eyebrow">Research · 2026-11-18</div>
+  <div class="eyebrow">Research · 2026-11-18 · updated 2026-11-19</div>
   <h1>How each harness takes a model from a prompt to a finished task</h1>
   <p class="lede">You give the model Task A. This page follows what happens next in transparentty and in opencode, step by step, and where transparentty stops short today.</p>
   <div class="meta">
-    <div><span class="k">transparentty</span><span class="v"><code>bb8b164</code>, the same as <code>main</code></span></div>
+    <div><span class="k">transparentty</span><span class="v"><code>main</code> at <code>a4044fe</code>, with subagents and <code>ask_user</code>; first compared at <code>bb8b164</code></span></div>
     <div><span class="k">opencode</span><span class="v"><code>dev</code> at <code>fc30827099</code></span></div>
     <div><span class="k">How it was read</span><span class="v">Two read-only explorers, one per codebase; the main claims read again in the source</span></div>
     <div><span class="k">Earlier note</span><span class="v"><code>docs/research/2026-11-15-opencode-comparison.md</code> covers tools, permissions and storage</span></div>
@@ -252,8 +252,9 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
 <section aria-labelledby="short">
   <h2 id="short">The short answer</h2>
   <div class="answer">
-    <p><strong>The loop is the same in both.</strong> Send a request, run the tools the model asked for, send the results back, and repeat until the model asks for nothing more. Neither uses an SDK's built-in loop.</p>
+    <p><strong>The loop is the same in both.</strong> Send a request, run the tools the model asked for, send the results back, and repeat until the model asks for nothing more. Neither uses an SDK's built-in loop. transparentty now sends its Anthropic requests through Anthropic's own SDK, one request at a time, with the SDK's retries and timeout switched off.</p>
     <p><strong>What differs is everything around it.</strong> opencode surrounds the loop with machinery that keeps the model working: no round limit, a nudge after the output limit, compaction mid-turn, prompts that steer in while it works, and a judge that can send it back to work. transparentty keeps the loop bare. It stops early, and everything it does is an event you can see.</p>
+    <p><strong>Both can now hand work to subagents.</strong> A transparentty boss waits inside its <code>delegate</code> call, and the subagent's last reply comes back as that call's result. opencode's subagents run in the background, and each report arrives later as a message.</p>
   </div>
 </section>
 
@@ -266,7 +267,7 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
   </div>
   <div class="lanes">
     <div class="lane">
-      <div class="head"><span class="name tty">transparentty</span><span class="where">answer() · src/core/turn.ts:627</span></div>
+      <div class="head"><span class="name tty">transparentty</span><span class="where">answer() · src/core/turn.ts:629</span></div>
       <ol class="flow">
         <li class="only-tty"><span class="n">1</span><div class="body"><span class="what">The prompt arrives</span><span class="how">Refused as busy if this agent is already answering. There is no queue.</span><span class="ev">prompt_submitted</span></div></li>
         <li><span class="n">2</span><div class="body"><span class="what">Build the request from the log</span><span class="how">The system prompt fixed when the agent started, and the agent's line of the history.</span><span class="ev">model_call_started</span></div></li>
@@ -274,7 +275,7 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
         <li><span class="n">4</span><div class="body"><span class="what">Call the model</span><span class="how">Up to 3 tries, only before the reply starts. A minute of silence on the wire ends an attempt (Anthropic).</span><span class="ev">reply_completed · retry_scheduled</span></div></li>
         <li><span class="n">5</span><div class="body"><span class="what">Did the reply stop to ask for tools?</span><span class="how">If not, the turn ends here. Any other stop, an output limit included, ends it.</span></div></li>
         <li><span class="n">6</span><div class="body"><span class="what">Is this the 10th model call?</span><span class="how">If so, the calls are skipped and the turn ends. The model is not asked to sum up.</span><span class="ev">round_limit_reached</span></div></li>
-        <li><span class="n">7</span><div class="body"><span class="what">Run the calls once the reply has ended</span><span class="how">Reads side by side. A write or a command alone, after you allow it or a rule does.</span><span class="ev">permission_asked · tool_run_finished</span></div></li>
+        <li><span class="n">7</span><div class="body"><span class="what">Run the calls once the reply has ended</span><span class="how">Reads side by side. A write or a command alone, after you allow it or a rule does. A <code>delegate</code> call waits for its subagent's whole turn.</span><span class="ev">permission_asked · tool_run_finished</span></div></li>
         <li class="loop">Back to step 2</li>
         <li class="end only-tty"><span class="n">8</span><div class="body"><span class="what">At the end: ration results, if switched on</span><span class="how">Off by default. Cuts each long result down with a model call, as an edit you can undo.</span><span class="ev">ration_started</span></div></li>
       </ol>
@@ -329,6 +330,11 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
         <td class="t">Asks you, with the diff. Without the window it is denied. The loop waits for the answer, with no time limit.</td>
         <td class="o">Allowed by default; only <code>.env</code> asks. A refusal without words ends the turn; with words it is a correction the model reads.</td>
       </tr>
+      <tr class="both">
+        <th scope="row">The model needs to ask you <span class="pill same">same</span></th>
+        <td class="t"><code>ask_user</code>: one to five questions, each with two to four options, and your own words are always one more pick. The run waits for your answers. With no window, the model reads that it should ask in its reply instead. A subagent can ask too.</td>
+        <td class="o"><code>question</code>, allowed for Build and denied to the General subagent. A "Type your own answer" option is added to each question. The run waits for the form. A dismissal with no words is not shown to the model; with words, the model reads them and goes on.</td>
+      </tr>
       <tr>
         <th scope="row">Bad tool input</th>
         <td class="t">An error result naming each problem. The model tries again.</td>
@@ -351,17 +357,22 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
       </tr>
       <tr>
         <th scope="row">How long it may run</th>
-        <td class="t">10 model calls per prompt. At the limit the calls are not run and the turn ends. The model is not asked to sum up.</td>
+        <td class="t">10 model calls per prompt. At the limit the calls are not run and the turn ends. The model is not asked to sum up. A subagent has its own 10 for each prompt it is given.</td>
         <td class="o">No limit unless an agent sets <code>steps</code>. On the last step it is told to summarize, and tools are switched off in a way that keeps the cache.</td>
       </tr>
       <tr>
         <th scope="row">Staying on track</th>
         <td class="t">Nothing added: no todo list, plan mode or reminders. On purpose: the program adds no hidden text.</td>
-        <td class="o">A todo tool (off by default), a plan agent whose reminder is put back each step, <code>/goal</code> with a judge model, and subagents that report into the inbox.</td>
+        <td class="o">A todo tool (off by default), a plan agent whose reminder is put back each step, and <code>/goal</code> with a judge model.</td>
+      </tr>
+      <tr>
+        <th scope="row">Handing work to a subagent</th>
+        <td class="t"><code>delegate</code> starts one that sees nothing of the conversation, as a profile you made or as its boss. The boss's call waits for the subagent's turn and gets its last reply as the result. At most four run at once for one boss. A subagent starts none of its own. <code>message_subagent</code> gives one a new prompt; it keeps all it was told and did.</td>
+        <td class="o"><code>subagent</code> returns at once with a session id; the child works in the background. A <code>&lt;subagent&gt;</code> message arrives in the parent's inbox each time the child goes idle. A follow-up to a running child joins its run. The General and Explore subagents may not start subagents.</td>
       </tr>
       <tr>
         <th scope="row">You stop it</th>
-        <td class="t">The turn's one stop signal ends the call or the running tools. <code>reply_cancelled</code>; calls not run are <code>stopped</code>.</td>
+        <td class="t">The turn's one stop signal ends the call or the running tools. <code>reply_cancelled</code>; calls not run are <code>stopped</code>. Stopping a boss stops its subagents too.</td>
         <td class="o">The run is interrupted. Tools get 5 seconds to stop on their own.</td>
       </tr>
       <tr>
@@ -387,10 +398,11 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
       <div class="body">
         <h3>The 10-round limit ends the work with no summary</h3>
         <p>A coding task often takes more than 10 model calls. At the limit the calls the model asked for are skipped and the turn ends. The model reads "Not run: this prompt reached its limit of 10 rounds." only with your next prompt.</p>
+        <p>Subagents soften this a little. A boss can hand pieces of the task to subagents, each with 10 rounds of its own. A subagent that runs out does not end its boss's turn: the boss reads that it did not finish, and what it said last. The boss's own limit still ends the work with no summary.</p>
         <dl>
           <dt>opencode</dt><dd>No limit by default. With one, a last call with tools switched off that asks what is done, what is left and what comes next.</dd>
           <dt>To borrow</dt><dd>A last round without tools that asks for a summary. Today you can raise the limit with <code>TRANSPARENTTY_MAX_ROUNDS</code>, up to 9999.</dd>
-          <dt>Touches</dt><dd>ADR-0023, decision 2; <code>src/core/turn.ts:638</code></dd>
+          <dt>Touches</dt><dd>ADR-0023, decision 2; <code>src/core/turn.ts:640</code>; ADR-0039, decision 5, for a subagent</dd>
         </dl>
       </div>
     </li>
@@ -402,7 +414,7 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
         <dl>
           <dt>opencode</dt><dd>The limit comes from the model's catalog, fitted to the room left. At the limit it tells the model to go on in smaller pieces, up to three times.</dd>
           <dt>To borrow</dt><dd>The limit from the model's list, as ADR-0036 already keeps input limits. A continuation written as a prompt file.</dd>
-          <dt>Touches</dt><dd><code>src/config/config.ts:12</code>; <code>callsAskedIn</code> in <code>src/core/turn.ts:985</code></dd>
+          <dt>Touches</dt><dd><code>src/config/config.ts:12</code>; <code>callsAskedIn</code> in <code>src/core/turn.ts:1207</code></dd>
         </dl>
       </div>
     </li>
@@ -422,11 +434,11 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
       <span class="rank">4</span>
       <div class="body">
         <h3>Every write and command waits for you</h3>
-        <p>This is the safety ADR-0025 chose. On a long task it means an ask for each edit, unless you use Always allow or a rule. From the command line, with no window, every write is denied.</p>
+        <p>This is the safety ADR-0025 chose. On a long task it means an ask for each edit, unless you use Always allow or a rule. From the command line, with no window, every write is denied. A subagent asks the same way, so four subagents at work can ask at once, each where its agent is shown.</p>
         <dl>
-          <dt>opencode</dt><dd>Allows everything by default and asks only before reading <code>.env</code>.</dd>
+          <dt>opencode</dt><dd>Allows everything by default and asks only before reading <code>.env</code>. Its General subagent does the same.</dd>
           <dt>To borrow</dt><dd>Not the default. Splitting a shell chain, so <code>bun test &amp;&amp; bun run lint</code> can match allow rules, would cut the asks.</dd>
-          <dt>Touches</dt><dd>ADR-0025; ADR-0026</dd>
+          <dt>Touches</dt><dd>ADR-0025; ADR-0026; ADR-0039, which counts asks from several agents at once among its costs</dd>
         </dl>
       </div>
     </li>
@@ -435,7 +447,7 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
 
 <section aria-labelledby="principle">
   <h2 id="principle">A principle, not a gap</h2>
-  <p>opencode adds texts of its own to the conversation that the user never wrote. transparentty's rule is that the program adds no hidden text: everything it says to the model is a tool result in the log. These are the ones found, paraphrased.</p>
+  <p>opencode adds texts of its own to the conversation that the user never wrote. transparentty's rule is that the program adds no hidden text: everything it says to the model is a tool result in the log. Its subagents keep the rule: a subagent's report is the result of the boss's own <code>delegate</code> call, where opencode's arrives as a message of its own (the last row). These are the ones found, paraphrased.</p>
   <table class="grid added" aria-labelledby="principle">
     <thead>
       <tr><th scope="col">What it adds</th><th scope="col">What it tells the model</th><th scope="col">Where, under core/src/</th></tr>
@@ -464,7 +476,7 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
     <li>An edit needs a fresh read of the file, checked by SHA-256.</li>
     <li>Keys are masked in results and kept out of commands' environment.</li>
     <li>Every decision names who made it: the built-in list, a rule by its id, or you.</li>
-    <li><code>ask_user</code>, a question tool whose run waits for your answers, is built and tested but not yet offered to the model. Its page is increment 2 (ADR-0038).</li>
+    <li>A subagent's work is in the same log, under the call that started it, and shows on its boss's card. It asks you before it changes anything, as every agent does.</li>
   </ul>
 </section>
 
@@ -475,17 +487,21 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
       <span class="who tty">transparentty</span>
       <span class="root">paths from the repository root</span>
       <ul>
-        <li><code>src/core/turn.ts:627-743</code><span>answer(), the loop</span></li>
-        <li><code>src/core/turn.ts:122</code><span>DEFAULT_MAX_ROUNDS = 10</span></li>
-        <li><code>src/core/turn.ts:1122-1146</code><span>submit(), and the busy refusal</span></li>
-        <li><code>src/core/turn.ts:999-1119</code><span>ask(), one model call</span></li>
-        <li><code>src/core/turn.ts:1432-1444</code><span>batchesOf(), reads side by side</span></li>
-        <li><code>src/core/turn.ts:905-983</code><span>ration(), at the end of a turn</span></li>
-        <li><code>src/core/history.ts:447-486</code><span>the texts of skipped calls</span></li>
+        <li><code>src/core/turn.ts:629-754</code><span>answer(), the loop</span></li>
+        <li><code>src/core/turn.ts:123</code><span>DEFAULT_MAX_ROUNDS = 10</span></li>
+        <li><code>src/core/turn.ts:1008-1022</code><span>submitTurn(), and the busy refusal</span></li>
+        <li><code>src/core/turn.ts:1221-1341</code><span>ask(), one model call</span></li>
+        <li><code>src/core/turn.ts:1631-1643</code><span>batchesOf(), reads side by side</span></li>
+        <li><code>src/core/turn.ts:1127-1205</code><span>ration(), at the end of a turn</span></li>
+        <li><code>src/core/turn.ts:885-1002</code><span>delegate() and speak(), a subagent's turn</span></li>
+        <li><code>src/core/turn.ts:126</code><span>SUBAGENTS_AT_ONCE = 4</span></li>
+        <li><code>src/core/history.ts:460-489</code><span>the texts of skipped calls</span></li>
         <li><code>src/core/retry.ts:33-38</code><span>the retry policy</span></li>
+        <li><code>src/providers/anthropic/provider.ts:56-74</code><span>the SDK, its own retries off</span></li>
         <li><code>src/core/system-prompt.ts:46-53</code><span>the stock system prompt</span></li>
         <li><code>src/config/config.ts:12</code><span>DEFAULT_MAX_TOKENS = 16,000</span></li>
-        <li><code>src/tools/ask-user.ts</code><span>ask_user, built, not offered</span></li>
+        <li><code>src/tools/ask-user.ts</code><span>ask_user</span></li>
+        <li><code>src/tools/delegate.ts</code><span>delegate, and what the boss reads</span></li>
       </ul>
     </div>
     <div>
@@ -502,6 +518,8 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
         <li><code>core/src/model-retry.ts:22-61</code><span>the retry budgets</span></li>
         <li><code>core/src/plugin/goal.ts:15-19</code><span>/goal and its limits</span></li>
         <li><code>core/src/tool/plugin/subagent.ts:118-216</code><span>starting a subagent</span></li>
+        <li><code>core/src/tool/plugin/question.ts</code><span>the question tool</span></li>
+        <li><code>core/src/plugin/agent.ts:52-119</code><span>the agents' permissions</span></li>
         <li><code>core/src/config/plugin/instruction.ts</code><span>finding AGENTS.md files</span></li>
       </ul>
     </div>
@@ -511,15 +529,16 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
 <section aria-labelledby="certainty">
   <h2 id="certainty">How sure this is</h2>
   <ul class="certainty">
-    <li><span class="pill tty">read myself</span><span>transparentty's loop (<code>turn.ts:627-743</code>), its stock prompt and its output limit. opencode's loop, its last step, its notice text, the test for going round again, the compaction constants and steering as the default.</span></li>
+    <li><span class="pill tty">read myself</span><span>transparentty's loop (<code>turn.ts:629-754</code>), its stock prompt and its output limit. opencode's loop, its last step, its notice text, the test for going round again, the compaction constants and steering as the default.</span></li>
     <li><span class="pill same">from explorers</span><span>The rest, from two read-only explorers, one per codebase, each with file and line references: retry budgets, the plugin texts, subagents, instruction discovery.</span></li>
     <li><span class="pill same">earlier note</span><span>opencode allows every tool by default: checked for the 2026-11-15 note.</span></li>
     <li><span class="pill gap">guess</span><span>That a transparentty turn whose context overflows the window ends as failed. Not tried.</span></li>
     <li><span class="pill gap">corrected</span><span>The first version called opencode's base prompt long, as an explorer reported. Measured once the prompts were extracted, it is short: about 1,770 characters for a Claude model.</span></li>
+    <li><span class="pill tty">updated</span><span>On 2026-11-19, for <code>main</code> at <code>a4044fe</code>: subagents, <code>ask_user</code> offered, and Anthropic through its SDK. I read the loop, the limits and the retry policy again; none had changed. The subagent and question rows were read myself, on both sides.</span></li>
   </ul>
 </section>
 
-<footer>Kept in <code>research/</code>. Compared on 2026-11-18; both codebases move, so check the commits above before relying on a detail.</footer>
+<footer>Kept in <code>research/</code>. Compared on 2026-11-18 and updated on 2026-11-19; both codebases move, so check the commits above before relying on a detail.</footer>
 
 </div>
 </body>
