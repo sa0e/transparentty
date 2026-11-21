@@ -15,7 +15,8 @@
 #   check    bun run check
 #   open     bun run desktop: build, then open the window
 #   reset    delete for good, once you type yes, everything the harness and its window keep:
-#            your prompts, profiles, sessions and memory, and the window's settings and layout.
+#            your prompts, profiles, sessions and memory, your settings with their API keys
+#            (settings.json), and the window's settings and layout.
 #            The window must be closed. The harness then writes its stock prompts again, as on
 #            a fresh install. Each project's own .transparentty/ folder is not touched.
 #
@@ -73,6 +74,8 @@ function reset_data
     end
     if test -d $window
         echo "  $window: the window's settings, layout and storage, "(count (find $window -type f))" files"
+        # The settings sheet's file (ADR-0049): named, so no one deletes their keys unawares.
+        test -f $window/settings.json; and echo "    settings.json: your settings, API keys included"
     end
     read -l -P "Type yes to delete them: " answer
     if test "$answer" != yes
@@ -103,7 +106,7 @@ function run_step --argument-names name
             step "Building and opening the window (bun run desktop)"
             bun run desktop
         case reset
-            step "Resetting to a fresh install: prompts, profiles, sessions, the window's state"
+            step "Resetting to a fresh install: prompts, profiles, sessions, settings, the window's state"
             reset_data
         case '*'
             echo "No step named \"$name\"." >&2

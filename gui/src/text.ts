@@ -339,7 +339,7 @@ export function modelOptionText(option: ModelOption): string {
   const { model, name, setUp, noReasoning } = option;
   const notes = [
     ...(name === undefined ? [] : [model]),
-    ...(setUp ? ["set in .env"] : []),
+    ...(setUp ? ["set up"] : []),
     ...(noReasoning ? ["no reasoning asked for"] : []),
   ];
   return [name ?? model, ...notes].join(" · ");
@@ -365,7 +365,7 @@ export function notSetUpText(answerer: Answerer): string {
 
 /** Why a provider offers only its model set up. */
 export function unlistedText(provider: string, problem: string): string {
-  return `${provider} gave no list (${problem}): only the model set in .env is offered.`;
+  return `${provider} gave no list (${problem}): only the model set up is offered.`;
 }
 
 /** The tab that starts a new session, and the line under it (ADR-0028). */

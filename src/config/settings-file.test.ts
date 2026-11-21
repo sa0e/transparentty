@@ -3,7 +3,13 @@ import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigError, loadConfig } from "./config.ts";
-import { layered, readSettingsFile, settingsFileOf, writeSettingsFile } from "./settings-file.ts";
+import {
+  layered,
+  readSettingsFile,
+  settingsFileOf,
+  withSettingsFile,
+  writeSettingsFile,
+} from "./settings-file.ts";
 
 let base: string;
 let file: string;
@@ -127,5 +133,18 @@ describe("writeSettingsFile", () => {
     await writeSettingsFile(inside, { OPENAI_MODEL: "m" });
     expect(await readSettingsFile(inside)).toEqual({ OPENAI_MODEL: "m" });
     expect(await readdir(join(base, "transparentty"))).toEqual(["settings.json"]);
+  });
+});
+
+describe("withSettingsFile", () => {
+  test("gives a script the settings file under its environment, as the agent reads them", async () => {
+    await writeSettingsFile(join(base, "transparentty", "settings.json"), {
+      OPENAI_MODEL: "from-file",
+      OPENAI_BASE_URL: "http://file/v1",
+    });
+    const env = await withSettingsFile({ XDG_CONFIG_HOME: base, OPENAI_MODEL: "from-env" });
+    const { OPENAI_MODEL, OPENAI_BASE_URL } = env;
+    expect([OPENAI_MODEL, OPENAI_BASE_URL]).toEqual(["from-env", "http://file/v1"]);
+    expect(await withSettingsFile({})).toEqual({});
   });
 });

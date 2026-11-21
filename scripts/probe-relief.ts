@@ -18,6 +18,7 @@
 
 import { writeFile } from "node:fs/promises";
 import { anthropicOf, loadConfig } from "../src/config/config.ts";
+import { withSettingsFile } from "../src/config/settings-file.ts";
 import type { ModelMessage } from "../src/core/provider.ts";
 import { dateText, fillPlaceholders, STOCK_TEMPLATE } from "../src/core/system-prompt.ts";
 import { offersOf } from "../src/core/tool.ts";
@@ -71,7 +72,7 @@ if (outputPath === undefined) {
 }
 const output: string = outputPath;
 
-const loaded = loadConfig(process.env);
+const loaded = loadConfig(await withSettingsFile(process.env));
 const { apiKey, baseUrl = DEFAULT_BASE_URL, model } = anthropicOf(loaded);
 const folder = await openFolder(process.cwd());
 // The tools an ordinary conversation is offered: an agent's memory tool is not (ADR-0030, decision 8).

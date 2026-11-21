@@ -120,17 +120,17 @@ describe("a choice", () => {
   test("reads as a model's name and id, what sets it apart, and each provider's list", () => {
     const [anthropic, local] = groupsOf(PROVIDERS, LISTS);
     expect(anthropic?.options.map(modelOptionText)).toEqual([
-      "Claude Opus 5.5 · claude-opus-5-5 · set in .env",
+      "Claude Opus 5.5 · claude-opus-5-5 · set up",
       "Claude Fable 5.2 · claude-fable-5-2",
       "Claude Haiku 4.5 · claude-haiku-4-5-20251001 · no reasoning asked for",
     ]);
-    expect(local?.options.map(modelOptionText)).toEqual(["coder · set in .env"]);
+    expect(local?.options.map(modelOptionText)).toEqual(["coder · set up"]);
     expect(listsText(groupsOf(PROVIDERS, LISTS))).toBe("anthropic 3 models · local no list");
     expect(listsText(groupsOf(PROVIDERS, new Map([["local", { asking: true }]])))).toBe(
       "anthropic no list · local asking…",
     );
     expect(unlistedText("local", "Not Found")).toBe(
-      "local gave no list (Not Found): only the model set in .env is offered.",
+      "local gave no list (Not Found): only the model set up is offered.",
     );
   });
 });

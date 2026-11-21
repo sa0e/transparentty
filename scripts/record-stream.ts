@@ -11,6 +11,7 @@
 
 import { writeFile } from "node:fs/promises";
 import { anthropicOf, loadConfig } from "../src/config/config.ts";
+import { withSettingsFile } from "../src/config/settings-file.ts";
 import { ANTHROPIC_VERSION, toMessagesRequest } from "../src/providers/anthropic/wire.ts";
 
 const DEFAULT_PROMPT = "Say hi in five words";
@@ -41,7 +42,7 @@ if (outputPath === undefined) {
   process.exit(2);
 }
 
-const loaded = loadConfig(process.env);
+const loaded = loadConfig(await withSettingsFile(process.env));
 // These scripts only ever talk to Anthropic.
 const config = { ...anthropicOf(loaded), maxTokens: loaded.maxTokens };
 const request = {

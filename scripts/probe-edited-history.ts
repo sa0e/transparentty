@@ -16,6 +16,7 @@
 
 import { writeFile } from "node:fs/promises";
 import { anthropicOf, loadConfig } from "../src/config/config.ts";
+import { withSettingsFile } from "../src/config/settings-file.ts";
 import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "../src/core/accumulator.ts";
 import type { ModelMessage } from "../src/core/provider.ts";
 import { AnthropicSdkProvider } from "../src/providers/anthropic/provider.ts";
@@ -43,7 +44,7 @@ if (outputPath === undefined) {
   process.exit(2);
 }
 
-const loaded = loadConfig(process.env);
+const loaded = loadConfig(await withSettingsFile(process.env));
 // These scripts only ever talk to Anthropic.
 const config = { ...anthropicOf(loaded), maxTokens: loaded.maxTokens };
 const baseUrl = config.baseUrl ?? DEFAULT_BASE_URL;

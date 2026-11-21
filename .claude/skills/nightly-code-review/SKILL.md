@@ -15,7 +15,7 @@ The owner says "let's do our nightly code review" and then leaves for several ho
 - topics moved in `BACKLOG.md`;
 - a pushed branch and a PR.
 
-The unattended run never touches `main`. `main` moves only in the morning, by a fast-forward, when the owner says so. Everything else in `CLAUDE.md` still holds: the architecture rules, the conventions, tests that never touch the network, and never reading `.env`.
+The unattended run never touches `main`. `main` moves only in the morning, by a fast-forward, when the owner says so. Everything else in `CLAUDE.md` still holds: the architecture rules, the conventions, tests that never touch the network, and never reading `.env` or the settings file.
 
 The owner's choices that shape every run (first made for another project on 2026-10-25, adapted to transparentty on 2026-11-14):
 
@@ -66,15 +66,15 @@ Anything in steps 1 to 3 that fails goes into the start check (step 9), and the 
 
 Each area includes the `*.test.ts` files next to its sources.
 
-| key          | what                                                                                                                                                                                                                                               |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `edges`      | `src/main.ts`, `src/config/`, `src/server/` (the local protocol and its security boundary, ADR-0009), `src/ui/`                                                                                                                                    |
-| `turn`       | in `src/core/`: `turn`, `history`, `selection`, `reasoning`, `accumulator`, `reply`, `context`, `command`                                                                                                                                          |
-| `events`     | the rest of `src/core/` (`agent-event`, `event-log`, `wire-observer`, `wire-recorder`, `sse`, `retry`, `silence`, `errors`, `usage`, `stream-event`, `provider`, `tool`) and `src/tools/`                                                          |
-| `providers`  | `src/providers/` (both adapters, the shared stream code, the contract suite)                                                                                                                                                                       |
-| `page-model` | `gui/src/*.ts`: the page's view models, connection and event store                                                                                                                                                                                 |
-| `page-view`  | `gui/src/*.tsx`, `gui/src/styles.css`, `gui/index.html`, `gui/package.json`, `gui/tsconfig.json`                                                                                                                                                   |
-| `tooling`    | `scripts/`, `test/fixtures/`, the root config files (`package.json`, `tsconfig.json`, `biome.json`, `.gitignore`, `.env.example`), and `CLAUDE.md` and `docs/architecture.md` checked against the code (a difference in `CLAUDE.md` is a question) |
+| key          | what                                                                                                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `edges`      | `src/main.ts`, `src/config/`, `src/server/` (the local protocol and its security boundary, ADR-0009), `src/ui/`                                                                                                                                        |
+| `turn`       | in `src/core/`: `turn`, `history`, `selection`, `reasoning`, `accumulator`, `reply`, `context`, `command`                                                                                                                                              |
+| `events`     | the rest of `src/core/` (`agent-event`, `event-log`, `wire-observer`, `wire-recorder`, `sse`, `retry`, `silence`, `errors`, `usage`, `stream-event`, `provider`, `tool`) and `src/tools/`                                                              |
+| `providers`  | `src/providers/` (both adapters, the shared stream code, the contract suite)                                                                                                                                                                           |
+| `page-model` | `gui/src/*.ts`: the page's view models, connection and event store                                                                                                                                                                                     |
+| `page-view`  | `gui/src/*.tsx`, `gui/src/styles.css`, `gui/index.html`, `gui/package.json`, `gui/tsconfig.json`                                                                                                                                                       |
+| `tooling`    | `scripts/`, `test/fixtures/`, the root config files (`package.json`, `tsconfig.json`, `biome.json`, `.gitignore`, `docs/settings.md`), and `CLAUDE.md` and `docs/architecture.md` checked against the code (a difference in `CLAUDE.md` is a question) |
 
 Every tracked code file was in exactly one row on 2026-11-14. Some files are in no row, on purpose:
 
@@ -95,15 +95,15 @@ If the range is empty, the deep-dive and any backlog topics alone are the run. I
 - **What the captures prove, and what they don't.** They prove one thing: the first request of a text-only turn through the Anthropic adapter, and the terminal's output for it. The stand-in's recording has no tool call, so the captures never reach a second round with tool results, the OpenAI-compatible adapter, serve mode or the event log. For those, the tests are the guard: the expected request bodies and events in `src/providers/anthropic/wire.test.ts`, `src/providers/openai-compatible/wire.test.ts`, `src/providers/contract.test.ts`, `src/core/turn.test.ts`, `src/core/selection.test.ts` and `test/fixtures/`. A fix that needs one of those expectations changed is a question, not a fix.
 - **Never run the program against a real provider.** A run with a real key is a billed call to Anthropic, or a call to the owner's endpoint on their local network. **The session's shell exports its own `ANTHROPIC_BASE_URL`, which points at a real host.** So a run that inherits the shell and leaves out one variable can reach it. Start the program, or any script that could reach a provider, only with a clean environment, as `scripts/capture-offline.ts` does:
   - the stand-in: `bun scripts/stand-in.ts 41995`;
-  - the agent: `env -i PATH="$PATH" HOME="$HOME" ANTHROPIC_API_KEY=offline ANTHROPIC_BASE_URL=http://127.0.0.1:41995/ok TRANSPARENTTY_SERVER_PORT=41996 TRANSPARENTTY_SERVER_TOKEN=<32 or more characters> bun src/main.ts --serve 2><scratchpad>/agent.err`.
+  - the agent: `env -i PATH="$PATH" HOME="$HOME" XDG_CONFIG_HOME=<scratchpad>/config ANTHROPIC_API_KEY=offline ANTHROPIC_BASE_URL=http://127.0.0.1:41995/ok TRANSPARENTTY_SERVER_PORT=41996 TRANSPARENTTY_SERVER_TOKEN=<32 or more characters> bun src/main.ts --serve 2><scratchpad>/agent.err`.
 
-  The path after the port picks what the stand-in does (`ok`, `slow`, `cut-record`, `cut-between`, `bad-request`). Without it the stand-in answers 404. Never use ports 41990 or 41991. Never pass `--env-file`, and never copy `.env` in.
+  The path after the port picks what the stand-in does (`ok`, `slow`, `cut-record`, `cut-between`, `bad-request`). Without it the stand-in answers 404. Never use ports 41990 or 41991. Never pass `--env-file`, and never copy `.env` in. Always set `XDG_CONFIG_HOME` to a folder in the scratchpad: without it the program reads the owner's settings file, `~/.config/transparentty/settings.json`, keys and endpoints included (ADR-0049).
 
 ## 3. Review (Workflow tool)
 
 Load the `workflow-authoring` skill and run one workflow. This skill's instruction is the owner's opt-in to it.
 
-- **The files.** List the range's changed files with `git diff --numstat <range> -- src gui scripts test package.json tsconfig.json biome.json .gitignore .env.example CLAUDE.md docs/architecture.md`, counting tests and fixtures with their sources. Range files in tonight's deep-dive area go to the deep-dive group only. Split the rest into 3-4 groups of similar size by area; neighbouring areas may share a group (`turn` with `events`, `providers` with `scripts/`, `page-model` with `page-view`). The deep-dive area is a group of its own. One reviewer per group (4-5 agents), each piped into one skeptic for that reviewer's findings (4-5 agents). About 10 agents in all.
+- **The files.** List the range's changed files with `git diff --numstat <range> -- src gui scripts test package.json tsconfig.json biome.json .gitignore docs/settings.md CLAUDE.md docs/architecture.md`, counting tests and fixtures with their sources. Range files in tonight's deep-dive area go to the deep-dive group only. Split the rest into 3-4 groups of similar size by area; neighbouring areas may share a group (`turn` with `events`, `providers` with `scripts/`, `page-model` with `page-view`). The deep-dive area is a group of its own. One reviewer per group (4-5 agents), each piped into one skeptic for that reviewer's findings (4-5 agents). About 10 agents in all.
 - **Backlog topics.** Each one is a group of its own (a reviewer and a skeptic), free to read whatever files the topic needs, under the same fix limits. It takes a range group's slot: 3-4 range groups with no topics, 3 with one, 2 with two.
 - **What every reviewer and skeptic is told.** Pass the notes' line ranges from step 0 in the workflow's `args`, since a workflow script can't read files. Give each one:
   - the diff range, their files and the fix limits above;
@@ -175,7 +175,7 @@ Sort the confirmed findings into:
 - Push the branch after the first fix, and open the PR as a **draft** then (step 7's format, with what's done so far). If the run is cut off (usage runs out), the morning still has a PR. Update it as fixes land.
 - In `BACKLOG.md`, move each topic covered tonight from **Open** to **Covered**, ending it with ` (PR #N)`. A topic only partly covered stays in **Open** with a short note of what's left. This lands with the PR, so a night that's never merged leaves its topics open.
 - Never:
-  - read, print or copy `.env`, or pass `--env-file`;
+  - read, print or copy `.env` or `~/.config/transparentty/settings.json`, or pass `--env-file`;
   - make a live or billed call, or call the owner's local-network endpoint;
   - set a switch that turns on a live test;
   - edit `CLAUDE.md`, `docs/investigate.md` (the owner's ideas), the research notes or the ADRs;

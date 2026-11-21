@@ -18,6 +18,7 @@
 
 import { writeFile } from "node:fs/promises";
 import { anthropicOf, loadConfig } from "../src/config/config.ts";
+import { withSettingsFile } from "../src/config/settings-file.ts";
 import { applyStreamEvent, completeReply, EMPTY_DRAFT } from "../src/core/accumulator.ts";
 import type { ModelBlock, ModelMessage } from "../src/core/provider.ts";
 import { offersOf } from "../src/core/tool.ts";
@@ -56,7 +57,7 @@ if (outputPath === undefined) {
 }
 const output: string = outputPath;
 
-const loaded = loadConfig(process.env);
+const loaded = loadConfig(await withSettingsFile(process.env));
 const { apiKey, baseUrl = DEFAULT_BASE_URL, model } = anthropicOf(loaded);
 const anthropic = new AnthropicSdkProvider({ apiKey, baseUrl }, { thinking: "summarized" });
 // Nothing here runs a tool, so the wait is never called.

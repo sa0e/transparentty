@@ -18,6 +18,7 @@
 
 import { writeFile } from "node:fs/promises";
 import { anthropicOf, loadConfig } from "../src/config/config.ts";
+import { withSettingsFile } from "../src/config/settings-file.ts";
 import { ANTHROPIC_VERSION } from "../src/providers/anthropic/wire.ts";
 import { isLocalHost, readChatOutcome, readModelIds } from "./probe-openai-plan.ts";
 import { chunkRunsOf } from "./probe-openai-second-plan.ts";
@@ -66,7 +67,7 @@ async function keep(path: string, text: string): Promise<void> {
 }
 
 async function anthropicPart(): Promise<object> {
-  const loaded = loadConfig(process.env);
+  const loaded = loadConfig(await withSettingsFile(process.env));
   const { apiKey, baseUrl = DEFAULT_BASE_URL, model } = anthropicOf(loaded);
   const real = baseUrl === DEFAULT_BASE_URL;
   log(`sending to ${real ? "Anthropic" : "a stand-in"}, model ${model}`);

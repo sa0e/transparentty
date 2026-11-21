@@ -248,7 +248,7 @@ export function anthropicOf(config: Config): Extract<ProviderConfig, { kind: "an
   const found = config.providers.find((provider) => provider.kind === "anthropic");
   if (found?.kind !== "anthropic") {
     throw new ConfigError(
-      "ANTHROPIC_API_KEY is not set. Copy .env.example to .env and add your key.",
+      "ANTHROPIC_API_KEY is not set. Set it in Settings, behind the gear, or in the environment (docs/settings.md).",
     );
   }
   return found;

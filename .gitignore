@@ -1,10 +1,10 @@
 # Dependencies
 node_modules/
 
-# Secrets: real keys live in .env, only the template is tracked
+# Secrets: keys live in ~/.config/transparentty/settings.json (docs/settings.md); a .env
+# left here is still read by the window, and never tracked
 .env
 .env.*
-!.env.example
 
 # Build and tool output
 dist/

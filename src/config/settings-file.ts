@@ -95,6 +95,17 @@ export async function writeSettingsFile(file: string, settings: Settings): Promi
   await rename(fresh, file);
 }
 
+/**
+ * The environment a script reads its configuration from: the settings file
+ * under the environment, as the agent reads it (ADR-0049).
+ *
+ * @throws {ConfigError} when the file cannot be read, is not JSON, or does not fit.
+ */
+export async function withSettingsFile(env: Environment): Promise<Environment> {
+  const file = settingsFileOf(env);
+  return layered(file === undefined ? {} : await readSettingsFile(file), env).env;
+}
+
 /** The environment with the file's settings under it: a setting the environment leaves unset or blank takes the file's value. */
 export function layered(settings: Settings, env: Environment): Layered {
   const merged: Record<string, string | undefined> = { ...env };
