@@ -48,7 +48,7 @@ const { PATH = "" } = process.env;
 const standIn = await startStandIn(STAND_IN_PORT);
 // Each run is a session (ADR-0027); its files go to a folder of their own, removed at the end.
 const sessions = await mkdtemp(join(tmpdir(), "transparentty-capture-sessions-"));
-// And the user's prompts too (ADR-0030), so no run writes system-prompt.md into the real home folder.
+// And the user's prompts too (ADR-0030), so no run writes code.md into the real home folder.
 const prompts = await mkdtemp(join(tmpdir(), "transparentty-capture-prompts-"));
 try {
   for (const [name, baseUrl] of SITUATIONS) {

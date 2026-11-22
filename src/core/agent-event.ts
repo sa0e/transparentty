@@ -151,6 +151,12 @@ export type EventBody =
    */
   | { readonly kind: "profiles_moved"; readonly from: string; readonly to: string }
   /**
+   * The user's `system-prompt.md` was moved to `code.md`, the default's new
+   * name (ADR-0053, decision 18), when the harness started: once, with the
+   * user's edits, only while `code.md` was missing.
+   */
+  | { readonly kind: "prompt_moved"; readonly from: string; readonly to: string }
+  /**
    * The new session open was given another folder to work in (ADR-0034);
    * that folder's tools and rules follow it, recorded as at a start.
    */
@@ -406,8 +412,8 @@ export type EventBody =
       readonly parts: readonly SystemPart[];
     }
   /**
-   * The user's `system-prompt.md` was missing, so the program wrote it from
-   * its stock template (ADR-0030, decision 2), the one file it writes unasked.
+   * One of the user's stock prompts, such as `code.md`, was missing, so the
+   * program wrote it from its stock template (ADR-0030, decision 2).
    */
   | { readonly kind: "prompt_file_written"; readonly file: string }
   /**
@@ -571,7 +577,7 @@ export type EventBody =
       readonly file: string;
       readonly changed: readonly SettingChange[];
     }
-  /** One of the user's prompts deleted from the page; a deleted `system-prompt` comes back from the template. */
+  /** One of the user's prompts deleted from the page; a deleted stock prompt comes back from its template. */
   | { readonly kind: "prompt_deleted"; readonly name: string; readonly file: string }
   /**
    * A call's main argument as its tool worked it out, before anything was

@@ -609,8 +609,8 @@ describe("deskOf, with the providers the run offers", () => {
     const parts = [
       {
         kind: "prompt" as const,
-        name: "system-prompt",
-        file: "/p/system-prompt.md",
+        name: "code",
+        file: "/p/code.md",
         text: "Be brief.",
       },
       {
@@ -624,7 +624,7 @@ describe("deskOf, with the providers the run offers", () => {
       view([
         offered({ name: "test", model: "m", reasoning: "never" }),
         { id: 2, time: 0, kind: "conversation_started", provider: "test", model: "m" },
-        { id: 3, time: 0, kind: "system_prompt_set", prompt: "system-prompt", parts, parent: 2 },
+        { id: 3, time: 0, kind: "system_prompt_set", prompt: "code", parts, parent: 2 },
       ]),
     );
 

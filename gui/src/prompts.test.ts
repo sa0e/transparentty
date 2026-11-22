@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "../../src/core/agent-event.ts";
-import { type ListedPrompt, STOCK_TEMPLATE } from "../../src/core/system-prompt.ts";
-import { applyPromptWriteEvent, promptGroupsOf, removeCommandOf } from "./prompts.ts";
+import { CHAT_TEMPLATE, type ListedPrompt, STOCK_TEMPLATE } from "../../src/core/system-prompt.ts";
+import {
+  applyPromptWriteEvent,
+  offeredPromptsOf,
+  promptGroupsOf,
+  removeCommandOf,
+} from "./prompts.ts";
 import { folderOf, ownPromptText, promptFromText, promptOptionText } from "./text.ts";
 
 const listed = (name: string, from: ListedPrompt["from"], more: Partial<ListedPrompt> = {}) => ({
@@ -13,13 +18,35 @@ const listed = (name: string, from: ListedPrompt["from"], more: Partial<ListedPr
 });
 
 describe("removeCommandOf", () => {
-  test("deletes a prompt of yours, but resets system-prompt by saving the stock template over it", () => {
+  test("deletes a prompt of yours, but resets code and chat by saving their stock templates over them", () => {
     expect(removeCommandOf("notes")).toEqual({ kind: "delete_prompt", name: "notes" });
     expect(removeCommandOf("system-prompt")).toEqual({
-      kind: "save_prompt",
+      kind: "delete_prompt",
       name: "system-prompt",
+    });
+    expect(removeCommandOf("code")).toEqual({
+      kind: "save_prompt",
+      name: "code",
       text: STOCK_TEMPLATE,
     });
+    expect(removeCommandOf("chat")).toEqual({
+      kind: "save_prompt",
+      name: "chat",
+      text: CHAT_TEMPLATE,
+    });
+  });
+});
+
+describe("offeredPromptsOf (ADR-0053, decision 19)", () => {
+  test("leaves out the harness's own prompts, the project's as well as yours", () => {
+    const prompts = ["code", "chat", "ration", "summary", "output-limit", "relief", "relief-start"]
+      .map((name) => listed(name, "yours"))
+      .concat([listed("ration", "project"), listed("review", "project")]);
+    expect(offeredPromptsOf(prompts).map(({ name, from }) => `${from} ${name}`)).toEqual([
+      "yours code",
+      "yours chat",
+      "project review",
+    ]);
   });
 });
 
@@ -46,12 +73,13 @@ describe("promptGroupsOf", () => {
 describe("applyPromptWriteEvent", () => {
   test("counts every write of a prompt, and nothing else", () => {
     const events: AgentEvent[] = [
-      { id: 1, time: 0, kind: "prompt_file_written", file: "/p/system-prompt.md" },
+      { id: 1, time: 0, kind: "prompt_file_written", file: "/p/code.md" },
       { id: 2, time: 0, kind: "prompt_saved", name: "notes", file: "/p/notes.md", text: "" },
       { id: 3, time: 0, kind: "server_started", host: "h", port: 1 },
       { id: 4, time: 0, kind: "prompt_deleted", name: "notes", file: "/p/notes.md" },
+      { id: 5, time: 0, kind: "prompt_moved", from: "/p/system-prompt.md", to: "/p/code.md" },
     ];
-    expect(events.reduce(applyPromptWriteEvent, 0)).toBe(3);
+    expect(events.reduce(applyPromptWriteEvent, 0)).toBe(4);
   });
 });
 

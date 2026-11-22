@@ -22,7 +22,7 @@ export const FILES = {
 /** The profile the boss is to name: the local endpoint, its configured model, the default prompt. */
 export const PROFILE = {
   description: "Reads files and reports what they say, on the local model.",
-  prompt: "system-prompt",
+  prompt: "code",
   provider: "openai-compatible",
 } as const;
 

@@ -11,10 +11,11 @@ import {
 import {
   deletePrompt,
   ensureChatPrompt,
+  ensureCodePrompt,
   ensureOutputLimitPrompt,
   ensureRationPrompt,
-  ensureSystemPrompt,
   listPrompts,
+  moveOldDefaultPrompt,
   readAgentsFile,
   readPrompt,
   savePrompt,
@@ -35,17 +36,41 @@ afterEach(async () => {
   await rm(base, { recursive: true, force: true });
 });
 
-describe("ensureSystemPrompt", () => {
-  test("writes system-prompt.md from the stock template when it is missing, the user's alone, and never over an edit", async () => {
-    const file = join(user, "system-prompt.md");
-    expect(ensureSystemPrompt(user)).toBe(file);
+describe("ensureCodePrompt", () => {
+  test("writes code.md from the stock template when it is missing, the user's alone, and never over an edit", async () => {
+    const file = join(user, "code.md");
+    expect(ensureCodePrompt(user)).toBe(file);
     expect(await readFile(file, "utf8")).toBe(STOCK_TEMPLATE);
     expect((await stat(file)).mode & 0o777).toBe(0o600);
     expect((await stat(user)).mode & 0o777).toBe(0o700);
 
     await writeFile(file, "My own words.");
-    expect(ensureSystemPrompt(user)).toBeUndefined();
+    expect(ensureCodePrompt(user)).toBeUndefined();
     expect(await readFile(file, "utf8")).toBe("My own words.");
+  });
+});
+
+describe("moveOldDefaultPrompt (ADR-0053, decision 18)", () => {
+  test("moves system-prompt.md to code.md once, with the user's edits", async () => {
+    await mkdir(user, { recursive: true });
+    await writeFile(join(user, "system-prompt.md"), "My own words.");
+    expect(moveOldDefaultPrompt(user)).toEqual({
+      from: join(user, "system-prompt.md"),
+      to: join(user, "code.md"),
+    });
+    expect(await readFile(join(user, "code.md"), "utf8")).toBe("My own words.");
+    expect(readPrompt(user, undefined, "system-prompt")).toBeUndefined();
+    expect(moveOldDefaultPrompt(user)).toBeUndefined();
+  });
+
+  test("leaves both files when code.md is there already, and does nothing with neither", async () => {
+    expect(moveOldDefaultPrompt(user)).toBeUndefined();
+    await mkdir(user, { recursive: true });
+    await writeFile(join(user, "system-prompt.md"), "The old one.");
+    await writeFile(join(user, "code.md"), "The new one.");
+    expect(moveOldDefaultPrompt(user)).toBeUndefined();
+    expect(await readFile(join(user, "system-prompt.md"), "utf8")).toBe("The old one.");
+    expect(await readFile(join(user, "code.md"), "utf8")).toBe("The new one.");
   });
 });
 

@@ -1,18 +1,27 @@
 /**
  * The prompts folders (ADR-0030): the user's, for every project, and the
  * project's `.transparentty/prompts`, the project's winning on a shared name;
- * and the project's `AGENTS.md`. The program writes the user's
- * `system-prompt.md` here unasked, from the stock template, when it is
- * missing, and its other stock prompts when one is first needed.
+ * and the project's `AGENTS.md`. The program writes the user's `code.md`
+ * here unasked, from the stock template, when it is missing, and its other
+ * stock prompts when one is first needed.
  */
 
-import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   CHAT_PROMPT,
   CHAT_TEMPLATE,
   DEFAULT_PROMPT,
   type ListedPrompt,
+  OLD_DEFAULT_PROMPT,
   OUTPUT_LIMIT_PROMPT,
   OUTPUT_LIMIT_TEMPLATE,
   PROMPT_NAME,
@@ -36,13 +45,32 @@ export const AGENTS_FILE = "AGENTS.md";
 export type PromptFile = { readonly file: string; readonly text: string };
 
 /**
- * Writes the user's `system-prompt.md` from the stock template when it is
- * missing, and returns the file it wrote; never writes over one that is
- * there, so the user's edits stand. The folder is the user's alone (700),
- * as the sessions' is.
+ * Writes the user's `code.md` from the stock template when it is missing,
+ * and returns the file it wrote; never writes over one that is there, so the
+ * user's edits stand. The folder is the user's alone (700), as the sessions' is.
  */
-export function ensureSystemPrompt(userRoot: string): string | undefined {
+export function ensureCodePrompt(userRoot: string): string | undefined {
   return ensurePrompt(userRoot, DEFAULT_PROMPT, STOCK_TEMPLATE);
+}
+
+/**
+ * Moves the user's `system-prompt.md` to `code.md`, the default's new name
+ * (ADR-0053, decision 18), and returns both files; `undefined` when there is
+ * none to move, or `code.md` is there already, which then stands, or the
+ * move failed. The project's prompts are left as they are.
+ */
+export function moveOldDefaultPrompt(
+  userRoot: string,
+): { readonly from: string; readonly to: string } | undefined {
+  const from = join(userRoot, `${OLD_DEFAULT_PROMPT}.md`);
+  const to = join(userRoot, `${DEFAULT_PROMPT}.md`);
+  if (!existsSync(from) || existsSync(to)) return undefined;
+  try {
+    renameSync(from, to);
+    return { from, to };
+  } catch {
+    return undefined;
+  }
 }
 
 /** Writes the user's `chat.md` from its stock template when it is missing (ADR-0053); never over one there. */
@@ -151,8 +179,8 @@ export function savePrompt(userRoot: string, name: string, text: string): string
 
 /**
  * Deletes one of the user's prompts, and returns its file; `undefined` when
- * there is none of that name. A deleted `system-prompt.md` is written again
- * from the stock template when the next conversation starts.
+ * there is none of that name. A deleted `code.md` or `chat.md` is written
+ * again from its stock template when the next conversation of its side starts.
  *
  * @throws {RangeError} for a name that could lead outside the folder.
  */

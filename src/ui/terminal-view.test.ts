@@ -348,10 +348,10 @@ describe("createTerminalView and the protocol server", () => {
     );
   });
 
-  test("names a conversation's agent and system prompt part by part, and says when it wrote system-prompt.md", () => {
+  test("names a conversation's agent and system prompt part by part, and says when it wrote code.md", () => {
     const { log, read } = setup(false);
 
-    log.append({ kind: "prompt_file_written", file: "/p/system-prompt.md" });
+    log.append({ kind: "prompt_file_written", file: "/p/code.md" });
     log.append({ kind: "prompt_file_written", file: "/p/ration.md" });
     log.append({ kind: "prompt_file_written", file: "/p/output-limit.md" });
     log.append({ kind: "agent_deleted", name: "old", file: "/a/old.json" });
@@ -371,15 +371,15 @@ describe("createTerminalView and the protocol server", () => {
     });
     log.append({
       kind: "system_prompt_set",
-      prompt: "system-prompt",
+      prompt: "code",
       parts: [
-        { kind: "prompt", name: "system-prompt", file: "/p/system-prompt.md", text: "Be brief." },
+        { kind: "prompt", name: "code", file: "/p/code.md", text: "Be brief." },
         { kind: "agents_md", name: "AGENTS.md", file: "/w/AGENTS.md", text: "Run the tests." },
       ],
     });
 
     expect(read("notes")).toBe(
-      "[wrote /p/system-prompt.md from the stock template; edit it to change what every new conversation is told]\n" +
+      "[wrote /p/code.md from the stock template; edit it to change what every new conversation is told]\n" +
         "[wrote /p/ration.md from the stock template; edit it to change what each rationing of a tool result is told]\n" +
         "[wrote /p/output-limit.md from the stock template; edit it to change what a model is told when its reply reaches its output limit]\n" +
         "[deleted your agent old, /a/old.json; its memory is kept]\n" +
@@ -387,19 +387,21 @@ describe("createTerminalView and the protocol server", () => {
         "[conversation 2: the model is asked to work at xhigh effort, from its next request]\n" +
         "[saved the memory of reviewer in /m/reviewer.md; its next conversations read it]\n" +
         "[agent reviewer from /a/reviewer.json: Reviews · rules: edit_file allow, run_command deny]\n" +
-        "[system prompt: system-prompt from /p/system-prompt.md; AGENTS.md from /w/AGENTS.md]\n",
+        "[system prompt: code from /p/code.md; AGENTS.md from /w/AGENTS.md]\n",
     );
   });
 
-  test("says when one of your prompts is saved or deleted from the page", () => {
+  test("says when one of your prompts is saved, deleted or moved to its new name", () => {
     const { log, read } = setup(false);
 
     log.append({ kind: "prompt_saved", name: "notes", file: "/p/notes.md", text: "Hi" });
     log.append({ kind: "prompt_deleted", name: "notes", file: "/p/notes.md" });
+    log.append({ kind: "prompt_moved", from: "/p/system-prompt.md", to: "/p/code.md" });
 
     expect(read("notes")).toBe(
       "[saved your prompt notes in /p/notes.md; new conversations use it]\n" +
-        "[deleted your prompt notes, /p/notes.md]\n",
+        "[deleted your prompt notes, /p/notes.md]\n" +
+        "[moved your prompt /p/system-prompt.md to /p/code.md]\n",
     );
   });
 

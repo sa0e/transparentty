@@ -2,10 +2,11 @@ import { useState } from "react";
 import type { Command } from "../../src/core/command.ts";
 import { DEFAULT_PROMPT, type ListedPrompt, PROMPT_NAME } from "../../src/core/system-prompt.ts";
 import { sendCommand } from "./connection.ts";
-import { promptGroupsOf, removeCommandOf, usePrompts } from "./prompts.ts";
+import { promptGroupsOf, removeCommandOf, stockTemplateOf, usePrompts } from "./prompts.ts";
 import { useSession } from "./session.ts";
 import {
   BAD_PROMPT_NAME_TEXT,
+  CHAT_PROMPT_NOTE,
   DEFAULT_PROMPT_NOTE,
   deleteConfirmText,
   folderOf,
@@ -41,6 +42,8 @@ export function PromptsPanel() {
     prompts.find(({ from, name }) => from === "yours" && name === DEFAULT_PROMPT) ??
     prompts[0];
   const yours = shown?.from === "yours";
+  // `code` and `chat`, a side's default each, are reset rather than deleted (ADR-0053, decision 20).
+  const resets = shown !== undefined && stockTemplateOf(shown.name) !== undefined;
   const text = draft ?? shown?.text ?? "";
 
   function choose(prompt: { from: ListedPrompt["from"]; name: string }): void {
@@ -63,7 +66,10 @@ export function PromptsPanel() {
 
   async function remove(): Promise<void> {
     if (shown === undefined) return;
-    if (await send(removeCommandOf(shown.name))) choose({ from: "yours", name: DEFAULT_PROMPT });
+    // A reset prompt stays shown; a deleted one gives way to the default.
+    if (await send(removeCommandOf(shown.name))) {
+      choose({ from: "yours", name: resets ? shown.name : DEFAULT_PROMPT });
+    }
   }
 
   async function create(): Promise<void> {
@@ -137,8 +143,10 @@ export function PromptsPanel() {
                 · {promptFromText(shown.from)} · {shown.file}
               </span>
             </p>
-            {yours && shown.name === DEFAULT_PROMPT && (
-              <p className="note">{DEFAULT_PROMPT_NOTE}</p>
+            {yours && resets && (
+              <p className="note">
+                {shown.name === DEFAULT_PROMPT ? DEFAULT_PROMPT_NOTE : CHAT_PROMPT_NOTE}
+              </p>
             )}
             {!yours && <p className="note">{projectPromptNote(shown.file)}</p>}
             {shown.hidden === true && <p className="note">{HIDDEN_PROMPT_NOTE}</p>}
@@ -163,15 +171,13 @@ export function PromptsPanel() {
                 </button>
                 {!confirming ? (
                   <button type="button" onClick={() => setConfirming(true)}>
-                    {shown.name === DEFAULT_PROMPT ? "Reset to the stock template" : "Delete"}
+                    {resets ? "Reset to the stock template" : "Delete"}
                   </button>
                 ) : (
                   <span className="confirm">
-                    {shown.name === DEFAULT_PROMPT
-                      ? RESET_CONFIRM_TEXT
-                      : deleteConfirmText(shown.name)}
+                    {resets ? RESET_CONFIRM_TEXT : deleteConfirmText(shown.name)}
                     <button type="button" onClick={() => void remove()}>
-                      {shown.name === DEFAULT_PROMPT ? "Reset" : "Delete"}
+                      {resets ? "Reset" : "Delete"}
                     </button>
                     <button type="button" onClick={() => setConfirming(false)}>
                       Keep it

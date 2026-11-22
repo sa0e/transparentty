@@ -446,6 +446,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
         case "profiles_moved":
           notes(`[moved profiles from ${event.from} to ${event.to}]\n`);
           return;
+        case "prompt_moved":
+          notes(`[moved your prompt ${event.from} to ${event.to}]\n`);
+          return;
         case "session_folder_set":
           notes(formatSessionFolderSet(event.session, event.folder));
           return;

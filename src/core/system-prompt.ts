@@ -1,14 +1,26 @@
 /**
  * The system prompt (ADR-0030): the stock template the program writes as the
- * user's `system-prompt.md` when it is missing, and how a prompt's
+ * user's `code.md` when it is missing, and how a prompt's
  * placeholders are filled when a conversation starts. Pure: the files are an
  * adapter's.
  */
 
 import type { Agent, SystemPart } from "./agent-event.ts";
 
-/** The prompt a conversation starts with when it names none. */
-export const DEFAULT_PROMPT = "system-prompt";
+/** The prompt a coding session's conversation starts with when it names none. */
+export const DEFAULT_PROMPT = "code";
+
+/**
+ * The default prompt's name until 2026-11-22 (ADR-0053, decision 18): the
+ * user's file of that name is moved to `code.md` once, and the name, where
+ * no prompt is called it, is read as `code`.
+ */
+export const OLD_DEFAULT_PROMPT = "system-prompt";
+
+/** The name a prompt that cannot be found under its own name is read by: the default's, for its old name. */
+export function renamedPrompt(name: string): string | undefined {
+  return name === OLD_DEFAULT_PROMPT ? DEFAULT_PROMPT : undefined;
+}
 
 /** The prompt a chat's conversation starts with when it names none (ADR-0053), a file in the user's prompts folder. */
 export const CHAT_PROMPT = "chat";
@@ -111,6 +123,19 @@ Write the summary so that you can go on from it alone:
 Answer with the summary as text only, and ask for no tool.
 `;
 
+/**
+ * The prompts the harness itself sends, not a conversation's system prompt:
+ * the picker leaves them out, and the Prompts panel is where they are edited
+ * (ADR-0053, decision 19).
+ */
+export const HARNESS_PROMPTS: readonly string[] = [
+  RATION_PROMPT,
+  SUMMARY_PROMPT,
+  OUTPUT_LIMIT_PROMPT,
+  RELIEF_PROMPT,
+  RELIEF_START_PROMPT,
+];
+
 /** What a rationing call is asked about: the task, the call and its result (ADR-0032, decision 6). */
 export function rationInput(task: string, tool: string, input: string, result: string): string {
   return `The task:\n${task}\n\nThe call: ${tool} ${input}\n\nIts result:\n${result}`;
@@ -120,7 +145,7 @@ export function rationInput(task: string, tool: string, input: string, result: s
 export const PROMPT_NAME = /^[0-9A-Za-z][0-9A-Za-z._-]{0,99}$/;
 
 /**
- * The text of the user's `system-prompt.md` when the program writes it, and
+ * The text of the user's `code.md` when the program writes it, and
  * what Reset writes over it. Rewritten in A1 (ADR-0043, decision 5) to give
  * the model a working habit: understand first, plan, finish the task, check
  * by running something, say what was checked. The draft of Milestone 9 is

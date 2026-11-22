@@ -7,7 +7,14 @@
 import { useEffect, useState } from "react";
 import type { AgentEvent } from "../../src/core/agent-event.ts";
 import type { Command } from "../../src/core/command.ts";
-import { DEFAULT_PROMPT, type ListedPrompt, STOCK_TEMPLATE } from "../../src/core/system-prompt.ts";
+import {
+  CHAT_PROMPT,
+  CHAT_TEMPLATE,
+  DEFAULT_PROMPT,
+  HARNESS_PROMPTS,
+  type ListedPrompt,
+  STOCK_TEMPLATE,
+} from "../../src/core/system-prompt.ts";
 import { fetchPrompts } from "./connection.ts";
 import { useSession } from "./session.ts";
 import { useFold } from "./use-fold.ts";
@@ -26,22 +33,36 @@ export function promptGroupsOf(listed: readonly ListedPrompt[]): readonly Prompt
   });
 }
 
+/** The prompts a conversation can start with: every one but the harness's own (ADR-0053, decision 19). */
+export function offeredPromptsOf(listed: readonly ListedPrompt[]): readonly ListedPrompt[] {
+  return listed.filter(({ name }) => !HARNESS_PROMPTS.includes(name));
+}
+
+/** The stock template a side's default is reset to, `code`'s or `chat`'s (ADR-0053, decision 20); none for another prompt. */
+export function stockTemplateOf(name: string): string | undefined {
+  if (name === DEFAULT_PROMPT) return STOCK_TEMPLATE;
+  if (name === CHAT_PROMPT) return CHAT_TEMPLATE;
+  return undefined;
+}
+
 /**
  * What the panel sends to take a prompt of yours away: the prompt deleted, or,
- * for `system-prompt`, the stock template saved over it, so it is reset at
+ * for `code` and `chat`, the stock template saved over it, so it is reset at
  * once and never leaves the list.
  */
 export function removeCommandOf(name: string): Command {
-  return name === DEFAULT_PROMPT
-    ? { kind: "save_prompt", name, text: STOCK_TEMPLATE }
-    : { kind: "delete_prompt", name };
+  const stock = stockTemplateOf(name);
+  return stock === undefined
+    ? { kind: "delete_prompt", name }
+    : { kind: "save_prompt", name, text: stock };
 }
 
 /** Counts every write of a prompt the log records, so the list is read again after each. */
 export function applyPromptWriteEvent(count: number, event: AgentEvent): number {
   return event.kind === "prompt_saved" ||
     event.kind === "prompt_deleted" ||
-    event.kind === "prompt_file_written"
+    event.kind === "prompt_file_written" ||
+    event.kind === "prompt_moved"
     ? count + 1
     : count;
 }

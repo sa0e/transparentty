@@ -1520,7 +1520,7 @@ describe("createTurns, with an effort (ADR-0037)", () => {
 
 describe("createTurns, with a system prompt", () => {
   const PROMPTS: Record<string, string> = {
-    "system-prompt": "Be brief.",
+    code: "Be brief.",
     review: "Review the code.",
     blank: "  \n",
   };
@@ -1559,7 +1559,7 @@ describe("createTurns, with a system prompt", () => {
       providers: only(answers.provider),
       settings: SETTINGS,
       systemPrompt: (prompt) => {
-        const name = prompt ?? "system-prompt";
+        const name = prompt ?? "code";
         const text = PROMPTS[name];
         if (text === undefined) return undefined;
         return {
@@ -1585,7 +1585,7 @@ describe("createTurns, with a system prompt", () => {
 
     const set = log.since().filter(({ kind }) => kind === "system_prompt_set");
     expect(set).toMatchObject([
-      { prompt: "system-prompt", parent: 1 },
+      { prompt: "code", parent: 1 },
       { prompt: "review", parent: review.accepted },
     ]);
     expect(asked.map(({ request }) => request.system)).toEqual([
@@ -1699,7 +1699,7 @@ describe("createTurns, with a system prompt", () => {
 
     const splits = [
       turns.fork(text),
-      turns.fork(text, undefined, undefined, undefined, "system-prompt"),
+      turns.fork(text, undefined, undefined, undefined, "code"),
       turns.fork(text, undefined, undefined, undefined, undefined, "reviewer"),
     ];
     const agentOf = (conversation: number) =>
@@ -1725,8 +1725,8 @@ describe("createTurns, with cache markers", () => {
       providers: only(marking),
       settings: SETTINGS,
       systemPrompt: (prompt) => ({
-        prompt: prompt ?? "system-prompt",
-        parts: [{ kind: "prompt", name: "system-prompt", file: "/p/s.md", text: "Be brief." }],
+        prompt: prompt ?? "code",
+        parts: [{ kind: "prompt", name: "code", file: "/p/s.md", text: "Be brief." }],
       }),
     });
     return { log, turns, asked };
@@ -2032,9 +2032,9 @@ describe("createTurns, with tools", () => {
       tools: [clock, remember],
       canAsk: true,
       systemPrompt: (prompt, agent) => ({
-        prompt: prompt ?? "system-prompt",
+        prompt: prompt ?? "code",
         parts: [
-          { kind: "prompt", name: prompt ?? "system-prompt", file: "/p/p.md", text: "Be brief." },
+          { kind: "prompt", name: prompt ?? "code", file: "/p/p.md", text: "Be brief." },
           ...(agent === undefined
             ? []
             : [{ kind: "memory" as const, name: "memory", file: "/m/reviewer.md", text: "" }]),
@@ -3381,10 +3381,8 @@ describe("createTurns, with tools", () => {
                 ? "unusable_agent"
                 : undefined,
         systemPrompt: (prompt) => ({
-          prompt: prompt ?? "system-prompt",
-          parts: [
-            { kind: "prompt", name: prompt ?? "system-prompt", file: "/p.md", text: "Be brief." },
-          ],
+          prompt: prompt ?? "code",
+          parts: [{ kind: "prompt", name: prompt ?? "code", file: "/p.md", text: "Be brief." }],
         }),
       });
       return { log, asked, turns };

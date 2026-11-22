@@ -4,6 +4,7 @@ import {
   dateText,
   fillPlaceholders,
   PROMPT_NAME,
+  renamedPrompt,
   STOCK_TEMPLATE,
 } from "./system-prompt.ts";
 
@@ -44,6 +45,14 @@ describe("dateText", () => {
     const time = Date.UTC(2026, 10, 16, 2, 0);
     expect(dateText(time, "UTC")).toBe("Monday, 2026-11-16");
     expect(dateText(time, "America/New_York")).toBe("Sunday, 2026-11-15");
+  });
+});
+
+describe("renamedPrompt (ADR-0053, decision 18)", () => {
+  test("reads the default's old name as code, and no other name as anything", () => {
+    expect(renamedPrompt("system-prompt")).toBe("code");
+    expect(renamedPrompt("code")).toBeUndefined();
+    expect(renamedPrompt("review")).toBeUndefined();
   });
 });
 

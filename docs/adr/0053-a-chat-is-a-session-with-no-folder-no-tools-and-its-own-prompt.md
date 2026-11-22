@@ -21,7 +21,7 @@ Decided by the owner, from the plan and the brief of increment 1:
 
 1. **A chat is a kind of session, not only a layout:** it has no folder, so no file tools, no rules file, no `AGENTS.md`, and none of a project's prompts or profiles. Questions about a project's code stay in Code.
 2. **A chat has no tools.** A web tool, if one comes, would be its own decision.
-3. **A chat has its own default prompt, `chat.md`,** written from a stock template when it is missing, as `system-prompt.md` is. Code's default is to be renamed `code.md` in a later increment.
+3. **A chat has its own default prompt, `chat.md`,** written from a stock template when it is missing, as `system-prompt.md` is. Code's default is to be renamed `code.md` in a later increment. _Renamed in increment 4 (decision 18)._
 4. **A chat's log says it is a chat with an event of its own, `chat_opened {session}`,** recorded where a session records its folder's `tools_available` and `rules_available`: when the chat is opened, new or saved.
 5. **A chat starts from no profile:** each chat chooses its own model, as any agent can at its start. A `start` or split that names a profile in a chat is refused.
 6. **The switch is in the window's bar, right after the name,** so the pills beside it can change width without moving it (increment 2). _Built in increment 2 (2026-11-22), by the owner's answers: the side pressed is the open session's kind, as its log says, never a state of the page's own; a click on the other side opens the session of that side used last, or a new one when it has none (the recommended option); nothing is remembered, so the window starts on Code as the harness does (against my recommendation of reopening on Chat); Profiles stays on the rail on both sides, while a chat's rail drops Rules and Tools, a sheet open for one of them hidden in a chat and shown again back on Code (against my recommendation of hiding Profiles too). Mine: the strip and the closed sessions list one side only, ending with New chat or New session; the switch's refusal shows under the strip, as a tab's does; in a chat the Session panel says it has no folder, offers no profile, and names `chat` as the default prompt. Tried in the browser pane with a stand-in._
@@ -44,6 +44,14 @@ Decided by the owner in increment 3's brief, each the recommended option but the
 17. **A chat's first prompt starts its agent:** with no agent yet, the Agent panel offers a model and a prompt box, and Send starts the agent on that model, then sends it the prompt, as two commands each recorded. This makes an exception, for chats, to ADR-0034's decision 4; a chat's New agent in the Chat panel still offers a prompt, an effort and a cache lifetime. The owner chose it for this increment, against my recommendation of an increment of its own.
 
 Mine, shown in the brief: the docking area is drawn once the log says which side the open session is on, `chat_opened` or the folder's `tools_available`, among its first events, so no side's arrangement is restored for the other, nor saved over it. _Built in increment 3 (2026-11-22) and tried in the browser pane with a stand-in: a first chat opened in its arrangement, its first prompt started its agent and was answered, Events closed on Chat stayed closed there while Code kept its own, and Reset layout brought Chat's back._
+
+Increment 4's, the rename and the picker. Decided by the owner before ADR-0053 was written, the rename to `code.md` (2026-11-22), and in increment 4's brief, each the recommended option:
+
+18. **Code's default prompt is `code.md`, no longer `system-prompt.md`.** When the harness starts, the user's `system-prompt.md` is moved to `code.md`, the user's edits with it, only while `code.md` is missing; the move is recorded in the first log as `prompt_moved {from, to}`, as `profiles_moved` records the move of the profiles folder. The old name, where no prompt is called it, is read as `code`, so a profile or a client naming `system-prompt` gets `code`, and `system_prompt_set` records `code` and its file. Profile files are not rewritten, and a project's `.transparentty/prompts/system-prompt.md` is left alone, an ordinary prompt there; a profile naming `system-prompt` still finds it.
+19. **The picker offers no prompt the harness itself sends:** `ration`, `summary`, `output-limit`, `relief` and `relief-start`, the project's as well as yours. The Prompts panel lists them as before, the place they are edited; setting them apart under a heading of their own was offered and not taken.
+20. **`chat` is reset, not deleted, in the Prompts panel,** as `code` is: Reset saves its stock template over it, so it never leaves the list.
+
+_Built in increment 4 (2026-11-22). An older build run after the move finds no `system-prompt.md` and writes the stock one again, so its conversations start from the stock text until this reaches `main`; the edits stay in `code.md`._
 
 ## Options considered
 
@@ -70,8 +78,8 @@ Making a chat a kind of session reuses everything a session has: the log, the fi
 
 - A conversation can be had without a folder, its every request recorded and shown as any other.
 - The sessions folder holds a place, `chats/`, that is no project's.
-- `system-prompt.md` stops being the only default: a conversation that names no prompt is told `chat.md` in a chat.
-- **Not covered:** the page (increment 2: the switch, the list of chats), Chat's own arrangement of panels (increment 3), the rename to `code.md` (increment 4), turning a chat into a session, a web tool, chats from the terminal.
+- `system-prompt.md` stops being the only default: a conversation that names no prompt is told `chat.md` in a chat. Since increment 4 Code's default is `code.md` (decision 18).
+- **Not covered:** turning a chat into a session, a web tool, chats from the terminal. The page (increment 2), Chat's own arrangement of panels (increment 3) and the rename to `code.md` (increment 4) are built.
 
 ## Revisit when
 

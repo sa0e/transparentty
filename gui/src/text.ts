@@ -1161,8 +1161,8 @@ const PILES: Record<ItemKind, string> = {
 /** The words before the choice of a conversation's prompt (ADR-0030). */
 export const PROMPT_LABEL = "Prompt";
 
-/** The first choice of a new conversation's prompt: none named, so `system-prompt`. */
-export const DEFAULT_PROMPT_TEXT = "system-prompt (the default)";
+/** The first choice of a new conversation's prompt: none named, so `code` (ADR-0053, decision 18). */
+export const DEFAULT_PROMPT_TEXT = "code (the default)";
 
 /** The same first choice in a chat, whose default is `chat` (ADR-0053). */
 export const CHAT_PROMPT_TEXT = "chat (the default)";
@@ -1193,6 +1193,9 @@ export const PROMPTS_NOTE =
   "An agent keeps the prompt it started with; what you save here reaches new agents.";
 export const DEFAULT_PROMPT_NOTE =
   "Used by every new agent that names no prompt. Reset puts the stock template back.";
+/** The same note for `chat`, the Chat side's default (ADR-0053, decision 20). */
+export const CHAT_PROMPT_NOTE =
+  "Used by every new agent of a chat that names no prompt. Reset puts the stock template back.";
 export const HIDDEN_PROMPT_NOTE =
   "The project has a prompt of this name, which wins: no agent can start with this one while the project's is there.";
 export const AGENTS_NOTE =
@@ -1291,7 +1294,7 @@ export function projectAgentNote(file: string): string {
 
 export const RESET_CONFIRM_TEXT = "Put the stock template back, losing your edits?";
 export const NEW_PROMPT_PLACEHOLDER = "A new prompt's name, such as code-review";
-/** What an empty list of prompts says; the stock `system-prompt` arrives with the first agent. */
+/** What an empty list of prompts says; the stock `code` or `chat` arrives with the first agent. */
 export const NO_PROMPTS_TEXT = "No prompts yet";
 export const NO_PROMPTS_NOTE = "Name one below to make it, or start an agent to get the stock one.";
 export const BAD_PROMPT_NAME_TEXT =

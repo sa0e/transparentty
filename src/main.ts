@@ -39,7 +39,7 @@ import {
   settingsFileOf,
   writeSettingsFile,
 } from "./config/settings-file.ts";
-import type { Agent } from "./core/agent-event.ts";
+import type { Agent, EventBody } from "./core/agent-event.ts";
 import {
   type AgentEvent,
   describeError,
@@ -76,6 +76,7 @@ import {
   RATION_PROMPT,
   RELIEF_PROMPT,
   RELIEF_START_PROMPT,
+  renamedPrompt,
   SUMMARY_PROMPT,
 } from "./core/system-prompt.ts";
 import { listingOf, type Tool } from "./core/tool.ts";
@@ -85,13 +86,14 @@ import {
   AGENTS_FILE,
   deletePrompt,
   ensureChatPrompt,
+  ensureCodePrompt,
   ensureOutputLimitPrompt,
   ensureRationPrompt,
   ensureReliefPrompt,
   ensureReliefStartPrompt,
   ensureSummaryPrompt,
-  ensureSystemPrompt,
   listPrompts,
+  moveOldDefaultPrompt,
   readAgentsFile,
   readPrompt,
   savePrompt,
@@ -291,7 +293,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       join(folder.root, PROJECT_OLD_AGENTS),
       join(folder.root, PROJECT_AGENTS),
     );
-    if (moved !== undefined) moves.push(moved);
+    if (moved !== undefined) moves.push({ kind: "profiles_moved", ...moved });
     const now = () => new Date();
     // The profiles a boss may name for a subagent, as they stand now; the list stays for the session (ADR-0039, decision 11).
     const profiles = listAgents(config.agentsRoot, folder.root).flatMap(({ agent, hidden }) =>
@@ -321,15 +323,15 @@ async function main(argv: string[], env: Environment): Promise<number> {
     const { found, rules } = await readRulesFile(folder.root, tools);
     return { folder, tools, limits, remake, found, rules };
   }
-  /** Folders of profiles moved from their old name, waiting to be recorded in the log at hand. */
-  const moves: { readonly from: string; readonly to: string }[] = [];
+  /** Folders of profiles, and a prompt, moved from their old names, waiting to be recorded in the log at hand. */
+  const moves: EventBody[] = [];
   const recordMoves = (log: EventLog): void => {
-    for (const { from, to } of moves.splice(0)) log.append({ kind: "profiles_moved", from, to });
+    for (const move of moves.splice(0)) log.append(move);
   };
   // The user's own profiles, still under their old name, are moved when the harness starts.
   if (config.oldAgentsRoot !== undefined && config.agentsRoot !== undefined) {
     const moved = moveOldProfiles(config.oldAgentsRoot, config.agentsRoot);
-    if (moved !== undefined) moves.push(moved);
+    if (moved !== undefined) moves.push({ kind: "profiles_moved", ...moved });
   }
 
   // A new session's folder until it chooses another. In the window it is the folder of the session
@@ -374,26 +376,32 @@ async function main(argv: string[], env: Environment): Promise<number> {
     );
   }
   const promptsRoot: string = config.promptsRoot;
+  // The user's `system-prompt.md`, under the default's old name, is moved when the harness starts (ADR-0053, decision 18).
+  const movedPrompt = moveOldDefaultPrompt(promptsRoot);
+  if (movedPrompt !== undefined) moves.push({ kind: "prompt_moved", ...movedPrompt });
 
   /**
    * A conversation's system prompt (ADR-0030), put together as it starts:
-   * the prompt named, or `system-prompt`, its placeholders filled, then the
-   * project's `AGENTS.md` as written. The user's `system-prompt.md` is
-   * written from the stock template whenever it is missing, and that is
-   * recorded in the session's log. A chat, with no folder, starts from
-   * `chat` and has no `AGENTS.md` (ADR-0053).
+   * the prompt named, or `code`, its placeholders filled, then the project's
+   * `AGENTS.md` as written. The user's `code.md` is written from the stock
+   * template whenever it is missing, and that is recorded in the session's
+   * log. A chat, with no folder, starts from `chat` and has no `AGENTS.md`
+   * (ADR-0053). The default's old name, `system-prompt`, where no prompt is
+   * called it, is read as `code`, and recorded so (decision 18).
    */
   const systemPromptOf =
     (log: EventLog, folder: string | undefined) =>
     (prompt: string | undefined, agent?: Agent): SystemPrompt | undefined => {
-      const name = prompt ?? (folder === undefined ? CHAT_PROMPT : DEFAULT_PROMPT);
+      const asked = prompt ?? (folder === undefined ? CHAT_PROMPT : DEFAULT_PROMPT);
       try {
-        const written = (folder === undefined ? ensureChatPrompt : ensureSystemPrompt)(promptsRoot);
+        const written = (folder === undefined ? ensureChatPrompt : ensureCodePrompt)(promptsRoot);
         if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
       } catch {
         // A folder that cannot be written leaves the prompt to be found, or refused, as it is.
       }
-      const found = readPrompt(promptsRoot, folder, name);
+      const byName = readPrompt(promptsRoot, folder, asked);
+      const name = byName === undefined ? (renamedPrompt(asked) ?? asked) : asked;
+      const found = name === asked ? byName : readPrompt(promptsRoot, folder, name);
       if (found === undefined) return undefined;
       const values = {
         folder,

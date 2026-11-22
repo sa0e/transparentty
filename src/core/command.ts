@@ -67,7 +67,7 @@ export type Command =
       readonly kind: "start";
       readonly provider?: string;
       readonly model?: string;
-      /** The prompt it is started with, by name; without it, `system-prompt` (ADR-0030). */
+      /** The prompt it is started with, by name; without it, `code`, or `chat` in a chat (ADR-0030, ADR-0053). */
       readonly prompt?: string;
       /** A profile, whose prompt it takes, and its preferred provider and model when none is named (ADR-0030, decision 6). */
       readonly agent?: string;
@@ -121,7 +121,7 @@ export type Command =
   | { readonly kind: "list_models" }
   /** Write one of the user's prompts, whole (ADR-0030, decision 14). */
   | { readonly kind: "save_prompt"; readonly name: string; readonly text: string }
-  /** Delete one of the user's prompts; `system-prompt` comes back from the stock template. */
+  /** Delete one of the user's prompts; `code` or `chat` comes back from its stock template. */
   | { readonly kind: "delete_prompt"; readonly name: string }
   /**
    * Change the settings file (ADR-0049): values to set, settings to take out,

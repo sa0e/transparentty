@@ -68,8 +68,8 @@ describe("the form", () => {
       provider: "anthropic",
       model: "claude-opus-5-5",
     });
-    expect(draftOf(broken)).toEqual({ description: "", prompt: "system-prompt" });
-    expect(draftOf(undefined)).toEqual({ description: "", prompt: "system-prompt" });
+    expect(draftOf(broken)).toEqual({ description: "", prompt: "code" });
+    expect(draftOf(undefined)).toEqual({ description: "", prompt: "code" });
     const draft = { description: "D", prompt: "p", provider: "local", model: "m" };
     expect(withPreference(draft, undefined)).toEqual({ description: "D", prompt: "p" });
     expect(withPreference(draft, { provider: "anthropic", model: "o" })).toEqual({
