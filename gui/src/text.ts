@@ -704,6 +704,19 @@ export function openLinkTitle(address: string): string {
   return `Opens in your browser: ${address}`;
 }
 
+/** What hovering over the Session panel's folder says: where a click sends it (ADR-0033, decision 5). */
+export function openFolderTitle(folder: string): string {
+  return `Opens in your file manager: ${folder}`;
+}
+
+/** What the page says under the folder when nothing could open it, with what each program said. */
+export function folderNotOpenedText(tries: readonly ShowTry[]): string {
+  const said = tries
+    .map(({ program, exit, problem }) => `${program}: ${problem ?? `exited with ${exit}`}`)
+    .join("; ");
+  return `The folder couldn't be opened${said === "" ? "" : ` (${said})`}.`;
+}
+
 /** What the page says under a reply when nothing could open its link, with what each program said. */
 export function linkNotOpenedText(tries: readonly ShowTry[]): string {
   const said = tries
@@ -1456,8 +1469,6 @@ export const NO_PROVIDER_TEXT =
 /** The Session panel's parts (ADR-0034, G3 increment 3). */
 export const FOLDER_HEADING = "Folder";
 export const CHANGE_FOLDER_TEXT = "Change\u2026";
-export const FOLDER_FIXED_TEXT =
-  "Fixed once the session started; start a new session to work elsewhere.";
 export const FOLDER_GONE_TEXT =
   "This folder can't be opened: the session can be read, and nothing new runs in it.";
 export const CONVERSATIONS_HEADING = "Agents";

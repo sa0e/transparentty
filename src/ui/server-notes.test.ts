@@ -4,6 +4,8 @@ import {
   formatContextEdit,
   formatFileShowAsked,
   formatFileShown,
+  formatFolderOpenAsked,
+  formatFolderOpened,
   formatLinkOpenAsked,
   formatLinkOpened,
   formatOpenAddress,
@@ -156,6 +158,32 @@ describe("opening a link (ADR-0045)", () => {
     expect(formatLinkOpened(false, [{ ...xdgOpen, exit: 4, problem: "no method" }])).toBe(
       "[the link could not be opened: xdg-open: no method]\n",
     );
+  });
+});
+
+describe("opening the session's folder (ADR-0033, decision 5)", () => {
+  const gdbus = { program: "gdbus", args: ["call"] };
+  const xdgOpen = { program: "xdg-open", args: ["/home/a"] };
+
+  test("names the folder, its control characters written out", () => {
+    expect(formatFolderOpenAsked("/home/a")).toBe("[asked the file manager to open /home/a]\n");
+    expect(formatFolderOpenAsked("/home/\u001b[31m")).not.toContain("\u001b");
+  });
+
+  test("says the file manager has it, with what failed first, or what each program said", () => {
+    expect(formatFolderOpened(true, [{ ...gdbus, exit: 0 }])).toBe("[the file manager has it]\n");
+    expect(
+      formatFolderOpened(true, [
+        { ...gdbus, exit: 1, problem: "ServiceUnknown" },
+        { ...xdgOpen, exit: 0 },
+      ]),
+    ).toBe("[the file manager has it (gdbus: ServiceUnknown)]\n");
+    expect(
+      formatFolderOpened(false, [
+        { ...gdbus, problem: "ENOENT" },
+        { ...xdgOpen, exit: 4 },
+      ]),
+    ).toBe("[the folder could not be opened: gdbus: ENOENT; xdg-open: exited with 4]\n");
   });
 });
 

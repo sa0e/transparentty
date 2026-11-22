@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
-import { applySessionFolderEvent, folderName, NO_FOLDER } from "./session-folder.ts";
+import {
+  applyFolderOpenEvent,
+  applySessionFolderEvent,
+  folderName,
+  NO_FOLDER,
+  NO_FOLDERS_NOT_OPENED,
+} from "./session-folder.ts";
 
 const tools = (folder: string): EventBody => ({
   kind: "tools_available",
@@ -35,6 +41,19 @@ describe("applySessionFolderEvent", () => {
     expect(
       fold({ kind: "session_folder_gone", session: "s", folder: "/gone", problem: "ENOENT" }),
     ).toEqual({ folder: "/gone", gone: true, begun: false });
+  });
+});
+
+describe("applyFolderOpenEvent", () => {
+  test("keeps the tries of each asking nothing could open, by the asking's id, and no opened one", () => {
+    const tries = [{ program: "xdg-open", args: ["/home/a"], problem: "ENOENT" }];
+    const events: AgentEvent[] = [
+      { kind: "folder_open_asked", session: "s", folder: "/home/a", id: 1, time: 0 },
+      { kind: "folder_opened", tries: [], id: 2, time: 0, parent: 1 },
+      { kind: "folder_open_asked", session: "s", folder: "/home/a", id: 3, time: 0 },
+      { kind: "folder_not_opened", tries, id: 4, time: 0, parent: 3 },
+    ];
+    expect([...events.reduce(applyFolderOpenEvent, NO_FOLDERS_NOT_OPENED)]).toEqual([[3, tries]]);
   });
 });
 

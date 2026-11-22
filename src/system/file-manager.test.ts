@@ -6,7 +6,15 @@
 
 import { describe, expect, test } from "bun:test";
 import type { ShowTry } from "../core/agent-event.ts";
-import { type Attempt, attemptsFor, gvariantString, runAttempt, showFile } from "./file-manager.ts";
+import {
+  type Attempt,
+  attemptsFor,
+  folderAttemptsFor,
+  gvariantString,
+  runAttempt,
+  showFile,
+  showFolder,
+} from "./file-manager.ts";
 
 const FILE = "/home/someone/.local/share/transparentty/sessions/demo/2026-11-16-ab12cd.jsonl";
 const { PATH = "" } = process.env;
@@ -58,6 +66,34 @@ describe("attemptsFor", () => {
 
   test("any other system is treated as Linux", () => {
     expect(attemptsFor("freebsd", FILE).map(({ program }) => program)).toEqual([
+      "gdbus",
+      "xdg-open",
+    ]);
+  });
+});
+
+describe("folderAttemptsFor", () => {
+  const FOLDER = "/home/someone/Projects/it's here";
+
+  test("on Linux, asks the file manager to open the folder itself, then hands it to xdg-open", () => {
+    const [showFolders, opener] = folderAttemptsFor("linux", FOLDER);
+    expect(showFolders?.program).toBe("gdbus");
+    expect(showFolders?.args.slice(7)).toEqual([
+      "org.freedesktop.FileManager1.ShowFolders",
+      String.raw`['file:///home/someone/Projects/it\'s%20here']`,
+      "''",
+    ]);
+    expect(opener).toEqual({ program: "xdg-open", args: [FOLDER], selects: false });
+  });
+
+  test("on macOS, open; on Windows, Explorer whatever it exits with; anything else as Linux", () => {
+    expect(folderAttemptsFor("darwin", FOLDER)).toEqual([
+      { program: "open", args: [FOLDER], selects: false },
+    ]);
+    expect(folderAttemptsFor("win32", String.raw`C:\Users\me\work`)).toEqual([
+      { program: "explorer", args: [String.raw`C:\Users\me\work`], selects: false, anyExit: true },
+    ]);
+    expect(folderAttemptsFor("freebsd", FOLDER).map(({ program }) => program)).toEqual([
       "gdbus",
       "xdg-open",
     ]);
@@ -178,5 +214,32 @@ describe("runAttempt", () => {
       GIVEN: "yes",
     });
     expect(tried.problem).toBe("[][yes]");
+  });
+});
+
+describe("showFolder", () => {
+  test("stops at the first attempt that works", async () => {
+    const { asked, run } = standIn({ gdbus: { exit: 0 } });
+    const opening = await showFolder("/home/a", "linux", run);
+    expect(opening.opened).toBe(true);
+    expect(opening.tries.map(({ program }) => program)).toEqual(["gdbus"]);
+    expect(asked).toHaveLength(1);
+  });
+
+  test("hands the folder to xdg-open when no file manager answers, and says when nothing took it", async () => {
+    const fallback = standIn({
+      gdbus: { exit: 1, problem: "ServiceUnknown" },
+      "xdg-open": { exit: 0 },
+    });
+    const opened = await showFolder("/home/a", "linux", fallback.run);
+    expect(opened.opened).toBe(true);
+    expect(opened.tries.map(({ program, exit }) => [program, exit])).toEqual([
+      ["gdbus", 1],
+      ["xdg-open", 0],
+    ]);
+    const none = standIn({ gdbus: { problem: "ENOENT" }, "xdg-open": { problem: "ENOENT" } });
+    const failed = await showFolder("/home/a", "linux", none.run);
+    expect(failed.opened).toBe(false);
+    expect(failed.tries.map(({ problem }) => problem)).toEqual(["ENOENT", "ENOENT"]);
   });
 });

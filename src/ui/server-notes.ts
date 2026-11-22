@@ -206,6 +206,20 @@ export function formatLinkOpened(opened: boolean, tries: readonly ShowTry[]): st
   return `[the link could not be opened: ${said}]\n`;
 }
 
+/** The open session's folder, which the user asked to see in the file manager (ADR-0033, decision 5). */
+export function formatFolderOpenAsked(folder: string): string {
+  return `[asked the file manager to open ${visible(folder)}]\n`;
+}
+
+/** What came of opening the folder: what each program that did not work said. */
+export function formatFolderOpened(opened: boolean, tries: readonly ShowTry[]): string {
+  const said = (opened ? tries.slice(0, -1) : tries)
+    .map(({ program, exit, problem }) => `${program}: ${visible(problem ?? `exited with ${exit}`)}`)
+    .join("; ");
+  if (opened) return `[the file manager has it${said === "" ? "" : ` (${said})`}]\n`;
+  return `[the folder could not be opened: ${said}]\n`;
+}
+
 /**
  * How to open the graphical interface. A token made for this run is shown
  * once, here, and is in no event: anyone who can read this terminal can drive

@@ -2254,6 +2254,21 @@ details.section:not([open]) > .sectionname {
   white-space: nowrap;
 }
 
+/* The path as a link a click opens in the file manager: a button, drawn as a reply's links are. */
+.session-folder .folder-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--focus);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.session-folder .folder-link:hover {
+  background: none;
+}
+
 /* The Calls panel: a row a call, the newest at the top, under a header that stays in view. */
 .feed {
   flex: 1;

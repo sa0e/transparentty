@@ -1,6 +1,7 @@
 /**
  * Shows a file in the system's file manager (ADR-0033), the one place the
- * agent asks the desktop for something itself. Each system has a list of
+ * agent asks the desktop for something itself, and opens the open session's
+ * folder there (decision 5). Each system has a list of
  * attempts, run in turn until one works. Each is a program run without a
  * shell and without the agent's keys, and the caller records every one.
  */
@@ -40,26 +41,47 @@ export function attemptsFor(platform: string, file: string): Attempt[] {
       return [{ program: "open", args: ["-R", file], selects: true }];
     case "win32":
       return [{ program: "explorer", args: [`/select,${file}`], selects: true, anyExit: true }];
-    default: {
-      const uri = pathToFileURL(file).href;
-      const showItems = [
-        "call",
-        "--session",
-        "--dest",
-        FILE_MANAGER,
-        "--object-path",
-        FILE_MANAGER_PATH,
-        "--method",
-        `${FILE_MANAGER}.ShowItems`,
-        `[${gvariantString(uri)}]`,
-        gvariantString(""),
-      ];
+    default:
       return [
-        { program: "gdbus", args: showItems, selects: true },
+        { program: "gdbus", args: fileManagerCall("ShowItems", file), selects: true },
         { program: "xdg-open", args: [dirname(file)], selects: false },
       ];
-    }
   }
+}
+
+/**
+ * The attempts to open a folder itself, its contents shown, in the order they
+ * are tried. The folder is an absolute path, so no program reads it as an option.
+ */
+export function folderAttemptsFor(platform: string, folder: string): Attempt[] {
+  switch (platform) {
+    case "darwin":
+      return [{ program: "open", args: [folder], selects: false }];
+    case "win32":
+      return [{ program: "explorer", args: [folder], selects: false, anyExit: true }];
+    default:
+      // The file manager first: `xdg-open` hands a folder to whatever claims folders, at times an editor.
+      return [
+        { program: "gdbus", args: fileManagerCall("ShowFolders", folder), selects: false },
+        { program: "xdg-open", args: [folder], selects: false },
+      ];
+  }
+}
+
+/** The arguments of `gdbus` for a method of the file manager that takes one path: its `file:` address and no startup id. */
+function fileManagerCall(method: "ShowItems" | "ShowFolders", path: string): string[] {
+  return [
+    "call",
+    "--session",
+    "--dest",
+    FILE_MANAGER,
+    "--object-path",
+    FILE_MANAGER_PATH,
+    "--method",
+    `${FILE_MANAGER}.${method}`,
+    `[${gvariantString(pathToFileURL(path).href)}]`,
+    gvariantString(""),
+  ];
 }
 
 /** A string written as GVariant text, which is how `gdbus` reads each argument: quoted, `\` and `'` escaped. */
@@ -70,6 +92,16 @@ export function gvariantString(text: string): string {
 /** Runs the attempts for a file in turn, until one works. */
 export function showFile(file: string, platform: string, run: AttemptRunner): Promise<Showing> {
   return inTurn(attemptsFor(platform, file), run);
+}
+
+/** Opens a folder; `opened` is false when no program took it, and `tries` says how each ended. */
+export async function showFolder(
+  folder: string,
+  platform: string,
+  run: AttemptRunner,
+): Promise<{ readonly opened: boolean; readonly tries: readonly ShowTry[] }> {
+  const { tries, selected } = await inTurn(folderAttemptsFor(platform, folder), run);
+  return { opened: selected !== undefined, tries };
 }
 
 /** Runs attempts in turn until one works: every try, and whether the one that worked selects. */

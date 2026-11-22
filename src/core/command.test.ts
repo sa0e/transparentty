@@ -553,6 +553,13 @@ describe("parseCommand", () => {
     });
   });
 
+  test("accepts opening the session's folder, which names nothing, a path least of all (ADR-0033)", () => {
+    expect(parseCommand({ kind: "open_folder", folder: "/etc" })).toStrictEqual({
+      ok: true,
+      command: { kind: "open_folder" },
+    });
+  });
+
   test("names the kind it does not know", () => {
     expect(parseCommand({ kind: "shell", text: "rm -rf /" })).toStrictEqual({
       ok: false,

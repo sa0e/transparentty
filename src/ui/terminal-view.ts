@@ -41,6 +41,8 @@ import {
   formatEffortSet,
   formatFileShowAsked,
   formatFileShown,
+  formatFolderOpenAsked,
+  formatFolderOpened,
   formatLinkOpenAsked,
   formatLinkOpened,
   formatMemorySaved,
@@ -465,6 +467,13 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
         case "link_opened":
         case "link_not_opened":
           notes(formatLinkOpened(event.kind === "link_opened", event.tries));
+          return;
+        case "folder_open_asked":
+          notes(formatFolderOpenAsked(event.folder));
+          return;
+        case "folder_opened":
+        case "folder_not_opened":
+          notes(formatFolderOpened(event.kind === "folder_opened", event.tries));
           return;
         case "summary_started":
           notes(

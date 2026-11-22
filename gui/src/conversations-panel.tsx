@@ -31,6 +31,7 @@ import {
 } from "./conversations.ts";
 import type { DesktopBridge } from "./desktop.ts";
 import { EffortPicker } from "./effort-picker.tsx";
+import type { EventStore } from "./event-store.ts";
 import { Field, Fields, FoldingSection, Section } from "./field.tsx";
 import { LifetimePicker } from "./lifetime-picker.tsx";
 import { MenuButton } from "./menu-button.tsx";
@@ -39,7 +40,13 @@ import { ModelPicker, useModelGroups } from "./model-picker.tsx";
 import { ProfilePicker } from "./profile-picker.tsx";
 import { PromptPicker } from "./prompt-picker.tsx";
 import { useSession } from "./session.ts";
-import { applySessionFolderEvent, NO_FOLDER, type SessionFolder } from "./session-folder.ts";
+import {
+  applyFolderOpenEvent,
+  applySessionFolderEvent,
+  NO_FOLDER,
+  NO_FOLDERS_NOT_OPENED,
+  type SessionFolder,
+} from "./session-folder.ts";
 import { applyOpenSessionEvent, NO_SESSION } from "./session-tabs.ts";
 import {
   agentFactsText,
@@ -54,13 +61,14 @@ import {
   CONVERSATIONS_HEADING,
   DEFAULT_PROMPT_TEXT,
   EFFORT_FIELD,
-  FOLDER_FIXED_TEXT,
   FOLDER_GONE_TEXT,
   FOLDER_HEADING,
+  folderNotOpenedText,
   LIFETIME_FIELD,
   MODEL_FIELD,
   NEW_AGENT_HEADING,
   NO_PROVIDER_TEXT,
+  openFolderTitle,
   PROMPT_LABEL,
   preferenceText,
   SHOW_IN_FILE_MANAGER_TEXT,
@@ -71,7 +79,8 @@ import { useFold } from "./use-fold.ts";
 
 /**
  * The Session panel (ADR-0034): the session's own. At the top the folder it
- * works in, with Change… while the session is new; then every conversation
+ * works in, which a click opens in the file manager, with Change… while the
+ * session is new; then every conversation
  * of the log as a small tree, a split under the one it was split from, where
  * choosing one moves every other panel but Events to it; then a new agent,
  * the one place to start one, in a section that folds; then the session's
@@ -98,7 +107,7 @@ export function ConversationsPanel() {
 
   return (
     <section className="panel" aria-label="Session">
-      <FolderView where={where} desktop={desktop} token={token} />
+      <FolderView where={where} desktop={desktop} token={token} store={store} />
       <Section name={CONVERSATIONS_HEADING}>
         {rows.length === 0 ? (
           <p className="empty">No agent has started yet.</p>
@@ -125,23 +134,29 @@ export function ConversationsPanel() {
 }
 
 /**
- * The folder the session works in. While it is new, Change… opens the
- * window's folder dialog and sends the folder chosen, which the log records;
- * once it has begun the folder is fixed, and a folder that could not be
- * opened is said to be so.
+ * The folder the session works in, drawn as a link a click opens in the
+ * system's file manager, which the agent does (ADR-0033, decision 5). While
+ * the session is new, Change… opens the window's folder dialog and sends the
+ * folder chosen, which the log records. A folder that could not be opened is
+ * said to be so, and is no link.
  */
 function FolderView({
   where,
   desktop,
   token,
+  store,
 }: {
   where: SessionFolder;
   desktop: DesktopBridge | undefined;
   token: string;
+  store: EventStore;
 }) {
   const [problem, setProblem] = useState<string>();
+  const [asked, setAsked] = useState<EventId>();
+  const notOpened = useFold(store, applyFolderOpenEvent, NO_FOLDERS_NOT_OPENED);
   if (where.folder === undefined) return null;
   const canChange = desktop !== undefined && !where.begun && !where.gone;
+  const tries = asked === undefined ? undefined : notOpened.get(asked);
 
   async function change(): Promise<void> {
     const chosen = await desktop?.chooseFolder();
@@ -150,25 +165,39 @@ function FolderView({
     setProblem(result.ok ? undefined : result.problem);
   }
 
+  async function open(): Promise<void> {
+    const result = await sendCommand(token, { kind: "open_folder" });
+    setProblem(result.ok ? undefined : result.problem);
+    setAsked(result.ok ? result.events[0] : undefined);
+  }
+
   return (
     <div className="pad session-folder">
       <Fields>
         <Field name={FOLDER_HEADING}>
           <div className="row">
-            <span className="path" title={where.folder}>
-              {where.folder}
-            </span>
+            {where.gone ? (
+              <span className="path" title={where.folder}>
+                {where.folder}
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="path folder-link"
+                title={openFolderTitle(where.folder)}
+                onClick={() => void open()}
+              >
+                {where.folder}
+              </button>
+            )}
             {canChange && (
               <button type="button" onClick={() => void change()}>
                 {CHANGE_FOLDER_TEXT}
               </button>
             )}
           </div>
-          {where.gone ? (
-            <p className="problem">{FOLDER_GONE_TEXT}</p>
-          ) : (
-            where.begun && <p className="note">{FOLDER_FIXED_TEXT}</p>
-          )}
+          {where.gone && <p className="problem">{FOLDER_GONE_TEXT}</p>}
+          {tries !== undefined && <p className="problem">{folderNotOpenedText(tries)}</p>}
           {problem !== undefined && <p className="problem">{problem}</p>}
         </Field>
       </Fields>

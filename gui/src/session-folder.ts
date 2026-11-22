@@ -5,7 +5,7 @@
  * like the other view models.
  */
 
-import type { AgentEvent } from "../../src/core/agent-event.ts";
+import type { AgentEvent, EventId, ShowTry } from "../../src/core/agent-event.ts";
 
 export type SessionFolder = {
   readonly folder?: string;
@@ -28,6 +28,21 @@ export function applySessionFolderEvent(state: SessionFolder, event: AgentEvent)
     default:
       return state;
   }
+}
+
+export const NO_FOLDERS_NOT_OPENED: ReadonlyMap<EventId, readonly ShowTry[]> = new Map();
+
+/**
+ * What came of the askings to open the folder in the file manager (ADR-0033,
+ * decision 5): only the ones nothing could open, by the asking's id, so the
+ * page can say so of its own. An opened folder needs no word: its window shows it.
+ */
+export function applyFolderOpenEvent(
+  notOpened: ReadonlyMap<EventId, readonly ShowTry[]>,
+  event: AgentEvent,
+): ReadonlyMap<EventId, readonly ShowTry[]> {
+  if (event.kind !== "folder_not_opened" || event.parent === undefined) return notOpened;
+  return new Map(notOpened).set(event.parent, event.tries);
 }
 
 /** A folder's own name, the last part of its path; the whole path goes in a tooltip. */

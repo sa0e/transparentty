@@ -202,6 +202,12 @@ export type Command =
    */
   | { readonly kind: "open_link"; readonly address: string }
   /**
+   * Open the folder the open session works in, in the system's file manager
+   * (ADR-0033, decision 5): it names no path, and no session, since a new
+   * session's name is not known to the page until it begins.
+   */
+  | { readonly kind: "open_folder" }
+  /**
    * Close the session open in this run and start a new one, which has no file
    * until its first conversation is started (ADR-0028). Refused while a reply
    * is being written or an ask waits, and when the open session is new itself.
@@ -353,7 +359,9 @@ export function parseCommand(value: unknown): ParsedCommand {
   }
   const where = conversation === undefined ? {} : { conversation };
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
-  if (kind === "new_session" || kind === "list_models") return { ok: true, command: { kind } };
+  if (kind === "new_session" || kind === "list_models" || kind === "open_folder") {
+    return { ok: true, command: { kind } };
+  }
   if (kind === "choose_folder") {
     const { folder } = value as { folder?: unknown };
     if (typeof folder !== "string" || folder === "" || folder.length > 4096) {

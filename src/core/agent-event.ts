@@ -186,6 +186,13 @@ export type EventBody =
   /** The browser was handed the address, under the asking; `link_not_opened` when nothing took it. */
   | { readonly kind: "link_opened" | "link_not_opened"; readonly tries: readonly ShowTry[] }
   /**
+   * The user asked to see the open session's folder in the system's file
+   * manager (ADR-0033, decision 5). What came of it follows under this event.
+   */
+  | { readonly kind: "folder_open_asked"; readonly session: string; readonly folder: string }
+  /** The file manager was handed the folder, under the asking; `folder_not_opened` when nothing took it. */
+  | { readonly kind: "folder_opened" | "folder_not_opened"; readonly tries: readonly ShowTry[] }
+  /**
    * The program asks a provider which models it offers (ADR-0029): `start`
    * when a session starts with a page to choose from, `refresh` when a
    * client asks again, `request` before a request to a provider whose
