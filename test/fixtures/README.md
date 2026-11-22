@@ -37,6 +37,12 @@ The Gemini recordings were made on 2026-11-21 with `scripts/probe-gemini.ts`, fr
 | `gemini/interactions-tool-call.sse` | The Interactions API with `store: false`: three keep-alives, then a thought holding only a signature, then one function call |
 | `gemini/generate-tool-call.sse`     | generateContent: the function call with its signature and counts, then an empty text part with finish `STOP`                 |
 
+One Gemini file is not a recording but written by hand, on 2026-11-21, for the contract suite's reply of two calls, which the probe did not ask for. It copies `interactions-tool-call.sse` record for record, with one more call; its signature, ids and counts are made up.
+
+| File                                            | What it shows                                                                                                        |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `gemini/interactions-tool-calls-two-cities.sse` | A thought holding only a signature, then two calls of `clock`, for `Europe/Oslo` and `Asia/Tokyo`, `requires_action` |
+
 `fake-clock.ts` is not a recording but a helper: a clock and a wait that a test moves by hand, for code that is handed its time from outside (`src/core/silence.ts`, the turn's retries).
 
 `wire.ts` is a helper as well: stand-ins for `fetch`, response bodies cut into pieces, and an observer that keeps every report, shared by the tests of the stream code, of each client and of the contract suite.

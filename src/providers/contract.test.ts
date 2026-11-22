@@ -30,6 +30,9 @@ import type { ModelBlock, ModelMessage, ModelRequest, Provider } from "../core/p
 import { redactHeaders, type WireRequest } from "../core/wire-observer.ts";
 import { outlineMessagesRequest } from "./anthropic/outline.ts";
 import { AnthropicSdkProvider } from "./anthropic/provider.ts";
+import { GeminiClient } from "./gemini/client.ts";
+import { outlineInteractionsRequest } from "./gemini/outline.ts";
+import { GeminiProvider } from "./gemini/provider.ts";
 import { OpenAiCompatibleClient } from "./openai-compatible/client.ts";
 import { outlineChatRequest } from "./openai-compatible/outline.ts";
 import { OpenAiCompatibleProvider } from "./openai-compatible/provider.ts";
@@ -84,6 +87,19 @@ const ADAPTERS: readonly Adapter[] = [
     toolRecording: "openai-compatible/stream-tool-calls-two-cities.sse",
     reader: outlineChatRequest,
     itemFields: ["tools", "messages"],
+    resultRole: "tool",
+    joinsSystem: true,
+  },
+  {
+    name: "gemini",
+    build: (fetch, key) =>
+      new GeminiProvider(new GeminiClient({ apiKey: key, userAgent: "transparentty/test", fetch })),
+    recording: "gemini/interactions-tool-call.sse",
+    // Written by hand in the recording's shape: the probe asked for one call.
+    toolRecording: "gemini/interactions-tool-calls-two-cities.sse",
+    reader: outlineInteractionsRequest,
+    itemFields: ["tools", "system_instruction", "input"],
+    reasoningMetadata: { signature: "c2lnbmVkIGJ5IGdvb2dsZQ==" },
     resultRole: "tool",
     joinsSystem: true,
   },

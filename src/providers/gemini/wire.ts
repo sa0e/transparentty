@@ -165,14 +165,16 @@ function modelStep(block: ModelBlock, at: number): InteractionStep {
 /**
  * What an error body says, as far as it says it: Interactions' envelope,
  * `{error: {message, code}}`, its `code` a word such as `invalid_request`.
- * Every field is optional, because the body may not be JSON at all.
+ * Google's older envelope, which the list of models answers in, has a number
+ * for `code` and the word in `status`, `INVALID_ARGUMENT` say; then the word
+ * is taken. Every field is optional, because the body may not be JSON at all.
  */
 export function readErrorEnvelope(body: unknown): ErrorEnvelope {
   const { error } = isRecord(body) ? body : {};
-  const { message, code } = isRecord(error) ? error : {};
+  const { message, code, status } = isRecord(error) ? error : {};
   return {
     message: typeof message === "string" ? message : undefined,
-    code: typeof code === "string" ? code : undefined,
+    code: typeof code === "string" ? code : typeof status === "string" ? status : undefined,
   };
 }
 

@@ -978,7 +978,8 @@ Its increments, each with a brief of its own:
 1. **The request.** `wire.ts` turns a `ModelRequest` into an Interactions body, step by step, `store: false` held by its type and a test. `UnsendableRequestError` and the reading of a call's input move to `src/providers/unsendable.ts`, shared with Anthropic's adapter.
    - **1b. The outline.** `outline.ts` reads the body back for the log and the desk. Split from 1 on 2026-11-21, when the body alone filled an increment.
 2. **The stream.** `stream.ts` turns Interactions events into our `StreamEvent`s: steps into blocks, the status into a stop, the counts into usage, an `error` event into an `ApiError`. Tested on the probe's recording.
-3. **The client and the provider.** `client.ts` and `provider.ts`: the address, the headers, the error envelope and retries; the list of models narrowed by the table, with each model's window, output limit and levels; the shared contract suite.
+3. **The client and the provider.** `client.ts` and `provider.ts`: the address, the headers, the error envelope and retries; `x-goog-api-key` among the headers the log redacts; the shared contract suite, with a reply of two calls written by hand.
+   - **3b. The list of models.** Narrowed by the adapter's table, with each model's window, output limit and levels. Split from 3 on 2026-11-21, when the client alone filled an increment.
 4. **Set up from the page.**
    - The two settings: the key as a secret, masked like the others.
    - The configuration and `main.ts` build the provider.

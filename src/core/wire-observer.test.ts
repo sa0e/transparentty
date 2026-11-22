@@ -8,6 +8,7 @@ describe("redactHeaders", () => {
         "content-type": "application/json",
         "x-api-key": "secret-key",
         authorization: "Bearer secret-token",
+        "x-goog-api-key": "secret-google-key",
         "anthropic-version": "2026-10-21",
       }),
     );
@@ -16,6 +17,7 @@ describe("redactHeaders", () => {
       "content-type": "application/json",
       "x-api-key": REDACTED,
       authorization: REDACTED,
+      "x-goog-api-key": REDACTED,
       "anthropic-version": "2026-10-21",
     });
   });
