@@ -593,7 +593,16 @@ describe("deskOf, with the providers the run offers", () => {
   test("is there before any call, with nothing on it", () => {
     const made = deskOf(view([offered({ name: "test", model: "m", reasoning: "never" })]));
 
-    expect(made).toEqual({ piles: [], off: [], items: 0, characters: 0, offered: [], told: [] });
+    expect(made).toEqual({
+      piles: [],
+      off: [],
+      sent: [],
+      summaries: [],
+      items: 0,
+      characters: 0,
+      offered: [],
+      told: [],
+    });
   });
 
   test("shows the conversation's system prompt, part by part, as it was recorded", () => {
@@ -660,7 +669,7 @@ describe("deskOf, with the providers the run offers", () => {
     );
 
     expect(made?.offered).toEqual([
-      { name: "clock", description: "The time.", characters: JSON.stringify(clock).length },
+      { ...clock, readOnly: true, characters: JSON.stringify(clock).length },
     ]);
     expect(made?.items).toBe(0);
   });
@@ -776,5 +785,107 @@ describe("a rationed item", () => {
       " · rationed by claude-haiku-5-5",
     );
     expect(editedText({ version: { id: 42, text: "by hand" } })).toBe(" · edited");
+  });
+});
+
+describe("deskOf, in the order sent", () => {
+  /** A log with a conversation, and turns of a prompt and a one-text reply. */
+  function log() {
+    const events: AgentEvent[] = [];
+    const add = (body: EventBody, parent?: number): number => {
+      const id = events.length + 1;
+      events.push({ ...body, id, time: 0, ...(parent === undefined ? {} : { parent }) });
+      return id;
+    };
+    const first = add({ kind: "conversation_started", provider: "test", model: "m" });
+    const turn = (said: string): { prompt: number; text: number } => {
+      const prompt = add({ kind: "prompt_submitted", text: said, source: "client" }, first);
+      const call = add(
+        {
+          kind: "model_call_started",
+          model: "m",
+          maxTokens: 1,
+          provider: "test",
+          settings: {},
+          reasoning: "always",
+        },
+        prompt,
+      );
+      const block = { type: "text", text: `Re ${said}` } as const;
+      const start = { type: "message_start", id: "m1", model: "m", usage: {} } as const;
+      add({ kind: "reply", event: start }, call);
+      const text = add({ kind: "reply", event: { type: "block_start", index: 0, block } }, call);
+      add({ kind: "reply", event: { type: "block_stop", index: 0 } }, call);
+      add({ kind: "reply", event: { type: "message_end" } }, call);
+      const usage = { inputTokens: 1, outputTokens: 1 };
+      add(
+        { kind: "reply_completed", stop: "end", stopReason: "end_turn", model: "m", usage },
+        call,
+      );
+      return { prompt, text };
+    };
+    return { events, add, first, turn };
+  }
+
+  test("lists every item in the order the request sends it, across the piles", () => {
+    const { events, turn } = log();
+    const one = turn("one");
+    const two = turn("two");
+
+    const made = desk(events);
+
+    expect(made.sent.map(({ id }) => id)).toEqual([one.prompt, one.text, two.prompt, two.text]);
+    expect(made.summaries).toEqual([]);
+  });
+
+  test("puts a summary where it is sent, ahead of the prompt after its turns, and counts it", () => {
+    const { events, add, first, turn } = log();
+    const one = turn("one");
+    const started = add(
+      { kind: "summary_started", from: one.prompt, to: one.prompt, provider: "test", model: "m" },
+      first,
+    );
+    const proposal = add({ kind: "summary_proposed", text: "They said one.", usage: {} }, started);
+    const accepted = add({ kind: "summary_accepted", proposal, text: "They said one." }, first);
+    const two = turn("two");
+
+    const made = desk(events);
+
+    expect(made.sent.map(({ id }) => id)).toEqual([accepted, two.prompt, two.text]);
+    expect(made.summaries).toEqual([
+      { kind: "summary", id: accepted, of: "turns", text: "They said one.", characters: 14 },
+    ]);
+    expect(offReasons(made)).toEqual({ [one.prompt]: "summarized", [one.text]: "summarized" });
+  });
+
+  test("leaves a tool that starts subagents off a subagent's tools, as the turn does", () => {
+    const { events, add, first, turn } = log();
+    turn("one");
+    const schema = { type: "object" };
+    add({
+      kind: "tools_available",
+      tools: [
+        { name: "clock", description: "The time.", inputSchema: schema, readOnly: true },
+        {
+          name: "delegate",
+          description: "Starts one.",
+          inputSchema: schema,
+          readOnly: false,
+          delegates: true,
+        },
+      ],
+      folder: "/work",
+      resultChars: 30_000,
+      searchSeconds: 10,
+      commandSeconds: 120,
+      withheldFromCommands: [],
+      secretsMasked: [],
+    });
+    const sub = add({ kind: "conversation_started", boss: first, provider: "test", model: "m" });
+    const named = (conversation: number) =>
+      deskOf(view(events), conversation)?.offered.map(({ name }) => name);
+
+    expect(named(first)).toEqual(["clock", "delegate"]);
+    expect(named(sub)).toEqual(["clock"]);
   });
 });

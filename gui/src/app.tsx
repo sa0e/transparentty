@@ -2,11 +2,18 @@ import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react
 import type { EventId } from "../../src/core/agent-event.ts";
 import { applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { type ConnectionStatus, followEvents } from "./connection.ts";
+import type { ContentsPart } from "./contents.ts";
 import { count, EMPTY_TALLY } from "./conversation.ts";
 import type { DesktopBridge } from "./desktop.ts";
 import { createEventStore } from "./event-store.ts";
 import type { Preferences } from "./layout.ts";
-import { choosingCall, choosingConversation, NO_CHOICES, SessionContext } from "./session.ts";
+import {
+  choosingCall,
+  choosingConversation,
+  choosingPart,
+  NO_CHOICES,
+  SessionContext,
+} from "./session.ts";
 import { SessionTabs } from "./session-tabs-view.tsx";
 import { activityText, refusedText, UNSAVED_TEXT } from "./text.ts";
 import { forgetToken, keepToken, type Page, takeToken, watchForToken } from "./token.ts";
@@ -98,12 +105,18 @@ function Session({ token, preferences, desktop, onRefused, onNewSession }: Sessi
     [],
   );
   const chooseConversation = useCallback(
-    (conversation: EventId | undefined) => setChoices(choosingConversation(conversation)),
+    (conversation: EventId | undefined) =>
+      setChoices((now) => choosingConversation(conversation, now.part)),
     [],
   );
   const chooseCall = useCallback(
     (item: EventId, conversation: EventId | undefined) =>
-      setChoices(choosingCall(item, conversation)),
+      setChoices((now) => choosingCall(item, conversation, now.part)),
+    [],
+  );
+  const choosePart = useCallback(
+    (part: ContentsPart, conversation?: EventId) =>
+      setChoices((now) => choosingPart(now, part, conversation)),
     [],
   );
   // The same object until the reader chooses something, so panels are not drawn again for nothing.
@@ -117,10 +130,22 @@ function Session({ token, preferences, desktop, onRefused, onNewSession }: Sessi
       chooseConversation,
       chosenCall: choices.call,
       chooseCall,
+      chosenPart: choices.part,
+      choosePart,
       desktop,
       preferences,
     }),
-    [store, token, choices, chooseRequest, chooseConversation, chooseCall, desktop, preferences],
+    [
+      store,
+      token,
+      choices,
+      chooseRequest,
+      chooseConversation,
+      chooseCall,
+      choosePart,
+      desktop,
+      preferences,
+    ],
   );
 
   // Runs after the session first appears, and its returned function when it goes away.

@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody, EventId } from "../../src/core/agent-event.ts";
+import { NO_MODEL_LISTS } from "../../src/core/models.ts";
 import type { OmissionReason } from "../../src/core/selection.ts";
-import type { CallKind, TotalsState } from "../../src/core/totals.ts";
+import { type CallKind, EMPTY_TOTALS_STATE, type TotalsState } from "../../src/core/totals.ts";
 import type { UsageUpdate } from "../../src/core/usage.ts";
-import type { Contexts } from "./context.ts";
-import type { Desk, DeskItem, ItemKind } from "./desk.ts";
+import { type Contexts, EMPTY_CONTEXTS } from "./context.ts";
+import { type Desk, type DeskItem, EMPTY_DESK_VIEW, type ItemKind } from "./desk.ts";
 import {
   type Arrivals,
+  agentContextOf,
   applyArrivalEvent,
   arrivingOf,
   fillOf,
@@ -30,9 +32,19 @@ const DESK: Desk = {
     { kind: "reply", items: [item(2, "reply", 600), item(3, "reply", 200)], characters: 800 },
   ],
   off: [off(4, 1000, "removed"), off(5, 80, "arriving")],
+  sent: [item(1, "you", 400), item(2, "reply", 600), item(3, "reply", 200)],
+  summaries: [],
   items: 3,
   characters: 1200,
-  offered: [{ name: "read_file", description: "Reads a file.", characters: 300 }],
+  offered: [
+    {
+      name: "read_file",
+      description: "Reads a file.",
+      inputSchema: {},
+      readOnly: true,
+      characters: 300,
+    },
+  ],
   told: [
     { kind: "prompt", name: "local", file: "/prompts/local.md", text: "p".repeat(200) },
     { kind: "memory", name: "memory", file: "/memory.md", text: "m".repeat(100) },
@@ -42,6 +54,29 @@ const DESK: Desk = {
 const QUARTER = { perCharacter: 0.25 };
 
 describe("fillOf", () => {
+  test("opens the messages into the piles, then the summaries sent in place of turns", () => {
+    const summary = {
+      kind: "summary" as const,
+      id: 9,
+      of: "turns" as const,
+      text: "s".repeat(120),
+      characters: 120,
+    };
+    const fill = fillOf({ ...DESK, summaries: [summary] }, QUARTER, 200_000);
+    expect(fill.messages.at(-1)).toEqual({
+      kind: "summary",
+      count: 1,
+      characters: 120,
+      tokens: 30,
+    });
+    expect(fill.parts.at(-1)).toEqual({
+      kind: "messages",
+      count: 4,
+      characters: 1320,
+      tokens: 330,
+    });
+  });
+
   test("gives each part its characters at the rate, in the order a request sends them", () => {
     const fill = fillOf(DESK, QUARTER, 200_000);
     expect(fill.parts).toEqual([
@@ -226,5 +261,24 @@ describe("arrivingOf", () => {
       rate: RECKONED,
     });
     expect(arrivingOf(NO_ARRIVALS, totals([], []), everyCall)).toBeUndefined();
+  });
+});
+
+describe("agentContextOf", () => {
+  test("has no desk and no fill before a model was asked, and reckons at relief's rule", () => {
+    const folds = {
+      view: EMPTY_DESK_VIEW,
+      contexts: EMPTY_CONTEXTS,
+      totals: EMPTY_TOTALS_STATE,
+      lists: NO_MODEL_LISTS,
+      arrivals: NO_ARRIVALS,
+    };
+    expect(agentContextOf(folds, 1)).toEqual({
+      model: undefined,
+      desk: undefined,
+      fill: undefined,
+      rate: RECKONED,
+      arriving: undefined,
+    });
   });
 });

@@ -38,15 +38,19 @@ import {
   editSizeText,
   elapsedOf,
   endedText,
+  entryLabelText,
+  entryMarkText,
   eventsHeadText,
   fateText,
   fieldKindText,
   firstLine,
   gapText,
+  groupHeadingText,
   headerOf,
   inputTokensText,
   itemLabel,
   itemsText,
+  kindChipText,
   labelOf,
   lifetimeText,
   limitText,
@@ -55,6 +59,7 @@ import {
   marksLine,
   markText,
   messageLine,
+  meterPieceTitle,
   monitorOffText,
   moreText,
   newSessionNote,
@@ -71,7 +76,9 @@ import {
   planHeadText,
   promptChoiceText,
   questionsWhatText,
+  rateLineText,
   readableBody,
+  readerFiguresText,
   reasoningLabel,
   refusedText,
   reliefFactsText,
@@ -80,6 +87,7 @@ import {
   requestText,
   responseText,
   retryText,
+  roomText,
   ruleFromText,
   ruleMatchText,
   rulesSummaryText,
@@ -87,6 +95,7 @@ import {
   SETTING_LABELS,
   settingValueText,
   shareText,
+  showAllText,
   showShortfallText,
   sideTokensText,
   sideWorkTitle,
@@ -103,11 +112,13 @@ import {
   tileText,
   toolAccessText,
   toolStateText,
+  toolsFromText,
   toolsSummaryText,
   toolUseText,
   totalsText,
   unlimitedText,
   whoText,
+  windowLineText,
   workLineText,
 } from "./text.ts";
 
@@ -1450,5 +1461,80 @@ describe("a list panel's limit and recording (ADR-0051)", () => {
       "Recording is off. Switch it on to see every agent live.",
     );
     expect(monitorOffText(0)).toStartWith("Recording off since ");
+  });
+});
+
+describe("the Context panel's words (ADR-0053)", () => {
+  const fill = {
+    parts: [],
+    messages: [],
+    off: { kind: "off" as const, count: 0, characters: 0, tokens: 0 },
+    used: 41_800,
+    window: 200_000,
+    kept: 30_000,
+    free: 128_200,
+  };
+
+  test("say how much of the window the next request fills, and where the sizes come from", () => {
+    expect(windowLineText(fill)).toBe("~41,800 of 200,000 tokens · 20.9%");
+    expect(windowLineText({ ...fill, window: undefined })).toBe(
+      "~41,800 tokens · no window listed",
+    );
+    expect(rateLineText({ perCharacter: 1 / 3.4, from: { tokens: 10, characters: 34 } })).toBe(
+      "1 token ≈ 3.4 characters, from the newest count",
+    );
+    expect(rateLineText({ perCharacter: 1 / 3 })).toBe(
+      "reckoned at 3 characters a token until a request is counted",
+    );
+  });
+
+  test("give a part's figures, and a piece of the bar's title", () => {
+    const tools = { kind: "tools", count: 6, characters: 17_410, tokens: 5_120 };
+    expect(readerFiguresText(tools, 200_000)).toBe(
+      "6 tools · ~5,120 tokens · 17,410 characters · 2.6% of the window",
+    );
+    expect(meterPieceTitle("Tools (6)", 5_120, true)).toBe(
+      "Tools (6) · ~5,120 tokens · open in Context",
+    );
+    expect(meterPieceTitle("Free space", 9, false)).toBe("Free space · ~9 tokens");
+  });
+
+  test("name the chips, the headings and the entries", () => {
+    expect([
+      kindChipText("all", 48),
+      kindChipText("reasoning", 9),
+      kindChipText("summary", 1),
+    ]).toEqual(["All 48", "Reasoning 9", "Summaries 1"]);
+    expect(groupHeadingText({ kind: "turn", number: 4, prompt: 31 }, undefined)).toBe("Turn 4");
+    expect(groupHeadingText({ kind: "summary" }, undefined)).toBe("In place of earlier turns");
+    const entry = { id: 1, kind: "tool_use" as const, text: "", marks: [] };
+    expect(entryLabelText({ ...entry, shape: "call", tool: "read_file" })).toBe(
+      "Tool call · read_file",
+    );
+    expect(
+      entryLabelText({
+        ...entry,
+        kind: "you",
+        shape: "prompt",
+        marks: [{ kind: "from_file", file: "continue" }],
+      }),
+    ).toBe("The harness");
+    expect(entryMarkText({ kind: "from_file", file: "continue" })).toBe("from continue.md");
+    expect(entryMarkText({ kind: "rationed", by: "haiku" })).toBe("rationed by haiku");
+    expect(showAllText(412, 8_920)).toBe("Show all · 412 lines, 8,920 characters");
+  });
+
+  test("say where the tools' text was read", () => {
+    expect(toolsFromText({ kind: "request", request: 92 })).toMatch(/^As request 92 sent them/);
+    expect(toolsFromText({ kind: "harness", why: "none_sent" })).toMatch(
+      /^No request has been sent yet/,
+    );
+    expect(toolsFromText({ kind: "harness", why: "changed" })).toMatch(/^The tools changed/);
+  });
+
+  test("say the room holds no text", () => {
+    expect(roomText("free", 128_200, 200_000)).toMatch(
+      /^128,200 tokens, 64\.1% of the window\. .*No text is in it\.$/,
+    );
   });
 });

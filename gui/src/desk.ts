@@ -3,7 +3,8 @@
  *
  * The desk is sorted into piles by kind: what the user said, the model's
  * reasoning, its replies. A pile shows what takes up the room; the order the
- * items are sent in is kept inside each pile and is otherwise not drawn.
+ * items are sent in is kept inside each pile, and whole in `sent`, with the
+ * summaries sent in place of turns, which lie on no pile.
  *
  * Nothing here was sent. It is worked out in the page with the function the
  * agent uses when it builds a request (`selectContext`), from the same three
@@ -167,15 +168,12 @@ export type ItemKind = "you" | "reasoning" | "reply" | "tool_use" | "other";
 const KINDS: readonly ItemKind[] = ["you", "reasoning", "reply", "tool_use", "other"];
 
 /**
- * A tool the next request offers. It is not an item of the history, so it
- * cannot be thrown away. Its size is the characters of its name, description
- * and schema: each provider writes them its own way, so this is not the bytes sent.
+ * A tool the next request offers, as the run listed it, schema and all. It is
+ * not an item of the history, so it cannot be thrown away. Its size is the
+ * characters of its name, description and schema: each provider writes them
+ * its own way, so this is not the bytes sent.
  */
-export type OfferedTool = {
-  readonly name: string;
-  readonly description: string;
-  readonly characters: number;
-};
+export type OfferedTool = ToolListing & { readonly characters: number };
 
 /** One item of the history: a prompt, or a block of a reply. Its id is what a removal names. */
 export type DeskItem = {
@@ -203,11 +201,31 @@ export type Pile = {
 /** An item that will not be sent, and why. */
 export type OffItem = DeskItem & { readonly reason: OmissionReason };
 
+/**
+ * A summary the next request sends in place of what it stands for: of whole
+ * turns (ADR-0032), or the relief made inside a turn (ADR-0044). It is not an
+ * item of the history; its id is the one the request names it by.
+ */
+export type DeskSummary = {
+  readonly kind: "summary";
+  readonly id: EventId;
+  readonly of: "turns" | "relief";
+  readonly text: string;
+  readonly characters: number;
+};
+
+/** One thing the next request's messages hold, in the order they are sent. */
+export type SentEntry = DeskItem | DeskSummary;
+
 export type Desk = {
   /** What will be sent, sorted into piles by kind. A kind with nothing on the desk has no pile. */
   readonly piles: readonly Pile[];
   /** What will not, in the order the history has it. */
   readonly off: readonly OffItem[];
+  /** Everything the messages hold, in the order it is sent: the items and the summaries. */
+  readonly sent: readonly SentEntry[];
+  /** The summaries sent in place of turns, oldest first; they lie on no pile. */
+  readonly summaries: readonly DeskSummary[];
   /** How many items are on the desk, and how many characters they hold together. */
   readonly items: number;
   readonly characters: number;
@@ -339,14 +357,20 @@ export function deskOf(
     const items = on.filter((item) => item.kind === kind);
     return { kind, items: kind === "tool_use" ? paired(items) : items, characters: total(items) };
   }).filter(({ items }) => items.length > 0);
-  const memory = hasMemory(view.history, conversation ?? firstConversation(view.history));
-  const offered = view.tools
-    .flatMap((tool) => (tool.memory === true && !memory ? [] : [tool]))
-    .map((tool) => ({
-      name: tool.name,
-      description: tool.description,
-      characters: sizeOfTool(tool),
-    }));
+  const summaries = summariesSent(edits);
+  // The order the selection sends them in, summaries where they stand.
+  const byId = new Map<EventId, SentEntry>([
+    ...on.map((item) => [item.id, item] as const),
+    ...summaries.map((summary) => [summary.id, summary] as const),
+  ]);
+  const ordered = selection.sent.flatMap((id) => {
+    const entry = byId.get(id);
+    return entry === undefined ? [] : [entry];
+  });
+  const offered = offeredIn(view, conversation).map((tool) => ({
+    ...tool,
+    characters: sizeOfTool(tool),
+  }));
   const told =
     view.history.systems.get(conversation ?? firstConversation(view.history) ?? 0)?.parts ?? [];
   const cache = cacheOf(view, selection, conversation, now);
@@ -354,6 +378,8 @@ export function deskOf(
   return {
     piles,
     off,
+    sent: ordered,
+    summaries,
     items: on.length,
     characters: total(on),
     offered,
@@ -361,6 +387,40 @@ export function deskOf(
     ...(cache === undefined ? {} : { cache }),
     ...(markers === undefined ? {} : { markers }),
   };
+}
+
+/**
+ * The tools a conversation's requests offer, as the turn picks them: an
+ * agent's memory tool only where there is a memory (ADR-0030, decision 8), and
+ * a tool that starts subagents only for an agent that is not one (ADR-0039,
+ * decision 7).
+ */
+function offeredIn(view: DeskView, conversation: EventId | undefined): readonly ToolListing[] {
+  const shown = conversation ?? firstConversation(view.history);
+  const memory = hasMemory(view.history, shown);
+  const subagent = shown !== undefined && view.history.bosses.has(shown);
+  return view.tools.filter(
+    (tool) => (memory || tool.memory !== true) && (!subagent || tool.delegates !== true),
+  );
+}
+
+/** The summaries the selection sends: those of whole turns, then the relief in force, by the id it is sent under. */
+function summariesSent(edits: {
+  readonly summaries: readonly Summary[];
+  readonly relief?: Relief;
+}): DeskSummary[] {
+  const entry = (id: EventId, of: DeskSummary["of"], text: string): DeskSummary => ({
+    kind: "summary",
+    id,
+    of,
+    text,
+    characters: text.length,
+  });
+  const { summaries, relief } = edits;
+  return [
+    ...summaries.map(({ id, text }) => entry(id, "turns", text)),
+    ...(relief === undefined ? [] : [entry(relief.version, "relief", relief.text)]),
+  ];
 }
 
 /** The model that made an item's version in force, when a rationing made it. */
@@ -403,8 +463,7 @@ function cacheOf(
   );
   const versions = new Map(selection.edited.map(({ item, version }) => [item, version]));
   const edits = shownEdits(view, conversation).edited;
-  const memory = hasMemory(view.history, shown);
-  const tools = view.tools.filter((tool) => tool.memory !== true || memory);
+  const tools = offeredIn(view, conversation);
   return previewCache(
     view.cache.answered,
     (call) => startOf(view.history.systemAt.get(call), view.history.toolsAt.get(call)),

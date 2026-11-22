@@ -1,33 +1,23 @@
 import { type CSSProperties, Fragment, useContext, useEffect, useState } from "react";
 import type { EventId } from "../../src/core/agent-event.ts";
-import { applyModelsEvent, listedModel, NO_MODEL_LISTS } from "../../src/core/models.ts";
-import { applyTotalsEvent, EMPTY_TOTALS_STATE } from "../../src/core/totals.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
 import { agentStatusOf, applySideCallsEvent, NO_SIDE_CALLS } from "./agent-status.ts";
 import { type CallRow, callRowsOf } from "./call-feed.ts";
 import { applyCallsEvent, NO_CALLS } from "./calls.ts";
-import { applyContextEvent, EMPTY_CONTEXTS } from "./context.ts";
+import type { ContentsPart } from "./contents.ts";
+import { Meter, useContextFolds } from "./context-bar.tsx";
 import {
   applyNoProviderEvent,
   type ConversationRow,
   inConversation,
   rowsOf,
 } from "./conversations.ts";
-import { answererOf, applyDeskEvent, deskOf, EMPTY_DESK_VIEW } from "./desk.ts";
-import {
-  applyArrivalEvent,
-  arrivingOf,
-  type Fill,
-  fillOf,
-  NO_ARRIVALS,
-  type Part,
-  type Rate,
-  rateOf,
-} from "./fill.ts";
+import { agentContextOf, type Fill, type Part, type Rate } from "./fill.ts";
 import { applyTurnEvent, NO_TURNS, type TurnCounts, turnCountsOf } from "./monitor.ts";
 import { RecordingSwitch, useRecording } from "./panel-head.tsx";
 import { PanelShownContext } from "./panel-shown.ts";
 import { useSession } from "./session.ts";
+import { ShowPanelContext } from "./show-panel.ts";
 import {
   agentIdText,
   agentNameText,
@@ -39,6 +29,7 @@ import {
   endedText,
   FREE_TEXT,
   KEPT_TEXT,
+  kindsToggleTitle,
   MONITOR_LABEL,
   monitorOffText,
   NO_AGENTS_TEXT,
@@ -46,8 +37,8 @@ import {
   NO_PROMPT_YET_TEXT,
   NO_PROVIDER_TEXT,
   numberText,
-  partDetailText,
   partLabelText,
+  partLinkTitle,
   partShareText,
   partsToggleTitle,
   rateText,
@@ -82,16 +73,14 @@ type AgentView = {
  * tool calls, with how long ago each was taken up.
  */
 export function MonitorPanel() {
-  const { store } = useSession();
+  const { store, choosePart } = useSession();
+  const showPanel = useContext(ShowPanelContext);
   const { recording, toggle } = useRecording<never>("monitor");
   // When recording was switched off here; absent when it was off from the start.
   const [stoppedAt, setStoppedAt] = useState<number>();
   const live = { live: recording.on };
-  const view = useFold(store, applyDeskEvent, EMPTY_DESK_VIEW, live);
-  const contexts = useFold(store, applyContextEvent, EMPTY_CONTEXTS, live);
-  const totals = useFold(store, applyTotalsEvent, EMPTY_TOTALS_STATE, live);
-  const lists = useFold(store, applyModelsEvent, NO_MODEL_LISTS, live);
-  const arrivals = useFold(store, applyArrivalEvent, NO_ARRIVALS, live);
+  const folds = useContextFolds(store, recording.on);
+  const { view, totals } = folds;
   const turns = useFold(store, applyTurnEvent, NO_TURNS, live);
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY, live);
   const calls = useFold(store, applyCallsEvent, NO_CALLS, live);
@@ -129,19 +118,14 @@ export function MonitorPanel() {
   const agentOf = (row: ConversationRow): AgentView => {
     const inIt = inConversation(history, row.id);
     const working = statusOf(activityOf(activity, inIt)) !== "idle";
-    const offer = answererOf(view, row.id);
-    const window =
-      offer === undefined ? undefined : listedModel(lists, offer.name, offer.model)?.inputLimit;
-    const desk = deskOf(view, row.id);
-    const rate = rateOf(totals, contexts, inIt);
-    const arriving = arrivingOf(arrivals, totals, inIt);
+    const { model, fill, rate, arriving } = agentContextOf(folds, row.id);
     const turn = turns.newest.get(row.id);
     return {
       row,
-      model: offer?.model,
+      model,
       status: agentStatusText(agentStatusOf(row.id, history, activity, callRows, side)),
       working,
-      fill: desk === undefined ? undefined : fillOf(desk, rate, window, arriving),
+      fill,
       rate,
       turn: turn === undefined ? undefined : turnCountsOf(turn, totals, arriving, working, now),
       calls: callRows.filter((call) => call.conversation === row.id).slice(0, NEWEST_CALLS),
@@ -163,6 +147,11 @@ export function MonitorPanel() {
             agent={agentOf(row)}
             open={open.has(row.id)}
             onToggle={() => flip(row.id)}
+            onChoose={(part) => {
+              // The part of this agent's context, in the Context panel (ADR-0053).
+              choosePart(part, row.id);
+              showPanel("contents");
+            }}
             now={now}
           />
         ))}
@@ -189,9 +178,10 @@ function AgentSection(props: {
   agent: AgentView;
   open: boolean;
   onToggle: () => void;
+  onChoose: (part: ContentsPart) => void;
   now: number;
 }) {
-  const { agent, open, onToggle, now } = props;
+  const { agent, open, onToggle, onChoose, now } = props;
   const { row, fill, turn } = agent;
   const name = agentNameText(row);
   return (
@@ -213,21 +203,26 @@ function AgentSection(props: {
         <span className="note clip">{agent.status}</span>
       </p>
       <p className="label">
-        <span>{CONTEXT_HEADING}</span>
+        {fill === undefined ? (
+          <span>{CONTEXT_HEADING}</span>
+        ) : (
+          <button
+            type="button"
+            className="partstoggle"
+            aria-expanded={open}
+            title={partsToggleTitle(open)}
+            onClick={onToggle}
+          >
+            {open ? "▾ " : "▸ "}
+            {CONTEXT_HEADING}
+          </button>
+        )}
         {fill !== undefined && <span className="figure">{contextShareText(fill)}</span>}
       </p>
       {fill !== undefined && fill.window !== undefined && (
-        <button
-          type="button"
-          className="meterbutton"
-          aria-expanded={open}
-          title={partsToggleTitle(open)}
-          onClick={onToggle}
-        >
-          <Meter fill={fill} window={fill.window} />
-        </button>
+        <Meter fill={fill} window={fill.window} onChoose={onChoose} />
       )}
-      {fill !== undefined && open && <Parts fill={fill} rate={agent.rate} />}
+      {fill !== undefined && open && <Parts fill={fill} rate={agent.rate} onChoose={onChoose} />}
       <p className="label">{turnHeading(agent.working)}</p>
       {turn === undefined ? (
         <p className="note">{NO_PROMPT_YET_TEXT}</p>
@@ -272,27 +267,14 @@ function Stat({ name, value }: { name: string; value: string }) {
   );
 }
 
-/** The window as one bar: each part as wide as its share, the free space, then relief's room. */
-function Meter({ fill, window }: { fill: Fill; window: number }) {
-  const segments = [
-    ...fill.parts.map(({ kind, tokens }) => [`kind-${kind}`, tokens] as const),
-    ["kind-free", fill.free ?? 0] as const,
-    ["kind-kept", fill.kept ?? 0] as const,
-  ];
-  return (
-    <span className="meter">
-      {segments.map(([kind, tokens]) => (
-        // The share is a number, so it is set as a property the stylesheet uses for the width.
-        <span key={kind} className={kind} style={{ "--share": tokens / window } as CSSProperties} />
-      ))}
-    </span>
-  );
-}
-
-/** An agent's context part by part, the room around it, what is off the desk, and the rate used. */
-function Parts({ fill, rate }: { fill: Fill; rate: Rate }) {
+/** An agent's context part by part, the room around it, what is off the desk, and the rate used; each row opens Context. */
+function Parts(props: { fill: Fill; rate: Rate; onChoose: (part: ContentsPart) => void }) {
+  const { fill, rate, onChoose } = props;
   const [messages, setMessages] = useState(false);
   const { window, kept, free } = fill;
+  const row = (part: Part<ContentsPart>, approx = true) => (
+    <Row part={part} window={window} approx={approx} onChoose={() => onChoose(part.kind)} />
+  );
   return (
     <div className="partsbox">
       <ul className="parts">
@@ -303,89 +285,92 @@ function Parts({ fill, rate }: { fill: Fill; rate: Rate }) {
                 <Row
                   part={part}
                   window={window}
-                  open={messages}
-                  onToggle={() => setMessages(!messages)}
+                  onChoose={() => onChoose(part.kind)}
+                  toggle={{ open: messages, flip: () => setMessages(!messages) }}
                 />
               </li>
               {messages &&
                 fill.messages.map((pile) => (
                   <li key={pile.kind} className="inner">
-                    <Row part={pile} window={window} />
+                    {row(pile)}
                   </li>
                 ))}
             </Fragment>
           ) : (
-            <li key={part.kind}>
-              <Row part={part} window={window} />
-            </li>
+            <li key={part.kind}>{row(part)}</li>
           ),
         )}
         {kept !== undefined && free !== undefined && window !== undefined && (
           <>
-            <li>
-              <Room className="kind-kept" label={KEPT_TEXT} tokens={kept} window={window} />
-            </li>
-            <li>
-              <Room className="kind-free" label={FREE_TEXT} tokens={free} window={window} />
-            </li>
+            <li>{row(room("kept", kept), false)}</li>
+            <li>{row(room("free", free), false)}</li>
           </>
         )}
-        {fill.off.count > 0 && (
-          <li>
-            <Row part={fill.off} window={undefined} />
-          </li>
-        )}
+        {fill.off.count > 0 && <li>{row(fill.off)}</li>}
       </ul>
       <p className="note">{rateText(rate)}</p>
     </div>
   );
 }
 
-/** A part's row: its colour, its name, its tokens and its share. The messages' row opens. */
+/** The room around the parts as a row of its own: nothing is in it. */
+function room(kind: "kept" | "free", tokens: number): Part<ContentsPart> {
+  return { kind, count: 1, characters: 0, tokens };
+}
+
+/**
+ * A part's row: its colour, its name, its tokens and its share, as a link to
+ * its text in the Context panel. The messages' row has a toggle of its own
+ * in place of its colour, which shows its kinds.
+ */
 function Row(props: {
   part: Part<string>;
   window: number | undefined;
-  open?: boolean;
-  onToggle?: () => void;
+  onChoose: () => void;
+  approx?: boolean;
+  toggle?: { readonly open: boolean; readonly flip: () => void };
 }) {
-  const { part, window, open, onToggle } = props;
-  const cells = (
-    <>
-      <span className="swatch" />
-      <span className="name">
-        {onToggle === undefined ? "" : open ? "▾ " : "▸ "}
-        {partLabelText(part)}
-      </span>
-      <span>~{numberText(part.tokens)}</span>
-      <span>{partShareText(part.tokens, window)}</span>
-    </>
-  );
-  const className = `part kind-${part.kind}`;
-  return onToggle === undefined ? (
-    <div className={className} title={partDetailText(part)}>
-      {cells}
+  const { part, window, onChoose, approx = true, toggle } = props;
+  const isRoom = part.kind === "kept" || part.kind === "free";
+  return (
+    <div className={`part kind-${part.kind}`}>
+      {toggle === undefined ? (
+        <span className="swatch" />
+      ) : (
+        <button
+          type="button"
+          className="kinds"
+          aria-expanded={toggle.open}
+          title={kindsToggleTitle(toggle.open)}
+          onClick={toggle.flip}
+        >
+          {toggle.open ? "▾" : "▸"}
+        </button>
+      )}
+      <button
+        type="button"
+        className="go"
+        title={isRoom ? meterRoomTitle(part.kind) : partLinkTitle(part)}
+        onClick={onChoose}
+      >
+        <span className="name">{isRoom ? roomLabel(part.kind) : partLabelText(part)}</span>
+        <span>
+          {approx ? "~" : ""}
+          {numberText(part.tokens)}
+        </span>
+        <span>{partShareText(part.tokens, window)}</span>
+        <span className="arrow" aria-hidden="true">
+          →
+        </span>
+      </button>
     </div>
-  ) : (
-    <button
-      type="button"
-      className={className}
-      title={partDetailText(part)}
-      aria-expanded={open}
-      onClick={onToggle}
-    >
-      {cells}
-    </button>
   );
 }
 
-/** A row of room: what relief keeps free below the window, and what is left. */
-function Room(props: { className: string; label: string; tokens: number; window: number }) {
-  return (
-    <div className={`part ${props.className}`}>
-      <span className="swatch" />
-      <span className="name">{props.label}</span>
-      <span>{numberText(props.tokens)}</span>
-      <span>{partShareText(props.tokens, props.window)}</span>
-    </div>
-  );
+function roomLabel(kind: string): string {
+  return kind === "kept" ? KEPT_TEXT : FREE_TEXT;
+}
+
+function meterRoomTitle(kind: string): string {
+  return `${roomLabel(kind)}: open in Context.`;
 }

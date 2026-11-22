@@ -34,6 +34,13 @@ import type { ActivityStatus } from "./activity.ts";
 import type { AgentStatus } from "./agent-status.ts";
 import type { CallRow } from "./call-feed.ts";
 import type { Decision } from "./calls.ts";
+import type {
+  ContentsPart,
+  Mark as EntryMark,
+  Group,
+  MessageEntry,
+  ToolsText,
+} from "./contents.ts";
 import type { ReliefNote, Retry, ToolState } from "./conversation.ts";
 import type { ConversationRow } from "./conversations.ts";
 import type {
@@ -690,7 +697,7 @@ export function pictureText(words: string): string {
 /** A code block's button in a reply (ADR-0045, increment 2), and what it says for two seconds after. */
 export const COPY_CODE_TEXT = "Copy";
 export const CODE_COPIED_TEXT = "Copied";
-export const COPY_REFUSED_TEXT = "Not allowed: select the code instead";
+export const COPY_REFUSED_TEXT = "Not allowed: select the text instead";
 
 /** What hovering over a link in a reply says: where a click sends it (ADR-0045, increment 2). */
 export function openLinkTitle(address: string): string {
@@ -1296,7 +1303,10 @@ export function toldText(parts: readonly { text: string }[]): { title: string; t
   };
 }
 
-export function offeredText(tools: readonly OfferedTool[]): { title: string; total: string } {
+export function offeredText(tools: readonly Pick<OfferedTool, "characters">[]): {
+  title: string;
+  total: string;
+} {
   const characters = tools.reduce((sum, tool) => sum + tool.characters, 0);
   return {
     title: "Tools offered",
@@ -1670,8 +1680,11 @@ const PART_TITLES: Record<string, string> = {
   tools: "Tools",
   messages: "Messages",
   ...PILES,
+  summary: "Summaries",
   arriving: "Arriving now",
   off: "Off the desk, not sent",
+  kept: KEPT_TEXT,
+  free: FREE_TEXT,
 };
 
 /** What a part has, the system prompt's parts and a reply arriving being one thing each. */
@@ -1730,6 +1743,168 @@ export function rateText(rate: Rate): string {
   }
   const { tokens, characters } = rate.from;
   return `Each part is its characters at the newest count's rate: the provider counted ${numberText(tokens)} tokens for ${numberText(characters)} characters, ${(1 / rate.perCharacter).toFixed(1)} characters a token.`;
+}
+
+/** A piece of the bar, for the pointer resting on it: its part, its tokens, and where a click goes. */
+export function meterPieceTitle(label: string, tokens: number, opens: boolean): string {
+  return `${label} · ~${numberText(tokens)} tokens${opens ? " · open in Context" : ""}`;
+}
+
+/** A row of the Monitor's parts, for the pointer resting on it. */
+export function partLinkTitle(part: Part<string>): string {
+  return `${partDetailText(part)} Open in Context.`;
+}
+
+/** The toggle beside Messages that shows its kinds. */
+export function kindsToggleTitle(open: boolean): string {
+  return open ? "Hide its kinds" : "Show its kinds";
+}
+
+// --- Context (ADR-0053) ---
+
+export const CONTENTS_LABEL = "Context";
+export const CONTENTS_HEAD_NOTE = "what the next request will hold";
+export const CONTENTS_NO_AGENT_TEXT =
+  "No agent yet. Start one in the Session panel, and what its next request will hold shows here.";
+export const CONTENTS_NO_DESK_TEXT =
+  "This agent's context is worked out once its provider is known, which its first request records.";
+export const TOOLS_MODEL_TEXT =
+  "The provider then turns them into the text its model reads, in a form of its own that no request shows.";
+export const COPY_ALL_TEXT = "Copy all";
+export const ALL_KINDS_TEXT = "All";
+export const FOLD_TEXT = "Fold";
+export const OFF_NOTE_TEXT = "Not sent with the next request, each for the reason beside it.";
+export const ARRIVING_NOTE_TEXT =
+  "The reply as it arrives. Once it ends it joins the messages, and the next request sends it.";
+export const WITHHELD_TEXT =
+  "(The provider withheld this reasoning's text. It is sent back as it came, with its signature.)";
+export const CONTENTS_FOOT_TEXT =
+  "This is the text the harness hands the provider. Each provider wraps it in its own form; the Inspector shows the bytes as sent.";
+export const OPEN_INSPECTOR_TEXT = "Open the Inspector";
+export const NONE_SENT_TEXT = "Nothing of it is sent with the next request.";
+export const EMPTY_ENTRY_TEXT = "It holds no text.";
+export const NOTHING_ARRIVED_TEXT = "Nothing of it has arrived yet.";
+export const NOTHING_ARRIVING_TEXT = "No reply is arriving now.";
+export const NOTHING_OF_KIND_TEXT = "The next request sends nothing of this kind.";
+export const SUMMARY_GROUP_TEXT = "In place of earlier turns";
+export const START_GROUP_TEXT = "Before the first prompt sent";
+
+/** Where the tools' text was read: the newest request, or the harness's own list, and why. */
+export function toolsFromText(from: ToolsText["from"]): string {
+  if (from.kind === "request") {
+    return `As request ${from.request} sent them, the agent's newest: each tool's JSON as the provider was given it, re-indented for reading. The next request sends the same list.`;
+  }
+  return from.why === "none_sent"
+    ? "No request has been sent yet, so this is the harness's own list; the provider is sent each tool in its own form."
+    : "The tools changed after the newest request, so this is the harness's own list; the next request sends each in the provider's form.";
+}
+
+/** A part's name, without its count, for the reader's heading. */
+export function partTitleText(part: ContentsPart): string {
+  return PART_TITLES[part] ?? part;
+}
+
+/** How much of the window the next request fills: its tokens, of the window when one is listed. */
+export function windowLineText(fill: Fill): string {
+  return fill.window === undefined
+    ? `~${numberText(fill.used)} tokens · no window listed`
+    : `~${numberText(fill.used)} of ${numberText(fill.window)} tokens · ${partShareText(fill.used, fill.window)}`;
+}
+
+/** Where the sizes come from, in one line under the bar. */
+export function rateLineText(rate: Rate): string {
+  return rate.from === undefined
+    ? `reckoned at ${CHARS_PER_TOKEN} characters a token until a request is counted`
+    : `1 token ≈ ${(1 / rate.perCharacter).toFixed(1)} characters, from the newest count`;
+}
+
+/** A number of characters, its digits grouped: 17,410 characters. */
+export function charactersText(characters: number): string {
+  return `${numberText(characters)} ${characters === 1 ? "character" : "characters"}`;
+}
+
+/** What a part's things are called: tools, the system prompt's parts, and else items. */
+const PART_NOUNS: Record<string, string> = {
+  tools: "tool",
+  prompt: "part",
+  agents_md: "part",
+  memory: "part",
+  summary: "summary",
+};
+
+/** The reader's figures for a part: how many things, their tokens, characters and share of the window. */
+export function readerFiguresText(part: Part<string>, window: number | undefined): string {
+  const share =
+    window === undefined ? "" : ` · ${partShareText(part.tokens, window)} of the window`;
+  const noun = PART_NOUNS[part.kind] ?? "item";
+  return `${countOf(part.count, noun)} · ~${numberText(part.tokens)} tokens · ${charactersText(part.characters)}${share}`;
+}
+
+/** A chip of the Messages filter: its kind and how many there are. */
+export function kindChipText(kind: ContentsPart | "all", count: number): string {
+  const title =
+    kind === "all"
+      ? ALL_KINDS_TEXT
+      : ((PILES as Record<string, string>)[kind] ?? partTitleText(kind));
+  return `${title} ${numberText(count)}`;
+}
+
+/** A heading in Messages: a turn, with the time its prompt was sent when the log has it. */
+export function groupHeadingText(heading: Group["heading"], time: number | undefined): string {
+  if (heading.kind === "summary") return SUMMARY_GROUP_TEXT;
+  if (heading.kind === "start") return START_GROUP_TEXT;
+  return time === undefined ? `Turn ${heading.number}` : `Turn ${heading.number} · ${clock(time)}`;
+}
+
+/** What an entry of the messages is. */
+export function entryLabelText(entry: MessageEntry): string {
+  switch (entry.shape) {
+    case "prompt":
+      return entry.marks.some(({ kind }) => kind === "from_file") ? "The harness" : "You";
+    case "reasoning":
+      return "Reasoning";
+    case "text":
+      return "Reply";
+    case "call":
+      return `Tool call · ${entry.tool ?? ""}`;
+    case "result":
+      return `Result · ${entry.tool ?? ""}`;
+    case "summary":
+      return "Summary";
+    default:
+      return "Other";
+  }
+}
+
+/** Something said about an entry beside its text. */
+export function entryMarkText(mark: EntryMark): string {
+  switch (mark.kind) {
+    case "edited":
+      return "edited";
+    case "rationed":
+      return `rationed by ${mark.by}`;
+    case "from_file":
+      return `from ${mark.file}.md`;
+    case "failed":
+      return "failed";
+    case "signed":
+      return "signed";
+    case "relief":
+      return "made inside the turn";
+  }
+}
+
+/** The button that opens a folded text whole. */
+export function showAllText(lines: number, characters: number): string {
+  return `Show all · ${countOf(lines, "line")}, ${charactersText(characters)}`;
+}
+
+/** What the reader says of the room relief keeps, and of the free space: neither holds any text. */
+export function roomText(part: "kept" | "free", tokens: number, window: number): string {
+  const share = `${numberText(tokens)} tokens, ${partShareText(tokens, window)} of the window`;
+  return part === "kept"
+    ? `${share}. Relief keeps this room free below the window: once the context grows into it, the harness summarizes the turn so far (ADR-0044). No text is in it.`
+    : `${share}. What the next requests can still grow into before they reach relief's room. No text is in it.`;
 }
 
 // --- Settings (ADR-0049) ---

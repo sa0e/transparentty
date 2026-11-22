@@ -12,11 +12,13 @@
  */
 
 import type { AgentEvent, EventId, SystemPart } from "../../src/core/agent-event.ts";
+import { listedModel, type ModelLists } from "../../src/core/models.ts";
 import { CHARS_PER_TOKEN, ceilingOf } from "../../src/core/relief.ts";
 import type { TotalsState } from "../../src/core/totals.ts";
 import type { UsageUpdate } from "../../src/core/usage.ts";
 import type { Contexts } from "./context.ts";
-import type { Desk, ItemKind } from "./desk.ts";
+import { inConversation } from "./conversations.ts";
+import { answererOf, type Desk, type DeskView, deskOf, type ItemKind } from "./desk.ts";
 
 /** A row: what it stands for, how many things are in it, and their size. */
 export type Part<Kind extends string> = {
@@ -28,6 +30,9 @@ export type Part<Kind extends string> = {
 
 /** The system prompt's parts, the tools, and the conversation, in the order a request sends them. */
 export type PartKind = SystemPart["kind"] | "tools" | "messages";
+
+/** What the messages' row opens into: the piles, the summaries sent in place of turns, and the reply arriving. */
+export type MessagesKind = ItemKind | "summary" | "arriving";
 
 /** Tokens per character, and the count that set it, when one did. */
 export type Rate = {
@@ -55,8 +60,8 @@ export type Arriving = {
 export type Fill = {
   /** A part with nothing in it has no row. */
   readonly parts: readonly Part<PartKind>[];
-  /** The messages' row opened: a row for each pile, then the reply arriving. */
-  readonly messages: readonly Part<ItemKind | "arriving">[];
+  /** The messages' row opened: a row for each pile, then the summaries, then the reply arriving. */
+  readonly messages: readonly Part<MessagesKind>[];
   /** What the desk holds that will not be sent. */
   readonly off: Part<"off">;
   /** The parts together. */
@@ -86,9 +91,12 @@ export function fillOf(
     return part(kind, parts.length, sum(parts.map(({ text }) => text.length)));
   });
   const tools = part("tools", desk.offered.length, sum(desk.offered.map((t) => t.characters)));
-  const messages: Part<ItemKind | "arriving">[] = desk.piles.map((pile) =>
+  const messages: Part<MessagesKind>[] = desk.piles.map((pile) =>
     part(pile.kind, pile.items.length, pile.characters),
   );
+  if (desk.summaries.length > 0) {
+    messages.push(part("summary", desk.summaries.length, sum(desk.summaries.map(size))));
+  }
   if (arriving !== undefined) {
     const { characters, tokens } = arriving;
     messages.push({ kind: "arriving", count: 1, characters, tokens });
@@ -114,6 +122,47 @@ export function fillOf(
     kept,
     free:
       window === undefined || kept === undefined ? undefined : Math.max(0, window - used - kept),
+  };
+}
+
+/** The folds an agent's context is worked out from. */
+export type ContextFolds = {
+  readonly view: DeskView;
+  readonly contexts: Contexts;
+  readonly totals: TotalsState;
+  readonly lists: ModelLists;
+  readonly arrivals: Arrivals;
+};
+
+/** An agent's next request: who answers it, its desk, how full it leaves the window, and the rates it was reckoned at. */
+export type AgentContext = {
+  readonly model: string | undefined;
+  /** `undefined` while there is no rule for reasoning to apply. */
+  readonly desk: Desk | undefined;
+  readonly fill: Fill | undefined;
+  readonly rate: Rate;
+  readonly arriving: Arriving | undefined;
+};
+
+/**
+ * One agent's context, worked out the same way wherever it is drawn: the
+ * Monitor's bar and the Context panel cannot disagree.
+ */
+export function agentContextOf(folds: ContextFolds, conversation: EventId): AgentContext {
+  const { view, contexts, totals, lists, arrivals } = folds;
+  const inIt = inConversation(view.history, conversation);
+  const offer = answererOf(view, conversation);
+  const window =
+    offer === undefined ? undefined : listedModel(lists, offer.name, offer.model)?.inputLimit;
+  const desk = deskOf(view, conversation);
+  const rate = rateOf(totals, contexts, inIt);
+  const arriving = arrivingOf(arrivals, totals, inIt);
+  return {
+    model: offer?.model,
+    desk,
+    fill: desk === undefined ? undefined : fillOf(desk, rate, window, arriving),
+    rate,
+    arriving,
   };
 }
 
@@ -221,6 +270,10 @@ function outRateOf(
     }
   }
   return RECKONED;
+}
+
+function size({ characters }: { readonly characters: number }): number {
+  return characters;
 }
 
 function sum(values: readonly number[]): number {

@@ -10,6 +10,7 @@ import {
 import { type FunctionComponent, type ReactNode, useEffect, useState } from "react";
 import appIcon from "../../desktop/icon.svg";
 import { CallsPanel } from "./calls-panel.tsx";
+import { ContentsPanel } from "./contents-panel.tsx";
 import type { MenuItem } from "./context-menu.ts";
 import { ContextPanel } from "./context-panel.tsx";
 import { ConversationPanel } from "./conversation-panel.tsx";
@@ -49,6 +50,7 @@ const PANEL_COMPONENTS: Record<PanelId, FunctionComponent> = {
   usage: UsagePanel,
   context: ContextPanel,
   monitor: MonitorPanel,
+  contents: ContentsPanel,
   history: HistoryPanel,
   conversations: ConversationsPanel,
 };

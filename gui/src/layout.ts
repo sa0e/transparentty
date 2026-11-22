@@ -16,6 +16,7 @@ export type PanelId =
   | "usage"
   | "context"
   | "monitor"
+  | "contents"
   | "history"
   | "conversations";
 
@@ -60,6 +61,8 @@ export const PANELS: readonly PanelDescription[] = [
   { id: "context", title: "Context-old", opensAt: { beside: "inspector", direction: "within" } },
   // Every agent at once: its context, its turn's numbers as they move, its newest calls (ADR-0048).
   { id: "monitor", title: "Monitor", opensAt: { beside: "context", direction: "within" } },
+  // An agent's context part by part, each part's text whole; the Monitor's bar opens it (ADR-0053).
+  { id: "contents", title: "Context", opensAt: { beside: "monitor", direction: "within" } },
   // Behind the conversation, so that it can stand beside the context: what was said, and what was sent.
   { id: "history", title: "History", opensAt: { beside: "conversation", direction: "within" } },
   // A narrow column at the left: the list that chooses what the others show.

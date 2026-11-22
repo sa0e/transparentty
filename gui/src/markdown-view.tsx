@@ -110,6 +110,22 @@ function Heading({ level, children }: { level: number; children: ReactNode }) {
 
 /** Code on lines of its own, under a bar with its language and a button that copies it. */
 function CodeBlock({ language, text }: { language: string | undefined; text: string }) {
+  return (
+    <div className="codeblock">
+      <div className="codebar">
+        <span>{language}</span>
+        <CopyButton text={text} />
+      </div>
+      <pre>
+        <code>{text}</code>
+      </pre>
+    </div>
+  );
+}
+
+/** A button that copies a text, and says for two seconds whether it could. */
+export function CopyButton(props: { text: string; label?: string; className?: string }) {
+  const { text, label = COPY_CODE_TEXT, className } = props;
   const [said, setSaid] = useState<string>();
   useEffect(() => {
     if (said === undefined) return;
@@ -125,17 +141,9 @@ function CodeBlock({ language, text }: { language: string | undefined; text: str
     }
   }
   return (
-    <div className="codeblock">
-      <div className="codebar">
-        <span>{language}</span>
-        <button type="button" onClick={() => void copy()}>
-          {said ?? COPY_CODE_TEXT}
-        </button>
-      </div>
-      <pre>
-        <code>{text}</code>
-      </pre>
-    </div>
+    <button type="button" className={className} onClick={() => void copy()}>
+      {said ?? label}
+    </button>
   );
 }
 

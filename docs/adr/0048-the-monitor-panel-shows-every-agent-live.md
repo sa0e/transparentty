@@ -32,6 +32,8 @@ The owner's, from two mockups:
 
    The owner's words: "a section 'current turn' that lists the live stats for that turn and context is in a separate section". Each agent and subagent gets its own section of calls.
 3. **The parts open on a click of the bar** (recommended), over a single colour key with bars that never open. The rows are ADR-0047's: the parts, the room kept for relief, the free space, what is off the desk, and the rate used. Messages still opens into its piles.
+
+   _Note, 2026-11-22 (ADR-0053):_ a piece of the bar now opens the Context panel at that part, and so does each row; the rows open from a ▸ beside the word Context.
 4. **The turn's numbers are In, Out, Speed, Rounds and Time.** They are written in full in figures of one width, so they do not jitter as they change.
    - **In** is every token the turn's requests sent; each round sends the whole context again.
    - **Out** is every token its replies wrote, the one arriving reckoned until it is counted.
