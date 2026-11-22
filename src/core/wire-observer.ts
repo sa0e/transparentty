@@ -74,7 +74,7 @@ export const REDACTED = "[redacted]";
 
 const SECRET_HEADERS = new Set([
   "x-api-key",
-  // Google's key for the Gemini API (ADR-0051).
+  // Google's key for the Gemini API (ADR-0052).
   "x-goog-api-key",
   "authorization",
   "proxy-authorization",

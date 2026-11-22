@@ -18,7 +18,7 @@ const DEFAULT_MAX_TOKENS = 16_000;
  * How long a call may receive nothing before it is ended, per provider,
  * unless configured otherwise. A local model may load before its first byte.
  * Gemini's keep-alives, every 15 s while its model works, count as something
- * arriving (ADR-0051, decision 9).
+ * arriving (ADR-0052, decision 9).
  */
 const DEFAULT_SILENCE_SECONDS = { anthropic: 60, "openai-compatible": 300, gemini: 60 } as const;
 
@@ -54,7 +54,7 @@ export type ProviderConfig =
       readonly apiKey: string;
       /** Overrides Google's address, up to and including its version: a proxy, or a stand-in. */
       readonly baseUrl?: string;
-      /** `GEMINI_MODEL`, set in the environment. Without it the first model offered is its default (ADR-0051). */
+      /** `GEMINI_MODEL`, set in the environment. Without it the first model offered is its default (ADR-0052). */
       readonly model?: string;
       readonly silenceLimitMs?: number;
     };
@@ -311,7 +311,7 @@ function readOpenAiCompatible(env: Environment): ProviderConfig | undefined {
   };
 }
 
-/** Gemini is in the list when its key is set (ADR-0051, decision 8). */
+/** Gemini is in the list when its key is set (ADR-0052, decision 8). */
 function readGemini(env: Environment): ProviderConfig | undefined {
   const apiKey = read(env, "GEMINI_API_KEY");
   if (apiKey === undefined) return undefined;

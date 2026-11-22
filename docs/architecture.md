@@ -965,7 +965,7 @@ Its increments, each with a brief of its own:
 
 ## Gemini, a third provider
 
-On 2026-11-21 the owner asked for Google's models as a third provider, beside Anthropic and the OpenAI-compatible endpoint, which keeps its slot. A probe the same day ([its answers](research/2026-11-21-gemini-probe.md)) found that a tool round works through Google's Interactions API with nothing stored on Google's side. Decided the same day in [ADR-0051](adr/0051-gemini-is-a-third-provider-reached-through-the-interactions-api-with-nothing-stored.md).
+On 2026-11-21 the owner asked for Google's models as a third provider, beside Anthropic and the OpenAI-compatible endpoint, which keeps its slot. A probe the same day ([its answers](research/2026-11-21-gemini-probe.md)) found that a tool round works through Google's Interactions API with nothing stored on Google's side. Decided the same day in [ADR-0052](adr/0052-gemini-is-a-third-provider-reached-through-the-interactions-api-with-nothing-stored.md).
 
 - **The Interactions API, every request `store: false`,** the whole conversation sent each time.
 - **Hand-written,** in `src/providers/gemini/`, sharing the SSE reader; no new dependency.

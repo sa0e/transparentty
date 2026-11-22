@@ -5,7 +5,7 @@ import { toInteractionsRequest } from "./wire.ts";
 
 /**
  * Google's Gemini API, through its Interactions API, behind the core's
- * `Provider` port (ADR-0051). Every request sends the whole conversation and
+ * `Provider` port (ADR-0052). Every request sends the whole conversation and
  * stores nothing on Google's side.
  */
 export class GeminiProvider implements Provider {
@@ -13,7 +13,7 @@ export class GeminiProvider implements Provider {
   /**
    * Every thought goes back as it came, with its signature: Google's docs ask
    * for it, and the probe of 2026-11-21 saw one taken after an earlier
-   * message changed (ADR-0051, decision 5).
+   * message changed (ADR-0052, decision 5).
    */
   readonly reasoning = "always";
   /** It has no settings of its own yet. */

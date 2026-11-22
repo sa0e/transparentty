@@ -1755,7 +1755,7 @@ export const SETTING_GROUPS: readonly {
   },
   {
     heading: "Google Gemini",
-    // Google's terms for unpaid use (ADR-0051, decision 8).
+    // Google's terms for unpaid use (ADR-0052, decision 8).
     about:
       "On a free key, Google may use what is sent, your code among it, to improve its products.",
     names: ["GEMINI_API_KEY", "GEMINI_BASE_URL"],

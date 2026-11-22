@@ -1,5 +1,5 @@
 /**
- * The models the Gemini provider offers (ADR-0051, decision 7): those of
+ * The models the Gemini provider offers (ADR-0052, decision 7): those of
  * Google's list that are also in the adapter's table, which says the levels
  * of thinking each takes. Google's list names 49 models that generate
  * content, speech, image and music models among them, and says whether a

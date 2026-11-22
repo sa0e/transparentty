@@ -1,6 +1,6 @@
 /**
  * The Interactions API's request body, as Google's Gemini API takes it
- * (ADR-0051). The shapes are those the probe of 2026-11-21 sent and had
+ * (ADR-0052). The shapes are those the probe of 2026-11-21 sent and had
  * answered (`docs/research/2026-11-21-gemini-probe.md`), except
  * `system_instruction`, a thought's `summary` and a user's input of several
  * texts, which it never sent.
@@ -50,7 +50,7 @@ export type InteractionTool = {
 /** The request body. The client adds `stream: true`. */
 export type InteractionsRequest = {
   readonly model: string;
-  /** Nothing is kept on Google's side (ADR-0051, decision 2): the type allows no other value. */
+  /** Nothing is kept on Google's side (ADR-0052, decision 2): the type allows no other value. */
   readonly store: false;
   readonly system_instruction?: string;
   readonly tools?: readonly InteractionTool[];

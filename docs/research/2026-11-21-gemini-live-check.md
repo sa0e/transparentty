@@ -1,6 +1,6 @@
 # Gemini through the program, checked live
 
-One run on 2026-11-21, the fifth increment of [ADR-0051](../adr/0051-gemini-is-a-third-provider-reached-through-the-interactions-api-with-nothing-stored.md)'s plan. It was the whole program in serve mode, driven in the desktop app's built-in browser, first against a stand-in for Google on loopback, then against Google with the owner's key. Every folder was a stand-in in the scratchpad: none of the owner's was read or written.
+One run on 2026-11-21, the fifth increment of [ADR-0052](../adr/0052-gemini-is-a-third-provider-reached-through-the-interactions-api-with-nothing-stored.md)'s plan. It was the whole program in serve mode, driven in the desktop app's built-in browser, first against a stand-in for Google on loopback, then against Google with the owner's key. Every folder was a stand-in in the scratchpad: none of the owner's was read or written.
 
 - **Models:** `gemini-3.6-flash` for most of it; `gemini-3.8-flash`, the default, once it answered. Effort `high` throughout, which the picker starts on.
 - **Raw results:** [`2026-11-21-gemini-live-check.json`](2026-11-21-gemini-live-check.json), built from the session's log: each request's steps, status, timings, records and counts. No key, token, path or Google id is in it.
@@ -41,7 +41,7 @@ The prompts, in the window: "What time is it in Oslo? Use the clock tool." (1–
   - 3.8 Flash refused three times with 503, `{"error": {"message": "…currently experiencing high demand…", "code": "service_unavailable"}}`, and `retry-after: 30`.
   - The harness waited 30 s each time, "as the provider asked", then failed the turn after its third try, and the window said so in Google's words.
   - A few minutes later the same model answered.
-- **The keep-alives carried 3.8 Flash past the silence limit.** Its first events came 66.6 and 56.1 s after sending, past the 60-second limit, with a keep-alive every 15 s before them. ADR-0051's decision 9 meant exactly this, and it held. 3.6 Flash answered in 2 to 3 s and needed none.
+- **The keep-alives carried 3.8 Flash past the silence limit.** Its first events came 66.6 and 56.1 s after sending, past the 60-second limit, with a keep-alive every 15 s before them. ADR-0052's decision 9 meant exactly this, and it held. 3.6 Flash answered in 2 to 3 s and needed none.
 - **Summaries come when a thought is long.** The 3,410-token thought came with a summary of 2,205 characters in six `thought_summary` deltas, each `{type, content: {type: "text", text}}`, as the stream reads them. Thoughts of 31 to 78 tokens came with none, as in the probe. The window shows "Reasoning · none shown" for those.
 - **Google's own cache works on 3.8 Flash.** Request 10 read 817 tokens from it, and the window showed "2140 in", the total less the cache. 3.6 Flash read none, up to 7,759 tokens.
 - **A thought sent back seems to be paid for again, in full.** My reading of the counts, not stated by Google: each request's input is the last one's, plus the reply's output and its thought tokens, plus the new prompt.

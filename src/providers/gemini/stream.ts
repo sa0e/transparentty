@@ -1,6 +1,6 @@
 /**
  * Translates an Interactions API stream into the harness's own
- * `StreamEvent`s (ADR-0051, decision 6). This is the only place that knows
+ * `StreamEvent`s (ADR-0052, decision 6). This is the only place that knows
  * that stream's vocabulary.
  *
  * The stream opens and closes each step of a reply itself, so the
@@ -54,7 +54,7 @@ export function toStreamEvents(record: SseRecord): StreamEvent[] {
   const { id, model, status, usage } = isRecord(interaction) ? interaction : {};
   switch (type) {
     case "interaction.created":
-      // With `store: false` the interaction has no id (ADR-0051, decision 2).
+      // With `store: false` the interaction has no id (ADR-0052, decision 2).
       return [{ type: "message_start", id: textOr(id), model: textOr(model), usage: {} }];
     case "interaction.status_update":
       return []; // the stop comes with the completion; the update stays visible on the wire
@@ -81,7 +81,7 @@ export function toStreamEvents(record: SseRecord): StreamEvent[] {
 }
 
 /**
- * The interaction's status, in core's words (ADR-0051, decision 6). Anything
+ * The interaction's status, in core's words (ADR-0052, decision 6). Anything
  * it does not name here, such as `failed` or `cancelled`, is `other`, and the
  * word itself is kept beside it.
  */

@@ -1,8 +1,10 @@
-# ADR-0051: Gemini is a third provider, reached through the Interactions API with nothing stored
+# ADR-0052: Gemini is a third provider, reached through the Interactions API with nothing stored
 
 **Status:** Accepted
 **Date:** 2026-11-21
 **Deciders:** Project owner
+
+_Renumbered on 2026-11-22 from 0051, at the owner's word: the list panels' ADR, written the same day in another session, reached `main` with that number first. Gemini's commits, `f091b9e` to `641cd74`, still say "ADR-0051's plan"._
 
 ## Context
 

@@ -28,7 +28,7 @@ export type GeminiClientOptions = {
 };
 
 /**
- * A hand-written client for Google's Interactions API (ADR-0051). What is
+ * A hand-written client for Google's Interactions API (ADR-0052). What is
  * Google's is here: the address, the headers and the error envelope; the
  * stream's vocabulary is `./stream.ts`. Sending, reading the stream and
  * reporting to the observer are shared with every provider (`../sse-stream.ts`).
@@ -49,7 +49,7 @@ export class GeminiClient {
   /**
    * Sends one interaction, with `stream: true` added, and yields the reply's
    * events as they arrive. Nothing is stored on Google's side: the body says
-   * `store: false` (ADR-0051, decision 2).
+   * `store: false` (ADR-0052, decision 2).
    *
    * @throws {NetworkError} if the connection failed, or the body ended in the middle of a record.
    * @throws {ApiError} if Google answered with an error status, or reported an error mid-stream.
@@ -73,7 +73,7 @@ export class GeminiClient {
 
   /**
    * Asks Google which models the key may use, with `GET /models`, and keeps
-   * those the adapter's table names (ADR-0051, decision 7). One page of up to
+   * those the adapter's table names (ADR-0052, decision 7). One page of up to
    * a thousand; Google listed 65 on 2026-11-21.
    *
    * @throws {NetworkError} or {ApiError} as `streamInteraction` does.
@@ -101,7 +101,7 @@ export class GeminiClient {
  * Builds an `ApiError` from an error response, whose body may or may not be
  * one of Google's envelopes. A 429 or a 5xx may be tried again, as for every
  * provider. How Google says a request is too long for the window has not been
- * seen, so no error says so yet (ADR-0051).
+ * seen, so no error says so yet (ADR-0052).
  */
 function toApiError(response: Response, bodyText: string): ApiError {
   const { message, code } = readErrorEnvelope(jsonOrUndefined(bodyText));
