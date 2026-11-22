@@ -29,18 +29,28 @@ describe("applySessionFolderEvent", () => {
       folder: "/home/b",
       gone: false,
       begun: false,
+      chat: false,
     });
     expect(fold(tools("/home/b"), { kind: "session_started", session: "s", file: "/f" })).toEqual({
       folder: "/home/b",
       gone: false,
       begun: true,
+      chat: false,
     });
   });
 
   test("says when the session's folder could not be opened", () => {
     expect(
       fold({ kind: "session_folder_gone", session: "s", folder: "/gone", problem: "ENOENT" }),
-    ).toEqual({ folder: "/gone", gone: true, begun: false });
+    ).toEqual({ folder: "/gone", gone: true, begun: false, chat: false });
+  });
+
+  test("says when the session is a chat, which names no folder (ADR-0053)", () => {
+    expect(fold({ kind: "chat_opened", session: "s" })).toEqual({
+      gone: false,
+      begun: false,
+      chat: true,
+    });
   });
 });
 

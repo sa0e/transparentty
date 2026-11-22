@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import type { Preferences } from "./layout.ts";
-import { CLOSED_RAIL, SHEET_WIDTH, savedRail, saveRail, toggled, widthWithin } from "./rail.ts";
+import {
+  CLOSED_RAIL,
+  SHARED,
+  SHEET_WIDTH,
+  savedRail,
+  saveRail,
+  sharedOn,
+  toggled,
+  widthWithin,
+} from "./rail.ts";
 
 function preferences(initial: Record<string, string> = {}): Preferences {
   const held = new Map(Object.entries(initial));
@@ -54,5 +63,12 @@ describe("the rail", () => {
     });
     expect(savedRail(BROKEN)).toEqual(CLOSED_RAIL);
     expect(() => saveRail(BROKEN, CLOSED_RAIL)).not.toThrow();
+  });
+});
+
+describe("sharedOn (ADR-0053)", () => {
+  test("lists every shared panel on the Code side, and none a chat cannot use on the Chat side", () => {
+    expect(sharedOn(false)).toBe(SHARED);
+    expect(sharedOn(true).map(({ id }) => id)).toEqual(["profiles", "prompts"]);
   });
 });

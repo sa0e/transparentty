@@ -13,12 +13,14 @@ import {
   applyShowEvent,
   NO_OUTCOMES,
   NO_SESSION,
+  onSide,
   type SessionTab,
   tabsOf,
 } from "./session-tabs.ts";
 import {
   CLOSE_SESSION_LABEL,
   CLOSE_SESSION_MENU_TEXT,
+  NEW_CHAT_TEXT,
   NEW_SESSION_TEXT,
   NOT_SAVED_YET_TEXT,
   newSessionNote,
@@ -39,9 +41,11 @@ import { useFold } from "./use-fold.ts";
  * written, is shown under the strip in the agent's words. A right-click on a
  * tab opens the page's own menu (ADR-0033), whose "Show in file manager" asks
  * the agent; a note says when that fell short. The closed sessions are a
- * list under the strip's last button (`closed-sessions.tsx`).
+ * list under the strip's last button (`closed-sessions.tsx`). The strip
+ * lists one side of the bar's switch, the open session's: chats, or coding
+ * sessions (ADR-0053); the switch's own refusal is shown here too.
  */
-export function SessionTabs() {
+export function SessionTabs({ sideProblem }: { sideProblem: string | undefined }) {
   const { store, token } = useSession();
   const open = useFold(store, applyOpenSessionEvent, NO_SESSION);
   const changes = useFold(store, applySessionListEvent, 0);
@@ -94,18 +98,24 @@ export function SessionTabs() {
     if (tab.open) return;
     const result = await sendCommand(
       token,
-      tab.kind === "new" ? { kind: "new_session" } : { kind: "open_session", session: tab.session },
+      tab.kind === "saved"
+        ? { kind: "open_session", session: tab.session }
+        : { kind: chat ? "new_chat" : "new_session" },
     );
     setProblem(result.ok ? undefined : result.problem);
   }
 
   const now = Date.now();
+  const chat = open.chat === true;
+  const closedHere = closed.filter((summary) => onSide(summary, chat));
+  const shownProblem = problem ?? sideProblem;
   return (
     <>
       <nav className="sessions" aria-label="Sessions">
         <div className="tabs">
           {tabsOf(saved, open).map((tab) => {
-            const title = tab.kind === "new" ? NEW_SESSION_TEXT : tabTitle(tab);
+            const newText = chat ? NEW_CHAT_TEXT : NEW_SESSION_TEXT;
+            const title = tab.kind === "new" ? newText : tabTitle(tab);
             return (
               <div
                 className={tab.open ? "tab open" : "tab"}
@@ -159,9 +169,9 @@ export function SessionTabs() {
               </div>
             );
           })}
-          {closed.length > 0 && <ClosedSessions closed={closed} now={now} send={send} />}
+          {closedHere.length > 0 && <ClosedSessions closed={closedHere} now={now} send={send} />}
         </div>
-        {problem !== undefined && <p className="problem">{problem}</p>}
+        {shownProblem !== undefined && <p className="problem">{shownProblem}</p>}
         {asked !== undefined && showShortfallText(outcomes.get(asked)) !== undefined && (
           <p className="shortfall">{showShortfallText(outcomes.get(asked))}</p>
         )}

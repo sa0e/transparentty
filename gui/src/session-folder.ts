@@ -1,8 +1,9 @@
 /**
  * The folder the open session works in, as its log says (ADR-0034): the last
  * folder its tools were recorded for, whether that folder could not be
- * opened, and whether the session has begun, which fixes the folder. Pure,
- * like the other view models.
+ * opened, and whether the session has begun, which fixes the folder; or
+ * that it is a chat, which has none (ADR-0053). Pure, like the other view
+ * models.
  */
 
 import type { AgentEvent, EventId, ShowTry } from "../../src/core/agent-event.ts";
@@ -13,9 +14,11 @@ export type SessionFolder = {
   readonly gone: boolean;
   /** The session has its first conversation, so its folder is fixed. */
   readonly begun: boolean;
+  /** It is a chat: no folder, no tools, no rules (ADR-0053). */
+  readonly chat: boolean;
 };
 
-export const NO_FOLDER: SessionFolder = { gone: false, begun: false };
+export const NO_FOLDER: SessionFolder = { gone: false, begun: false, chat: false };
 
 export function applySessionFolderEvent(state: SessionFolder, event: AgentEvent): SessionFolder {
   switch (event.kind) {
@@ -25,6 +28,8 @@ export function applySessionFolderEvent(state: SessionFolder, event: AgentEvent)
       return { ...state, folder: event.folder, gone: true };
     case "session_started":
       return { ...state, begun: true };
+    case "chat_opened":
+      return { ...state, chat: true };
     default:
       return state;
   }

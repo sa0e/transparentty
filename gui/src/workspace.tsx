@@ -93,6 +93,8 @@ export function Workspace(props: {
   /** The desktop window's bridge: the bar then moves the window and ends with its buttons. */
   desktop: DesktopBridge | undefined;
   status: ReactNode;
+  /** What stands right after the name, where nothing beside it can move it: the Chat | Code switch (ADR-0053). */
+  side: ReactNode;
   /** What stands between the bar and the panels: the session tabs. */
   tabs: ReactNode;
 }) {
@@ -163,6 +165,7 @@ export function Workspace(props: {
         {/* The app's icon, the one the app menu shows; the name beside it says what it is. */}
         <img className="appicon" src={appIcon} alt="" draggable={false} />
         <h1>transparentty</h1>
+        {props.side}
         {props.status}
         <div className="tools">
           <MenuButton label={PANELS_MENU_TEXT} items={panelItems} edge="right" />

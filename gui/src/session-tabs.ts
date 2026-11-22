@@ -11,6 +11,7 @@
  */
 
 import type { AgentEvent, EventId, ShowTry } from "../../src/core/agent-event.ts";
+import type { Command } from "../../src/core/command.ts";
 import { type SessionSummary, titleOf } from "../../src/core/session.ts";
 
 /** What the page's log says about the session open in the agent. */
@@ -24,6 +25,8 @@ export type OpenSession = {
   readonly started: number | undefined;
   /** The folder it works in, as its tools were last recorded for (ADR-0034). */
   readonly folder?: string;
+  /** It is a chat (ADR-0053): the strip then lists chats only. */
+  readonly chat?: true;
 };
 
 export const NO_SESSION: OpenSession = {
@@ -44,6 +47,8 @@ export function applyOpenSessionEvent(open: OpenSession, event: AgentEvent): Ope
     case "tools_available":
     case "session_folder_gone":
       return { ...open, started, folder: event.folder };
+    case "chat_opened":
+      return { ...open, started, chat: true };
     case "prompt_submitted":
       return { ...open, started, title: open.title === "" ? titleOf(event.text) : open.title };
     default:
@@ -109,7 +114,7 @@ export type SessionTab =
  */
 export function tabsOf(saved: readonly SessionSummary[], open: OpenSession): readonly SessionTab[] {
   const tabs: Extract<SessionTab, { kind: "saved" }>[] = saved
-    .filter(({ session }) => session !== open.session)
+    .filter((summary) => summary.session !== open.session && onSide(summary, open.chat === true))
     .map(({ session, title, conversations, started, unreadable, folder }) => ({
       kind: "saved",
       session,
@@ -142,4 +147,20 @@ export function tabsOf(saved: readonly SessionSummary[], open: OpenSession): rea
       ...(isNew && open.folder !== undefined ? { folder: open.folder } : {}),
     },
   ];
+}
+
+/** Whether a saved session belongs on this side of the switch (ADR-0053): chats on Chat, the rest on Code. */
+export function onSide(summary: Pick<SessionSummary, "chat">, chat: boolean): boolean {
+  return (summary.chat === true) === chat;
+}
+
+/**
+ * What a click on the other side of the switch sends (ADR-0053): the session
+ * of that side used last, as the list gives them newest first, or a new one
+ * when it has none that can be read.
+ */
+export function sideCommandOf(saved: readonly SessionSummary[], chat: boolean): Command {
+  const latest = saved.find((summary) => onSide(summary, chat) && summary.unreadable !== true);
+  if (latest !== undefined) return { kind: "open_session", session: latest.session };
+  return { kind: chat ? "new_chat" : "new_session" };
 }

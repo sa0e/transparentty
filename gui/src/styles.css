@@ -2128,6 +2128,40 @@ details.section:not([open]) > .sectionname {
   color: var(--waiting-text);
 }
 
+/* The switch between chats and coding sessions, right after the name (ADR-0053): one control in two halves. */
+.side-switch {
+  display: flex;
+  flex: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.side-switch .side {
+  padding: 3px 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.side-switch .side + .side {
+  border-left: 1px solid var(--border);
+}
+
+.side-switch .side:hover {
+  color: var(--text);
+}
+
+.side-switch .side[aria-pressed="true"] {
+  background: var(--chosen-surface);
+  color: var(--text);
+}
+
 /* In the desktop window the bar is the title bar (ADR-0033, increment 3b): it moves the window, and its controls stay clickable. */
 .bar.in-window {
   flex-wrap: nowrap;

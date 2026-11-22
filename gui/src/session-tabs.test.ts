@@ -8,6 +8,7 @@ import {
   NO_OUTCOMES,
   NO_SESSION,
   type OpenSession,
+  sideCommandOf,
   tabsOf,
 } from "./session-tabs.ts";
 
@@ -164,5 +165,39 @@ describe("applyShowEvent", () => {
       event(2, { kind: "session_deleted", session: "s1", file: "/s/s1.jsonl" }, 1),
     );
     expect(after).toBe(NO_OUTCOMES);
+  });
+});
+
+describe("the two sides of the switch (ADR-0053)", () => {
+  const CHAT_OPENED: EventBody = { kind: "chat_opened", session: "s-now" };
+  const list = [
+    saved("c-old", 1_000, { chat: true }),
+    saved("s-old", 2_000),
+    saved("c-new", 3_000, { chat: true }),
+    saved("s-new", 4_000, { folder: "/w" }),
+  ];
+
+  test("the open session is a chat once its log says so", () => {
+    expect(openOf(START).chat).toBeUndefined();
+    expect(openOf(START, CHAT_OPENED).chat).toBe(true);
+  });
+
+  test("the strip lists only the open session's side", () => {
+    const names = (open: OpenSession) =>
+      tabsOf(list, open).map((tab) => (tab.kind === "new" ? "new" : tab.session));
+    expect(names(openOf(START))).toEqual(["s-old", "s-new", "new"]);
+    expect(names(openOf(START, CHAT_OPENED))).toEqual(["c-old", "c-new", "new"]);
+  });
+
+  test("a click opens the session of the other side used last, as the list gives them newest first", () => {
+    const newestFirst = [...list].reverse();
+    expect(sideCommandOf(newestFirst, true)).toEqual({ kind: "open_session", session: "c-new" });
+    expect(sideCommandOf(newestFirst, false)).toEqual({ kind: "open_session", session: "s-new" });
+  });
+
+  test("a click opens a new one when that side has none that can be read", () => {
+    const unreadable = [saved("c-bad", 1, { chat: true, unreadable: true }), saved("s1", 2)];
+    expect(sideCommandOf(unreadable, true)).toEqual({ kind: "new_chat" });
+    expect(sideCommandOf([], false)).toEqual({ kind: "new_session" });
   });
 });

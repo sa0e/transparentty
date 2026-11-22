@@ -398,6 +398,12 @@ export function unlistedText(provider: string, problem: string): string {
 
 /** The tab that starts a new session, and the line under it (ADR-0028). */
 export const NEW_SESSION_TEXT = "New session";
+export const NEW_CHAT_TEXT = "New chat";
+
+/** The switch in the bar between chats and coding sessions (ADR-0053). */
+export const SIDE_SWITCH_LABEL = "Chats or coding sessions";
+export const CHAT_SIDE_TEXT = "Chat";
+export const CODE_SIDE_TEXT = "Code";
 export const NEW_SESSION_NOTE = "not saved until it starts";
 
 type SavedTab = Extract<SessionTab, { kind: "saved" }>;
@@ -1158,6 +1164,9 @@ export const PROMPT_LABEL = "Prompt";
 /** The first choice of a new conversation's prompt: none named, so `system-prompt`. */
 export const DEFAULT_PROMPT_TEXT = "system-prompt (the default)";
 
+/** The same first choice in a chat, whose default is `chat` (ADR-0053). */
+export const CHAT_PROMPT_TEXT = "chat (the default)";
+
 /** The first choice of a split's prompt: none named, so the conversation's own, as recorded. */
 export function ownPromptText(prompt: string | undefined): string {
   return prompt === undefined ? "none (this agent's)" : `${prompt} (this agent's)`;
@@ -1471,6 +1480,8 @@ export const FOLDER_HEADING = "Folder";
 export const CHANGE_FOLDER_TEXT = "Change\u2026";
 export const FOLDER_GONE_TEXT =
   "This folder can't be opened: the session can be read, and nothing new runs in it.";
+/** Where a chat's folder would be (ADR-0053). */
+export const NO_FOLDER_TEXT = "None: a chat has no files, no tools and no rules.";
 export const CONVERSATIONS_HEADING = "Agents";
 /** The Session panel's menu of what can be done with the session as a whole. */
 export const THIS_SESSION_MENU_TEXT = "This session";

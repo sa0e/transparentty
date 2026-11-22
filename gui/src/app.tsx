@@ -15,6 +15,7 @@ import {
   SessionContext,
 } from "./session.ts";
 import { SessionTabs } from "./session-tabs-view.tsx";
+import { SideSwitch } from "./side-switch.tsx";
 import { activityText, refusedText, UNSAVED_TEXT } from "./text.ts";
 import { forgetToken, keepToken, type Page, takeToken, watchForToken } from "./token.ts";
 import { useFold } from "./use-fold.ts";
@@ -97,6 +98,8 @@ type SessionProps = {
 function Session({ token, preferences, desktop, onRefused, onNewSession }: SessionProps) {
   const [store] = useState(createEventStore);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
+  // Why the switch's last click was refused, shown under the strip as a tab's refusal is (ADR-0053).
+  const [sideProblem, setSideProblem] = useState<string>();
   const tally = useFold(store, count, EMPTY_TALLY);
   const activity = statusOf(useFold(store, applyActivityEvent, NO_ACTIVITY));
   const [choices, setChoices] = useState(NO_CHOICES);
@@ -168,7 +171,8 @@ function Session({ token, preferences, desktop, onRefused, onNewSession }: Sessi
         <Workspace
           preferences={preferences}
           desktop={desktop}
-          tabs={<SessionTabs />}
+          side={<SideSwitch onProblem={setSideProblem} />}
+          tabs={<SessionTabs sideProblem={sideProblem} />}
           status={
             <p className="status">
               <span className={`pill ${status}`}>{STATUS[status]}</span>

@@ -57,6 +57,7 @@ import {
   agentStatusText,
   asAgentText,
   CHANGE_FOLDER_TEXT,
+  CHAT_PROMPT_TEXT,
   CLOSE_SESSION_MENU_TEXT,
   CONVERSATIONS_HEADING,
   DEFAULT_PROMPT_TEXT,
@@ -67,6 +68,7 @@ import {
   LIFETIME_FIELD,
   MODEL_FIELD,
   NEW_AGENT_HEADING,
+  NO_FOLDER_TEXT,
   NO_PROVIDER_TEXT,
   openFolderTitle,
   PROMPT_LABEL,
@@ -126,7 +128,7 @@ export function ConversationsPanel() {
           </ul>
         )}
       </Section>
-      {providers.length > 0 && <NewConversation />}
+      {providers.length > 0 && <NewConversation chat={where.chat} />}
       {none && <p className="note pad">{NO_PROVIDER_TEXT}</p>}
       {opened.session !== undefined && <SessionActions session={opened.session} token={token} />}
     </section>
@@ -138,7 +140,7 @@ export function ConversationsPanel() {
  * system's file manager, which the agent does (ADR-0033, decision 5). While
  * the session is new, Change… opens the window's folder dialog and sends the
  * folder chosen, which the log records. A folder that could not be opened is
- * said to be so, and is no link.
+ * said to be so, and is no link. A chat has none, which is said (ADR-0053).
  */
 function FolderView({
   where,
@@ -154,6 +156,17 @@ function FolderView({
   const [problem, setProblem] = useState<string>();
   const [asked, setAsked] = useState<EventId>();
   const notOpened = useFold(store, applyFolderOpenEvent, NO_FOLDERS_NOT_OPENED);
+  if (where.chat) {
+    return (
+      <div className="pad session-folder">
+        <Fields>
+          <Field name={FOLDER_HEADING}>
+            <span className="note">{NO_FOLDER_TEXT}</span>
+          </Field>
+        </Fields>
+      </div>
+    );
+  }
   if (where.folder === undefined) return null;
   const canChange = desktop !== undefined && !where.begun && !where.gone;
   const tries = asked === undefined ? undefined : notOpened.get(asked);
@@ -235,9 +248,10 @@ function SessionActions({ session, token }: { session: string; token: string }) 
  * A new agent, from nothing or from a profile (ADR-0030, decision 6): a
  * profile's prompt is its own, and its preferred model is chosen first, or
  * the first provider's when the run does not offer it, which is said. It
- * starts open and folds to its name.
+ * starts open and folds to its name. A chat starts from no profile, so it
+ * offers none, and its default prompt is `chat` (ADR-0053).
  */
-function NewConversation() {
+function NewConversation({ chat }: { chat: boolean }) {
   const { token, chooseConversation, preferences } = useSession();
   const { agents } = useAgents();
   const groups = useModelGroups();
@@ -250,7 +264,9 @@ function NewConversation() {
   // The model picked last, which a new agent starts on while it is still offered (ADR-0050).
   const [picked, setPicked] = useState(() => savedPick(preferences));
   // A profile that went, or stopped fitting, since it was chosen counts as none.
-  const profile = agents.find((each) => each.name === chosenProfile && canStartAs(each));
+  const profile = chat
+    ? undefined
+    : agents.find((each) => each.name === chosenProfile && canStartAs(each));
   const starting = startingChoice(groups, profile?.agent ?? {}, picked);
   const answerer = by ?? starting.chosen;
   // Always a level for a model that takes one: the one chosen, as far as the model takes it, else high (ADR-0037).
@@ -302,9 +318,15 @@ function NewConversation() {
   return (
     <FoldingSection name={NEW_AGENT_HEADING}>
       <Fields>
-        <ProfilePicker profiles={agents} value={profile?.name} onChange={chooseProfile} />
+        {!chat && (
+          <ProfilePicker profiles={agents} value={profile?.name} onChange={chooseProfile} />
+        )}
         {profile?.agent === undefined ? (
-          <PromptPicker value={prompt} onChange={setPrompt} unnamed={DEFAULT_PROMPT_TEXT} />
+          <PromptPicker
+            value={prompt}
+            onChange={setPrompt}
+            unnamed={chat ? CHAT_PROMPT_TEXT : DEFAULT_PROMPT_TEXT}
+          />
         ) : (
           <Field name={PROMPT_LABEL}>
             <span>

@@ -4,8 +4,8 @@ import { PromptsPanel } from "./prompts-panel.tsx";
 import {
   type RailState,
   SETTINGS_SHEET,
-  SHARED,
   type SheetId,
+  sharedOn,
   toggled,
   widthWithin,
 } from "./rail.ts";
@@ -31,13 +31,15 @@ const STEP = 16;
 
 /**
  * The rail (ADR-0035): a button for each panel the sessions of a folder
- * share, pressed while its sheet is open. In WPF terms, the strip of a tool
- * window docked at the side.
+ * share, pressed while its sheet is open; in a chat, only those a chat can
+ * use (ADR-0053). In WPF terms, the strip of a tool window docked at the side.
  */
 export function Rail({ rail, change }: { rail: RailState; change: (rail: RailState) => void }) {
+  const { store } = useSession();
+  const { chat } = useFold(store, applySessionFolderEvent, NO_FOLDER);
   return (
     <nav className="rail" aria-label={SHARED_LABEL}>
-      {SHARED.map(({ id, title }) => (
+      {sharedOn(chat).map(({ id, title }) => (
         <button
           key={id}
           type="button"
@@ -71,14 +73,15 @@ export function Rail({ rail, change }: { rail: RailState; change: (rail: RailSta
  * rather than pushing it aside. Its heading names the folder whose panel it is, the folder of
  * the session in front. It closes from its ×, from the rail, or with Escape
  * outside a field; its edge is dragged, or moved with the arrow keys, to
- * change its width, which is saved when the drag ends.
+ * change its width, which is saved when the drag ends. A panel a chat does
+ * not list is not shown in one, and shows again back on the Code side.
  */
 export function Sheet({ rail, change }: { rail: RailState; change: (rail: RailState) => void }) {
   const { store } = useSession();
-  const { folder } = useFold(store, applySessionFolderEvent, NO_FOLDER);
+  const { folder, chat } = useFold(store, applySessionFolderEvent, NO_FOLDER);
   // The width while the edge is dragged; the rail takes it when the drag ends.
   const [dragged, setDragged] = useState<number>();
-  const shown = [...SHARED, SETTINGS_SHEET].find(({ id }) => id === rail.open);
+  const shown = [...sharedOn(chat), SETTINGS_SHEET].find(({ id }) => id === rail.open);
   // Settings are the machine's, so their heading names no folder.
   const whose = shown?.id === SETTINGS_SHEET.id ? undefined : folder;
   if (shown === undefined) return null;
