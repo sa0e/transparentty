@@ -161,3 +161,22 @@ function modelStep(block: ModelBlock, at: number): InteractionStep {
       );
   }
 }
+
+/**
+ * What an error body says, as far as it says it: Interactions' envelope,
+ * `{error: {message, code}}`, its `code` a word such as `invalid_request`.
+ * Every field is optional, because the body may not be JSON at all.
+ */
+export function readErrorEnvelope(body: unknown): ErrorEnvelope {
+  const { error } = isRecord(body) ? body : {};
+  const { message, code } = isRecord(error) ? error : {};
+  return {
+    message: typeof message === "string" ? message : undefined,
+    code: typeof code === "string" ? code : undefined,
+  };
+}
+
+export type ErrorEnvelope = {
+  readonly message: string | undefined;
+  readonly code: string | undefined;
+};

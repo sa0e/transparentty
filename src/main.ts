@@ -97,6 +97,7 @@ import {
 import { outlineMessagesRequest } from "./providers/anthropic/outline.ts";
 import { AnthropicSdkProvider } from "./providers/anthropic/provider.ts";
 import { MalformedResponseError } from "./providers/anthropic/wire.ts";
+import { MalformedEventError } from "./providers/gemini/stream.ts";
 import { OpenAiCompatibleClient } from "./providers/openai-compatible/client.ts";
 import { outlineChatRequest } from "./providers/openai-compatible/outline.ts";
 import { OpenAiCompatibleProvider } from "./providers/openai-compatible/provider.ts";
@@ -1259,6 +1260,7 @@ function isCallFailure(error: unknown): boolean {
     error instanceof ApiError ||
     error instanceof MalformedResponseError ||
     error instanceof MalformedChunkError ||
+    error instanceof MalformedEventError ||
     error instanceof UnsendableRequestError ||
     error instanceof StreamProtocolError
   );
