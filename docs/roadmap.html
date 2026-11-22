@@ -206,7 +206,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
 <div class="wrap">
 
   <header style="display:flex;flex-direction:column;gap:10px">
-    <p class="eyebrow">transparentty · state on 2026-11-20</p>
+    <p class="eyebrow">transparentty · state on 2026-11-22</p>
     <h1>Where the project stands</h1>
     <p class="lede">Every milestone in the order it is built. Lettered ones (G for the graphical interface, C for the context, O for orchestration, A for the agent at work) sit between the numbered ones.</p>
   </header>
@@ -216,7 +216,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <p class="eyebrow" style="color:var(--now)">You are here</p>
       <p><strong>Every milestone up to G4 is closed, and nothing is in progress.</strong> Only 13–16, the extensions, has not been started; it begins with a design discussion.</p>
       <p>You closed the last eight together on 2026-11-20: 9, 10, 11, G2, G3, O1, A1 and A2, the same day as G4.</p>
-      <p>Since then, outside the milestones: Monitor, one panel that shows every agent at work; and Settings, behind a gear on the rail, so no one has to edit a <code>.env</code>.</p>
+      <p>Since then, outside the milestones: Monitor, one panel that shows every agent at work; Settings, behind a gear on the rail, so no one has to edit a <code>.env</code>; a row limit and a recording switch on the list panels, so a long session no longer slows the page; and Gemini, a third provider.</p>
     </div>
     <p class="next">next: the design<br>discussion for 13–16</p>
   </div>
@@ -563,8 +563,13 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li><span class="id">e3bf796</span><span class="name">The app's icon, and reasoning held to 15 lines</span><span class="what">Your three small asks of 2026-11-20, with the note that became G4.</span></li>
       <li><span class="id">2511b33</span><span class="name"><code>./update.fish --reset</code></span><span class="what">Everything the harness and its window keep deleted, once you type yes, so they start as a fresh install. You ran it that morning.</span></li>
       <li><span class="id">2a16541</span><span class="name">An ask answered above the prompt box</span><span class="what">A waiting permission ask moved out of the transcript, where a long diff had pushed its buttons out of reach.</span></li>
+      <li><span class="id">2fa626e + 43a32d6</span><span class="name">Profile rules</span><span class="what">A profile can say, for each tool that asks (edit, write, run a command), that its agent is allowed or denied without asking, set in the Profiles panel's Rules section. A subagent the model starts as that profile keeps only the deny rules (ADR-0046).</span></li>
       <li><span class="id">ce907b5 + 37d0f07</span><span class="name">Monitor: every agent, live</span><span class="what">The Context panel had grown too large to use. In its place, a section per agent and subagent: its context bar, which opens into its parts; its turn's In, Out, Speed, Rounds and Time, moving while a reply arrives; and its 4 newest tool calls, with how long ago each began. No tokenizer runs (ADR-0047, ADR-0048). The old panel stays as Context-old, its pieces to move over as you choose.</span></li>
-      <li><span class="id">be4d734 … 64354c4</span><span class="name">Settings, behind a gear</span><span class="what">Every setting <code>.env</code> held, set from a sheet at the rail's foot, in six increments (ADR-0049). They are kept in <code>~/.config/transparentty/settings.json</code>, readable only by you, with the environment still able to stand over them for one run. A provider or a limit applies at once; the server's port and token, and the folders, at the next start. A key is never sent to the page or written to the log. The agent starts with no provider, so a fresh install can set one up. <code>.env.example</code> is gone; <code>docs/settings.md</code> lists the names.</span></li>
+      <li><span class="id">75bfced</span><span class="name">A finished plan's strip goes</span><span class="what">A plan the model finished folds, and goes at your next prompt, until the model sends a new one.</span></li>
+      <li><span class="id">be4d734 … 64354c4</span><span class="name">Settings, behind a gear</span><span class="what">Every setting <code>.env</code> held, set from a sheet at the rail's foot, in six increments (ADR-0049). They are kept in <code>~/.config/transparentty/settings.json</code>, readable only by you, with the environment still able to stand over them for one run. A provider or a limit applies at once; the folders after a restart. A key is never sent to the page or written to the log. The agent starts with no provider, so a fresh install can set one up. <code>.env.example</code> is gone; <code>docs/settings.md</code> lists the names.</span></li>
+      <li><span class="id">caa4ba3 … 0aa540a</span><span class="name">Settings, tidied</span><span class="what">A model is chosen in the Session panel's picker only, which starts on the one you picked last; the sheet sets up the endpoints (ADR-0050). The server's port and token leave the sheet, since the window sets both, so it holds 14 settings. The rail's sheets lie over the panels instead of pushing them aside, at your words. The Panels menu closes on a click in the window again.</span></li>
+      <li><span class="id">425fce4</span><span class="name">List panels: a row limit and a recording switch</span><span class="what">Events folds each run of a reply's pieces into one row: your skifree session, 50,931 events, is 135 rows instead of 50,931, and the page takes it in in under a second instead of 5.5. Events, Inspector and Calls draw their newest rows, chosen with "Show newest". Those three and Monitor have a switch: off, nothing new is added, what was arriving is cut, and a line marks the gap; it stays as you left it. A panel behind another tab does nothing until shown. The Inspector draws only the end of a response while it arrives (ADR-0051).</span><span class="waits">Your look in the window, after <code>./update.fish</code>.</span></li>
+      <li><span class="id">f091b9e … 641cd74</span><span class="name">Gemini, a third provider</span><span class="what">Google's models beside Anthropic and the endpoint, which stays as it is: your "gemini specific (3rd option)". It goes through Google's Interactions API, and every request says <code>store: false</code> and sends the whole conversation, so nothing is kept on Google's side. A hand-written adapter, with no new dependency. It is set up with a key in the sheet's "Google Gemini" group, and the picker offers the Gemini models the adapter's table names. Checked live with your key: tool rounds and later turns worked on 3.6 Flash and 3.8 Flash. Its ADR is also numbered 0051.</span></li>
     </ul>
   </section>
 
@@ -599,5 +604,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-21, when Settings reached main; main is at 64354c4. Profile rules (2fa626e, 43a32d6) and the plan strip's change (75bfced), built in other sessions on 2026-11-20, are not drawn here yet. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-22, after the list panels' limits and switches, then Gemini, reached main; main is at 641cd74, with this page's update on top. Line counts and dates of later milestones are not estimated here.</footer>
 </div>
