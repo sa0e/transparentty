@@ -1,14 +1,16 @@
 import { ApiError } from "../../core/errors.ts";
-import type { CallOptions } from "../../core/provider.ts";
+import type { CallOptions, ListedModel } from "../../core/provider.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import { silentWireObserver } from "../../core/wire-observer.ts";
 import {
   type FetchLike,
+  getWhole,
   isPassingStatus,
   jsonOrUndefined,
   readRetryAfter,
   streamServerSentEvents,
 } from "../sse-stream.ts";
+import { readModelList } from "./models.ts";
 import { toStreamEvents } from "./stream.ts";
 import { type InteractionsRequest, readErrorEnvelope } from "./wire.ts";
 
@@ -67,6 +69,26 @@ export class GeminiClient {
       toEvents: toStreamEvents,
       toError: toApiError,
     });
+  }
+
+  /**
+   * Asks Google which models the key may use, with `GET /models`, and keeps
+   * those the adapter's table names (ADR-0051, decision 7). One page of up to
+   * a thousand; Google listed 65 on 2026-11-21.
+   *
+   * @throws {NetworkError} or {ApiError} as `streamInteraction` does.
+   * @throws {MalformedListError} if the answer is not a list of models.
+   */
+  async listModels(options: CallOptions = {}): Promise<readonly ListedModel[]> {
+    const text = await getWhole({
+      fetch: this.#fetch,
+      url: `${this.#baseUrl}/models?pageSize=1000`,
+      headers: this.#headers("application/json"),
+      signal: options.signal,
+      observer: options.observer ?? silentWireObserver,
+      toError: toApiError,
+    });
+    return readModelList(jsonOrUndefined(text));
   }
 
   /** What every request says: who sends it, what it wants back, and the key. */

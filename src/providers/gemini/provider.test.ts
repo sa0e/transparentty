@@ -109,4 +109,32 @@ describe("GeminiProvider", () => {
     expect(await rejection(collect(events))).toBeInstanceOf(UnsendableRequestError);
     expect(calls).toHaveLength(0);
   });
+
+  test("lists the table's models with one GET of a page of a thousand, the key in its header", async () => {
+    const listed = { models: [{ name: "models/lyria-3.5" }, { name: "models/gemini-3.8-flash" }] };
+    const { provider, calls } = setup(() => jsonResponse(listed));
+
+    const models = await provider.listModels();
+
+    expect(models.map(({ id }) => id)).toEqual(["gemini-3.8-flash"]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(`${GEMINI_BASE_URL}/models?pageSize=1000`);
+    expect(calls[0]?.init.method ?? "GET").toBe("GET");
+    expect(new Headers(calls[0]?.init.headers).get("x-goog-api-key")).toBe(KEY);
+  });
+
+  test("turns a refused list into an API error in the older envelope's words", async () => {
+    const refused = { error: { code: 403, message: "No key.", status: "PERMISSION_DENIED" } };
+    const { provider } = setup(() => jsonResponse(refused, { status: 403 }));
+
+    const error = await rejection(provider.listModels());
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 403,
+      message: "Gemini API error 403: No key.",
+      errorType: "PERMISSION_DENIED",
+      retryable: false,
+    });
+  });
 });

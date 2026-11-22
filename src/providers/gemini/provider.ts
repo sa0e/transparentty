@@ -1,4 +1,4 @@
-import type { CallOptions, ModelRequest, Provider } from "../../core/provider.ts";
+import type { CallOptions, ListedModel, ModelRequest, Provider } from "../../core/provider.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import type { GeminiClient } from "./client.ts";
 import { toInteractionsRequest } from "./wire.ts";
@@ -27,5 +27,9 @@ export class GeminiProvider implements Provider {
   /** @throws {UnsendableRequestError} from the iteration, before anything is sent, as `toInteractionsRequest` does. */
   async *stream(request: ModelRequest, options?: CallOptions): AsyncGenerator<StreamEvent> {
     yield* this.#client.streamInteraction(toInteractionsRequest(request), options);
+  }
+
+  listModels(options?: CallOptions): Promise<readonly ListedModel[]> {
+    return this.#client.listModels(options);
   }
 }
