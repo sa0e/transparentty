@@ -279,7 +279,12 @@ p {
 }
 
 .events .rowbutton {
-  grid-template-columns: 5ch 13ch minmax(0, 1fr) 7ch;
+  grid-template-columns: 6ch 13ch minmax(0, 1fr) 9ch;
+}
+
+/* A run of a reply's pieces, folded into one row (ADR-0051): quieter than an event of its own. */
+.events .rowbutton.pieces {
+  color: var(--text-muted);
 }
 
 .items .rowbutton {
@@ -2269,6 +2274,14 @@ details.section:not([open]) > .sectionname {
   white-space: nowrap;
 }
 
+/* A stretch the Calls panel did not record (ADR-0051). */
+.feed tr.gap td {
+  padding: 4px 12px;
+  background: var(--waiting-surface);
+  color: var(--waiting-text);
+  font: 12px / 1.5 var(--font);
+}
+
 /* When, Agent, Tool, then What takes the rest, then Decided by and Ended. */
 .feed th:nth-child(1) {
   width: calc(8ch + 16px);
@@ -2314,6 +2327,10 @@ details.section:not([open]) > .sectionname {
 /* A row takes a click anywhere; the tool's name is the button the keyboard reaches. */
 .feed tbody tr {
   cursor: pointer;
+}
+
+.feed tbody tr.gap {
+  cursor: default;
 }
 
 .feed tbody tr:hover td {
@@ -2883,4 +2900,41 @@ details.section:not([open]) > .sectionname {
   flex-wrap: wrap;
   gap: 8px;
   align-items: baseline;
+}
+
+/* A panel's recording switch (ADR-0051): pressed while it records, in the colour of a wait while off. */
+.head .recording {
+  padding: 1px 9px;
+}
+
+.head .recording.off {
+  border-color: var(--waiting-text);
+  background: var(--waiting-surface);
+  color: var(--waiting-text);
+}
+
+/* "Show newest 1,000 ▾" at the right of a list's head. */
+.limit {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.limit select {
+  padding: 1px 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+}
+
+/* A stretch a list did not record, between the rows it did; the Calls table's is beside its cells' rule. */
+.rows li.gap {
+  padding: 4px 12px;
+  background: var(--waiting-surface);
+  color: var(--waiting-text);
+  font: 12px / 1.5 var(--font);
 }

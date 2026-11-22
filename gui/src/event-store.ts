@@ -45,16 +45,20 @@ export function createEventStore(): EventStore {
  * A fold that remembers how far it got. Each call applies `step` to the events
  * added since the last call and returns the result; with no new event it
  * returns the very same value, which is how a view knows nothing changed.
+ * Events up to `after` are passed over, for a fold that starts later in the log.
  */
 export function incrementalFold<State>(
   step: (state: State, event: AgentEvent) => State,
   initial: State,
+  after: EventId = 0,
 ): (events: readonly AgentEvent[]) => State {
   let state = initial;
   let applied = 0;
   return (events) => {
-    for (const event of events.slice(applied)) state = step(state, event);
-    applied = events.length;
+    for (; applied < events.length; applied += 1) {
+      const event = events[applied] as AgentEvent;
+      if (event.id > after) state = step(state, event);
+    }
     return state;
   };
 }

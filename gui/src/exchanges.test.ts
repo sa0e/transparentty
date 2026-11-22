@@ -27,7 +27,8 @@ describe("applyWireEvent", () => {
         sentAt: 100,
         request: REQUEST,
         response: undefined,
-        chunks: [],
+        text: "",
+        chunks: 0,
         characters: 0,
         end: { status: "open" },
       },
@@ -45,7 +46,8 @@ describe("applyWireEvent", () => {
 
     expect(list[0]).toMatchObject({
       response: { status: 200, headers: { "content-type": "x" }, time: 200 },
-      chunks: ["event: a\n", "data: {}\n\n"],
+      text: "event: a\ndata: {}\n\n",
+      chunks: 2,
       characters: 19,
       end: { status: "ended", time: 500 },
     });
@@ -61,7 +63,7 @@ describe("applyWireEvent", () => {
       { kind: "wire_request_failed", error, parent: 1 },
     );
 
-    expect(list[0]?.chunks).toEqual(["half"]);
+    expect(list[0]?.text).toBe("half");
     expect(list[0]?.end).toEqual({ status: "failed", time: 400, error });
   });
 
@@ -84,10 +86,7 @@ describe("applyWireEvent", () => {
       { kind: "wire_response_chunk", text: "for the first", parent: 1 },
     );
 
-    expect(list.map((exchange) => exchange.chunks)).toEqual([
-      ["for the first"],
-      ["for the second"],
-    ]);
+    expect(list.map((exchange) => exchange.text)).toEqual(["for the first", "for the second"]);
   });
 
   test("leaves the other exchanges as the very same objects", () => {

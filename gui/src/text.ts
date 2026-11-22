@@ -47,6 +47,7 @@ import type {
   OfferedTool,
   Pile,
 } from "./desk.ts";
+import type { PiecesRow } from "./event-rows.ts";
 import type { Exchange, ResponseStart } from "./exchanges.ts";
 import type { Fill, Part, Rate } from "./fill.ts";
 import type { Mark, Shown, Tally } from "./history.ts";
@@ -65,10 +66,30 @@ export function requestText(request: WireRequest): string {
   return `${request.method} ${request.url}\n${headerLines(request.headers)}${body === "" ? "" : `\n${body}`}`;
 }
 
-/** A response as far as it has arrived: status, headers, a blank line, the body. */
-export function responseText(response: ResponseStart, chunks: readonly string[]): string {
-  const body = readableBody(chunks.join(""), headerOf(response.headers, "content-type"));
+/** A response as far as it has arrived: status, headers, a blank line, the body (or the part of it given). */
+export function responseText(response: ResponseStart, text: string): string {
+  const body = readableBody(text, headerOf(response.headers, "content-type"));
   return `${response.status}\n${headerLines(response.headers)}${body === "" ? "" : `\n${body}`}`;
+}
+
+/** How much of a response still arriving the Inspector draws: its end, in characters. */
+export const ARRIVING_TAIL_CHARS = 65_536;
+
+/**
+ * The end of a text, at most `limit` characters, starting at a line's start
+ * when one falls inside it, and how many characters were left out before it.
+ */
+export function tailOf(text: string, limit: number): { text: string; omitted: number } {
+  if (text.length <= limit) return { text, omitted: 0 };
+  const from = text.length - limit;
+  const line = text.indexOf("\n", from);
+  const start = line === -1 || line + 1 >= text.length ? from : line + 1;
+  return { text: text.slice(start), omitted: start };
+}
+
+/** The note above a response of which only the end is drawn while it arrives. */
+export function arrivingTailText(shown: number, total: number): string {
+  return `While it arrives, only its last ${numberText(shown)} of ${numberText(total)} characters are drawn; the whole once it has ended.`;
 }
 
 /**
@@ -1821,3 +1842,91 @@ export const ALSO_FILED_TEXT = "also in the file";
 export const PENDING_SETTING_TEXT = "saved · requires restart";
 export const SETTINGS_SAVED_TEXT =
   "Saved. Providers and limits apply now; the folders require a restart.";
+
+/** The recording switch in a panel's head (ADR-0051). */
+export const RECORDING_ON_TEXT = "● Recording";
+export const RECORDING_OFF_TEXT = "Recording off";
+export const RECORDING_ON_TITLE =
+  "Stop recording: nothing that begins from now on is added to this panel, and what is arriving is cut where it stands";
+export const RECORDING_OFF_TITLE = "Record again: what begins from now on is added to this panel";
+
+/** The row limit in a list panel's head (ADR-0051). */
+export const LIMIT_LABEL = "Show newest";
+
+export function limitText(limit: number | "all"): string {
+  return limit === "all" ? "All" : numberText(limit);
+}
+
+/**
+ * What the Events panel holds: its rows, and while it records, how many
+ * events the log holds. Off, it takes in nothing, so a count of the log
+ * would only be where it stood.
+ */
+export function eventsHeadText(rows: number, inLog: number | undefined): string {
+  const held = `${numberText(rows)} ${rows === 1 ? "row" : "rows"}`;
+  return inLog === undefined ? held : `${held} · ${numberText(inLog)} events in the log`;
+}
+
+/** The note above a list that draws only its newest rows. */
+export function olderRowsText(older: number, noun: string): string {
+  return `${numberText(older)} older ${older === 1 ? noun : `${noun}s`} not drawn. Show more with ${LIMIT_LABEL}; the session's file holds every event.`;
+}
+
+/** A stretch of the log a panel did not record, or is not recording now; `events` counts a closed one. */
+export function gapText(
+  gap: { readonly from: number; readonly to: number | undefined },
+  events: number,
+): string {
+  if (gap.to === undefined) {
+    const since = gap.from === 1 ? "" : ` since event ${numberText(gap.from)}`;
+    return `Recording is off${since}: nothing more is added to this panel until you switch it on.`;
+  }
+  const count = `${numberText(events)} ${events === 1 ? "event" : "events"}`;
+  return `Recording was off from event ${numberText(gap.from)} to ${numberText(gap.to)}: ${count} not recorded.`;
+}
+
+/**
+ * A gap in a list that names what it left out in its own entries, for a gap
+ * that has closed: "Recording was off from event 46,711 to 50,920: 2 requests
+ * were sent then and are not shown."
+ */
+export function listGapText(
+  gap: { readonly from: number; readonly to: number | undefined },
+  count: number,
+  noun: string,
+  verb: string,
+): string {
+  if (gap.to === undefined) return gapText(gap, 0);
+  const span = `Recording was off from event ${numberText(gap.from)} to ${numberText(gap.to)}`;
+  if (count === 0) return `${span}.`;
+  const one = count === 1;
+  return `${span}: ${numberText(count)} ${one ? noun : `${noun}s`} ${one ? "was" : "were"} ${verb} then and ${one ? "is" : "are"} not shown.`;
+}
+
+/** An entry that was still arriving when recording stopped. */
+export const STOPPED_HERE_TEXT = "Recording stopped here; the rest was not recorded.";
+export const STOPPED_CALL_TEXT = "recording stopped";
+
+/** The Monitor while its recording is off: since when, or since it opened. */
+export function monitorOffText(since: number | undefined): string {
+  return since === undefined
+    ? "Recording is off. Switch it on to see every agent live."
+    : `Recording off since ${secondsClock(since)}: this is how things stood then.`;
+}
+
+/** A run of pieces of something arriving, folded into one row of the Events panel (ADR-0051). */
+export function piecesText(run: PiecesRow): string {
+  return `▸ ${numberText(run.count)} pieces: ${kindsText(run)}`;
+}
+
+/** A run of pieces opened: how many, which events, over how long, and of what. */
+export function piecesDetailText(run: PiecesRow): string {
+  const span = durationText(run.lastTime - run.firstTime);
+  return `${numberText(run.count)} events in a row, ${numberText(run.first)} to ${numberText(run.last)}, over ${span}: ${kindsText(run)}. The Inspector shows a response's raw stream, and the Agent panel the reply.`;
+}
+
+function kindsText({ kinds }: PiecesRow): string {
+  return Object.entries(kinds)
+    .map(([kind, count]) => `${numberText(count)} ${kind}`)
+    .join(", ");
+}

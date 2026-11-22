@@ -14,6 +14,7 @@ import {
   alwaysFileText,
   answererText,
   answerText,
+  arrivingTailText,
   blockLabel,
   blockText,
   bossLabelText,
@@ -37,25 +38,33 @@ import {
   editSizeText,
   elapsedOf,
   endedText,
+  eventsHeadText,
   fateText,
   fieldKindText,
   firstLine,
+  gapText,
   headerOf,
   inputTokensText,
   itemLabel,
   itemsText,
   labelOf,
   lifetimeText,
+  limitText,
+  listGapText,
   markersText,
   marksLine,
   markText,
   messageLine,
+  monitorOffText,
   moreText,
   newSessionNote,
   nodeText,
   offeredText,
   offText,
+  olderRowsText,
   ownLifetimeText,
+  piecesDetailText,
+  piecesText,
   pileText,
   planChangeText,
   planCountText,
@@ -89,6 +98,7 @@ import {
   summaryWritingText,
   tabNote,
   tabTitle,
+  tailOf,
   tallyText,
   tileText,
   toolAccessText,
@@ -115,7 +125,8 @@ function exchange(end: Exchange["end"]): Exchange {
     sentAt: 1000,
     request: REQUEST,
     response: undefined,
-    chunks: [],
+    text: "",
+    chunks: 0,
     characters: 0,
     end,
   };
@@ -189,16 +200,39 @@ describe("requestText", () => {
 });
 
 describe("responseText", () => {
-  test("joins the chunks of an event stream and leaves them exactly as they arrived", () => {
+  test("leaves an event stream exactly as it arrived", () => {
     const start = { status: 200, headers: { "content-type": "text/event-stream" }, time: 0 };
 
-    expect(responseText(start, ["event: a\nda", 'ta: {"x":   1}\n\n'])).toBe(
+    expect(responseText(start, 'event: a\ndata: {"x":   1}\n\n')).toBe(
       '200\ncontent-type: text/event-stream\n\nevent: a\ndata: {"x":   1}\n\n',
     );
   });
 
   test("shows the status and headers alone before any body arrives", () => {
-    expect(responseText({ status: 529, headers: { a: "1" }, time: 0 }, [])).toBe("529\na: 1\n");
+    expect(responseText({ status: 529, headers: { a: "1" }, time: 0 }, "")).toBe("529\na: 1\n");
+  });
+});
+
+describe("tailOf", () => {
+  test("gives a text within the limit whole", () => {
+    expect(tailOf("ab\ncd", 10)).toEqual({ text: "ab\ncd", omitted: 0 });
+  });
+
+  test("starts the end at the first line that begins inside it", () => {
+    expect(tailOf("one\ntwo\nthree\n", 9)).toEqual({ text: "three\n", omitted: 8 });
+  });
+
+  test("cuts mid-line when no line begins inside the end", () => {
+    expect(tailOf("abcdefgh", 3)).toEqual({ text: "fgh", omitted: 5 });
+    expect(tailOf("abcdefg\n", 3)).toEqual({ text: "fg\n", omitted: 5 });
+  });
+});
+
+describe("arrivingTailText", () => {
+  test("names what is drawn against what has arrived", () => {
+    expect(arrivingTailText(65_536, 4_329_412)).toBe(
+      "While it arrives, only its last 65,536 of 4,329,412 characters are drawn; the whole once it has ended.",
+    );
   });
 });
 
@@ -1350,5 +1384,71 @@ describe("the Settings sheet", () => {
     expect(settingValueText({ name: "TRANSPARENTTY_MAX_ROUNDS", source: "default" })).toBe(
       "no limit",
     );
+  });
+});
+
+describe("a list panel's limit and recording (ADR-0051)", () => {
+  test("counts the Events panel's rows, and the log's events only while it records", () => {
+    expect(eventsHeadText(135, 50_931)).toBe("135 rows · 50,931 events in the log");
+    expect(eventsHeadText(1, undefined)).toBe("1 row");
+  });
+
+  test("names a limit and the rows it leaves out", () => {
+    expect(limitText(1000)).toBe("1,000");
+    expect(limitText("all")).toBe("All");
+    expect(olderRowsText(1206, "row")).toBe(
+      "1,206 older rows not drawn. Show more with Show newest; the session's file holds every event.",
+    );
+    expect(olderRowsText(1, "request")).toStartWith("1 older request not drawn.");
+  });
+
+  test("says what was not recorded, and while off, that nothing more is added", () => {
+    expect(gapText({ from: 46_711, to: 50_920 }, 4210)).toBe(
+      "Recording was off from event 46,711 to 50,920: 4,210 events not recorded.",
+    );
+    expect(gapText({ from: 46_711, to: undefined }, 0)).toBe(
+      "Recording is off since event 46,711: nothing more is added to this panel until you switch it on.",
+    );
+    expect(gapText({ from: 1, to: undefined }, 0)).toBe(
+      "Recording is off: nothing more is added to this panel until you switch it on.",
+    );
+  });
+
+  test("names a list's gap in its own entries", () => {
+    expect(listGapText({ from: 11, to: 25 }, 2, "request", "sent")).toBe(
+      "Recording was off from event 11 to 25: 2 requests were sent then and are not shown.",
+    );
+    expect(listGapText({ from: 11, to: 25 }, 1, "call", "made")).toBe(
+      "Recording was off from event 11 to 25: 1 call was made then and is not shown.",
+    );
+    expect(listGapText({ from: 11, to: 25 }, 0, "call", "made")).toBe(
+      "Recording was off from event 11 to 25.",
+    );
+  });
+
+  test("words a run of pieces, folded and opened", () => {
+    const run = {
+      kind: "pieces" as const,
+      first: 31_094,
+      last: 50_860,
+      firstTime: 0,
+      lastTime: 41_200,
+      count: 19_766,
+      kinds: { "reply · thinking_delta": 9883, wire_response_chunk: 9883 },
+    };
+
+    expect(piecesText(run)).toBe(
+      "▸ 19,766 pieces: 9,883 reply · thinking_delta, 9,883 wire_response_chunk",
+    );
+    expect(piecesDetailText(run)).toStartWith(
+      "19,766 events in a row, 31,094 to 50,860, over 41.2 s: 9,883 reply · thinking_delta, 9,883 wire_response_chunk.",
+    );
+  });
+
+  test("says how the Monitor stands while off", () => {
+    expect(monitorOffText(undefined)).toBe(
+      "Recording is off. Switch it on to see every agent live.",
+    );
+    expect(monitorOffText(0)).toStartWith("Recording off since ");
   });
 });

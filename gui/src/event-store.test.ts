@@ -79,4 +79,14 @@ describe("incrementalFold", () => {
 
     expect(late(store.events())).toBe(3);
   });
+
+  test("passes over the events up to the id it starts after, then takes every later one", () => {
+    const store = createEventStore();
+    for (const id of [1, 2, 3]) store.add(chunk(id));
+    const collect = incrementalFold<number[]>((ids, event) => [...ids, event.id], [], 2);
+
+    expect(collect(store.events())).toEqual([3]);
+    store.add(chunk(4));
+    expect(collect(store.events())).toEqual([3, 4]);
+  });
 });

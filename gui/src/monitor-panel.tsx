@@ -1,4 +1,4 @@
-import { type CSSProperties, Fragment, useEffect, useState } from "react";
+import { type CSSProperties, Fragment, useContext, useEffect, useState } from "react";
 import type { EventId } from "../../src/core/agent-event.ts";
 import { applyModelsEvent, listedModel, NO_MODEL_LISTS } from "../../src/core/models.ts";
 import { applyTotalsEvent, EMPTY_TOTALS_STATE } from "../../src/core/totals.ts";
@@ -25,6 +25,8 @@ import {
   rateOf,
 } from "./fill.ts";
 import { applyTurnEvent, NO_TURNS, type TurnCounts, turnCountsOf } from "./monitor.ts";
+import { RecordingSwitch, useRecording } from "./panel-head.tsx";
+import { PanelShownContext } from "./panel-shown.ts";
 import { useSession } from "./session.ts";
 import {
   agentIdText,
@@ -38,6 +40,7 @@ import {
   FREE_TEXT,
   KEPT_TEXT,
   MONITOR_LABEL,
+  monitorOffText,
   NO_AGENTS_TEXT,
   NO_CALLS_YET_TEXT,
   NO_PROMPT_YET_TEXT,
@@ -80,30 +83,48 @@ type AgentView = {
  */
 export function MonitorPanel() {
   const { store } = useSession();
-  const view = useFold(store, applyDeskEvent, EMPTY_DESK_VIEW);
-  const contexts = useFold(store, applyContextEvent, EMPTY_CONTEXTS);
-  const totals = useFold(store, applyTotalsEvent, EMPTY_TOTALS_STATE);
-  const lists = useFold(store, applyModelsEvent, NO_MODEL_LISTS);
-  const arrivals = useFold(store, applyArrivalEvent, NO_ARRIVALS);
-  const turns = useFold(store, applyTurnEvent, NO_TURNS);
-  const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
-  const calls = useFold(store, applyCallsEvent, NO_CALLS);
-  const side = useFold(store, applySideCallsEvent, NO_SIDE_CALLS);
-  const none = useFold(store, applyNoProviderEvent, false);
+  const { recording, toggle } = useRecording<never>("monitor");
+  // When recording was switched off here; absent when it was off from the start.
+  const [stoppedAt, setStoppedAt] = useState<number>();
+  const live = { live: recording.on };
+  const view = useFold(store, applyDeskEvent, EMPTY_DESK_VIEW, live);
+  const contexts = useFold(store, applyContextEvent, EMPTY_CONTEXTS, live);
+  const totals = useFold(store, applyTotalsEvent, EMPTY_TOTALS_STATE, live);
+  const lists = useFold(store, applyModelsEvent, NO_MODEL_LISTS, live);
+  const arrivals = useFold(store, applyArrivalEvent, NO_ARRIVALS, live);
+  const turns = useFold(store, applyTurnEvent, NO_TURNS, live);
+  const activity = useFold(store, applyActivityEvent, NO_ACTIVITY, live);
+  const calls = useFold(store, applyCallsEvent, NO_CALLS, live);
+  const side = useFold(store, applySideCallsEvent, NO_SIDE_CALLS, live);
+  const none = useFold(store, applyNoProviderEvent, false, live);
   const [open, setOpen] = useState<ReadonlySet<EventId>>(new Set());
-  useTick(1000);
+  useTick(1000, recording.on);
+  const flipRecording = (): void => {
+    setStoppedAt(recording.on ? Date.now() : undefined);
+    toggle(store.lastId(), []);
+  };
+  const head = (
+    <header className="head">
+      <span className="row">
+        <RecordingSwitch on={recording.on} onToggle={flipRecording} />
+        {!recording.on && <span className="note">{monitorOffText(stoppedAt)}</span>}
+      </span>
+    </header>
+  );
 
   const { history } = view;
   const rows = rowsOf(history);
   if (rows.length === 0) {
     return (
       <section className="panel" aria-label={MONITOR_LABEL}>
-        <p className="empty pad">{none ? NO_PROVIDER_TEXT : NO_AGENTS_TEXT}</p>
+        {head}
+        {recording.on && <p className="empty pad">{none ? NO_PROVIDER_TEXT : NO_AGENTS_TEXT}</p>}
       </section>
     );
   }
   // Read on each draw, which a new event or the tick brings: the clocks need no event to move.
-  const now = Date.now();
+  // Off, they stand where they stood when recording stopped.
+  const now = recording.on ? Date.now() : (stoppedAt ?? Date.now());
   const callRows = callRowsOf(history, calls);
   const agentOf = (row: ConversationRow): AgentView => {
     const inIt = inConversation(history, row.id);
@@ -134,6 +155,7 @@ export function MonitorPanel() {
 
   return (
     <section className="panel" aria-label={MONITOR_LABEL}>
+      {head}
       <div className="monitor">
         {rows.map((row) => (
           <AgentSection
@@ -149,13 +171,18 @@ export function MonitorPanel() {
   );
 }
 
-/** Draws the panel again every `every` milliseconds while it is open, so its clocks move. */
-function useTick(every: number): void {
+/**
+ * Draws the panel again every `every` milliseconds while it is in view and
+ * recording, so its clocks move; out of view or off, it stands still.
+ */
+function useTick(every: number, recording: boolean): void {
   const [, setTicks] = useState(0);
+  const running = useContext(PanelShownContext) && recording;
   useEffect(() => {
+    if (!running) return;
     const timer = setInterval(() => setTicks((ticks) => ticks + 1), every);
     return () => clearInterval(timer);
-  }, [every]);
+  }, [every, running]);
 }
 
 function AgentSection(props: {

@@ -1,11 +1,13 @@
 import {
   type DockviewApi,
+  type DockviewPanelApi,
   DockviewReact,
   type DockviewReadyEvent,
+  type IDockviewPanelProps,
   type SerializedDockview,
   themeLight,
 } from "dockview-react";
-import { type FunctionComponent, type ReactNode, useState } from "react";
+import { type FunctionComponent, type ReactNode, useEffect, useState } from "react";
 import appIcon from "../../desktop/icon.svg";
 import { CallsPanel } from "./calls-panel.tsx";
 import type { MenuItem } from "./context-menu.ts";
@@ -30,6 +32,7 @@ import {
 } from "./layout.ts";
 import { MenuButton } from "./menu-button.tsx";
 import { MonitorPanel } from "./monitor-panel.tsx";
+import { PanelShownContext } from "./panel-shown.ts";
 import { type RailState, savedRail, saveRail } from "./rail.ts";
 import { Rail, Sheet } from "./rail-view.tsx";
 import { ShowPanelContext } from "./show-panel.ts";
@@ -37,8 +40,8 @@ import { PANELS_MENU_TEXT, RESET_LAYOUT_TEXT } from "./text.ts";
 import { UsagePanel } from "./usage-panel.tsx";
 import { WindowButtons } from "./window-buttons.tsx";
 
-/** The component behind each panel id. The docking library looks a panel up here by name. */
-const COMPONENTS: Record<PanelId, FunctionComponent> = {
+/** The component behind each panel id. */
+const PANEL_COMPONENTS: Record<PanelId, FunctionComponent> = {
   conversation: ConversationPanel,
   inspector: InspectorPanel,
   events: EventsPanel,
@@ -49,6 +52,33 @@ const COMPONENTS: Record<PanelId, FunctionComponent> = {
   history: HistoryPanel,
   conversations: ConversationsPanel,
 };
+
+/**
+ * What the docking library looks a panel up by: each panel inside a frame
+ * that tells it whether it is in view. The library keeps a panel behind
+ * another tab mounted; told it is hidden, the panel stops taking in events
+ * until it is shown again (ADR-0051).
+ */
+const COMPONENTS: Record<string, FunctionComponent<IDockviewPanelProps>> = Object.fromEntries(
+  Object.entries(PANEL_COMPONENTS).map(([id, Panel]) => [
+    id,
+    ({ api }: IDockviewPanelProps) => (
+      <InView api={api}>
+        <Panel />
+      </InView>
+    ),
+  ]),
+);
+
+function InView({ api, children }: { api: DockviewPanelApi; children: ReactNode }) {
+  const [shown, setShown] = useState(api.isVisible);
+  useEffect(() => {
+    setShown(api.isVisible);
+    const listening = api.onDidVisibilityChange((event) => setShown(event.isVisible));
+    return () => listening.dispose();
+  }, [api]);
+  return <PanelShownContext value={shown}>{children}</PanelShownContext>;
+}
 
 /**
  * The bar and the docking area. The docking library (dockview, ADR-0011) owns
