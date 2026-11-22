@@ -79,7 +79,7 @@ Making a chat a kind of session reuses everything a session has: the log, the fi
 - A conversation can be had without a folder, its every request recorded and shown as any other.
 - The sessions folder holds a place, `chats/`, that is no project's.
 - `system-prompt.md` stops being the only default: a conversation that names no prompt is told `chat.md` in a chat. Since increment 4 Code's default is `code.md` (decision 18).
-- **Not covered:** turning a chat into a session, a web tool, chats from the terminal. The page (increment 2), Chat's own arrangement of panels (increment 3) and the rename to `code.md` (increment 4) are built.
+- **Not covered:** turning a chat into a session, a web tool, chats from the terminal. The page (increment 2), Chat's own arrangement of panels (increment 3) and the rename to `code.md` (increment 4) are built. A chat was checked live on all three providers in increment 5 ([the note](../research/2026-11-22-chat-live-check.md)).
 
 ## Revisit when
 
