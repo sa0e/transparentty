@@ -98,6 +98,37 @@ describe("loadConfig", () => {
     ]);
   });
 
+  test("lists Gemini when its key is set, after the other two, with a minute's silence", () => {
+    const config = loadConfig({
+      ANTHROPIC_API_KEY: "k",
+      OPENAI_BASE_URL: "http://192.0.2.1:8080/v1",
+      GEMINI_API_KEY: "google-key",
+      GEMINI_BASE_URL: "http://127.0.0.1:9999/v1beta",
+      GEMINI_MODEL: "gemini-3.8-flash",
+    });
+
+    expect(config.providers.map(({ kind }) => kind)).toEqual([
+      "anthropic",
+      "openai-compatible",
+      "gemini",
+    ]);
+    expect(config.providers[2]).toEqual({
+      kind: "gemini",
+      apiKey: "google-key",
+      baseUrl: "http://127.0.0.1:9999/v1beta",
+      model: "gemini-3.8-flash",
+      silenceLimitMs: 60_000,
+    });
+  });
+
+  test("sets up Gemini from its key alone, its model left to its list and its address Google's", () => {
+    const config = loadConfig({ GEMINI_API_KEY: "google-key", GEMINI_BASE_URL: " " });
+
+    expect(config.providers).toEqual([
+      { kind: "gemini", apiKey: "google-key", silenceLimitMs: 60_000 },
+    ]);
+  });
+
   test("sets up an OpenAI-compatible endpoint from its address alone, its model left to its list", () => {
     const config = loadConfig({
       ANTHROPIC_API_KEY: "k",

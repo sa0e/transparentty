@@ -97,6 +97,9 @@ import {
 import { outlineMessagesRequest } from "./providers/anthropic/outline.ts";
 import { AnthropicSdkProvider } from "./providers/anthropic/provider.ts";
 import { MalformedResponseError } from "./providers/anthropic/wire.ts";
+import { GeminiClient } from "./providers/gemini/client.ts";
+import { outlineInteractionsRequest } from "./providers/gemini/outline.ts";
+import { GeminiProvider } from "./providers/gemini/provider.ts";
 import { MalformedEventError } from "./providers/gemini/stream.ts";
 import { OpenAiCompatibleClient } from "./providers/openai-compatible/client.ts";
 import { outlineChatRequest } from "./providers/openai-compatible/outline.ts";
@@ -1146,6 +1149,8 @@ const PROVIDER_SETTINGS: readonly SettingName[] = [
   "ANTHROPIC_THINKING",
   "OPENAI_BASE_URL",
   "OPENAI_API_KEY",
+  "GEMINI_API_KEY",
+  "GEMINI_BASE_URL",
   "TRANSPARENTTY_SILENCE_SECONDS",
 ];
 
@@ -1241,6 +1246,15 @@ function build(config: ProviderConfig): { provider: Provider; reader: RequestRea
       });
       return { provider: new OpenAiCompatibleProvider(client), reader: outlineChatRequest };
     }
+    case "gemini": {
+      const { apiKey, baseUrl } = config;
+      const client = new GeminiClient({
+        apiKey,
+        baseUrl,
+        userAgent: `${program.name}/${program.version}`,
+      });
+      return { provider: new GeminiProvider(client), reader: outlineInteractionsRequest };
+    }
   }
 }
 
@@ -1299,7 +1313,7 @@ function commandEnvironment(env: Environment): {
   readonly withheld: string[];
 } {
   // Here rather than beside the function: `main` runs before the module's later constants exist.
-  const WITHHELD = /^(ANTHROPIC_|OPENAI_|TRANSPARENTTY_)/;
+  const WITHHELD = /^(ANTHROPIC_|OPENAI_|GEMINI_|TRANSPARENTTY_)/;
   const kept: Record<string, string> = {};
   const withheld: string[] = [];
   for (const [name, value] of Object.entries(env)) {
@@ -1312,9 +1326,14 @@ function commandEnvironment(env: Environment): {
 
 /** Each key the configuration holds, and the server's token, by the name of the setting it comes from. */
 function secretsOf(config: Config, token: string): Secret[] {
-  const keys = config.providers.flatMap((entry): Secret[] => {
-    if (entry.kind === "anthropic") return [{ name: "ANTHROPIC_API_KEY", value: entry.apiKey }];
-    return entry.apiKey === undefined ? [] : [{ name: "OPENAI_API_KEY", value: entry.apiKey }];
-  });
+  // Here rather than beside the function: `main` runs before the module's later constants exist.
+  const KEY_OF: Readonly<Record<ProviderConfig["kind"], SettingName>> = {
+    anthropic: "ANTHROPIC_API_KEY",
+    "openai-compatible": "OPENAI_API_KEY",
+    gemini: "GEMINI_API_KEY",
+  };
+  const keys = config.providers.flatMap(({ kind, apiKey }): Secret[] =>
+    apiKey === undefined ? [] : [{ name: KEY_OF[kind], value: apiKey }],
+  );
   return [...keys, { name: "TRANSPARENTTY_SERVER_TOKEN", value: token }];
 }

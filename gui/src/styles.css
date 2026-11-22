@@ -2830,6 +2830,11 @@ details.section:not([open]) > .sectionname {
   font-weight: 600;
 }
 
+/* What to know before setting a group up, under its heading. */
+.settingsheet section > .note {
+  margin: 0 0 6px;
+}
+
 .settingsheet dl {
   display: grid;
   gap: 4px;

@@ -1741,6 +1741,8 @@ export const SETTING_GROUPS: readonly {
   readonly heading: string;
   /** Beside the heading, when its settings wait for the next start (ADR-0049, decision 5). */
   readonly note?: string;
+  /** Under the heading, what to know before setting the group up. */
+  readonly about?: string;
   readonly names: readonly SettingName[];
 }[] = [
   {
@@ -1750,6 +1752,13 @@ export const SETTING_GROUPS: readonly {
   {
     heading: "OpenAI-compatible endpoint",
     names: ["OPENAI_BASE_URL", "OPENAI_API_KEY"],
+  },
+  {
+    heading: "Google Gemini",
+    // Google's terms for unpaid use (ADR-0051, decision 8).
+    about:
+      "On a free key, Google may use what is sent, your code among it, to improve its products.",
+    names: ["GEMINI_API_KEY", "GEMINI_BASE_URL"],
   },
   {
     heading: "Limits",
@@ -1779,6 +1788,8 @@ export const SETTING_LABELS: Readonly<Record<SettingName, string>> = {
   ANTHROPIC_THINKING: "Reasoning",
   OPENAI_BASE_URL: "Address",
   OPENAI_API_KEY: "API key",
+  GEMINI_API_KEY: "API key",
+  GEMINI_BASE_URL: "Address",
   TRANSPARENTTY_MAX_ROUNDS: "Rounds per prompt",
   TRANSPARENTTY_SILENCE_SECONDS: "Silence, seconds",
   TRANSPARENTTY_COMMAND_SECONDS: "Command, seconds",
@@ -1796,8 +1807,10 @@ const UNSET_TEXT: Readonly<Partial<Record<SettingName, string>>> = {
   ANTHROPIC_BASE_URL: "Anthropic's own",
   OPENAI_BASE_URL: "not set: the endpoint is off",
   OPENAI_API_KEY: "not set: none is sent",
+  GEMINI_API_KEY: "not set: Gemini is off",
+  GEMINI_BASE_URL: "Google's own",
   TRANSPARENTTY_MAX_ROUNDS: "no limit",
-  TRANSPARENTTY_SILENCE_SECONDS: "60 for Anthropic, 300 for the endpoint",
+  TRANSPARENTTY_SILENCE_SECONDS: "60 for Anthropic and Gemini, 300 for the endpoint",
 };
 
 /** A setting's value as the sheet shows it: the value; a secret as set, never its value; or what unset means. */

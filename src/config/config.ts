@@ -17,8 +17,10 @@ const DEFAULT_MAX_TOKENS = 16_000;
 /**
  * How long a call may receive nothing before it is ended, per provider,
  * unless configured otherwise. A local model may load before its first byte.
+ * Gemini's keep-alives, every 15 s while its model works, count as something
+ * arriving (ADR-0051, decision 9).
  */
-const DEFAULT_SILENCE_SECONDS = { anthropic: 60, "openai-compatible": 300 } as const;
+const DEFAULT_SILENCE_SECONDS = { anthropic: 60, "openai-compatible": 300, gemini: 60 } as const;
 
 /**
  * Whether to ask Anthropic's model for a readable summary of its reasoning.
@@ -46,6 +48,15 @@ export type ProviderConfig =
        */
       readonly model?: string;
       readonly silenceLimitMs?: number;
+    }
+  | {
+      readonly kind: "gemini";
+      readonly apiKey: string;
+      /** Overrides Google's address, up to and including its version: a proxy, or a stand-in. */
+      readonly baseUrl?: string;
+      /** `GEMINI_MODEL`, set in the environment. Without it the first model offered is its default (ADR-0051). */
+      readonly model?: string;
+      readonly silenceLimitMs?: number;
     };
 
 /** What Anthropic needs. */
@@ -62,7 +73,7 @@ type AnthropicSetUp = {
 export type Config = {
   /**
    * The providers whose settings are present, in the list's order: Anthropic,
-   * then an OpenAI-compatible endpoint. The first answers a conversation that
+   * an OpenAI-compatible endpoint, then Gemini. The first answers a conversation that
    * names none. Empty when none is set up: the harness still starts, so that
    * one can be set up from the page (ADR-0049, decision 10).
    */
@@ -145,7 +156,7 @@ export type Environment = Readonly<Record<string, string | undefined>>;
 
 /** What a prompt given on the command line is told when no provider could answer it. */
 export const NO_PROVIDER_TEXT =
-  "No provider can answer here. Set ANTHROPIC_API_KEY for Anthropic, or OPENAI_BASE_URL and OPENAI_MODEL for an OpenAI-compatible endpoint, in the environment; the key and the address can be kept in Settings instead.";
+  "No provider can answer here. Set ANTHROPIC_API_KEY for Anthropic, OPENAI_BASE_URL and OPENAI_MODEL for an OpenAI-compatible endpoint, or GEMINI_API_KEY and GEMINI_MODEL for Gemini, in the environment; the keys and the address can be kept in Settings instead.";
 
 /** The configuration is missing something required or holds an unusable value. */
 export class ConfigError extends Error {
@@ -176,7 +187,7 @@ export function loadConfig(env: Environment): Config {
       throw new ConfigError(`${name} is no longer read: ${why}. Remove it.`);
     }
   }
-  const providers = [readAnthropic(env), readOpenAiCompatible(env)].filter(
+  const providers = [readAnthropic(env), readOpenAiCompatible(env), readGemini(env)].filter(
     (provider) => provider !== undefined,
   );
   const serverToken = readServerToken(env);
@@ -295,6 +306,22 @@ function readOpenAiCompatible(env: Environment): ProviderConfig | undefined {
     kind: "openai-compatible",
     baseUrl,
     ...(apiKey === undefined ? {} : { apiKey }),
+    ...(model === undefined ? {} : { model }),
+    ...(silenceLimitMs === undefined ? {} : { silenceLimitMs }),
+  };
+}
+
+/** Gemini is in the list when its key is set (ADR-0051, decision 8). */
+function readGemini(env: Environment): ProviderConfig | undefined {
+  const apiKey = read(env, "GEMINI_API_KEY");
+  if (apiKey === undefined) return undefined;
+  const baseUrl = read(env, "GEMINI_BASE_URL");
+  const model = read(env, "GEMINI_MODEL");
+  const silenceLimitMs = readSilenceLimit(env, DEFAULT_SILENCE_SECONDS.gemini);
+  return {
+    kind: "gemini",
+    apiKey,
+    ...(baseUrl === undefined ? {} : { baseUrl }),
     ...(model === undefined ? {} : { model }),
     ...(silenceLimitMs === undefined ? {} : { silenceLimitMs }),
   };

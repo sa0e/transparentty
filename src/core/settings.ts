@@ -8,10 +8,10 @@
  * Every setting the settings file may hold, by the environment's names, in
  * the page's groups: providers, limits and folders. The profiles folder's old
  * name, `TRANSPARENTTY_AGENTS_DIR`, is read from the environment alone, and
- * so are `ANTHROPIC_MODEL` and `OPENAI_MODEL`, since a model is chosen in the
- * Session panel from its provider's list (ADR-0050), and the local server's
- * `TRANSPARENTTY_SERVER_PORT` and `TRANSPARENTTY_SERVER_TOKEN`, which the
- * window sets at each start (ADR-0049, decision 3, as amended).
+ * so are `ANTHROPIC_MODEL`, `OPENAI_MODEL` and `GEMINI_MODEL`, since a model
+ * is chosen in the Session panel from its provider's list (ADR-0050), and the
+ * local server's `TRANSPARENTTY_SERVER_PORT` and `TRANSPARENTTY_SERVER_TOKEN`,
+ * which the window sets at each start (ADR-0049, decision 3, as amended).
  */
 export const SETTING_NAMES = [
   "ANTHROPIC_API_KEY",
@@ -19,6 +19,8 @@ export const SETTING_NAMES = [
   "ANTHROPIC_THINKING",
   "OPENAI_BASE_URL",
   "OPENAI_API_KEY",
+  "GEMINI_API_KEY",
+  "GEMINI_BASE_URL",
   "TRANSPARENTTY_MAX_ROUNDS",
   "TRANSPARENTTY_SILENCE_SECONDS",
   "TRANSPARENTTY_COMMAND_SECONDS",
@@ -36,6 +38,7 @@ export type SettingName = (typeof SETTING_NAMES)[number];
 export const SECRET_SETTINGS: ReadonlySet<SettingName> = new Set([
   "ANTHROPIC_API_KEY",
   "OPENAI_API_KEY",
+  "GEMINI_API_KEY",
 ]);
 
 /**

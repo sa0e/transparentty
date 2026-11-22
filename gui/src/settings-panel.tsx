@@ -71,12 +71,13 @@ export function SettingsPanel() {
   const toSave = valuesToSave(listing.settings, edits);
   return (
     <div className="settingsheet">
-      {SETTING_GROUPS.map(({ heading, note, names }) => (
+      {SETTING_GROUPS.map(({ heading, note, about, names }) => (
         <section key={heading} aria-label={heading}>
           <h3>
             {heading}
             {note !== undefined && <span className="note"> · {note}</span>}
           </h3>
+          {about !== undefined && <p className="note">{about}</p>}
           <dl>
             {names.map((name) => {
               const setting = byName.get(name);
