@@ -560,6 +560,13 @@ describe("parseCommand", () => {
     });
   });
 
+  test("accepts a new_chat, which names nothing (ADR-0053)", () => {
+    expect(parseCommand({ kind: "new_chat", folder: "/ignored" })).toStrictEqual({
+      ok: true,
+      command: { kind: "new_chat" },
+    });
+  });
+
   test("names the kind it does not know", () => {
     expect(parseCommand({ kind: "shell", text: "rm -rf /" })).toStrictEqual({
       ok: false,

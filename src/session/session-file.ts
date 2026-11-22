@@ -48,9 +48,12 @@ export type SessionFile = {
   close(): void;
 };
 
-/** The folder that holds one project's sessions. */
-export function sessionsFolderOf(sessionsRoot: string, projectRoot: string): string {
-  return join(sessionsRoot, projectFolderName(projectRoot));
+/** The place in the sessions folder that holds the chats (ADR-0053); a project's place is always `name-<hash>`. */
+export const CHATS = "chats";
+
+/** The folder that holds one project's sessions, or, with no project, the chats. */
+export function sessionsFolderOf(sessionsRoot: string, projectRoot: string | undefined): string {
+  return join(sessionsRoot, projectRoot === undefined ? CHATS : projectFolderName(projectRoot));
 }
 
 /** Why writing stopped: the system's code, and the last event that reached the file. */
@@ -70,7 +73,7 @@ export type WriteFailure = { readonly code: string; readonly after: EventId };
  */
 export function createSessionFile(
   sessionsRoot: string,
-  projectRoot: string,
+  projectRoot: string | undefined,
   session: string,
   failed: (failure: WriteFailure) => void,
   keep?: number,

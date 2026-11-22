@@ -214,6 +214,12 @@ export type Command =
    */
   | { readonly kind: "new_session" }
   /**
+   * Close the session open in this run and open a new chat (ADR-0053): a
+   * session with no folder and no tools, which has no file until its first
+   * conversation. Refused as `new_session` is, the open session being a new chat.
+   */
+  | { readonly kind: "new_chat" }
+  /**
    * Choose the folder the open session works in (ADR-0034), while it is new:
    * its first conversation fixes it. An absolute path, from the window's
    * folder dialog.
@@ -272,6 +278,7 @@ export type CommandOutcome =
  * - `unusable_folder`: the path is not an absolute path to a folder the harness can read, or that folder's rules file does not fit.
  * - `folder_gone`: the open session's folder could not be opened, so it is there to be read and nothing new runs in it.
  * - `no_conversation_named`: a prompt from a client names no conversation; one is started first, in the panel (ADR-0034, decision 4).
+ * - `in_chat`: the open session is a chat, which has no folder to choose or open and starts from no profile (ADR-0053).
  */
 export type Refusal =
   | "busy"
@@ -307,6 +314,7 @@ export type Refusal =
   | "unusable_folder"
   | "folder_gone"
   | "no_conversation_named"
+  | "in_chat"
   | NoRule
   | AnswerProblem;
 
@@ -359,7 +367,12 @@ export function parseCommand(value: unknown): ParsedCommand {
   }
   const where = conversation === undefined ? {} : { conversation };
   if (kind === "cancel") return { ok: true, command: { kind, ...where } };
-  if (kind === "new_session" || kind === "list_models" || kind === "open_folder") {
+  if (
+    kind === "new_session" ||
+    kind === "new_chat" ||
+    kind === "list_models" ||
+    kind === "open_folder"
+  ) {
     return { ok: true, command: { kind } };
   }
   if (kind === "choose_folder") {

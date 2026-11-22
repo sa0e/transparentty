@@ -9,6 +9,8 @@
 import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  CHAT_PROMPT,
+  CHAT_TEMPLATE,
   DEFAULT_PROMPT,
   type ListedPrompt,
   OUTPUT_LIMIT_PROMPT,
@@ -41,6 +43,11 @@ export type PromptFile = { readonly file: string; readonly text: string };
  */
 export function ensureSystemPrompt(userRoot: string): string | undefined {
   return ensurePrompt(userRoot, DEFAULT_PROMPT, STOCK_TEMPLATE);
+}
+
+/** Writes the user's `chat.md` from its stock template when it is missing (ADR-0053); never over one there. */
+export function ensureChatPrompt(userRoot: string): string | undefined {
+  return ensurePrompt(userRoot, CHAT_PROMPT, CHAT_TEMPLATE);
 }
 
 /**
@@ -85,14 +92,18 @@ function ensurePrompt(userRoot: string, name: string, template: string): string 
   }
 }
 
-/** A prompt by name: the project's, else the user's; `undefined` when neither folder holds one that can be read. */
+/**
+ * A prompt by name: the project's, else the user's; `undefined` when neither
+ * folder holds one that can be read. A chat has no project (ADR-0053).
+ */
 export function readPrompt(
   userRoot: string,
-  projectRoot: string,
+  projectRoot: string | undefined,
   name: string,
 ): PromptFile | undefined {
   if (!PROMPT_NAME.test(name)) return undefined;
-  for (const folder of [join(projectRoot, PROJECT_PROMPTS), userRoot]) {
+  const folders = projectRoot === undefined ? [] : [join(projectRoot, PROJECT_PROMPTS)];
+  for (const folder of [...folders, userRoot]) {
     const file = join(folder, `${name}.md`);
     const text = readText(file);
     if (text !== undefined) return { file, text };
@@ -112,8 +123,12 @@ export function readAgentsFile(projectRoot: string): PromptFile | undefined {
  * the order of their names; one of the user's that a project's prompt of the
  * same name hides is listed, marked.
  */
-export function listPrompts(userRoot: string, projectRoot: string): readonly ListedPrompt[] {
-  const project = promptsIn(join(projectRoot, PROJECT_PROMPTS), "project");
+export function listPrompts(
+  userRoot: string,
+  projectRoot: string | undefined,
+): readonly ListedPrompt[] {
+  const project =
+    projectRoot === undefined ? [] : promptsIn(join(projectRoot, PROJECT_PROMPTS), "project");
   const shadowing = new Set(project.map(({ name }) => name));
   const yours = promptsIn(userRoot, "yours").map((prompt) =>
     shadowing.has(prompt.name) ? { ...prompt, hidden: true as const } : prompt,

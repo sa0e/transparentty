@@ -71,7 +71,7 @@ export type FoundAgent =
  */
 export function readAgent(
   userRoot: string | undefined,
-  projectRoot: string,
+  projectRoot: string | undefined,
   name: string,
 ): FoundAgent | undefined {
   if (!PROMPT_NAME.test(name)) return undefined;
@@ -86,10 +86,10 @@ export function readAgent(
 /** Every agent: the project's, then the user's, each in the order of their names. */
 export function listAgents(
   userRoot: string | undefined,
-  projectRoot: string,
+  projectRoot: string | undefined,
   memories?: Memories,
 ): readonly ListedAgent[] {
-  const [project = [], yours = []] = foldersOf(userRoot, projectRoot).map(({ path, from }) =>
+  const listed = foldersOf(userRoot, projectRoot).flatMap(({ path, from }) =>
     namesIn(path).map((name): ListedAgent => {
       const file = join(path, `${name}.json`);
       const text = readText(file);
@@ -108,6 +108,8 @@ export function listAgents(
         : { name, from, file, problems: found.problems, ...memory };
     }),
   );
+  const project = listed.filter(({ from }) => from === "project");
+  const yours = listed.filter(({ from }) => from === "yours");
   const shadowing = new Set(project.map(({ name }) => name));
   return [
     ...project,
@@ -117,8 +119,8 @@ export function listAgents(
   ];
 }
 
-/** Where agents' memories are kept, and the folder name of this project there. */
-export type Memories = { readonly root: string; readonly projectFolder: string };
+/** Where agents' memories are kept, and the folder name of this project there; none in a chat (ADR-0053). */
+export type Memories = { readonly root: string; readonly projectFolder: string | undefined };
 
 /**
  * Writes one of the user's agents from its fields, the page's write
@@ -265,13 +267,14 @@ function textFieldsOf(value: unknown): {
  * Where an agent's memory is kept (ADR-0030, decision 13): in the user's
  * data folder for both kinds, so no tool writes into the project; a
  * project's agent under that project's folder there, named as its sessions'.
+ * A chat has no project, so no project's agent (ADR-0053).
  */
 export function memoryFileOf(
   memoryRoot: string,
-  projectFolder: string,
+  projectFolder: string | undefined,
   agent: Pick<Agent, "name" | "from">,
 ): string {
-  return agent.from === "project"
+  return agent.from === "project" && projectFolder !== undefined
     ? join(memoryRoot, "projects", projectFolder, `${agent.name}.md`)
     : join(memoryRoot, `${agent.name}.md`);
 }
@@ -292,10 +295,12 @@ export function readMemory(file: string): string {
 
 function foldersOf(
   userRoot: string | undefined,
-  projectRoot: string,
+  projectRoot: string | undefined,
 ): ReadonlyArray<{ readonly path: string; readonly from: ListedAgent["from"] }> {
   return [
-    { path: join(projectRoot, PROJECT_AGENTS), from: "project" },
+    ...(projectRoot === undefined
+      ? []
+      : [{ path: join(projectRoot, PROJECT_AGENTS), from: "project" as const }]),
     ...(userRoot === undefined ? [] : [{ path: userRoot, from: "yours" as const }]),
   ];
 }

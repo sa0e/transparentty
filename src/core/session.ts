@@ -26,6 +26,8 @@ export type SessionSummary = {
   readonly unreadable?: true;
   /** The folder it works in, as its log last recorded it with its tools (ADR-0034). */
   readonly folder?: string;
+  /** It is a chat, with no folder (ADR-0053). */
+  readonly chat?: true;
 };
 
 /** The longest title a session is given; its first prompt is cut there. */
@@ -34,13 +36,18 @@ export const TITLE_CHARS = 80;
 /** What a session's events say about it: everything a summary holds but its name, size and whether it is open. */
 export function summaryOf(
   events: readonly AgentEvent[],
-): Pick<SessionSummary, "title" | "conversations" | "prompts" | "started" | "lastUsed" | "folder"> {
+): Pick<
+  SessionSummary,
+  "title" | "conversations" | "prompts" | "started" | "lastUsed" | "folder" | "chat"
+> {
   let title = "";
   let conversations = 0;
   let prompts = 0;
   let folder: string | undefined;
+  let chat = false;
   for (const event of events) {
     if (event.kind === "tools_available") folder = event.folder;
+    if (event.kind === "chat_opened") chat = true;
     if (event.kind === "conversation_started") conversations += 1;
     if (event.kind !== "prompt_submitted") continue;
     prompts += 1;
@@ -53,6 +60,7 @@ export function summaryOf(
     started: events[0]?.time ?? 0,
     lastUsed: events.at(-1)?.time ?? 0,
     ...(folder === undefined ? {} : { folder }),
+    ...(chat ? { chat: true as const } : {}),
   };
 }
 

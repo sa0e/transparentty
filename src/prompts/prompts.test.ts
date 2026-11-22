@@ -2,9 +2,15 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { OUTPUT_LIMIT_TEMPLATE, RATION_TEMPLATE, STOCK_TEMPLATE } from "../core/system-prompt.ts";
+import {
+  CHAT_TEMPLATE,
+  OUTPUT_LIMIT_TEMPLATE,
+  RATION_TEMPLATE,
+  STOCK_TEMPLATE,
+} from "../core/system-prompt.ts";
 import {
   deletePrompt,
+  ensureChatPrompt,
   ensureOutputLimitPrompt,
   ensureRationPrompt,
   ensureSystemPrompt,
@@ -64,6 +70,34 @@ describe("readPrompt", () => {
     });
     expect(readPrompt(user, project, "missing")).toBeUndefined();
     expect(readPrompt(user, project, "../user/prompts/notes")).toBeUndefined();
+  });
+
+  test("reads only the user's with no project, as a chat does (ADR-0053)", async () => {
+    await mkdir(user, { recursive: true });
+    await writeFile(join(user, "review.md"), "The user's review.");
+    await mkdir(join(project, ".transparentty", "prompts"), { recursive: true });
+    await writeFile(join(project, ".transparentty", "prompts", "only.md"), "The project's.");
+
+    expect(readPrompt(user, undefined, "review")).toEqual({
+      file: join(user, "review.md"),
+      text: "The user's review.",
+    });
+    expect(readPrompt(user, undefined, "only")).toBeUndefined();
+    expect(listPrompts(user, undefined).map(({ name, from }) => [name, from])).toEqual([
+      ["review", "yours"],
+    ]);
+  });
+});
+
+describe("ensureChatPrompt", () => {
+  test("writes chat.md from its template when it is missing, and never over an edit (ADR-0053)", async () => {
+    const file = join(user, "chat.md");
+    expect(ensureChatPrompt(user)).toBe(file);
+    expect(await readFile(file, "utf8")).toBe(CHAT_TEMPLATE);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    await writeFile(file, "Answer briefly.");
+    expect(ensureChatPrompt(user)).toBeUndefined();
+    expect(await readFile(file, "utf8")).toBe("Answer briefly.");
   });
 });
 

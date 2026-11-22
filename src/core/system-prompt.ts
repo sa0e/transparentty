@@ -10,6 +10,22 @@ import type { Agent, SystemPart } from "./agent-event.ts";
 /** The prompt a conversation starts with when it names none. */
 export const DEFAULT_PROMPT = "system-prompt";
 
+/** The prompt a chat's conversation starts with when it names none (ADR-0053), a file in the user's prompts folder. */
+export const CHAT_PROMPT = "chat";
+
+/** The text of the user's `chat.md` when the program writes it. A draft, as the stock template is. */
+export const CHAT_TEMPLATE = `You answer the user's questions in a conversation. Today is {date}; the user is on {platform}.
+
+You have no tools and no files: you answer from what you know. Everything you are sent and everything you write is shown to the user.
+
+- Start with the answer, then the reasoning. Keep it as short as the question allows.
+- When you are not sure, or an answer may have changed since you learned it, say so.
+- When a question is unclear, say what you take it to mean, answer that, and ask what you need.
+- Give an example when it helps, with code in a fenced block with its language.
+
+The user reads your replies in a window that draws Markdown: lists, tables and code blocks where they help, plain sentences for a short answer.
+`;
+
 /** The prompt a rationing call is told (ADR-0032, decision 6), a file in the user's prompts folder. */
 export const RATION_PROMPT = "ration";
 
@@ -172,19 +188,22 @@ export type ListedAgent = {
 
 /** What the placeholders stand for, worked out when a conversation starts. */
 export type PlaceholderValues = {
-  /** The project folder, as an absolute path. */
-  readonly folder: string;
+  /** The project folder, as an absolute path; none in a chat (ADR-0053). */
+  readonly folder: string | undefined;
   /** The day the conversation started, with its weekday (`dateText`). */
   readonly date: string;
   /** The operating system, such as `linux`. */
   readonly platform: string;
 };
 
-/** A prompt with `{folder}`, `{date}` and `{platform}` filled; any other brace is left as written. */
+/**
+ * A prompt with `{folder}`, `{date}` and `{platform}` filled; any other
+ * brace is left as written, and so is `{folder}` when there is none.
+ */
 export function fillPlaceholders(text: string, values: PlaceholderValues): string {
   return text.replace(
     /\{(folder|date|platform)\}/g,
-    (_, name: keyof PlaceholderValues) => values[name],
+    (written, name: keyof PlaceholderValues) => values[name] ?? written,
   );
 }
 

@@ -68,6 +68,7 @@ import {
   settingChanges,
 } from "./core/settings.ts";
 import {
+  CHAT_PROMPT,
   DEFAULT_PROMPT,
   dateText,
   fillPlaceholders,
@@ -83,6 +84,7 @@ import { createWireRecorder } from "./core/wire-recorder.ts";
 import {
   AGENTS_FILE,
   deletePrompt,
+  ensureChatPrompt,
   ensureOutputLimitPrompt,
   ensureRationPrompt,
   ensureReliefPrompt,
@@ -378,14 +380,15 @@ async function main(argv: string[], env: Environment): Promise<number> {
    * the prompt named, or `system-prompt`, its placeholders filled, then the
    * project's `AGENTS.md` as written. The user's `system-prompt.md` is
    * written from the stock template whenever it is missing, and that is
-   * recorded in the session's log.
+   * recorded in the session's log. A chat, with no folder, starts from
+   * `chat` and has no `AGENTS.md` (ADR-0053).
    */
   const systemPromptOf =
-    (log: EventLog, folder: string) =>
+    (log: EventLog, folder: string | undefined) =>
     (prompt: string | undefined, agent?: Agent): SystemPrompt | undefined => {
-      const name = prompt ?? DEFAULT_PROMPT;
+      const name = prompt ?? (folder === undefined ? CHAT_PROMPT : DEFAULT_PROMPT);
       try {
-        const written = ensureSystemPrompt(promptsRoot);
+        const written = (folder === undefined ? ensureChatPrompt : ensureSystemPrompt)(promptsRoot);
         if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
       } catch {
         // A folder that cannot be written leaves the prompt to be found, or refused, as it is.
@@ -397,12 +400,12 @@ async function main(argv: string[], env: Environment): Promise<number> {
         date: dateText(Date.now()),
         platform: process.platform,
       };
-      const agents = readAgentsFile(folder);
+      const agents = folder === undefined ? undefined : readAgentsFile(folder);
       // An agent's memory comes last, as written (ADR-0030, decision 13); without a folder for memories it has none.
       const memory =
         agent === undefined || config.memoryRoot === undefined
           ? undefined
-          : memoryFileOf(config.memoryRoot, projectFolderName(folder), agent);
+          : memoryFileOf(config.memoryRoot, projectFolderOf(folder), agent);
       return {
         prompt: name,
         parts: [
@@ -426,9 +429,32 @@ async function main(argv: string[], env: Environment): Promise<number> {
       };
     };
 
-  /** The turns of one session's log, in its folder's workspace; with none, its folder is gone and nothing new runs. */
-  const turnsOf = (log: EventLog, workspace: Workspace | undefined): Turns =>
-    createTurns({
+  /**
+   * One of the harness's own prompts, the user's file written from its
+   * template when missing and recorded; read from the folder's prompts and
+   * yours, or yours alone in a chat. None when the folder is gone.
+   */
+  const harnessPrompt =
+    (log: EventLog, workspace: Workspace | undefined, chat: boolean) =>
+    (ensure: (userRoot: string) => string | undefined, name: string): string | undefined => {
+      try {
+        const written = ensure(promptsRoot);
+        if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
+      } catch {
+        // A folder that cannot be written leaves the prompt to be found, or not, as it is.
+      }
+      if (workspace === undefined && !chat) return undefined;
+      return readPrompt(promptsRoot, workspace?.folder.root, name)?.text;
+    };
+
+  /**
+   * The turns of one session's log, in its folder's workspace; with none, its
+   * folder is gone and nothing new runs, unless it is a chat, which has no
+   * folder, tools or rules and runs (ADR-0053).
+   */
+  const turnsOf = (log: EventLog, workspace: Workspace | undefined, chat = false): Turns => {
+    const prompt = harnessPrompt(log, workspace, chat);
+    return createTurns({
       log,
       // Asked each time, as they stand: a save puts providers, tools and the round limit into effect at once.
       providers: () => choices,
@@ -442,62 +468,21 @@ async function main(argv: string[], env: Environment): Promise<number> {
       canAsk: values.serve,
       // Offered every call before it waits; a deny rule first, then an allow rule, then the user.
       rules: workspace?.rules ?? [],
-      systemPrompt:
-        workspace === undefined ? () => undefined : systemPromptOf(log, workspace.folder.root),
-      // What a rationing call is told: the user's ration.md, written from its template when missing (ADR-0032).
-      rationPrompt: () => {
-        try {
-          const written = ensureRationPrompt(promptsRoot);
-          if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
-        } catch {
-          // A folder that cannot be written leaves the prompt to be found, or not, as it is.
-        }
-        return workspace && readPrompt(promptsRoot, workspace.folder.root, RATION_PROMPT)?.text;
-      },
-      // What a summarizing call is told: the user's summary.md, written from its template when missing.
-      summaryPrompt: () => {
-        try {
-          const written = ensureSummaryPrompt(promptsRoot);
-          if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
-        } catch {
-          // As for ration.md.
-        }
-        return workspace && readPrompt(promptsRoot, workspace.folder.root, SUMMARY_PROMPT)?.text;
-      },
+      systemPrompt: chat
+        ? systemPromptOf(log, undefined)
+        : workspace === undefined
+          ? () => undefined
+          : systemPromptOf(log, workspace.folder.root),
+      // What a rationing call is told: the user's ration.md (ADR-0032).
+      rationPrompt: () => prompt(ensureRationPrompt, RATION_PROMPT),
+      // What a summarizing call is told: the user's summary.md.
+      summaryPrompt: () => prompt(ensureSummaryPrompt, SUMMARY_PROMPT),
       // What a model whose reply reached its output limit is told: the user's output-limit.md (ADR-0043).
-      outputLimitPrompt: () => {
-        try {
-          const written = ensureOutputLimitPrompt(promptsRoot);
-          if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
-        } catch {
-          // As for ration.md.
-        }
-        return (
-          workspace && readPrompt(promptsRoot, workspace.folder.root, OUTPUT_LIMIT_PROMPT)?.text
-        );
-      },
+      outputLimitPrompt: () => prompt(ensureOutputLimitPrompt, OUTPUT_LIMIT_PROMPT),
       // What a turn whose context nears the window asks for a summary with: the user's relief.md (ADR-0044).
-      reliefPrompt: () => {
-        try {
-          const written = ensureReliefPrompt(promptsRoot);
-          if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
-        } catch {
-          // As for ration.md.
-        }
-        return workspace && readPrompt(promptsRoot, workspace.folder.root, RELIEF_PROMPT)?.text;
-      },
+      reliefPrompt: () => prompt(ensureReliefPrompt, RELIEF_PROMPT),
       // What a turn already past its ceiling at its start asks with: the user's relief-start.md (ADR-0044).
-      reliefStartPrompt: () => {
-        try {
-          const written = ensureReliefStartPrompt(promptsRoot);
-          if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
-        } catch {
-          // As for ration.md.
-        }
-        return (
-          workspace && readPrompt(promptsRoot, workspace.folder.root, RELIEF_START_PROMPT)?.text
-        );
-      },
+      reliefStartPrompt: () => prompt(ensureReliefStartPrompt, RELIEF_START_PROMPT),
       // A provider whose windows change is read again before each request, under its prompt (ADR-0044).
       rereadModels: (provider, under) =>
         askModelsOf(log, provider, "request", REREAD_SECONDS, under).answered,
@@ -507,6 +492,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       },
       maxRounds: () => limits.maxRounds,
     });
+  };
 
   // The app opens with no session saved and no conversation (ADR-0028): a log of its own, and an id
   // the stream names, whose file is made only when the first conversation is started.
@@ -521,6 +507,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
     folder: started.folder.root,
     workspace: started,
   };
+  // The folder a new session works in: the last one a session worked in, though a chat came between (ADR-0053).
+  let lastFolder: Workspace = started;
   // Only the page chooses a model, so only a run that serves it asks for the lists (ADR-0029).
   if (values.serve) askModels(firstLog, "start");
   process.on("exit", () => open.release?.());
@@ -556,12 +544,14 @@ async function main(argv: string[], env: Environment): Promise<number> {
     if (place === undefined) return { refused: "unknown_session" };
     const loaded = loadSession(place, session);
     if (typeof loaded === "string") return { refused: loaded };
-    const { folder } = summaryOf(loaded.events);
-    if (folder === undefined) return { refused: "unreadable_session" };
+    const { folder, chat } = summaryOf(loaded.events);
+    if (folder === undefined && chat !== true) return { refused: "unreadable_session" };
+    // A chat has no folder to open (ADR-0053).
+    const opensAt = chat === true ? undefined : folder;
     let workspace: Workspace | undefined;
     let problem = "";
     try {
-      workspace = await workspaceOf(folder);
+      if (opensAt !== undefined) workspace = await workspaceOf(opensAt);
     } catch (error) {
       problem = error instanceof Error && "code" in error ? String(error.code) : String(error);
     }
@@ -572,10 +562,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
     leave(session);
     const log = createEventLog(Date.now, loaded.events);
     log.subscribe(terminal(loaded.events));
-    const file = startSession(log, root, folder, session, loaded.keep, loaded.events.length);
+    const file = startSession(log, root, opensAt, session, loaded.keep, loaded.events.length);
     log.append(providersAvailable(choices));
-    if (workspace === undefined)
-      log.append({ kind: "session_folder_gone", session, folder, problem });
+    if (opensAt === undefined) log.append({ kind: "chat_opened", session });
+    else if (workspace === undefined)
+      log.append({ kind: "session_folder_gone", session, folder: opensAt, problem });
     else recordWorkspace(log, workspace);
     recordMoves(log);
     const opened = log.append({
@@ -587,13 +578,14 @@ async function main(argv: string[], env: Environment): Promise<number> {
     });
     closeUnfinished(log);
     askModels(log, "start");
+    if (workspace !== undefined) lastFolder = workspace;
     open = {
       session,
       log,
-      turns: turnsOf(log, workspace),
+      turns: turnsOf(log, workspace, opensAt === undefined),
       file,
       release,
-      folder,
+      ...(opensAt === undefined ? { chat: true as const } : { folder: opensAt }),
       ...(workspace === undefined ? {} : { workspace }),
     };
     return { accepted: opened.id };
@@ -606,9 +598,9 @@ async function main(argv: string[], env: Environment): Promise<number> {
    */
   function newSession(): CommandOutcome {
     if (open.turns.busy()) return { refused: "answering" };
-    if (open.file === undefined) return { refused: "already_new" };
-    // A new session works where the one before it did, or where the harness started if that folder is gone.
-    const workspace = open.workspace ?? started;
+    if (open.file === undefined && open.chat !== true) return { refused: "already_new" };
+    // A new session works where the last one did, or there before it if that folder is gone.
+    const workspace = open.workspace ?? lastFolder;
     const session = newSessionId();
     const closed = leave(session);
     const log = createEventLog(Date.now);
@@ -626,6 +618,26 @@ async function main(argv: string[], env: Environment): Promise<number> {
   }
 
   /**
+   * Closes the open session and opens a new chat (ADR-0053), as a new
+   * session is opened, but with no folder: `chat_opened` stands where a
+   * folder's tools and rules would. Its file is under `chats/`, made with its
+   * first conversation.
+   */
+  function newChat(): CommandOutcome {
+    if (open.turns.busy()) return { refused: "answering" };
+    if (open.file === undefined && open.chat === true) return { refused: "already_new" };
+    const session = newSessionId();
+    const closed = leave(session);
+    const log = createEventLog(Date.now);
+    log.subscribe(terminal());
+    log.append(providersAvailable(choices));
+    log.append({ kind: "chat_opened", session });
+    askModels(log, "start");
+    open = { session, log, turns: turnsOf(log, undefined, true), chat: true };
+    return { accepted: closed };
+  }
+
+  /**
    * Chooses the folder a new session works in (ADR-0034), until its first
    * conversation fixes it: recorded, then the folder's tools and rules
    * recorded as at a start. Refused once the session has begun, while it
@@ -633,6 +645,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
    */
   async function chooseFolder(path: string): Promise<CommandOutcome> {
     if (open.turns.busy()) return { refused: "answering" };
+    if (open.chat === true) return { refused: "in_chat" };
     if (open.file !== undefined) return { refused: "already_begun" };
     if (!isAbsolute(path)) return { refused: "unusable_folder" };
     let workspace: Workspace;
@@ -651,6 +664,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     });
     recordWorkspace(log, workspace);
     recordMoves(log);
+    lastFolder = workspace;
     open = { ...open, turns: turnsOf(log, workspace), folder: workspace.folder.root, workspace };
     return { accepted: chosen.id };
   }
@@ -710,6 +724,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
   /** Opens the open session's folder in the file manager (ADR-0033, decision 5): the asking, then what came of it under it. */
   function openSessionFolder(): CommandOutcome {
     const { log, session, folder } = open;
+    // A chat has no folder to open (ADR-0053).
+    if (folder === undefined) return { refused: "in_chat" };
     const asked = log.append({ kind: "folder_open_asked", session, folder }).id;
     void showFolder(folder, process.platform, (attempt) => runAttempt(attempt, kept)).then(
       ({ opened, tries }) =>
@@ -863,7 +879,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     }
     if (LIMIT_SETTINGS.some((name) => names.has(name))) {
       limits = limitsOf(next);
-      for (const workspace of new Set([open.workspace, started])) {
+      for (const workspace of new Set([open.workspace, started, lastFolder])) {
         if (workspace === undefined) continue;
         workspace.tools = workspace.remake(limits);
         workspace.limits = limits;
@@ -914,7 +930,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
         if (memoryRoot === undefined) return { refused: "unwritable_agent" };
         if (readAgent(agentsRoot, open.folder, name) === undefined)
           return { refused: "unknown_agent" };
-        const file = memoryFileOf(memoryRoot, projectFolderName(open.folder), command);
+        const file = memoryFileOf(memoryRoot, projectFolderOf(open.folder), command);
         saveMemory(file, command.text);
         return {
           accepted: open.log.append({ kind: "memory_saved", name, file, text: command.text }).id,
@@ -960,8 +976,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
     return exitCodeOf(await submission.finished);
   }
 
+  /** Whether the open session's folder is gone, so nothing new runs in it; a chat has none and runs (ADR-0053). */
+  const folderGone = (): boolean => open.workspace === undefined && open.chat !== true;
+
   function take(text: string, source: PromptSource, conversation?: EventId): CommandOutcome {
-    if (open.workspace === undefined) return { refused: "folder_gone" };
+    if (folderGone()) return { refused: "folder_gone" };
     beginSession();
     const submission = open.turns.submit(text, source, conversation);
     if ("refused" in submission) return submission;
@@ -986,7 +1005,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
           open.folder,
           config.memoryRoot === undefined
             ? undefined
-            : { root: config.memoryRoot, projectFolder: projectFolderName(open.folder) },
+            : { root: config.memoryRoot, projectFolder: projectFolderOf(open.folder) },
         ),
       // Proposed rules are checked as the rules file is, then tried against every saved call (ADR-0027).
       tryRules(value) {
@@ -1007,7 +1026,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
           case "cancel":
             return turns.cancel("client", command.conversation);
           case "fork":
-            if (open.workspace === undefined) return { refused: "folder_gone" };
+            if (folderGone()) return { refused: "folder_gone" };
+            if (open.chat === true && command.agent !== undefined) return { refused: "in_chat" };
             return withLifetime(
               turns.fork(
                 command.after,
@@ -1021,7 +1041,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
               command.cache,
             );
           case "start":
-            if (open.workspace === undefined) return { refused: "folder_gone" };
+            if (folderGone()) return { refused: "folder_gone" };
+            if (open.chat === true && command.agent !== undefined) return { refused: "in_chat" };
             beginSession();
             return withLifetime(
               open.turns.start(
@@ -1038,7 +1059,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
           case "set_effort":
             return turns.setEffort(command.effort, command.conversation);
           case "summarize":
-            if (open.workspace === undefined) return { refused: "folder_gone" };
+            if (folderGone()) return { refused: "folder_gone" };
             return turns.summarize(command.from, command.to, command.conversation);
           case "accept_summary":
             return turns.acceptSummary(command.proposal, command.text);
@@ -1089,6 +1110,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return openSession(command.session);
           case "new_session":
             return newSession();
+          case "new_chat":
+            return newChat();
           case "close_session":
             return closeSession(command.session);
           case "choose_folder":
@@ -1180,8 +1203,10 @@ type OpenSession = {
   readonly session: string;
   readonly log: EventLog;
   readonly turns: Turns;
-  /** The folder it works in (ADR-0034), as its log records it. */
-  readonly folder: string;
+  /** The folder it works in (ADR-0034), as its log records it; none for a chat. */
+  readonly folder?: string;
+  /** It is a chat (ADR-0053): no folder, no tools, no rules. */
+  readonly chat?: true;
   /** What the harness works with there; absent when the folder is gone, and nothing new runs. */
   readonly workspace?: Workspace;
   readonly file?: SessionFile;
@@ -1199,7 +1224,7 @@ type OpenSession = {
 function startSession(
   log: EventLog,
   sessionsRoot: string,
-  projectRoot: string,
+  projectRoot: string | undefined,
   session: string,
   keep?: number,
   after = 0,
@@ -1223,6 +1248,11 @@ function startSession(
   }
   opened.follow(log, after);
   return opened;
+}
+
+/** The name of a project's place among the sessions and memories; none for a chat (ADR-0053). */
+function projectFolderOf(folder: string | undefined): string | undefined {
+  return folder === undefined ? undefined : projectFolderName(folder);
 }
 
 /** Whether a process of that id is running: the system answers a signal of 0 without sending one. */

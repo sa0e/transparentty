@@ -156,6 +156,12 @@ export type EventBody =
    */
   | { readonly kind: "session_folder_set"; readonly session: string; readonly folder: string }
   /**
+   * The session open is a chat (ADR-0053): no folder, no tools, no rules,
+   * your prompts only. Recorded where a session records its folder's tools
+   * and rules, whenever the chat is opened, new or saved.
+   */
+  | { readonly kind: "chat_opened"; readonly session: string }
+  /**
    * The session opened works in a folder that could not be opened, gone or
    * unreadable: it is there to be read, and nothing new runs in it.
    * `problem` is the system's code, or what went wrong in words.

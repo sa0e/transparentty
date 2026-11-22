@@ -95,6 +95,15 @@ describe("summaryOf", () => {
     tools("/home/someone/chosen");
     expect(summaryOf(log.since()).folder).toBe("/home/someone/chosen");
   });
+
+  test("marks a chat, which names no folder (ADR-0053)", () => {
+    const { log, add } = logWith();
+    add({ kind: "chat_opened", session: "s1" });
+    const summary = summaryOf(log.since());
+    expect(summary.chat).toBe(true);
+    expect(summary.folder).toBeUndefined();
+    expect(summaryOf([])).not.toHaveProperty("chat");
+  });
 });
 
 describe("closeUnfinished", () => {

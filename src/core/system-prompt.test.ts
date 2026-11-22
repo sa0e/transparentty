@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { dateText, fillPlaceholders, PROMPT_NAME, STOCK_TEMPLATE } from "./system-prompt.ts";
+import {
+  CHAT_TEMPLATE,
+  dateText,
+  fillPlaceholders,
+  PROMPT_NAME,
+  STOCK_TEMPLATE,
+} from "./system-prompt.ts";
 
 describe("fillPlaceholders", () => {
   test("fills the folder, the date and the platform, and leaves any other brace as written", () => {
@@ -18,6 +24,18 @@ describe("fillPlaceholders", () => {
     expect(filled).toStartWith(
       "You are a coding agent working with the user in the folder /w, on p. Today is d.",
     );
+  });
+
+  test("leaves {folder} as written when there is none, as in a chat (ADR-0053)", () => {
+    expect(
+      fillPlaceholders("In {folder}, {date}.", { folder: undefined, date: "d", platform: "p" }),
+    ).toBe("In {folder}, d.");
+  });
+
+  test("fills the chat template whole, which names no folder", () => {
+    const filled = fillPlaceholders(CHAT_TEMPLATE, { folder: undefined, date: "d", platform: "p" });
+    expect(filled).not.toMatch(/\{(folder|date|platform)\}/);
+    expect(filled).toStartWith("You answer the user's questions in a conversation. Today is d;");
   });
 });
 

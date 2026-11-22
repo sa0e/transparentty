@@ -452,6 +452,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
         case "session_folder_gone":
           notes(formatSessionFolderGone(event.session, event.folder, event.problem));
           return;
+        case "chat_opened":
+          notes(`[chat ${event.session}: no folder, no tools, no rules]\n`);
+          return;
         case "file_show_asked":
           notes(formatFileShowAsked(event.session, event.file));
           return;

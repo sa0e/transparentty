@@ -1,0 +1,71 @@
+# ADR-0053: A chat is a session with no folder, no tools and its own prompt
+
+**Status:** Accepted
+**Date:** 2026-11-22
+**Deciders:** Project owner
+
+## Context
+
+On 2026-11-22 the owner asked how to start an agent that answers technical questions, beside the coding agent `system-prompt.md` describes, and whether that meant a second prompt and a new name for the first. Shown that a prompt and a profile would do it with no code, they asked instead for "a similar split to what claude does": a Chat | Code switch in the window's bar, Chat being "conversational style question and answers".
+
+What the code held when it was asked:
+
+- **Everything is tied to a folder.** A session has its own folder ([ADR-0034](0034-each-session-has-its-own-folder-and-its-agents-start-from-the-session-panel.md), decision 2), and the one harness works in the open session's folder (decision 7): the file tools, the rules file, `AGENTS.md`, the project's prompts and profiles, and where its sessions are kept.
+- **A session without a usable folder already exists, but runs nothing:** one whose folder is gone opens to be read, refusing new work as `folder_gone`.
+- **A request with no tools works on all three providers:** each adapter leaves `tools` out when the list is empty.
+- **The default prompt is a coding agent's** ([ADR-0030](0030-the-system-prompt-is-a-chosen-prompt-file-and-an-agent-names-one.md), decision 2): "You are a coding agent working with the user in the folder {folder}".
+
+## Decision
+
+Decided by the owner, from the plan and the brief of increment 1:
+
+1. **A chat is a kind of session, not only a layout:** it has no folder, so no file tools, no rules file, no `AGENTS.md`, and none of a project's prompts or profiles. Questions about a project's code stay in Code.
+2. **A chat has no tools.** A web tool, if one comes, would be its own decision.
+3. **A chat has its own default prompt, `chat.md`,** written from a stock template when it is missing, as `system-prompt.md` is. Code's default is to be renamed `code.md` in a later increment.
+4. **A chat's log says it is a chat with an event of its own, `chat_opened {session}`,** recorded where a session records its folder's `tools_available` and `rules_available`: when the chat is opened, new or saved.
+5. **A chat starts from no profile:** each chat chooses its own model, as any agent can at its start. A `start` or split that names a profile in a chat is refused.
+6. **The switch is in the window's bar, right after the name,** so the pills beside it can change width without moving it (increment 2).
+7. **Built in one increment,** the harness side, against the split into two I recommended.
+
+Mine, shown in the brief:
+
+8. **The command is `new_chat`,** taken as `new_session` is: it closes the open session and opens a chat with no file until its first conversation. `open_session` opens a saved chat as it opens any session.
+9. **Chats are kept under `chats/` in the sessions folder.** A project's place there is always `name-<hash>`, so the name cannot meet one. The list of sessions marks each chat `chat: true`.
+10. **One refusal says why a chat cannot do something, `in_chat`:** choosing a folder for it, opening its folder in the file manager, or naming a profile in it.
+11. **In a chat, `{folder}` is left as written,** having nothing to stand for; `{date}` and `{platform}` are filled.
+12. **A chat lists and reads your prompts only.** The harness's own calls (rationing, summaries, relief) work in a chat as in a session, so a long chat is summarized as any session is.
+13. **A new session started from a chat works in the folder used last,** as a new session does after another.
+14. **The terminal stays Code only** (ADR-0034, decision 12).
+
+## Options considered
+
+What a chat is:
+
+| Option                                | For                                                      | Against                                                       |
+| ------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------- |
+| **A session with no folder (chosen)** | No folder to choose, no tools offered; one list per kind | A third state beside a folder that works and one that is gone |
+| A layout over a coding session        | No harness change                                        | A coding agent in a folder behind a page that looks like chat |
+| A profile with deny rules, in Code    | No code at all                                           | Still a folder and a coding prompt; the rules only forbid     |
+
+How the log says it:
+
+| Option                           | For                                       | Against                                                |
+| -------------------------------- | ----------------------------------------- | ------------------------------------------------------ |
+| **`chat_opened` (chosen)**       | Explicit; easy to find when reading a log | One more event kind                                    |
+| `tools_available` with no folder | No new kind                               | Implicit; every reader of `folder` must cope with none |
+
+## Trade-off analysis
+
+Making a chat a kind of session reuses everything a session has: the log, the file, the turns, splits, summaries and every panel that reads them, so a chat is as visible as any agent. The price is a third state for the open session, a chat, beside a folder that works and one that is gone, which every command that needs a folder must now tell apart; `in_chat` names it where it matters.
+
+## Consequences
+
+- A conversation can be had without a folder, its every request recorded and shown as any other.
+- The sessions folder holds a place, `chats/`, that is no project's.
+- `system-prompt.md` stops being the only default: a conversation that names no prompt is told `chat.md` in a chat.
+- **Not covered:** the page (increment 2: the switch, the list of chats), Chat's own arrangement of panels (increment 3), the rename to `code.md` (increment 4), turning a chat into a session, a web tool, chats from the terminal.
+
+## Revisit when
+
+- A chat needs a tool, such as reading the web.
+- A chat's answer should become work in a folder: then a way to carry a chat into a session.

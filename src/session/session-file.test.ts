@@ -8,6 +8,7 @@ import {
   lineWriter,
   newSessionId,
   projectFolderName,
+  sessionsFolderOf,
   type WriteFailure,
 } from "./session-file.ts";
 
@@ -76,6 +77,13 @@ describe("createSessionFile", () => {
   test("never writes into a file that is there already", () => {
     createSessionFile(base, "/p/app", "s1", () => {});
     expect(() => createSessionFile(base, "/p/app", "s1", () => {})).toThrow("EEXIST");
+  });
+
+  test("keeps a chat, with no project, under chats/ (ADR-0053)", () => {
+    expect(sessionsFolderOf(base, undefined)).toBe(join(base, "chats"));
+    expect(createSessionFile(base, undefined, "c1", () => {}).file).toBe(
+      join(base, "chats", "c1.jsonl"),
+    );
   });
 });
 

@@ -388,6 +388,7 @@ const REFUSALS: Record<Refusal, string> = {
   unusable_folder: "That is not a folder the harness can read, or its rules file does not fit",
   folder_gone: "This session's folder is gone, so it can be read and nothing new runs in it",
   no_conversation_named: "Start an agent first, then send it the prompt",
+  in_chat: "This is a chat: it has no folder, and it starts from no profile",
 };
 
 /** The request's body as text, or `undefined` once it is longer than `limit` characters. */

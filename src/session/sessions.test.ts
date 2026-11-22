@@ -299,6 +299,23 @@ describe("sessions of every folder (ADR-0034)", () => {
     expect(listEveryClosedSession(base).map(({ session }) => session)).toEqual(["w2"]);
   });
 
+  test("finds and lists a chat under chats/, marked as one (ADR-0053)", () => {
+    const log = createEventLog(
+      () => 0,
+      [{ id: 1, time: 30, kind: "chat_opened", session: "c1" }, conversation(2, 30)],
+    );
+    const file = createSessionFile(base, undefined, "c1", () => {});
+    file.follow(log);
+    file.close();
+    save("s1", [conversation(1, 10)]);
+
+    expect(placeOfSession(base, "c1")).toBe(join(base, "chats"));
+    expect(listEverySession(base, undefined).map(({ session, chat }) => [session, chat])).toEqual([
+      ["c1", true],
+      ["s1", undefined],
+    ]);
+  });
+
   test("lists nothing when there is no sessions folder yet", () => {
     expect(listEverySession(join(base, "none"), undefined)).toEqual([]);
   });

@@ -155,6 +155,22 @@ describe("readAgent and listAgents", () => {
     ]);
     expect(listAgents(undefined, join(base, "nowhere"))).toEqual([]);
   });
+
+  test("read and list only yours with no project, as in a chat (ADR-0053)", async () => {
+    await write(join(project, ".transparentty", "profiles"), "reviewer", {
+      description: "The project's reviewer",
+      prompt: "review",
+    });
+    await write(user, "notes", { description: "Takes notes", prompt: "notes" });
+
+    expect(readAgent(user, undefined, "notes")).toMatchObject({ ok: true });
+    expect(readAgent(user, undefined, "reviewer")).toBeUndefined();
+    expect(
+      listAgents(user, undefined, { root: "/m", projectFolder: undefined }).map(
+        ({ name, from, hidden, memory }) => ({ name, from, hidden, file: memory?.file }),
+      ),
+    ).toEqual([{ name: "notes", from: "yours", hidden: undefined, file: "/m/notes.md" }]);
+  });
 });
 
 describe("memoryFileOf and readMemory", () => {
