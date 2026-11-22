@@ -50,7 +50,7 @@ describe("ensureCodePrompt", () => {
   });
 });
 
-describe("moveOldDefaultPrompt (ADR-0053, decision 18)", () => {
+describe("moveOldDefaultPrompt (ADR-0054, decision 18)", () => {
   test("moves system-prompt.md to code.md once, with the user's edits", async () => {
     await mkdir(user, { recursive: true });
     await writeFile(join(user, "system-prompt.md"), "My own words.");
@@ -97,7 +97,7 @@ describe("readPrompt", () => {
     expect(readPrompt(user, project, "../user/prompts/notes")).toBeUndefined();
   });
 
-  test("reads only the user's with no project, as a chat does (ADR-0053)", async () => {
+  test("reads only the user's with no project, as a chat does (ADR-0054)", async () => {
     await mkdir(user, { recursive: true });
     await writeFile(join(user, "review.md"), "The user's review.");
     await mkdir(join(project, ".transparentty", "prompts"), { recursive: true });
@@ -115,7 +115,7 @@ describe("readPrompt", () => {
 });
 
 describe("ensureChatPrompt", () => {
-  test("writes chat.md from its template when it is missing, and never over an edit (ADR-0053)", async () => {
+  test("writes chat.md from its template when it is missing, and never over an edit (ADR-0054)", async () => {
     const file = join(user, "chat.md");
     expect(ensureChatPrompt(user)).toBe(file);
     expect(await readFile(file, "utf8")).toBe(CHAT_TEMPLATE);

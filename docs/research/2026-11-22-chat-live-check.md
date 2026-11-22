@@ -1,6 +1,6 @@
 # A chat, checked live
 
-One run on 2026-11-22, the fifth increment of [ADR-0053](../adr/0053-a-chat-is-a-session-with-no-folder-no-tools-and-its-own-prompt.md)'s plan.
+One run on 2026-11-22, the fifth increment of [ADR-0054](../adr/0054-a-chat-is-a-session-with-no-folder-no-tools-and-its-own-prompt.md)'s plan.
 
 **How it ran.** It was the whole program in serve mode, driven on the page's Chat side in the desktop app's built-in browser. It ran first against the stand-in, then against Anthropic, Google and the owner's local endpoint.
 

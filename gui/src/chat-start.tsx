@@ -9,7 +9,7 @@ import { useSession } from "./session.ts";
 import { CHAT_PROMPT_PLACEHOLDER, MODEL_FIELD } from "./text.ts";
 
 /**
- * How a chat begins (ADR-0053, the owner's choice): with no agent yet, the
+ * How a chat begins (ADR-0054, the owner's choice): with no agent yet, the
  * Agent panel offers a model and a prompt box, and Send starts the chat's
  * agent on that model, then sends it the prompt, as two commands each
  * recorded as any other. A coding session still starts its agents in the

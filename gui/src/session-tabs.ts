@@ -25,7 +25,7 @@ export type OpenSession = {
   readonly started: number | undefined;
   /** The folder it works in, as its tools were last recorded for (ADR-0034). */
   readonly folder?: string;
-  /** It is a chat (ADR-0053): the strip then lists chats only. */
+  /** It is a chat (ADR-0054): the strip then lists chats only. */
   readonly chat?: true;
 };
 
@@ -149,13 +149,13 @@ export function tabsOf(saved: readonly SessionSummary[], open: OpenSession): rea
   ];
 }
 
-/** Whether a saved session belongs on this side of the switch (ADR-0053): chats on Chat, the rest on Code. */
+/** Whether a saved session belongs on this side of the switch (ADR-0054): chats on Chat, the rest on Code. */
 export function onSide(summary: Pick<SessionSummary, "chat">, chat: boolean): boolean {
   return (summary.chat === true) === chat;
 }
 
 /**
- * What a click on the other side of the switch sends (ADR-0053): the session
+ * What a click on the other side of the switch sends (ADR-0054): the session
  * of that side used last, as the list gives them newest first, or a new one
  * when it has none that can be read.
  */

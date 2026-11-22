@@ -7,7 +7,7 @@ import { PROMPT_LABEL, promptFromText, promptOptionText } from "./text.ts";
  * Chooses the prompt a conversation starts with (ADR-0030, decision 4),
  * beside its model: the first choice is what happens when none is named,
  * `code` for a new conversation, `chat` in a chat, or a split's own; then
- * every prompt, the project's first, but the harness's own (ADR-0053,
+ * every prompt, the project's first, but the harness's own (ADR-0054,
  * decision 19). One of yours that the project's hides cannot be chosen.
  * `undefined` names none.
  */

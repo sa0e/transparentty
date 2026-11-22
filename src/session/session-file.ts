@@ -48,7 +48,7 @@ export type SessionFile = {
   close(): void;
 };
 
-/** The place in the sessions folder that holds the chats (ADR-0053); a project's place is always `name-<hash>`. */
+/** The place in the sessions folder that holds the chats (ADR-0054); a project's place is always `name-<hash>`. */
 export const CHATS = "chats";
 
 /** The folder that holds one project's sessions, or, with no project, the chats. */

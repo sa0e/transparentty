@@ -152,7 +152,7 @@ export type EventBody =
   | { readonly kind: "profiles_moved"; readonly from: string; readonly to: string }
   /**
    * The user's `system-prompt.md` was moved to `code.md`, the default's new
-   * name (ADR-0053, decision 18), when the harness started: once, with the
+   * name (ADR-0054, decision 18), when the harness started: once, with the
    * user's edits, only while `code.md` was missing.
    */
   | { readonly kind: "prompt_moved"; readonly from: string; readonly to: string }
@@ -162,7 +162,7 @@ export type EventBody =
    */
   | { readonly kind: "session_folder_set"; readonly session: string; readonly folder: string }
   /**
-   * The session open is a chat (ADR-0053): no folder, no tools, no rules,
+   * The session open is a chat (ADR-0054): no folder, no tools, no rules,
    * your prompts only. Recorded where a session records its folder's tools
    * and rules, whenever the chat is opened, new or saved.
    */

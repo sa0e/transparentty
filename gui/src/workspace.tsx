@@ -91,7 +91,7 @@ function InView({ api, children }: { api: DockviewPanelApi; children: ReactNode 
  * the arrangement: tabs, splitters, dragging a panel to another side. This
  * component tells it which panels exist, restores and saves the arrangement,
  * and opens and closes panels from the bar. Each side of the switch has an
- * arrangement of its own (ADR-0053), so the docking area waits until the
+ * arrangement of its own (ADR-0054), so the docking area waits until the
  * log says which side the open session is on: its first events say so.
  */
 export function Workspace(props: {
@@ -99,7 +99,7 @@ export function Workspace(props: {
   /** The desktop window's bridge: the bar then moves the window and ends with its buttons. */
   desktop: DesktopBridge | undefined;
   status: ReactNode;
-  /** What stands right after the name, where nothing beside it can move it: the Chat | Code switch (ADR-0053). */
+  /** What stands right after the name, where nothing beside it can move it: the Chat | Code switch (ADR-0054). */
   side: ReactNode;
   /** What stands between the bar and the panels: the session tabs. */
   tabs: ReactNode;

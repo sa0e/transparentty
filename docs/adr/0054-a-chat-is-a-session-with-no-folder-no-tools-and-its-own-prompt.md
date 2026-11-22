@@ -1,8 +1,10 @@
-# ADR-0053: A chat is a session with no folder, no tools and its own prompt
+# ADR-0054: A chat is a session with no folder, no tools and its own prompt
 
 **Status:** Accepted
 **Date:** 2026-11-22
 **Deciders:** Project owner
+
+_Renumbered on 2026-11-22 from 0053, at the owner's word: the Context panel's ADR, written the same day in another session, reached `main` with that number first. The chat's commits, `feebe6d` to `68894d6`, still say "ADR-0053's plan"._
 
 ## Context
 
@@ -45,7 +47,7 @@ Decided by the owner in increment 3's brief, each the recommended option but the
 
 Mine, shown in the brief: the docking area is drawn once the log says which side the open session is on, `chat_opened` or the folder's `tools_available`, among its first events, so no side's arrangement is restored for the other, nor saved over it. _Built in increment 3 (2026-11-22) and tried in the browser pane with a stand-in: a first chat opened in its arrangement, its first prompt started its agent and was answered, Events closed on Chat stayed closed there while Code kept its own, and Reset layout brought Chat's back._
 
-Increment 4's, the rename and the picker. Decided by the owner before ADR-0053 was written, the rename to `code.md` (2026-11-22), and in increment 4's brief, each the recommended option:
+Increment 4's, the rename and the picker. Decided by the owner before ADR-0054 was written, the rename to `code.md` (2026-11-22), and in increment 4's brief, each the recommended option:
 
 18. **Code's default prompt is `code.md`, no longer `system-prompt.md`.** When the harness starts, the user's `system-prompt.md` is moved to `code.md`, the user's edits with it, only while `code.md` is missing; the move is recorded in the first log as `prompt_moved {from, to}`, as `profiles_moved` records the move of the profiles folder. The old name, where no prompt is called it, is read as `code`, so a profile or a client naming `system-prompt` gets `code`, and `system_prompt_set` records `code` and its file. Profile files are not rewritten, and a project's `.transparentty/prompts/system-prompt.md` is left alone, an ordinary prompt there; a profile naming `system-prompt` still finds it.
 19. **The picker offers no prompt the harness itself sends:** `ration`, `summary`, `output-limit`, `relief` and `relief-start`, the project's as well as yours. The Prompts panel lists them as before, the place they are edited; setting them apart under a heading of their own was offered and not taken.

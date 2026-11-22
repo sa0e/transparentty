@@ -156,7 +156,7 @@ describe("readAgent and listAgents", () => {
     expect(listAgents(undefined, join(base, "nowhere"))).toEqual([]);
   });
 
-  test("read and list only yours with no project, as in a chat (ADR-0053)", async () => {
+  test("read and list only yours with no project, as in a chat (ADR-0054)", async () => {
     await write(join(project, ".transparentty", "profiles"), "reviewer", {
       description: "The project's reviewer",
       prompt: "review",

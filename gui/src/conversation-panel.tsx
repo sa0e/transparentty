@@ -104,7 +104,7 @@ export function ConversationPanel() {
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
   const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
   const none = useFold(store, applyNoProviderEvent, false);
-  // A chat's first prompt starts its agent, from a box of its own here (ADR-0053).
+  // A chat's first prompt starts its agent, from a box of its own here (ADR-0054).
   const { chat } = useFold(store, applySessionFolderEvent, NO_FOLDER);
   const shown = shownConversation(history, chosenConversation);
   const line = lineOf(history, shown);

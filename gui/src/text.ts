@@ -400,7 +400,7 @@ export function unlistedText(provider: string, problem: string): string {
 export const NEW_SESSION_TEXT = "New session";
 export const NEW_CHAT_TEXT = "New chat";
 
-/** The switch in the bar between chats and coding sessions (ADR-0053). */
+/** The switch in the bar between chats and coding sessions (ADR-0054). */
 export const SIDE_SWITCH_LABEL = "Chats or coding sessions";
 export const CHAT_SIDE_TEXT = "Chat";
 export const CODE_SIDE_TEXT = "Code";
@@ -1161,10 +1161,10 @@ const PILES: Record<ItemKind, string> = {
 /** The words before the choice of a conversation's prompt (ADR-0030). */
 export const PROMPT_LABEL = "Prompt";
 
-/** The first choice of a new conversation's prompt: none named, so `code` (ADR-0053, decision 18). */
+/** The first choice of a new conversation's prompt: none named, so `code` (ADR-0054, decision 18). */
 export const DEFAULT_PROMPT_TEXT = "code (the default)";
 
-/** The same first choice in a chat, whose default is `chat` (ADR-0053). */
+/** The same first choice in a chat, whose default is `chat` (ADR-0054). */
 export const CHAT_PROMPT_TEXT = "chat (the default)";
 
 /** The first choice of a split's prompt: none named, so the conversation's own, as recorded. */
@@ -1193,7 +1193,7 @@ export const PROMPTS_NOTE =
   "An agent keeps the prompt it started with; what you save here reaches new agents.";
 export const DEFAULT_PROMPT_NOTE =
   "Used by every new agent that names no prompt. Reset puts the stock template back.";
-/** The same note for `chat`, the Chat side's default (ADR-0053, decision 20). */
+/** The same note for `chat`, the Chat side's default (ADR-0054, decision 20). */
 export const CHAT_PROMPT_NOTE =
   "Used by every new agent of a chat that names no prompt. Reset puts the stock template back.";
 export const HIDDEN_PROMPT_NOTE =
@@ -1475,7 +1475,7 @@ export const NO_CONVERSATION_TEXT = "No agent yet";
 export const START_ONE_TEXT = "Start one in the Session panel; then it answers here.";
 export const SHOW_CONVERSATIONS_TEXT = "Show the Session panel";
 
-/** A chat with no agent yet (ADR-0053): its first prompt starts one, from the box below. */
+/** A chat with no agent yet (ADR-0054): its first prompt starts one, from the box below. */
 export const CHAT_START_HEADING = "A new chat";
 export const CHAT_START_TEXT =
   "Send a question below: it starts this chat's agent on the model chosen there. The Chat panel's New agent has more choices.";
@@ -1489,7 +1489,7 @@ export const FOLDER_HEADING = "Folder";
 export const CHANGE_FOLDER_TEXT = "Change\u2026";
 export const FOLDER_GONE_TEXT =
   "This folder can't be opened: the session can be read, and nothing new runs in it.";
-/** Where a chat's folder would be (ADR-0053). */
+/** Where a chat's folder would be (ADR-0054). */
 export const NO_FOLDER_TEXT = "None: a chat has no files, no tools and no rules.";
 export const CONVERSATIONS_HEADING = "Agents";
 /** The Session panel's menu of what can be done with the session as a whole. */

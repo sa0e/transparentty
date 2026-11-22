@@ -299,7 +299,7 @@ describe("sessions of every folder (ADR-0034)", () => {
     expect(listEveryClosedSession(base).map(({ session }) => session)).toEqual(["w2"]);
   });
 
-  test("finds and lists a chat under chats/, marked as one (ADR-0053)", () => {
+  test("finds and lists a chat under chats/, marked as one (ADR-0054)", () => {
     const log = createEventLog(
       () => 0,
       [{ id: 1, time: 30, kind: "chat_opened", session: "c1" }, conversation(2, 30)],

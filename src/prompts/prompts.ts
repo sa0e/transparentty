@@ -55,7 +55,7 @@ export function ensureCodePrompt(userRoot: string): string | undefined {
 
 /**
  * Moves the user's `system-prompt.md` to `code.md`, the default's new name
- * (ADR-0053, decision 18), and returns both files; `undefined` when there is
+ * (ADR-0054, decision 18), and returns both files; `undefined` when there is
  * none to move, or `code.md` is there already, which then stands, or the
  * move failed. The project's prompts are left as they are.
  */
@@ -73,7 +73,7 @@ export function moveOldDefaultPrompt(
   }
 }
 
-/** Writes the user's `chat.md` from its stock template when it is missing (ADR-0053); never over one there. */
+/** Writes the user's `chat.md` from its stock template when it is missing (ADR-0054); never over one there. */
 export function ensureChatPrompt(userRoot: string): string | undefined {
   return ensurePrompt(userRoot, CHAT_PROMPT, CHAT_TEMPLATE);
 }
@@ -122,7 +122,7 @@ function ensurePrompt(userRoot: string, name: string, template: string): string 
 
 /**
  * A prompt by name: the project's, else the user's; `undefined` when neither
- * folder holds one that can be read. A chat has no project (ADR-0053).
+ * folder holds one that can be read. A chat has no project (ADR-0054).
  */
 export function readPrompt(
   userRoot: string,

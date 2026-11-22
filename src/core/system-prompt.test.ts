@@ -27,7 +27,7 @@ describe("fillPlaceholders", () => {
     );
   });
 
-  test("leaves {folder} as written when there is none, as in a chat (ADR-0053)", () => {
+  test("leaves {folder} as written when there is none, as in a chat (ADR-0054)", () => {
     expect(
       fillPlaceholders("In {folder}, {date}.", { folder: undefined, date: "d", platform: "p" }),
     ).toBe("In {folder}, d.");
@@ -48,7 +48,7 @@ describe("dateText", () => {
   });
 });
 
-describe("renamedPrompt (ADR-0053, decision 18)", () => {
+describe("renamedPrompt (ADR-0054, decision 18)", () => {
   test("reads the default's old name as code, and no other name as anything", () => {
     expect(renamedPrompt("system-prompt")).toBe("code");
     expect(renamedPrompt("code")).toBeUndefined();

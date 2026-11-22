@@ -33,12 +33,12 @@ export function promptGroupsOf(listed: readonly ListedPrompt[]): readonly Prompt
   });
 }
 
-/** The prompts a conversation can start with: every one but the harness's own (ADR-0053, decision 19). */
+/** The prompts a conversation can start with: every one but the harness's own (ADR-0054, decision 19). */
 export function offeredPromptsOf(listed: readonly ListedPrompt[]): readonly ListedPrompt[] {
   return listed.filter(({ name }) => !HARNESS_PROMPTS.includes(name));
 }
 
-/** The stock template a side's default is reset to, `code`'s or `chat`'s (ADR-0053, decision 20); none for another prompt. */
+/** The stock template a side's default is reset to, `code`'s or `chat`'s (ADR-0054, decision 20); none for another prompt. */
 export function stockTemplateOf(name: string): string | undefined {
   if (name === DEFAULT_PROMPT) return STOCK_TEMPLATE;
   if (name === CHAT_PROMPT) return CHAT_TEMPLATE;

@@ -376,7 +376,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     );
   }
   const promptsRoot: string = config.promptsRoot;
-  // The user's `system-prompt.md`, under the default's old name, is moved when the harness starts (ADR-0053, decision 18).
+  // The user's `system-prompt.md`, under the default's old name, is moved when the harness starts (ADR-0054, decision 18).
   const movedPrompt = moveOldDefaultPrompt(promptsRoot);
   if (movedPrompt !== undefined) moves.push({ kind: "prompt_moved", ...movedPrompt });
 
@@ -386,7 +386,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
    * `AGENTS.md` as written. The user's `code.md` is written from the stock
    * template whenever it is missing, and that is recorded in the session's
    * log. A chat, with no folder, starts from `chat` and has no `AGENTS.md`
-   * (ADR-0053). The default's old name, `system-prompt`, where no prompt is
+   * (ADR-0054). The default's old name, `system-prompt`, where no prompt is
    * called it, is read as `code`, and recorded so (decision 18).
    */
   const systemPromptOf =
@@ -458,7 +458,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
   /**
    * The turns of one session's log, in its folder's workspace; with none, its
    * folder is gone and nothing new runs, unless it is a chat, which has no
-   * folder, tools or rules and runs (ADR-0053).
+   * folder, tools or rules and runs (ADR-0054).
    */
   const turnsOf = (log: EventLog, workspace: Workspace | undefined, chat = false): Turns => {
     const prompt = harnessPrompt(log, workspace, chat);
@@ -515,7 +515,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     folder: started.folder.root,
     workspace: started,
   };
-  // The folder a new session works in: the last one a session worked in, though a chat came between (ADR-0053).
+  // The folder a new session works in: the last one a session worked in, though a chat came between (ADR-0054).
   let lastFolder: Workspace = started;
   // Only the page chooses a model, so only a run that serves it asks for the lists (ADR-0029).
   if (values.serve) askModels(firstLog, "start");
@@ -554,7 +554,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     if (typeof loaded === "string") return { refused: loaded };
     const { folder, chat } = summaryOf(loaded.events);
     if (folder === undefined && chat !== true) return { refused: "unreadable_session" };
-    // A chat has no folder to open (ADR-0053).
+    // A chat has no folder to open (ADR-0054).
     const opensAt = chat === true ? undefined : folder;
     let workspace: Workspace | undefined;
     let problem = "";
@@ -626,7 +626,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
   }
 
   /**
-   * Closes the open session and opens a new chat (ADR-0053), as a new
+   * Closes the open session and opens a new chat (ADR-0054), as a new
    * session is opened, but with no folder: `chat_opened` stands where a
    * folder's tools and rules would. Its file is under `chats/`, made with its
    * first conversation.
@@ -732,7 +732,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
   /** Opens the open session's folder in the file manager (ADR-0033, decision 5): the asking, then what came of it under it. */
   function openSessionFolder(): CommandOutcome {
     const { log, session, folder } = open;
-    // A chat has no folder to open (ADR-0053).
+    // A chat has no folder to open (ADR-0054).
     if (folder === undefined) return { refused: "in_chat" };
     const asked = log.append({ kind: "folder_open_asked", session, folder }).id;
     void showFolder(folder, process.platform, (attempt) => runAttempt(attempt, kept)).then(
@@ -984,7 +984,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     return exitCodeOf(await submission.finished);
   }
 
-  /** Whether the open session's folder is gone, so nothing new runs in it; a chat has none and runs (ADR-0053). */
+  /** Whether the open session's folder is gone, so nothing new runs in it; a chat has none and runs (ADR-0054). */
   const folderGone = (): boolean => open.workspace === undefined && open.chat !== true;
 
   function take(text: string, source: PromptSource, conversation?: EventId): CommandOutcome {
@@ -1213,7 +1213,7 @@ type OpenSession = {
   readonly turns: Turns;
   /** The folder it works in (ADR-0034), as its log records it; none for a chat. */
   readonly folder?: string;
-  /** It is a chat (ADR-0053): no folder, no tools, no rules. */
+  /** It is a chat (ADR-0054): no folder, no tools, no rules. */
   readonly chat?: true;
   /** What the harness works with there; absent when the folder is gone, and nothing new runs. */
   readonly workspace?: Workspace;
@@ -1258,7 +1258,7 @@ function startSession(
   return opened;
 }
 
-/** The name of a project's place among the sessions and memories; none for a chat (ADR-0053). */
+/** The name of a project's place among the sessions and memories; none for a chat (ADR-0054). */
 function projectFolderOf(folder: string | undefined): string | undefined {
   return folder === undefined ? undefined : projectFolderName(folder);
 }

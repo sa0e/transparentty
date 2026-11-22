@@ -67,7 +67,7 @@ export type Command =
       readonly kind: "start";
       readonly provider?: string;
       readonly model?: string;
-      /** The prompt it is started with, by name; without it, `code`, or `chat` in a chat (ADR-0030, ADR-0053). */
+      /** The prompt it is started with, by name; without it, `code`, or `chat` in a chat (ADR-0030, ADR-0054). */
       readonly prompt?: string;
       /** A profile, whose prompt it takes, and its preferred provider and model when none is named (ADR-0030, decision 6). */
       readonly agent?: string;
@@ -214,7 +214,7 @@ export type Command =
    */
   | { readonly kind: "new_session" }
   /**
-   * Close the session open in this run and open a new chat (ADR-0053): a
+   * Close the session open in this run and open a new chat (ADR-0054): a
    * session with no folder and no tools, which has no file until its first
    * conversation. Refused as `new_session` is, the open session being a new chat.
    */
@@ -278,7 +278,7 @@ export type CommandOutcome =
  * - `unusable_folder`: the path is not an absolute path to a folder the harness can read, or that folder's rules file does not fit.
  * - `folder_gone`: the open session's folder could not be opened, so it is there to be read and nothing new runs in it.
  * - `no_conversation_named`: a prompt from a client names no conversation; one is started first, in the panel (ADR-0034, decision 4).
- * - `in_chat`: the open session is a chat, which has no folder to choose or open and starts from no profile (ADR-0053).
+ * - `in_chat`: the open session is a chat, which has no folder to choose or open and starts from no profile (ADR-0054).
  */
 export type Refusal =
   | "busy"

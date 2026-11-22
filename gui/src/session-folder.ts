@@ -2,7 +2,7 @@
  * The folder the open session works in, as its log says (ADR-0034): the last
  * folder its tools were recorded for, whether that folder could not be
  * opened, and whether the session has begun, which fixes the folder; or
- * that it is a chat, which has none (ADR-0053). Pure, like the other view
+ * that it is a chat, which has none (ADR-0054). Pure, like the other view
  * models.
  */
 
@@ -14,7 +14,7 @@ export type SessionFolder = {
   readonly gone: boolean;
   /** The session has its first conversation, so its folder is fixed. */
   readonly begun: boolean;
-  /** It is a chat: no folder, no tools, no rules (ADR-0053). */
+  /** It is a chat: no folder, no tools, no rules (ADR-0054). */
   readonly chat: boolean;
 };
 

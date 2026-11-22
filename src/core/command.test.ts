@@ -560,7 +560,7 @@ describe("parseCommand", () => {
     });
   });
 
-  test("accepts a new_chat, which names nothing (ADR-0053)", () => {
+  test("accepts a new_chat, which names nothing (ADR-0054)", () => {
     expect(parseCommand({ kind: "new_chat", folder: "/ignored" })).toStrictEqual({
       ok: true,
       command: { kind: "new_chat" },

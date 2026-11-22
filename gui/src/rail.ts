@@ -24,7 +24,7 @@ export const SHARED: readonly { readonly id: SharedId; readonly title: string }[
   { id: "tools", title: "Tools" },
 ];
 
-/** The shared panels on one side of the bar's switch (ADR-0053): a chat has no rules and no tools. */
+/** The shared panels on one side of the bar's switch (ADR-0054): a chat has no rules and no tools. */
 export function sharedOn(chat: boolean): typeof SHARED {
   return chat ? SHARED.filter(({ id }) => id !== "rules" && id !== "tools") : SHARED;
 }

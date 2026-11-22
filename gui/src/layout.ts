@@ -1,6 +1,6 @@
 /**
  * Which panels exist, where each opens, and where the arrangement is kept:
- * one for each side of the bar's switch, chats and coding sessions (ADR-0053).
+ * one for each side of the bar's switch, chats and coding sessions (ADR-0054).
  *
  * The arrangement (which panels are open, where, how large) belongs to the
  * reader's browser and is not an event: it changes how the log is looked at,
@@ -76,7 +76,7 @@ export const PANELS: readonly PanelDescription[] = [
 ];
 
 /**
- * What a chat opens with when it has no arrangement saved (ADR-0053): the
+ * What a chat opens with when it has no arrangement saved (ADR-0054): the
  * Agent wide in the middle, History behind it; a column on the right with
  * Monitor in front of Inspector, Usage and Events; the Chat panel on the left.
  * Calls, a chat making none, and Context-old start closed.

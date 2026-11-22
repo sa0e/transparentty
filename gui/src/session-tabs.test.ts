@@ -168,7 +168,7 @@ describe("applyShowEvent", () => {
   });
 });
 
-describe("the two sides of the switch (ADR-0053)", () => {
+describe("the two sides of the switch (ADR-0054)", () => {
   const CHAT_OPENED: EventBody = { kind: "chat_opened", session: "s-now" };
   const list = [
     saved("c-old", 1_000, { chat: true }),

@@ -42,7 +42,7 @@ export function PromptsPanel() {
     prompts.find(({ from, name }) => from === "yours" && name === DEFAULT_PROMPT) ??
     prompts[0];
   const yours = shown?.from === "yours";
-  // `code` and `chat`, a side's default each, are reset rather than deleted (ADR-0053, decision 20).
+  // `code` and `chat`, a side's default each, are reset rather than deleted (ADR-0054, decision 20).
   const resets = shown !== undefined && stockTemplateOf(shown.name) !== undefined;
   const text = draft ?? shown?.text ?? "";
 

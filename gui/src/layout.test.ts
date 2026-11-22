@@ -171,7 +171,7 @@ describe("withoutPanels", () => {
   });
 });
 
-describe("each side of the switch (ADR-0053)", () => {
+describe("each side of the switch (ADR-0054)", () => {
   test("keeps an arrangement of its own, the coding sessions' under the key there always was", () => {
     const store = preferences({ "transparentty.layout.1": JSON.stringify({ grid: "code" }) });
     saveLayout(store, { grid: "chat" }, true);

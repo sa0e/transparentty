@@ -43,7 +43,7 @@ import { useFold } from "./use-fold.ts";
  * the agent; a note says when that fell short. The closed sessions are a
  * list under the strip's last button (`closed-sessions.tsx`). The strip
  * lists one side of the bar's switch, the open session's: chats, or coding
- * sessions (ADR-0053); the switch's own refusal is shown here too.
+ * sessions (ADR-0054); the switch's own refusal is shown here too.
  */
 export function SessionTabs({ sideProblem }: { sideProblem: string | undefined }) {
   const { store, token } = useSession();

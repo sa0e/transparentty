@@ -96,7 +96,7 @@ describe("summaryOf", () => {
     expect(summaryOf(log.since()).folder).toBe("/home/someone/chosen");
   });
 
-  test("marks a chat, which names no folder (ADR-0053)", () => {
+  test("marks a chat, which names no folder (ADR-0054)", () => {
     const { log, add } = logWith();
     add({ kind: "chat_opened", session: "s1" });
     const summary = summaryOf(log.since());

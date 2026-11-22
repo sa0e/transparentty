@@ -45,7 +45,7 @@ describe("applySessionFolderEvent", () => {
     ).toEqual({ folder: "/gone", gone: true, begun: false, chat: false });
   });
 
-  test("says when the session is a chat, which names no folder (ADR-0053)", () => {
+  test("says when the session is a chat, which names no folder (ADR-0054)", () => {
     expect(fold({ kind: "chat_opened", session: "s" })).toEqual({
       gone: false,
       begun: false,

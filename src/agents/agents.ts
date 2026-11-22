@@ -119,7 +119,7 @@ export function listAgents(
   ];
 }
 
-/** Where agents' memories are kept, and the folder name of this project there; none in a chat (ADR-0053). */
+/** Where agents' memories are kept, and the folder name of this project there; none in a chat (ADR-0054). */
 export type Memories = { readonly root: string; readonly projectFolder: string | undefined };
 
 /**
@@ -267,7 +267,7 @@ function textFieldsOf(value: unknown): {
  * Where an agent's memory is kept (ADR-0030, decision 13): in the user's
  * data folder for both kinds, so no tool writes into the project; a
  * project's agent under that project's folder there, named as its sessions'.
- * A chat has no project, so no project's agent (ADR-0053).
+ * A chat has no project, so no project's agent (ADR-0054).
  */
 export function memoryFileOf(
   memoryRoot: string,

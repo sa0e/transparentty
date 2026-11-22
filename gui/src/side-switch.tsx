@@ -6,7 +6,7 @@ import { CHAT_SIDE_TEXT, CODE_SIDE_TEXT, SIDE_SWITCH_LABEL } from "./text.ts";
 import { useFold } from "./use-fold.ts";
 
 /**
- * The switch in the bar between chats and coding sessions (ADR-0053), right
+ * The switch in the bar between chats and coding sessions (ADR-0054), right
  * after the name, so the pills beside it can change width without moving
  * it. The side pressed is the open session's kind, as its log says; a click
  * on the other asks the agent to open the session of that side used last, or

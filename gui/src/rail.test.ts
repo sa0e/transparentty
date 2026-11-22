@@ -66,7 +66,7 @@ describe("the rail", () => {
   });
 });
 
-describe("sharedOn (ADR-0053)", () => {
+describe("sharedOn (ADR-0054)", () => {
   test("lists every shared panel on the Code side, and none a chat cannot use on the Chat side", () => {
     expect(sharedOn(false)).toBe(SHARED);
     expect(sharedOn(true).map(({ id }) => id)).toEqual(["profiles", "prompts"]);

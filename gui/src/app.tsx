@@ -98,7 +98,7 @@ type SessionProps = {
 function Session({ token, preferences, desktop, onRefused, onNewSession }: SessionProps) {
   const [store] = useState(createEventStore);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
-  // Why the switch's last click was refused, shown under the strip as a tab's refusal is (ADR-0053).
+  // Why the switch's last click was refused, shown under the strip as a tab's refusal is (ADR-0054).
   const [sideProblem, setSideProblem] = useState<string>();
   const tally = useFold(store, count, EMPTY_TALLY);
   const activity = statusOf(useFold(store, applyActivityEvent, NO_ACTIVITY));

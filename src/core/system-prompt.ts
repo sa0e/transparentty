@@ -11,7 +11,7 @@ import type { Agent, SystemPart } from "./agent-event.ts";
 export const DEFAULT_PROMPT = "code";
 
 /**
- * The default prompt's name until 2026-11-22 (ADR-0053, decision 18): the
+ * The default prompt's name until 2026-11-22 (ADR-0054, decision 18): the
  * user's file of that name is moved to `code.md` once, and the name, where
  * no prompt is called it, is read as `code`.
  */
@@ -22,7 +22,7 @@ export function renamedPrompt(name: string): string | undefined {
   return name === OLD_DEFAULT_PROMPT ? DEFAULT_PROMPT : undefined;
 }
 
-/** The prompt a chat's conversation starts with when it names none (ADR-0053), a file in the user's prompts folder. */
+/** The prompt a chat's conversation starts with when it names none (ADR-0054), a file in the user's prompts folder. */
 export const CHAT_PROMPT = "chat";
 
 /** The text of the user's `chat.md` when the program writes it. A draft, as the stock template is. */
@@ -126,7 +126,7 @@ Answer with the summary as text only, and ask for no tool.
 /**
  * The prompts the harness itself sends, not a conversation's system prompt:
  * the picker leaves them out, and the Prompts panel is where they are edited
- * (ADR-0053, decision 19).
+ * (ADR-0054, decision 19).
  */
 export const HARNESS_PROMPTS: readonly string[] = [
   RATION_PROMPT,
@@ -213,7 +213,7 @@ export type ListedAgent = {
 
 /** What the placeholders stand for, worked out when a conversation starts. */
 export type PlaceholderValues = {
-  /** The project folder, as an absolute path; none in a chat (ADR-0053). */
+  /** The project folder, as an absolute path; none in a chat (ADR-0054). */
   readonly folder: string | undefined;
   /** The day the conversation started, with its weekday (`dateText`). */
   readonly date: string;

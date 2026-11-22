@@ -32,7 +32,7 @@ const STEP = 16;
 /**
  * The rail (ADR-0035): a button for each panel the sessions of a folder
  * share, pressed while its sheet is open; in a chat, only those a chat can
- * use (ADR-0053). In WPF terms, the strip of a tool window docked at the side.
+ * use (ADR-0054). In WPF terms, the strip of a tool window docked at the side.
  */
 export function Rail({ rail, change }: { rail: RailState; change: (rail: RailState) => void }) {
   const { store } = useSession();

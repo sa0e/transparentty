@@ -26,7 +26,7 @@ export type SessionSummary = {
   readonly unreadable?: true;
   /** The folder it works in, as its log last recorded it with its tools (ADR-0034). */
   readonly folder?: string;
-  /** It is a chat, with no folder (ADR-0053). */
+  /** It is a chat, with no folder (ADR-0054). */
   readonly chat?: true;
 };
 

@@ -37,7 +37,7 @@ describe("removeCommandOf", () => {
   });
 });
 
-describe("offeredPromptsOf (ADR-0053, decision 19)", () => {
+describe("offeredPromptsOf (ADR-0054, decision 19)", () => {
   test("leaves out the harness's own prompts, the project's as well as yours", () => {
     const prompts = ["code", "chat", "ration", "summary", "output-limit", "relief", "relief-start"]
       .map((name) => listed(name, "yours"))

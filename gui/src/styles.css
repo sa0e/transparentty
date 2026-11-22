@@ -2128,7 +2128,7 @@ details.section:not([open]) > .sectionname {
   color: var(--waiting-text);
 }
 
-/* The switch between chats and coding sessions, right after the name (ADR-0053): one control in two halves. */
+/* The switch between chats and coding sessions, right after the name (ADR-0054): one control in two halves. */
 .side-switch {
   display: flex;
   flex: none;

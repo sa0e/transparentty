@@ -140,7 +140,7 @@ export function ConversationsPanel() {
  * system's file manager, which the agent does (ADR-0033, decision 5). While
  * the session is new, Change… opens the window's folder dialog and sends the
  * folder chosen, which the log records. A folder that could not be opened is
- * said to be so, and is no link. A chat has none, which is said (ADR-0053).
+ * said to be so, and is no link. A chat has none, which is said (ADR-0054).
  */
 function FolderView({
   where,
@@ -249,7 +249,7 @@ function SessionActions({ session, token }: { session: string; token: string }) 
  * profile's prompt is its own, and its preferred model is chosen first, or
  * the first provider's when the run does not offer it, which is said. It
  * starts open and folds to its name. A chat starts from no profile, so it
- * offers none, and its default prompt is `chat` (ADR-0053).
+ * offers none, and its default prompt is `chat` (ADR-0054).
  */
 function NewConversation({ chat }: { chat: boolean }) {
   const { token, chooseConversation, preferences } = useSession();
