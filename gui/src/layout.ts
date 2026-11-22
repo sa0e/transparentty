@@ -1,5 +1,6 @@
 /**
- * Which panels exist, where each opens, and where the arrangement is kept.
+ * Which panels exist, where each opens, and where the arrangement is kept:
+ * one for each side of the bar's switch, chats and coding sessions (ADR-0053).
  *
  * The arrangement (which panels are open, where, how large) belongs to the
  * reader's browser and is not an event: it changes how the log is looked at,
@@ -74,6 +75,45 @@ export const PANELS: readonly PanelDescription[] = [
   },
 ];
 
+/**
+ * What a chat opens with when it has no arrangement saved (ADR-0053): the
+ * Agent wide in the middle, History behind it; a column on the right with
+ * Monitor in front of Inspector, Usage and Events; the Chat panel on the left.
+ * Calls, a chat making none, and Context-old start closed.
+ */
+const CHAT_PANELS: readonly PanelDescription[] = [
+  { id: "conversation", title: "Agent" },
+  // As wide as it needs, so the Agent has the most room.
+  {
+    id: "monitor",
+    title: "Monitor",
+    opensAt: { beside: "conversation", direction: "right" },
+    width: 340,
+  },
+  { id: "inspector", title: "Inspector", opensAt: { beside: "monitor", direction: "within" } },
+  { id: "usage", title: "Usage", opensAt: { beside: "inspector", direction: "within" } },
+  { id: "events", title: "Events", opensAt: { beside: "usage", direction: "within" } },
+  { id: "history", title: "History", opensAt: { beside: "conversation", direction: "within" } },
+  {
+    id: "conversations",
+    title: "Chat",
+    opensAt: { beside: "conversation", direction: "left" },
+    width: 220,
+  },
+];
+
+/** Every panel as one side of the switch names it: the Session panel is the Chat panel in a chat. */
+export function panelsOn(chat: boolean): readonly PanelDescription[] {
+  return chat
+    ? PANELS.map((panel) => (panel.id === "conversations" ? { ...panel, title: "Chat" } : panel))
+    : PANELS;
+}
+
+/** The panels one side opens with, in order, when it has no arrangement saved. */
+export function defaultPanelsOf(chat: boolean): readonly PanelDescription[] {
+  return chat ? CHAT_PANELS : PANELS;
+}
+
 /** The part of the browser's `localStorage` this needs, so tests can pass a stand-in. */
 export type Preferences = {
   getItem(key: string): string | null;
@@ -81,17 +121,22 @@ export type Preferences = {
   removeItem(key: string): void;
 };
 
-/** The number changes when a saved arrangement can no longer be read by a newer page. */
-const KEY = "transparentty.layout.1";
+/**
+ * Where each side's arrangement is kept: the coding sessions' under the key
+ * there always was, so it is kept, and the chats' under one of its own. The
+ * number changes when a saved arrangement can no longer be read by a newer page.
+ */
+const keyOf = (chat: boolean): string =>
+  chat ? "transparentty.layout.chat.1" : "transparentty.layout.1";
 
 /**
  * The arrangement saved earlier, or `undefined` when there is none or it
  * cannot be read. What it holds is the docking library's business; whoever
  * restores it must be ready for it not to fit.
  */
-export function savedLayout(preferences: Preferences): unknown {
+export function savedLayout(preferences: Preferences, chat = false): unknown {
   try {
-    const saved = preferences.getItem(KEY);
+    const saved = preferences.getItem(keyOf(chat));
     return saved === null ? undefined : (JSON.parse(saved) as unknown);
   } catch {
     return undefined; // storage is switched off, or what it holds is damaged
@@ -156,14 +201,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Storage can be full or switched off. The page works without it, so a failure is let go. */
-export function saveLayout(preferences: Preferences, layout: unknown): void {
+export function saveLayout(preferences: Preferences, layout: unknown, chat = false): void {
   try {
-    preferences.setItem(KEY, JSON.stringify(layout));
+    preferences.setItem(keyOf(chat), JSON.stringify(layout));
   } catch {}
 }
 
-export function forgetLayout(preferences: Preferences): void {
+export function forgetLayout(preferences: Preferences, chat = false): void {
   try {
-    preferences.removeItem(KEY);
+    preferences.removeItem(keyOf(chat));
   } catch {}
 }

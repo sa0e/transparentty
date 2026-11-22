@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
+  defaultPanelsOf,
   forgetLayout,
   PANELS,
   type Preferences,
+  panelsOn,
   SHARED_PANELS,
   savedLayout,
   saveLayout,
@@ -166,5 +168,43 @@ describe("withoutPanels", () => {
     expect(withoutPanels(only, SHARED_PANELS)).toBeUndefined();
     expect(withoutPanels("damaged", SHARED_PANELS)).toBe("damaged");
     expect(withoutPanels(undefined, SHARED_PANELS)).toBeUndefined();
+  });
+});
+
+describe("each side of the switch (ADR-0053)", () => {
+  test("keeps an arrangement of its own, the coding sessions' under the key there always was", () => {
+    const store = preferences({ "transparentty.layout.1": JSON.stringify({ grid: "code" }) });
+    saveLayout(store, { grid: "chat" }, true);
+    expect(savedLayout(store)).toEqual({ grid: "code" });
+    expect(savedLayout(store, true)).toEqual({ grid: "chat" });
+    forgetLayout(store, true);
+    expect(savedLayout(store, true)).toBeUndefined();
+    expect(savedLayout(store)).toEqual({ grid: "code" });
+  });
+
+  test("a chat opens with the Agent, Monitor before Inspector, Usage and Events, History, then Chat", () => {
+    expect(defaultPanelsOf(false)).toBe(PANELS);
+    const chat = defaultPanelsOf(true);
+    expect(chat.map(({ id }) => id)).toEqual([
+      "conversation",
+      "monitor",
+      "inspector",
+      "usage",
+      "events",
+      "history",
+      "conversations",
+    ]);
+    expect(chat.find(({ id }) => id === "monitor")?.opensAt).toEqual({
+      beside: "conversation",
+      direction: "right",
+    });
+    expect(chat.find(({ id }) => id === "conversations")?.title).toBe("Chat");
+  });
+
+  test("names the Session panel Chat on the Chat side, and every panel is in either side's menu", () => {
+    const title = (chat: boolean) => panelsOn(chat).find(({ id }) => id === "conversations")?.title;
+    expect(title(false)).toBe("Session");
+    expect(title(true)).toBe("Chat");
+    expect(panelsOn(true).map(({ id }) => id)).toEqual(PANELS.map(({ id }) => id));
   });
 });

@@ -17,6 +17,7 @@ import {
   NO_CALLS,
   whatOf,
 } from "./calls.ts";
+import { ChatStart } from "./chat-start.tsx";
 import {
   applyAgentEvent,
   blocksOf,
@@ -48,6 +49,7 @@ import { PromptBox } from "./prompt-box.tsx";
 import { waitingQuestionsIn } from "./questions.ts";
 import { AnswersList, QuestionsBox } from "./questions-box.tsx";
 import { useSession } from "./session.ts";
+import { applySessionFolderEvent, NO_FOLDER } from "./session-folder.ts";
 import { ShowPanelContext } from "./show-panel.ts";
 import { SubagentLine, SubagentsContext } from "./subagent-view.tsx";
 import { NO_SUBAGENTS, subagentsOf } from "./subagents.ts";
@@ -56,6 +58,8 @@ import {
   agentNameText,
   askedText,
   bossLabelText,
+  CHAT_START_HEADING,
+  CHAT_START_TEXT,
   changeText,
   decisionText,
   firstLine,
@@ -100,6 +104,8 @@ export function ConversationPanel() {
   const activity = useFold(store, applyActivityEvent, NO_ACTIVITY);
   const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
   const none = useFold(store, applyNoProviderEvent, false);
+  // A chat's first prompt starts its agent, from a box of its own here (ADR-0053).
+  const { chat } = useFold(store, applySessionFolderEvent, NO_FOLDER);
   const shown = shownConversation(history, chosenConversation);
   const line = lineOf(history, shown);
   const turns = turnsIn(conversation, line, shown);
@@ -169,9 +175,11 @@ export function ConversationPanel() {
       <div className="conversation" ref={ref} onScroll={onScroll}>
         {shown === undefined && (
           <div className="no-conversation">
-            <p className="heading">{NO_CONVERSATION_TEXT}</p>
+            <p className="heading">{chat ? CHAT_START_HEADING : NO_CONVERSATION_TEXT}</p>
             {none ? (
               <p>{NO_PROVIDER_TEXT}</p>
+            ) : chat ? (
+              <p>{CHAT_START_TEXT}</p>
             ) : (
               <>
                 <p>{START_ONE_TEXT}</p>
@@ -224,12 +232,13 @@ export function ConversationPanel() {
         <PlanStrip key={shown} items={plan} folded={finished(plan) && here === "idle"} />
       )}
       {gone !== undefined && <p className="problem pad-x">{notSetUpText(gone)}</p>}
-      {/* A conversation is started in the Conversations panel; until there is one, there is nothing to send to. */}
+      {/* A session's agent is started in its panel; until there is one, there is nothing to send to, but a chat's first prompt starts one. */}
       {waitingQuestions !== undefined && (
         <QuestionsBox key={waitingQuestions.id} waiting={waitingQuestions} />
       )}
       {waitingAsk !== undefined && <AskBox key={waitingAsk.id} waiting={waitingAsk} />}
       {shown !== undefined && <PromptBox token={token} activity={here} conversation={shown} />}
+      {shown === undefined && chat && !none && <ChatStart />}
     </section>
   );
 }

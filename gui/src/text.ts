@@ -1471,6 +1471,12 @@ export function refusedText(count: number): string {
 export const NO_CONVERSATION_TEXT = "No agent yet";
 export const START_ONE_TEXT = "Start one in the Session panel; then it answers here.";
 export const SHOW_CONVERSATIONS_TEXT = "Show the Session panel";
+
+/** A chat with no agent yet (ADR-0053): its first prompt starts one, from the box below. */
+export const CHAT_START_HEADING = "A new chat";
+export const CHAT_START_TEXT =
+  "Send a question below: it starts this chat's agent on the model chosen there. The Chat panel's New agent has more choices.";
+export const CHAT_PROMPT_PLACEHOLDER = "Ask a question";
 /** Where an agent would be started, when the run has no provider (ADR-0049). */
 export const NO_PROVIDER_TEXT =
   "No provider is set up. Set one up in Settings, behind the gear at the foot of the rail.";

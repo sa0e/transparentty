@@ -108,7 +108,7 @@ export function ConversationsPanel() {
   const shown = shownConversation(history, chosenConversation);
 
   return (
-    <section className="panel" aria-label="Session">
+    <section className="panel" aria-label={where.chat ? "Chat" : "Session"}>
       <FolderView where={where} desktop={desktop} token={token} store={store} />
       <Section name={CONVERSATIONS_HEADING}>
         {rows.length === 0 ? (

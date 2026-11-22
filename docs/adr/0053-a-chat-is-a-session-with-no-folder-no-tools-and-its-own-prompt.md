@@ -37,6 +37,14 @@ Mine, shown in the brief:
 13. **A new session started from a chat works in the folder used last,** as a new session does after another.
 14. **The terminal stays Code only** (ADR-0034, decision 12).
 
+Decided by the owner in increment 3's brief, each the recommended option but the last:
+
+15. **Each side keeps an arrangement of panels of its own,** in the window's storage, the coding sessions' under the key there always was. A chat opens with the Chat panel on the left, the Agent in the middle with History behind it, and a column on the right with Monitor in front of Inspector, Usage and Events; Calls and Context-old start closed, in the Panels menu still. Reset layout resets the side shown.
+16. **On the Chat side the Session panel is titled Chat,** in its tab and in the Panels menu.
+17. **A chat's first prompt starts its agent:** with no agent yet, the Agent panel offers a model and a prompt box, and Send starts the agent on that model, then sends it the prompt, as two commands each recorded. This makes an exception, for chats, to ADR-0034's decision 4; a chat's New agent in the Chat panel still offers a prompt, an effort and a cache lifetime. The owner chose it for this increment, against my recommendation of an increment of its own.
+
+Mine, shown in the brief: the docking area is drawn once the log says which side the open session is on, `chat_opened` or the folder's `tools_available`, among its first events, so no side's arrangement is restored for the other, nor saved over it. _Built in increment 3 (2026-11-22) and tried in the browser pane with a stand-in: a first chat opened in its arrangement, its first prompt started its agent and was answered, Events closed on Chat stayed closed there while Code kept its own, and Reset layout brought Chat's back._
+
 ## Options considered
 
 What a chat is:

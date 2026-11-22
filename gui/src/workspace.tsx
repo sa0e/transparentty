@@ -20,11 +20,12 @@ import { EventsPanel } from "./events-panel.tsx";
 import { HistoryPanel } from "./history-panel.tsx";
 import { InspectorPanel } from "./inspector-panel.tsx";
 import {
+  defaultPanelsOf,
   forgetLayout,
-  PANELS,
   type PanelDescription,
   type PanelId,
   type Preferences,
+  panelsOn,
   RETIRED_PANELS,
   SHARED_PANELS,
   savedLayout,
@@ -36,9 +37,12 @@ import { MonitorPanel } from "./monitor-panel.tsx";
 import { PanelShownContext } from "./panel-shown.ts";
 import { type RailState, savedRail, saveRail } from "./rail.ts";
 import { Rail, Sheet } from "./rail-view.tsx";
+import { useSession } from "./session.ts";
+import { applySessionFolderEvent, NO_FOLDER } from "./session-folder.ts";
 import { ShowPanelContext } from "./show-panel.ts";
 import { PANELS_MENU_TEXT, RESET_LAYOUT_TEXT } from "./text.ts";
 import { UsagePanel } from "./usage-panel.tsx";
+import { useFold } from "./use-fold.ts";
 import { WindowButtons } from "./window-buttons.tsx";
 
 /** The component behind each panel id. */
@@ -86,7 +90,9 @@ function InView({ api, children }: { api: DockviewPanelApi; children: ReactNode 
  * The bar and the docking area. The docking library (dockview, ADR-0011) owns
  * the arrangement: tabs, splitters, dragging a panel to another side. This
  * component tells it which panels exist, restores and saves the arrangement,
- * and opens and closes panels from the bar.
+ * and opens and closes panels from the bar. Each side of the switch has an
+ * arrangement of its own (ADR-0053), so the docking area waits until the
+ * log says which side the open session is on: its first events say so.
  */
 export function Workspace(props: {
   preferences: Preferences;
@@ -99,6 +105,12 @@ export function Workspace(props: {
   tabs: ReactNode;
 }) {
   const { preferences } = props;
+  const { store } = useSession();
+  const where = useFold(store, applySessionFolderEvent, NO_FOLDER);
+  // A chat says so when it opens; a coding session records its folder's tools.
+  const known = where.chat || where.folder !== undefined;
+  const { chat } = where;
+  const panels = panelsOn(chat);
   const [dock, setDock] = useState<DockviewApi>();
   // The rail is the window's, like the arrangement, so a change of session keeps it (ADR-0035).
   const [rail, setRail] = useState<RailState>(() => savedRail(preferences));
@@ -114,12 +126,12 @@ export function Workspace(props: {
     // The panels that moved to the rail are taken out of an arrangement saved before (the owner's choice).
     // So are the panels that are gone (ADR-0048), which the docking library could not draw.
     const gone = new Set([...SHARED_PANELS, ...RETIRED_PANELS]);
-    arrange(api, withoutPanels(savedLayout(preferences), gone));
+    arrange(api, withoutPanels(savedLayout(preferences, chat), gone), chat);
     // A saved layout keeps the titles it was saved with; a panel renamed since takes its new one.
-    for (const panel of PANELS) api.getPanel(panel.id)?.api.setTitle(panel.title);
+    for (const panel of panels) api.getPanel(panel.id)?.api.setTitle(panel.title);
     const noteOpenPanels = (): void => setOpen(api.panels.map((panel) => panel.id));
     api.onDidLayoutChange(() => {
-      saveLayout(preferences, api.toJSON());
+      saveLayout(preferences, api.toJSON(), chat);
       noteOpenPanels();
     });
     noteOpenPanels();
@@ -135,7 +147,7 @@ export function Workspace(props: {
 
   /** Opens a panel, or brings it to the front: what a panel asks for through `ShowPanelContext`. */
   function showPanel(id: PanelId): void {
-    const panel = PANELS.find((described) => described.id === id);
+    const panel = panels.find((described) => described.id === id);
     if (dock === undefined || panel === undefined) return;
     const shown = dock.getPanel(id);
     if (shown === undefined) openPanel(dock, panel);
@@ -144,7 +156,7 @@ export function Workspace(props: {
 
   /** One ticked item a panel, which leaves the menu open, then Reset layout. */
   const panelItems: MenuItem[] = [
-    ...PANELS.map((panel) => ({
+    ...panels.map((panel) => ({
       label: panel.title,
       checked: open.includes(panel.id),
       keepsOpen: true as const,
@@ -155,8 +167,8 @@ export function Workspace(props: {
 
   function reset(): void {
     if (dock === undefined) return;
-    forgetLayout(preferences);
-    arrange(dock, undefined);
+    forgetLayout(preferences, chat);
+    arrange(dock, undefined, chat);
   }
 
   return (
@@ -179,13 +191,15 @@ export function Workspace(props: {
         <div className="frame">
           {props.tabs}
           <div className="dock">
-            <DockviewReact
-              theme={themeLight}
-              components={COMPONENTS}
-              watermarkComponent={NothingOpen}
-              onReady={onReady}
-              disableFloatingGroups
-            />
+            {known && (
+              <DockviewReact
+                theme={themeLight}
+                components={COMPONENTS}
+                watermarkComponent={NothingOpen}
+                onReady={onReady}
+                disableFloatingGroups
+              />
+            )}
           </div>
         </div>
       </div>
@@ -195,10 +209,10 @@ export function Workspace(props: {
 
 /**
  * Puts the panels where a saved arrangement has them. Without one, or with one
- * this page cannot use (saved by another version, or damaged), every panel is
- * opened in its default place.
+ * this page cannot use (saved by another version, or damaged), the side's
+ * panels are opened in their default places.
  */
-function arrange(dock: DockviewApi, saved: unknown): void {
+function arrange(dock: DockviewApi, saved: unknown, chat: boolean): void {
   if (saved !== undefined) {
     try {
       dock.fromJSON(saved as SerializedDockview);
@@ -208,7 +222,7 @@ function arrange(dock: DockviewApi, saved: unknown): void {
     }
   }
   dock.clear();
-  for (const panel of PANELS) openPanel(dock, panel);
+  for (const panel of defaultPanelsOf(chat)) openPanel(dock, panel);
 }
 
 function openPanel(dock: DockviewApi, panel: PanelDescription): void {
