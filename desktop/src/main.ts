@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, Menu, session, type WebContents } from "electron";
 import { agentSpec, failureOf, findBun, type RunningAgent, startAgent } from "./agent.ts";
 import { APP_ID } from "./entry.ts";
+import { staysOnAgent } from "./navigation.ts";
 import { startingPage, stoppedPage, stoppedText } from "./pages.ts";
 import { readSettings, writeSettings } from "./settings.ts";
 import { shortcutOf } from "./shortcuts.ts";
@@ -66,8 +67,9 @@ async function askFolder(): Promise<string | undefined> {
 /**
  * The window, with no title bar of the system's (increment 3b): the page's bar
  * moves it and draws its buttons, which reach the shell through the bridge.
+ * Its page stays on the agent at `address`: scheme, host and port.
  */
-function openWindow(): BrowserWindow {
+function openWindow(address: string): BrowserWindow {
   const opened = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -84,7 +86,7 @@ function openWindow(): BrowserWindow {
   opened.on("page-title-updated", (event) => event.preventDefault());
   opened.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   opened.webContents.on("will-navigate", (event, url) => {
-    if (new URL(url).hostname !== LOOPBACK) event.preventDefault();
+    if (!staysOnAgent(url, address)) event.preventDefault();
   });
   opened.webContents.on("before-input-event", (event, input) => {
     const wanted = shortcutOf(input);
@@ -138,7 +140,8 @@ async function run(): Promise<void> {
       ? settings.port
       : await freePort();
   writeSettings(SETTINGS, { port });
-  const shown = window ?? openWindow();
+  const address = `http://${LOOPBACK}:${port}/`;
+  const shown = window ?? openWindow(address);
   window = shown;
   shown.setTitle("transparentty");
   await shown.loadURL(startingPage());
@@ -149,7 +152,6 @@ async function run(): Promise<void> {
     return;
   }
   const token = randomBytes(32).toString("base64url");
-  const address = `http://${LOOPBACK}:${port}/`;
   // Each try has its own limit, and why the last one failed is kept for the page that says so.
   let lastTry: string | undefined;
   const started = startAgent(
