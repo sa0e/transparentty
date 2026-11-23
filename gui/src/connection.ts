@@ -159,22 +159,13 @@ export type SessionsResult =
   | { readonly ok: true; readonly sessions: readonly SessionSummary[] }
   | { readonly ok: false; readonly problem: string };
 
-/** Reads this folder's saved sessions with `GET /sessions`, most recently used first (ADR-0028). */
+/** Reads every folder's saved sessions with `GET /sessions`, most recently used first (ADR-0028, ADR-0034). */
 export async function fetchSessions(
   token: string,
   fetcher: typeof fetch = fetch,
 ): Promise<SessionsResult> {
-  let response: Response;
-  try {
-    response = await fetcher("/sessions", { headers: { authorization: `Bearer ${token}` } });
-  } catch {
-    return { ok: false, problem: "The harness could not be reached" };
-  }
-  if (response.status === 401) return { ok: false, problem: "The harness refused the token" };
-  const answer: unknown = await response.json().catch(() => undefined);
-  if (!response.ok || !Array.isArray(answer))
-    return { ok: false, problem: `HTTP ${response.status}` };
-  return { ok: true, sessions: answer as SessionSummary[] };
+  const listed = await fetchList("/sessions", token, fetcher);
+  return listed.ok ? { ok: true, sessions: listed.items as SessionSummary[] } : listed;
 }
 
 /** Reads the project's closed sessions with `GET /sessions/closed`. */

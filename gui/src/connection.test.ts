@@ -255,6 +255,14 @@ describe("fetchSessions", () => {
       ok: false,
       problem: "The harness could not be reached",
     });
+    expect(await fetchSessions("t", answer(Response.json([], { status: 500 })))).toEqual({
+      ok: false,
+      problem: "HTTP 500",
+    });
+    expect(await fetchSessions("t", answer(new Response("not json")))).toEqual({
+      ok: false,
+      problem: "HTTP 200",
+    });
   });
 });
 
