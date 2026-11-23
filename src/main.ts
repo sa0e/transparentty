@@ -556,6 +556,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
     if (folder === undefined && chat !== true) return { refused: "unreadable_session" };
     // A chat has no folder to open (ADR-0054).
     const opensAt = chat === true ? undefined : folder;
+    // The open session as this command found it; every change to it puts a new one in its place.
+    const asked = open;
     let workspace: Workspace | undefined;
     let problem = "";
     try {
@@ -563,7 +565,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
     } catch (error) {
       problem = error instanceof Error && "code" in error ? String(error.code) : String(error);
     }
-    // Read while the folder was opened, so the session open may have changed.
+    // Read while the folder was opened, so the session open may have changed. If it did, this
+    // session may have been opened meanwhile and its file read above added to: start again from
+    // what is now true, so every check is made again and the file is read again.
+    if (open !== asked) return openSession(session);
+    // A reply may have begun in the same session, which does not put a new one in its place.
     if (open.turns.busy()) return { refused: "answering" };
     const release = lockSession(place, session, process.pid, isRunning);
     if (release === undefined) return { refused: "in_use" };
@@ -662,7 +668,10 @@ async function main(argv: string[], env: Environment): Promise<number> {
     } catch {
       return { refused: "unusable_folder" };
     }
-    // Read while the folder was opened, so the session may have begun since.
+    // Read while the folder was opened, so the open session may have changed since: a reply begun,
+    // a chat opened in its place, or the session begun. The checks above are made again.
+    if (open.turns.busy()) return { refused: "answering" };
+    if (open.chat === true) return { refused: "in_chat" };
     if (open.file !== undefined) return { refused: "already_begun" };
     const { log, session } = open;
     const chosen = log.append({
