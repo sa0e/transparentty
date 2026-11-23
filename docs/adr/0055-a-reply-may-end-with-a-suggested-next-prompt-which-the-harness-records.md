@@ -62,7 +62,8 @@ A tag in the reply costs almost nothing and asks no new machinery of the provide
 - An agent on the stock `code.md` may end a reply with a next prompt, shown as the box's placeholder.
 - The owner's own `code.md`, which holds their edits, does not ask for it until they paste the section in, or reset the file from the Prompts panel.
 - A subagent on `code.md` may write the tag; it is recorded for no one, and its boss does not read it.
-- **Not covered:** `chat.md`; suggestions from a turn a boss prompted; a live check, which follows.
+- **Not covered:** `chat.md`; suggestions from a turn a boss prompted.
+- **Checked live on 2026-11-22** ([the note](../research/2026-11-22-next-prompt-live-check.md)): the harness side held on every reply, and the models suggested once in nine final replies, Opus after finding a bug; Gemini never, and Qwen weighed the rule and declined.
 
 ## Revisit when
 
