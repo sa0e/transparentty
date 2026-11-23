@@ -130,6 +130,15 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
   const [problem, setProblem] = useState<string>();
   /** The item whose text is open for editing. */
   const [editing, setEditing] = useState<EventId>();
+  // Another conversation starts afresh: a change held, an edit open or a refusal in the one left behind would mean
+  // nothing in it. The chosen item stays, so a split goes on showing the item it was made after.
+  const [seenFor, setSeenFor] = useState(shownConversationId);
+  if (seenFor !== shownConversationId) {
+    setSeenFor(shownConversationId);
+    setHeld(undefined);
+    setEditing(undefined);
+    setProblem(undefined);
+  }
 
   if (desk === undefined || desk.items + desk.off.length === 0) {
     return <p className="empty pad">Nothing is on the desk yet. Send a prompt to start.</p>;
@@ -284,6 +293,8 @@ export function DeskView({ lastUsage }: { lastUsage: UsageReport | undefined }) 
       <p className="note pad">{deskLine(desk, lastUsage)}</p>
       {desk.cache !== undefined && <p className="note pad">{cacheText(desk.cache)}</p>}
       <SummariesView
+        // A run of turns chosen, a draft or an edit belongs to the conversation shown, and starts afresh in another.
+        key={shownConversationId}
         line={lineOf(view.history, conversation ?? firstConversation(view.history))}
         conversation={conversation ?? firstConversation(view.history)}
         answering={answering}
