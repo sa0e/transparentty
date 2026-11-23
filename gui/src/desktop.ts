@@ -12,8 +12,11 @@ export type DesktopBridge = {
   close(): void;
   /** Shows the system's folder dialog: the folder chosen, or `undefined` when none was (ADR-0034). */
   chooseFolder(): Promise<string | undefined>;
-  /** Calls `listener` with whether the window is maximized, now and whenever that changes. */
-  onMaximized(listener: (maximized: boolean) => void): void;
+  /**
+   * Calls `listener` with whether the window is maximized, now and whenever
+   * that changes; gives back the function that stops calling it.
+   */
+  onMaximized(listener: (maximized: boolean) => void): () => void;
 };
 
 /** The bridge on `scope`, `window` in the page, when it is the shell's; `undefined` in a browser tab. */

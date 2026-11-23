@@ -14,6 +14,7 @@ import {
  */
 export function WindowButtons({ desktop }: { desktop: DesktopBridge }) {
   const [maximized, setMaximized] = useState(false);
+  // What onMaximized gives back stops it listening, so the effect's cleanup is that function.
   useEffect(() => desktop.onMaximized(setMaximized), [desktop]);
   const middle = maximized ? RESTORE_WINDOW_LABEL : MAXIMIZE_WINDOW_LABEL;
   return (

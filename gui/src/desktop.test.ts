@@ -7,7 +7,7 @@ describe("desktopOf", () => {
     toggleMaximize: () => {},
     close: () => {},
     chooseFolder: async () => undefined,
-    onMaximized: () => {},
+    onMaximized: () => () => {},
   };
 
   test("finds the shell's bridge in the desktop window", () => {
