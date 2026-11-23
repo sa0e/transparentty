@@ -206,7 +206,7 @@ footer { color: var(--muted); font-size: 0.8rem; }
 <div class="wrap">
 
   <header style="display:flex;flex-direction:column;gap:10px">
-    <p class="eyebrow">transparentty · state on 2026-11-22</p>
+    <p class="eyebrow">transparentty · state on 2026-11-23</p>
     <h1>Where the project stands</h1>
     <p class="lede">Every milestone in the order it is built. Lettered ones (G for the graphical interface, C for the context, O for orchestration, A for the agent at work) sit between the numbered ones.</p>
   </header>
@@ -216,9 +216,9 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <p class="eyebrow" style="color:var(--now)">You are here</p>
       <p><strong>Every milestone up to G4 is closed, and nothing is in progress.</strong> Only 13–16, the extensions, has not been started; it begins with a design discussion.</p>
       <p>You closed the last eight together on 2026-11-20: 9, 10, 11, G2, G3, O1, A1 and A2, the same day as G4.</p>
-      <p>Since then, outside the milestones: Monitor, one panel that shows every agent at work; Settings, behind a gear on the rail, so no one has to edit a <code>.env</code>; a row limit and a recording switch on the list panels, so a long session no longer slows the page; Gemini, a third provider; a new Context panel, opened from Monitor's bar, that shows the exact text of each part of an agent's context; and Chat beside Code, a switch in the bar for plain questions and answers, with no folder and no tools. All of it is on main.</p>
+      <p>Since then, outside the milestones: Monitor, one panel that shows every agent at work; Settings, behind a gear on the rail, so no one has to edit a <code>.env</code>; a row limit and a recording switch on the list panels, so a long session no longer slows the page; Gemini, a third provider; a new Context panel, opened from Monitor's bar, that shows the exact text of each part of an agent's context; Chat beside Code, a switch in the bar for plain questions and answers, with no folder and no tools; a prompt box of several lines; and a next prompt the model may suggest, shown under its reply and taken with Tab. All of it is on main.</p>
     </div>
-    <p class="next">next: your look at Chat<br>and the Context panel,<br>then 13–16</p>
+    <p class="next">next: your look at Chat,<br>Context and the prompt box,<br>then 13–16</p>
   </div>
 
   <section aria-labelledby="map">
@@ -573,6 +573,8 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li><span class="id">22ceef1</span><span class="name">A new Context panel, opened from Monitor</span><span class="what">Your "click anything in the Context chart, Tools for instance, and see exactly what text is in that portion". A piece of Monitor's bar, or one of its rows, opens the panel at that part. The bar is on top, the parts listed on the left, and the chosen part's text on the right: the system prompt and AGENTS.md with numbered lines; each tool's JSON as the newest request sent it; the messages in the order sent, turn by turn, with a chip for each kind; the reply arriving, live. Summaries sent in place of turns are now counted in Monitor too. Context-old stays, its actions to move over as you choose (ADR-0053).</span><span class="waits">Your look in the window, after <code>./update.fish</code>.</span></li>
       <li><span class="id">9a3b3ab</span><span class="name">The Session panel's folder opens</span><span class="what">The folder's path in the Session panel is a link: a click opens the folder in your file manager, and the log records each program tried. The note under the path is gone.</span></li>
       <li><span class="id">feebe6d … c289416</span><span class="name">Chat beside Code</span><span class="what">Your "a similar split to what claude does": a Chat | Code switch right after the name in the bar, in five increments. A chat is a session with no folder, so no file tools, no rules and no AGENTS.md, and it is told a prompt of its own, <code>chat.md</code>. Chat has its own arrangement of panels, and a chat's first question starts its agent. Code's default prompt is now <code>code.md</code>: your <code>system-prompt.md</code> moves to it, edits and all, the first time the new build runs. The picker no longer offers the harness's own prompts (ration, summary, relief and the rest). Checked live on all three providers: no tools sent, only <code>chat.md</code>, about 3.5 cents (ADR-0054, renumbered from 0053 since the Context panel's took that number first).</span><span class="waits">Your look in the window, after <code>./update.fish</code>. Left for later, at your "Not now": "Split after this" only in Context-old, which Chat keeps closed, and two bits of wording in a chat.</span></li>
+      <li><span class="id">db115a8</span><span class="name">A prompt box of several lines</span><span class="what">Your "a multi-line textbox instead of filling off to the right". The box grows with what you type to about eight lines, then scrolls; Enter sends, and Shift+Enter starts a new line. Code's placeholder is "Describe a task, or ask a question", where it said "Explain this stack trace"; Chat's stays "Ask a question".</span><span class="waits">Your look in the window, after <code>./update.fish</code>.</span></li>
+      <li><span class="id">d0da3ba + b7d23ca</span><span class="name">A suggested next prompt</span><span class="what">Your "suggest our next prompt if it makes sense to do so". The stock <code>code.md</code> asks the model to end a reply, when your next step is clear, with that step in a tag. The harness records it as an event; the page draws it under the reply with a Use button, and as the empty box's grey placeholder, which Tab takes. Only agents you prompt suggest: a boss reads its subagent's reply with the tag cut off. Checked live on all three providers, about 5 cents: the harness held every time, but the models suggested once in nine final replies, Opus after it found a bug (ADR-0055).</span><span class="waits">Your own <code>code.md</code> asks for none until you paste the section in, or reset it from the Prompts panel. Whether to ask the models more firmly is yours to decide.</span></li>
     </ul>
   </section>
 
@@ -607,5 +609,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-22, after Chat beside Code reached main; main is at c9f775c, the commit that holds this page's update. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-23, after the multi-line prompt box and the suggested next prompt reached main; main is at b7d23ca, with this page's update on top. Line counts and dates of later milestones are not estimated here.</footer>
 </div>
