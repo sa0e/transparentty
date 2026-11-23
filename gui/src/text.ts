@@ -355,11 +355,10 @@ export function triedText({ sessions, calls, differ, unreadable }: TriedSessions
   return `${tried} · ${differ} would come out otherwise${files}`;
 }
 
-/** The words before the choice of who answers a session's first conversation. */
-export const ANSWERED_BY_TEXT = "Answered by";
-
-/** The button that asks every provider again for its models (ADR-0029). */
-/** Refresh (↻) beside the model list, named for those who cannot see the arrow. */
+/**
+ * Refresh (↻) beside the model list, the button that asks every provider again
+ * for its models (ADR-0029), named for those who cannot see the arrow.
+ */
 export const REFRESH_MODELS_LABEL = "Refresh the model lists";
 
 /** A model in the picker: its name and id, and what sets it apart. */
