@@ -219,6 +219,33 @@ describe("tryRules", () => {
   });
 });
 
+describe("tryRules, a call whose input did not fit", () => {
+  test("counts a call of a tool that only reads as never decided, as it would be again", () => {
+    const { log, ids } = session([["read_file", '{"path": ".env", "offset": 0}']]);
+    const [secret] = ids;
+    const started = log.append({ kind: "tool_run_started", item: secret ?? 0, name: "read_file" });
+    log.append(
+      {
+        kind: "tool_run_finished",
+        outcome: { kind: "failed", reason: "input_refused", text: "It does not fit." },
+      },
+      started.id,
+    );
+
+    expect(tryRules(log.since(), PROPOSED)).toEqual([
+      {
+        item: secret ?? 0,
+        name: "read_file",
+        target: { path: ".env" },
+        fromInput: true,
+        happened: { kind: "not_decided" },
+        now: { kind: "rule", effect: "deny", rule: "no-secrets" },
+        differs: false,
+      },
+    ]);
+  });
+});
+
 describe("tryRules, an agent's memory tool", () => {
   test("runs without asking, as it does live, unless a rule denies it", () => {
     const { log, ids, decided } = session([["remember", '{"note": "n"}']]);

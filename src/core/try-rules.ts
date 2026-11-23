@@ -8,6 +8,7 @@
 import type { AgentEvent, EventId, ToolListing } from "./agent-event.ts";
 import { historyOf } from "./history.ts";
 import { type Rule, ruleBook, type Target } from "./rules.ts";
+import type { ToolFailure } from "./tool.ts";
 
 /** What became of a call, as its session's log tells it. */
 export type Happened =
@@ -57,6 +58,9 @@ export type TriedSessions = {
   readonly unreadable: number;
 };
 
+/** How a call fails before anything is decided on it: its tool, or its input, would not do. */
+const UNFIT: ReadonlySet<ToolFailure> = new Set(["no_such_tool", "not_json", "input_refused"]);
+
 /** Every call of a session's events, in the order its replies asked for them, decided again under `rules`. */
 export function tryRules(
   events: readonly AgentEvent[],
@@ -68,6 +72,9 @@ export function tryRules(
   const asks = new Map<EventId, EventId>();
   const answers = new Map<EventId, Extract<AgentEvent, { kind: "permission_answered" }>>();
   const started = new Set<EventId>();
+  // The item of each run, by its start, and the calls that failed before a decision.
+  const runs = new Map<EventId, EventId>();
+  const unfit = new Set<EventId>();
   for (const event of events) {
     if (event.kind === "tools_available")
       for (const tool of event.tools) tools.set(tool.name, tool);
@@ -76,7 +83,17 @@ export function tryRules(
     if (event.kind === "permission_answered" && event.parent !== undefined) {
       answers.set(event.parent, event);
     }
-    if (event.kind === "tool_run_started") started.add(event.item);
+    if (event.kind === "tool_run_started") {
+      started.add(event.item);
+      runs.set(event.id, event.item);
+    }
+    if (event.kind === "tool_run_finished" && event.parent !== undefined) {
+      const item = runs.get(event.parent);
+      const { outcome } = event;
+      if (item !== undefined && outcome.kind === "failed" && UNFIT.has(outcome.reason)) {
+        unfit.add(item);
+      }
+    }
   }
   const calls = historyOf(events).messages.flatMap((message) =>
     message.role === "assistant" && message.outcome.status === "completed"
@@ -92,7 +109,7 @@ export function tryRules(
     const target = recorded ?? read;
     const asked = asks.get(id);
     const happened = happenedTo(asked === undefined ? undefined : answers.get(asked), asked, {
-      ran: started.has(id) && readOnly,
+      ran: started.has(id) && readOnly && !unfit.has(id),
     });
     const rule = book.decide(name, target);
     const now: Decision =
