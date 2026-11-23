@@ -53,8 +53,9 @@ const prompts = await mkdtemp(join(tmpdir(), "transparentty-capture-prompts-"));
 try {
   for (const [name, baseUrl] of SITUATIONS) {
     for (const wire of [false, true]) {
-      const run = Bun.spawn(["bun", MAIN, ...(wire ? ["--wire"] : []), PROMPT], {
-        // Nothing of the caller's configuration reaches the program but its path.
+      // Nothing of the caller's configuration reaches the program but its path, not even the
+      // .env of the folder this runs in, which Bun would load without `--no-env-file`.
+      const run = Bun.spawn(["bun", "--no-env-file", MAIN, ...(wire ? ["--wire"] : []), PROMPT], {
         env: {
           PATH,
           ANTHROPIC_API_KEY: "anything",
