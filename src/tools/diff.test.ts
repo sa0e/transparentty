@@ -75,6 +75,14 @@ describe("unifiedDiff", () => {
   });
 });
 
+describe("linesChanged", () => {
+  test("counts a changed line whose own text starts with -- or ++", () => {
+    const diff = unifiedDiff("q.sql", "-- old note\nselect 1;\n", "++i;\nselect 1;\n");
+
+    expect(linesChanged(diff)).toEqual({ added: 1, removed: 1 });
+  });
+});
+
 describe("linesOf", () => {
   test("ends the last line at a final line break, and gives none for no text", () => {
     expect(linesOf("a\nb\n")).toEqual(["a", "b"]);

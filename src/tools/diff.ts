@@ -32,13 +32,19 @@ export function unifiedDiff(path: string, before: string | undefined, after: str
     : `${diff.slice(0, MAX_DIFF_CHARS)}\n… (the diff is cut at ${MAX_DIFF_CHARS.toLocaleString("en")} characters)`;
 }
 
-/** How many lines a diff adds and removes. */
+/**
+ * How many lines a diff adds and removes. Only the heading lines come before
+ * the first hunk, so from there on a line starting with `---` or `+++` is a
+ * changed line whose own text starts with `--` or `++`.
+ */
 export function linesChanged(diff: string): { readonly added: number; readonly removed: number } {
   let added = 0;
   let removed = 0;
+  let inHunk = false;
   for (const line of diff.split("\n")) {
-    if (line.startsWith("+") && !line.startsWith("+++")) added += 1;
-    if (line.startsWith("-") && !line.startsWith("---")) removed += 1;
+    if (line.startsWith("@@")) inHunk = true;
+    else if (inHunk && line.startsWith("+")) added += 1;
+    else if (inHunk && line.startsWith("-")) removed += 1;
   }
   return { added, removed };
 }
