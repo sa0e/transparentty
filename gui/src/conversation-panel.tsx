@@ -1,11 +1,27 @@
-import { createContext, Fragment, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  Fragment,
+  type Ref,
+  useCallback,
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import type { ErrorDescription, EventId, UsageReport } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY, lineOf } from "../../src/core/history.ts";
 import { nextPromptOf } from "../../src/core/next-prompt.ts";
 import type { PlanItem, PlanState } from "../../src/core/plan.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { Argument } from "../../src/core/rules.ts";
-import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
+import {
+  type ActivityStatus,
+  activityOf,
+  applyActivityEvent,
+  NO_ACTIVITY,
+  statusOf,
+} from "./activity.ts";
 import { agentStatusOf, applySideCallsEvent, NO_SIDE_CALLS } from "./agent-status.ts";
 import { AskBox } from "./ask-box.tsx";
 import { waitingAskIn } from "./asks.ts";
@@ -117,14 +133,10 @@ export function ConversationPanel() {
   const shown = shownConversation(history, chosenConversation);
   const line = lineOf(history, shown);
   const turns = turnsIn(conversation, line, shown);
-  // The prompt box's text, here so a suggestion's Use can fill it, and the newest suggestion (ADR-0055).
-  const [draft, setDraft] = useState("");
-  const box = useRef<HTMLTextAreaElement>(null);
+  // The newest suggestion, and how a round's Use puts one in the prompt box, whose text is its own (ADR-0055).
   const suggestion = suggestionOf(turns);
-  function takeSuggestion(text: string): void {
-    setDraft(text);
-    box.current?.focus();
-  }
+  const fill = useRef<(text: string) => void>(null);
+  const takeSuggestion = useCallback((text: string) => fill.current?.(text), []);
   // The plan the agent keeps, for the strip above its prompt box and its cards (ADR-0043).
   const plans = plansOf(line);
   const plan = shown === undefined ? undefined : stripPlan(plans);
@@ -255,20 +267,57 @@ export function ConversationPanel() {
         <QuestionsBox key={waitingQuestions.id} waiting={waitingQuestions} />
       )}
       {waitingAsk !== undefined && <AskBox key={waitingAsk.id} waiting={waitingAsk} />}
-      {shown !== undefined && (
-        <PromptBox
-          token={token}
-          activity={here}
-          conversation={shown}
-          chat={chat}
-          text={draft}
-          setText={setDraft}
-          suggestion={suggestion}
-          box={box}
-        />
-      )}
+      <DraftedPromptBox
+        shown={shown}
+        token={token}
+        activity={here}
+        chat={chat}
+        suggestion={suggestion}
+        fill={fill}
+      />
       {shown === undefined && chat && !none && <ChatStart />}
     </section>
+  );
+}
+
+/**
+ * The prompt box of the conversation shown, and the text typed in it. The
+ * text is kept here, apart from the conversation, so a key pressed redraws
+ * the box alone and not every turn above it; a round's Use puts a suggestion
+ * in through `fill` (ADR-0055). It is drawn always, and draws nothing while no
+ * conversation is shown, so what was typed lasts as long as the panel does.
+ */
+function DraftedPromptBox(props: {
+  shown: EventId | undefined;
+  token: string;
+  activity: ActivityStatus;
+  chat: boolean;
+  suggestion: string | undefined;
+  fill: Ref<(text: string) => void>;
+}) {
+  const { shown, token, activity, chat, suggestion, fill } = props;
+  const [draft, setDraft] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle(
+    fill,
+    () => (text: string) => {
+      setDraft(text);
+      box.current?.focus();
+    },
+    [],
+  );
+  if (shown === undefined) return null;
+  return (
+    <PromptBox
+      token={token}
+      activity={activity}
+      conversation={shown}
+      chat={chat}
+      text={draft}
+      setText={setDraft}
+      suggestion={suggestion}
+      box={box}
+    />
   );
 }
 
