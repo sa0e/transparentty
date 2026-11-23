@@ -49,6 +49,8 @@ One Gemini file is not a recording but written by hand, on 2026-11-21, for the c
 
 `conversation.ts` is a helper too: it builds an event log the way the turn does, recording each call's choice before its reply, with turns that can be asked, failed, and have items removed and restored.
 
+`tool-round.ts` is one more helper: one round of the loop as the log holds it, a prompt, a model call whose reply asks for the clock twice, and the two runs, numbered from 1 so a test can name a block by its id (5 and 8 the calls, 13 to 16 the runs' starts and ends); `ends` replaces the runs' outcomes, so a test can make one fail or stop.
+
 When adding a recording, strip anything secret or account-specific first. Record only the body; response headers carry account identifiers.
 
 Two recordings of non-streaming responses were removed on 2026-11-11 together with the non-streaming call. They are in the git history as `anthropic/message-basic.json` and `anthropic/message-thinking-summarized.json`.

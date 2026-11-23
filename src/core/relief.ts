@@ -6,7 +6,7 @@
 
 import type { ModelBlock, ModelMessage, ToolOffer } from "./provider.ts";
 
-/** The most room kept free below a window, opencode's, never more than half the window (ADR-0044, decision 4). */
+/** The least room kept free below a window, opencode's, itself never more than half the window (ADR-0044, decision 4). */
 export const ROOM_TOKENS = 16_000;
 /** The share of a window kept free, when it is more than `ROOM_TOKENS`. */
 export const ROOM_SHARE = 0.15;

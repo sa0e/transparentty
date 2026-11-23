@@ -1,5 +1,6 @@
 // Composition root: the one place where concrete adapters get wired to the core,
-// and the only file that touches `process`.
+// and the only file that touches `process`, but for the command tool, which signals
+// the processes a command started (src/tools/run-command.ts).
 
 import { randomBytes } from "node:crypto";
 import { stat } from "node:fs/promises";

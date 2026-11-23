@@ -1,6 +1,6 @@
 /**
  * The choice of who answers a conversation (ADR-0029): each provider set up,
- * with every model its newest list holds and always the model set up for it,
+ * with every model its newest list holds and always its default model,
  * which comes first. Like the other view models these are pure functions and
  * hold no display text.
  */
@@ -14,7 +14,7 @@ import type { Preferences } from "./layout.ts";
 export type ModelOption = Answerer & {
   /** The name its provider shows for it, when its list gives one. */
   readonly name?: string;
-  /** It is the model set up for its provider in `.env`. */
+  /** It is its provider's default model (ADR-0050). */
   readonly setUp: boolean;
   /** Its list says it takes no reasoning setting, so none is asked of it. */
   readonly noReasoning: boolean;
@@ -76,7 +76,7 @@ export function levelsOf(groups: readonly ModelGroup[], choice: Answerer | undef
   return levels.length === 0 ? { none: "not_offered" } : { levels };
 }
 
-/** What the picker chooses before the reader does: the first provider, with its model set up. */
+/** What the picker chooses before the reader does: the first provider, with its default model. */
 export function firstChoice(providers: readonly ProviderOffer[]): Answerer | undefined {
   const [first] = providers;
   return first === undefined ? undefined : { provider: first.name, model: first.model };

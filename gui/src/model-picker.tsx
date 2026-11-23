@@ -11,8 +11,9 @@ import { useFold } from "./use-fold.ts";
 
 /**
  * Chooses who answers a conversation: one model of one provider, grouped by
- * provider, from what each listed in this session's log (ADR-0029). The model
- * set up in `.env` is always offered and chosen first. Refresh (↻) asks
+ * provider, from what each listed in this session's log (ADR-0029). Each
+ * provider's default model is always offered, first in its group; with no
+ * `value`, the first provider's default is chosen (ADR-0050). Refresh (↻) asks
  * every provider again; the answers arrive as events. Under the list, one
  * line says what each provider listed, and opens to say why one gave none.
  * With `none`, the first choice is no model, which `undefined` chooses; a

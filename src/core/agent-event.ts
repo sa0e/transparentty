@@ -224,7 +224,7 @@ export type EventBody =
     }
   /**
    * The provider gave no list, under its asking: it has none, it failed, or
-   * it did not answer in time. Its model set up in `.env` can still be chosen.
+   * it did not answer in time. Its default model can still be chosen.
    */
   | {
       readonly kind: "models_unlisted";

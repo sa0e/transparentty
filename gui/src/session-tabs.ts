@@ -1,6 +1,7 @@
 /**
- * The strip of session tabs above the panels (ADR-0028): first a tab for a
- * new session, then every saved session of this folder, newest first.
+ * The strip of session tabs above the panels (ADR-0028): every saved session
+ * on this side of the switch (ADR-0054), by when it started, oldest first,
+ * then a tab for a new session.
  *
  * Which sessions are saved comes from `GET /sessions`, read each time the page
  * starts over. The open session's tab is drawn from the page's own log
