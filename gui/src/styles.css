@@ -381,11 +381,11 @@ p {
   gap: 10px;
 }
 
-.settings .settingname {
+.settings dt {
   color: var(--text-muted);
 }
 
-.settings .settingvalue {
+.settings dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
