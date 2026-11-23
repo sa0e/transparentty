@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
-import { applyRowEvent, eventById, isPiece, NO_ROWS, rowId, rowsOf } from "./event-rows.ts";
+import {
+  applyRowEvent,
+  type EventRow,
+  eventById,
+  isPiece,
+  NO_ROWS,
+  rowId,
+  rowsOf,
+} from "./event-rows.ts";
 
 /** Gives each body the id of its position, counted from 1, and a time of 100 per id. */
 function events(...bodies: EventBody[]): AgentEvent[] {
@@ -72,6 +80,41 @@ describe("the Events panel's rows", () => {
     const rows = events(PROMPT, CHUNK, STOP, CHUNK).reduce(applyRowEvent, NO_ROWS);
 
     expect(rowsOf(rows)).toEqual([1, 2, 3, 4].map((id) => ({ kind: "event", id })));
+  });
+
+  test("gives a long log every row in order, and leaves the rows read earlier as they were", () => {
+    // A prompt, a run of two pieces, a stop, and a piece standing alone: four rows of five events.
+    const blocks = 1500;
+    const log = events(
+      ...Array.from({ length: blocks }, () => [PROMPT, THINKING, CHUNK, STOP, CHUNK]).flat(),
+    );
+    const expected = Array.from({ length: blocks }, (_, block): EventRow[] => {
+      const at = block * 5;
+      return [
+        { kind: "event", id: at + 1 },
+        {
+          kind: "pieces",
+          first: at + 2,
+          last: at + 3,
+          firstTime: (at + 2) * 100,
+          lastTime: (at + 3) * 100,
+          count: 2,
+          kinds: { "reply · thinking_delta": 1, wire_response_chunk: 1 },
+        },
+        { kind: "event", id: at + 4 },
+        { kind: "event", id: at + 5 },
+      ];
+    }).flat();
+    const half = log.slice(0, log.length / 2).reduce(applyRowEvent, NO_ROWS);
+    const halfRows = rowsOf(half);
+
+    const rows = log.slice(log.length / 2).reduce(applyRowEvent, half);
+
+    expect(rowsOf(rows)).toEqual(expected);
+    expect(rows.lastId).toBe(blocks * 5);
+    // The fold went on from `half`, and what was read of it then is what it still gives.
+    expect(halfRows).toEqual(expected.slice(0, (blocks / 2) * 4));
+    expect(rowsOf(half)).toEqual(halfRows);
   });
 
   test("finds an event by its id where the id says, and looks for it when it is elsewhere", () => {

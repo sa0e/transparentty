@@ -27,8 +27,8 @@ export type PiecesRow = {
 export type EventRow = { readonly kind: "event"; readonly id: EventId } | PiecesRow;
 
 export type EventRows = {
-  /** Every row ended so far, oldest first. */
-  readonly closed: readonly EventRow[];
+  /** Every row ended so far, oldest first, in chunks of at most `CHUNK` rows; `rowsOf` gives them as one list. */
+  readonly closed: readonly (readonly EventRow[])[];
   /** The run still open, while the newest event is a piece. */
   readonly open: PiecesRow | undefined;
   /** The id of the last event taken in, or 0. */
@@ -36,6 +36,13 @@ export type EventRows = {
 };
 
 export const NO_ROWS: EventRows = { closed: [], open: undefined, lastId: 0 };
+
+/**
+ * How many ended rows a chunk holds at most. A row ended copies only the
+ * last chunk and the list of chunks, not every row before it: a few hundred
+ * entries, where a log of tens of thousands of rows would copy them all.
+ */
+const CHUNK = 512;
 
 /** The kinds of event that are pieces of something arriving. */
 const PIECE_TYPES: ReadonlySet<string> = new Set([
@@ -60,8 +67,8 @@ export function isPiece(event: AgentEvent): boolean {
 export function applyRowEvent(rows: EventRows, event: AgentEvent): EventRows {
   const lastId = event.id;
   if (!isPiece(event)) {
-    const ended = rows.open === undefined ? rows.closed : [...rows.closed, settled(rows.open)];
-    return { closed: [...ended, { kind: "event", id: event.id }], open: undefined, lastId };
+    const ended = rows.open === undefined ? rows.closed : withRow(rows.closed, settled(rows.open));
+    return { closed: withRow(ended, { kind: "event", id: event.id }), open: undefined, lastId };
   }
   const label = labelOf(event);
   const { open } = rows;
@@ -82,9 +89,21 @@ export function applyRowEvent(rows: EventRows, event: AgentEvent): EventRows {
   return { ...rows, open: run, lastId };
 }
 
-/** Every row, the open run last. */
+/** Every row, the open run last: a list of its own, which the fold going on does not change. */
 export function rowsOf(rows: EventRows): readonly EventRow[] {
-  return rows.open === undefined ? rows.closed : [...rows.closed, settled(rows.open)];
+  const all = rows.closed.flat();
+  if (rows.open !== undefined) all.push(settled(rows.open));
+  return all;
+}
+
+/** The chunks with a row added at the end; the chunks given are left as they were. */
+function withRow(
+  closed: readonly (readonly EventRow[])[],
+  row: EventRow,
+): readonly (readonly EventRow[])[] {
+  const last = closed.at(-1);
+  if (last === undefined || last.length >= CHUNK) return [...closed, [row]];
+  return [...closed.slice(0, -1), [...last, row]];
 }
 
 /** A run of one piece is that piece's own row: there is nothing to fold. */
