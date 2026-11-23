@@ -86,12 +86,19 @@ export function createSessionFile(
   if (keep !== undefined) ftruncateSync(fd, keep);
   let offset = keep ?? 0;
   let unsubscribe = (): void => {};
+  let closed = false;
+  // Closed once only: once closed, the system hands its number to the next file or socket opened.
+  const closeOnce = (): void => {
+    if (closed) return;
+    closed = true;
+    closeQuietly(fd);
+  };
   const write = lineWriter(
     (line) => {
       offset += writeSync(fd, line, offset);
     },
     (failure) => {
-      closeQuietly(fd);
+      closeOnce();
       failed(failure);
     },
   );
@@ -104,7 +111,7 @@ export function createSessionFile(
     },
     close() {
       unsubscribe();
-      closeQuietly(fd);
+      closeOnce();
     },
   };
 }

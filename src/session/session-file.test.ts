@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { closeSync, openSync, writeSync } from "node:fs";
 import { mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { AgentEvent } from "../core/agent-event.ts";
 import { createEventLog } from "../core/event-log.ts";
 import {
   createSessionFile,
@@ -77,6 +79,22 @@ describe("createSessionFile", () => {
   test("never writes into a file that is there already", () => {
     createSessionFile(base, "/p/app", "s1", () => {});
     expect(() => createSessionFile(base, "/p/app", "s1", () => {})).toThrow("EEXIST");
+  });
+
+  test("closes its file once, so closing after a failed write leaves the next file opened alone", async () => {
+    const failures: WriteFailure[] = [];
+    const opened = createSessionFile(base, "/p/app", "s1", (failure) => failures.push(failure));
+    // A number JSON cannot write makes the first write fail.
+    const unwritable = { id: 1, time: 0, kind: "server_started", host: "h", port: 1n };
+    opened.follow(createEventLog(() => 0, [unwritable as unknown as AgentEvent]));
+    await Promise.resolve();
+    expect(failures).toHaveLength(1);
+
+    // The system hands the next file the lowest free number: the one the failure closed.
+    const other = openSync(join(base, "other"), "w");
+    opened.close();
+    expect(() => writeSync(other, "still open")).not.toThrow();
+    closeSync(other);
   });
 
   test("keeps a chat, with no project, under chats/ (ADR-0054)", () => {
