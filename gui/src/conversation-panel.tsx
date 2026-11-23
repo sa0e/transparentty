@@ -237,7 +237,9 @@ export function ConversationPanel() {
         <QuestionsBox key={waitingQuestions.id} waiting={waitingQuestions} />
       )}
       {waitingAsk !== undefined && <AskBox key={waitingAsk.id} waiting={waitingAsk} />}
-      {shown !== undefined && <PromptBox token={token} activity={here} conversation={shown} />}
+      {shown !== undefined && (
+        <PromptBox token={token} activity={here} conversation={shown} chat={chat} />
+      )}
       {shown === undefined && chat && !none && <ChatStart />}
     </section>
   );

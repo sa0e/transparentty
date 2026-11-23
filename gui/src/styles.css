@@ -1050,6 +1050,25 @@ p {
   gap: 8px;
 }
 
+/* Send or Stop stays at the foot of a prompt that has grown. */
+.prompt .row {
+  align-items: flex-end;
+}
+
+/* A prompt: one line that grows with what is typed to about eight, then scrolls, in the page's type. */
+.prompttext {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: calc(1lh + 18px);
+  max-height: calc(8lh + 18px);
+  overflow-y: auto;
+  field-sizing: content;
+  font: inherit;
+  line-height: 1.45;
+  resize: none;
+}
+
 input {
   flex: 1;
   min-width: 0;

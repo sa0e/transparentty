@@ -1480,6 +1480,8 @@ export const CHAT_START_HEADING = "A new chat";
 export const CHAT_START_TEXT =
   "Send a question below: it starts this chat's agent on the model chosen there. The Chat panel's New agent has more choices.";
 export const CHAT_PROMPT_PLACEHOLDER = "Ask a question";
+/** The prompt box's placeholder in a coding session, as plain as a chat's. */
+export const CODE_PROMPT_PLACEHOLDER = "Describe a task, or ask a question";
 /** Where an agent would be started, when the run has no provider (ADR-0049). */
 export const NO_PROVIDER_TEXT =
   "No provider is set up. Set one up in Settings, behind the gear at the foot of the rail.";

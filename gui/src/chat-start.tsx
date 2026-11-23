@@ -5,6 +5,7 @@ import { sendCommand } from "./connection.ts";
 import { Fields } from "./field.tsx";
 import { levelsOf, savedPick, savePick, startingChoice } from "./model-choice.ts";
 import { ModelPicker, useModelGroups } from "./model-picker.tsx";
+import { PromptText } from "./prompt-text.tsx";
 import { useSession } from "./session.ts";
 import { CHAT_PROMPT_PLACEHOLDER, MODEL_FIELD } from "./text.ts";
 
@@ -55,12 +56,7 @@ export function ChatStart() {
         <ModelPicker label={MODEL_FIELD} value={answerer} onChange={setBy} />
       </Fields>
       <div className="row">
-        <input
-          aria-label="Prompt"
-          placeholder={CHAT_PROMPT_PLACEHOLDER}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
+        <PromptText value={text} placeholder={CHAT_PROMPT_PLACEHOLDER} onChange={setText} />
         <button type="submit">Send</button>
       </div>
     </form>
