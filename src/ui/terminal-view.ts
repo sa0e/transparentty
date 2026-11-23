@@ -16,6 +16,7 @@ import {
   formatHarnessMessage,
   formatPermissionAnswered,
   formatPermissionAsked,
+  formatPromptSuggested,
   formatQuestionAsked,
   formatReliefApplied,
   formatReliefFailed,
@@ -364,6 +365,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "harness_message_sent":
           notes(formatHarnessMessage(event.prompt, event.count));
+          return;
+        case "prompt_suggested":
+          notes(formatPromptSuggested(event.text));
           return;
         case "reply_failed":
           endReply();

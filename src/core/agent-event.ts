@@ -671,6 +671,14 @@ export type EventBody =
       readonly count: number;
     }
   /**
+   * The reply that ended a turn suggested the user's next prompt (ADR-0055):
+   * its last text ended with `<next-prompt>…</next-prompt>`, and `text` is
+   * what the tag held. Its parent is that reply's model call. Recorded only
+   * for a turn the user prompted, never a subagent's; the reply stays in the
+   * history as it was written, tag and all.
+   */
+  | { readonly kind: "prompt_suggested"; readonly text: string }
+  /**
    * A prompt was taken for a model call, from the command line or from a
    * protocol client, or from a boss to its subagent. Its parent is the
    * conversation it was said in. `run` is the boss's call that sent it, the

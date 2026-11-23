@@ -1482,6 +1482,11 @@ export const CHAT_START_TEXT =
 export const CHAT_PROMPT_PLACEHOLDER = "Ask a question";
 /** The prompt box's placeholder in a coding session, as plain as a chat's. */
 export const CODE_PROMPT_PLACEHOLDER = "Describe a task, or ask a question";
+/** A next prompt the model suggested, under its reply (ADR-0055), and the button that takes it. */
+export const SUGGESTED_TEXT = "Suggested";
+export const USE_SUGGESTION_TEXT = "Use";
+export const USE_SUGGESTION_TITLE =
+  "Put it in the prompt box, to edit or send. Tab in the empty box does the same.";
 /** Where an agent would be started, when the run has no provider (ADR-0049). */
 export const NO_PROVIDER_TEXT =
   "No provider is set up. Set one up in Settings, behind the gear at the foot of the rail.";

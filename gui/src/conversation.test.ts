@@ -11,6 +11,7 @@ import {
   EMPTY_CONVERSATION,
   EMPTY_TALLY,
   roundsOf,
+  suggestionOf,
   toolStatesOf,
   turnsIn,
 } from "./conversation.ts";
@@ -379,6 +380,36 @@ describe("a turn that used tools", () => {
       { prompt: "output-limit", text: "Go on." },
       undefined,
     ]);
+  });
+
+  test("keeps a suggested next prompt with the round whose reply ended its turn, until the next prompt (ADR-0055)", () => {
+    const call: EventBody = {
+      kind: "model_call_started",
+      model: "m",
+      maxTokens: 1,
+      provider: "test",
+      settings: {},
+      reasoning: "while_unchanged",
+    };
+    const bodies: Array<EventBody & { parent?: number }> = [
+      prompt("Write it"),
+      { ...call, parent: 1 },
+      { ...COMPLETED, parent: 2 },
+      { kind: "prompt_suggested", text: "Run the tests", parent: 2 },
+    ];
+    const events = bodies.map((body, index): AgentEvent => ({ ...body, id: index + 1, time: 0 }));
+    const suggested = events.reduce(applyAgentEvent, EMPTY_CONVERSATION);
+    const shown = (conversation: Conversation, reply = true) =>
+      conversation.turns.map((turn) => ({ turn, reply, takenOver: false }));
+    const [turn] = suggested.turns;
+    if (turn === undefined) throw new Error("expected a turn");
+
+    expect(roundsOf(turn).map((round) => round.suggested)).toEqual(["Run the tests"]);
+    expect(suggestionOf(shown(suggested))).toBe("Run the tests");
+    // A turn taken over without its reply suggests nothing, and a new prompt ends the suggestion.
+    expect(suggestionOf(shown(suggested, false))).toBeUndefined();
+    const next = applyAgentEvent(suggested, { ...prompt("Again"), id: 5, time: 0 });
+    expect(suggestionOf(shown(next))).toBeUndefined();
   });
 
   test("keeps relief under the round whose results set it off, from writing to in force (ADR-0044)", () => {

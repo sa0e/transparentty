@@ -13,3 +13,16 @@ export type PromptKey = {
 export function sendsPrompt({ key, shiftKey, isComposing }: PromptKey): boolean {
   return key === "Enter" && !shiftKey && !isComposing;
 }
+
+/**
+ * Whether a key press puts the suggested next prompt in the box (ADR-0055):
+ * Tab does, while the box is empty and there is a suggestion. Anywhere else
+ * Tab moves on to the next control, as it always does.
+ */
+export function takesSuggestion(
+  { key, shiftKey, isComposing }: PromptKey,
+  text: string,
+  suggestion: string | undefined,
+): boolean {
+  return key === "Tab" && !shiftKey && !isComposing && text === "" && suggestion !== undefined;
+}

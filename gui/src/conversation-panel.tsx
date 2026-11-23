@@ -1,6 +1,7 @@
-import { createContext, Fragment, useContext, useEffect, useRef } from "react";
+import { createContext, Fragment, useContext, useEffect, useRef, useState } from "react";
 import type { ErrorDescription, EventId, UsageReport } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY, lineOf } from "../../src/core/history.ts";
+import { nextPromptOf } from "../../src/core/next-prompt.ts";
 import type { PlanItem, PlanState } from "../../src/core/plan.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { Argument } from "../../src/core/rules.ts";
@@ -26,6 +27,7 @@ import {
   type ReliefNote,
   type Round,
   roundsOf,
+  suggestionOf,
   type ToolState,
   type Turn,
   toolStatesOf,
@@ -82,15 +84,21 @@ import {
   retryText,
   SHOW_CONVERSATIONS_TEXT,
   START_ONE_TEXT,
+  SUGGESTED_TEXT,
   subagentOfText,
   takenOverText,
   toolStateText,
+  USE_SUGGESTION_TEXT,
+  USE_SUGGESTION_TITLE,
   WAITING_TEXT,
   WINDOW_REACHED_TEXT,
   WINDOW_REFUSED_TEXT,
   WRITING_TEXT,
 } from "./text.ts";
 import { useFold } from "./use-fold.ts";
+
+/** Puts a suggested next prompt in the prompt box, for a round's Use (ADR-0055). */
+const TakeSuggestionContext = createContext<(text: string) => void>(() => {});
 
 /**
  * The conversation the reader chose, drawn from the event log and nothing
@@ -109,6 +117,14 @@ export function ConversationPanel() {
   const shown = shownConversation(history, chosenConversation);
   const line = lineOf(history, shown);
   const turns = turnsIn(conversation, line, shown);
+  // The prompt box's text, here so a suggestion's Use can fill it, and the newest suggestion (ADR-0055).
+  const [draft, setDraft] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+  const suggestion = suggestionOf(turns);
+  function takeSuggestion(text: string): void {
+    setDraft(text);
+    box.current?.focus();
+  }
   // The plan the agent keeps, for the strip above its prompt box and its cards (ADR-0043).
   const plans = plansOf(line);
   const plan = shown === undefined ? undefined : stripPlan(plans);
@@ -204,23 +220,25 @@ export function ConversationPanel() {
         <SubagentsContext.Provider value={subagents}>
           <PlanCallsContext.Provider value={plans.calls}>
             <LinksNotOpenedContext value={notOpened}>
-              {turns.map(({ turn, reply }, at) => (
-                <Fragment key={turn.id}>
-                  {at === splitAt && from !== undefined && (
-                    <p className="note split">{takenOverText(from)}</p>
-                  )}
-                  <TurnView
-                    turn={turn}
-                    reply={reply}
-                    label={
-                      boss !== undefined && fromBoss.has(turn.id) ? bossLabelText(boss) : "You"
-                    }
-                    tools={tools}
-                    calls={calls}
-                    chosen={chosenCall?.item}
-                  />
-                </Fragment>
-              ))}
+              <TakeSuggestionContext value={takeSuggestion}>
+                {turns.map(({ turn, reply }, at) => (
+                  <Fragment key={turn.id}>
+                    {at === splitAt && from !== undefined && (
+                      <p className="note split">{takenOverText(from)}</p>
+                    )}
+                    <TurnView
+                      turn={turn}
+                      reply={reply}
+                      label={
+                        boss !== undefined && fromBoss.has(turn.id) ? bossLabelText(boss) : "You"
+                      }
+                      tools={tools}
+                      calls={calls}
+                      chosen={chosenCall?.item}
+                    />
+                  </Fragment>
+                ))}
+              </TakeSuggestionContext>
             </LinksNotOpenedContext>
           </PlanCallsContext.Provider>
         </SubagentsContext.Provider>
@@ -238,7 +256,16 @@ export function ConversationPanel() {
       )}
       {waitingAsk !== undefined && <AskBox key={waitingAsk.id} waiting={waitingAsk} />}
       {shown !== undefined && (
-        <PromptBox token={token} activity={here} conversation={shown} chat={chat} />
+        <PromptBox
+          token={token}
+          activity={here}
+          conversation={shown}
+          chat={chat}
+          text={draft}
+          setText={setDraft}
+          suggestion={suggestion}
+          box={box}
+        />
       )}
       {shown === undefined && chat && !none && <ChatStart />}
     </section>
@@ -321,13 +348,19 @@ function RoundView(props: {
   chosen: EventId | undefined;
 }) {
   const { round, last, tools, calls, chosen } = props;
+  const take = useContext(TakeSuggestionContext);
   const blocks = blocksOf(round);
+  const { suggested } = round;
+  // A reply that suggested a next prompt is drawn without the tag; the log keeps it as written (ADR-0055).
+  const cutAt =
+    suggested === undefined ? -1 : blocks.findLastIndex((block) => block.type === "text");
   return (
     <>
       {blocks.map((block, index) => {
         const start = round.starts.get(index);
         return (
           <BlockView
+            cut={index === cutAt}
             // biome-ignore lint/suspicious/noArrayIndexKey: a reply's blocks never change places, so their position identifies them.
             key={index}
             block={block}
@@ -340,6 +373,15 @@ function RoundView(props: {
           />
         );
       })}
+      {suggested !== undefined && (
+        <p className="suggested">
+          <span className="note">{SUGGESTED_TEXT}</span>
+          <span className="text">{suggested}</span>
+          <button type="button" title={USE_SUGGESTION_TITLE} onClick={() => take(suggested)}>
+            {USE_SUGGESTION_TEXT}
+          </button>
+        </p>
+      )}
       {round.outcome.status === "completed" && (
         <p className={round.outcome.stop === "window" ? "facts window" : "facts"}>
           {factsLine(round.outcome)}
@@ -411,6 +453,8 @@ function factsLine(outcome: Extract<Outcome, { status: "completed" }>): string {
  */
 function BlockView(props: {
   block: AssistantBlock;
+  /** Whether a suggested next prompt is cut from the end of this text (ADR-0055). */
+  cut: boolean;
   writing: boolean;
   /** The block's id, and whether it is the call chosen in the Calls panel. */
   item: EventId | undefined;
@@ -420,12 +464,12 @@ function BlockView(props: {
   /** What a call's tool is matched by, which says what the call is about. */
   argument: Argument | undefined;
 }) {
-  const { block, writing, item, chosen, tool, call, argument } = props;
+  const { block, cut, writing, item, chosen, tool, call, argument } = props;
   switch (block.type) {
     case "text":
       return (
         <Part label="Model">
-          <ModelText text={block.text} />
+          <ModelText text={cut ? (nextPromptOf(block.text)?.said ?? block.text) : block.text} />
         </Part>
       );
     case "thinking":

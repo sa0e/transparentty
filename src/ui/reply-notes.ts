@@ -183,6 +183,11 @@ export function formatReliefFailed(event: Extract<AgentEvent, { kind: "relief_fa
   return `[relief: no summary put in place; ${why}]\n`;
 }
 
+/** The next prompt the reply that ended a turn suggested (ADR-0055). */
+export function formatPromptSuggested(text: string): string {
+  return `[suggests: ${text}]\n`;
+}
+
 /** Says that a prompt made as many model calls as it may, and the turn ended there. */
 export function formatRoundLimit(rounds: number): string {
   return `[this prompt reached its limit of ${rounds} rounds, so the turn ends here]\n`;

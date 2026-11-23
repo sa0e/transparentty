@@ -70,6 +70,7 @@ import {
 } from "./history.ts";
 import { mask, maskable, type Secret } from "./mask.ts";
 import { applyModelsEvent, listedModel, NO_MODEL_LISTS } from "./models.ts";
+import { nextPromptOf } from "./next-prompt.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
 import {
   type Answered,
@@ -442,6 +443,8 @@ type RunningTurn = {
   readonly prompt: EventId;
   /** The conversation the prompt was said in. */
   readonly conversation: EventId;
+  /** Who gave the prompt: a boss's is `agent`, and its turn suggests no next prompt (ADR-0055). */
+  readonly source: PromptSource;
   /** Stops every call the turn makes. */
   readonly controller: AbortController;
   /** The id of the `cancel_requested` event, once the turn was asked to stop. */
@@ -740,6 +743,21 @@ export function createTurns(options: TurnsOptions): Turns {
    * again with their results, until a reply asks for nothing more, the turn is
    * stopped, or the prompt has made `maxRounds` model calls, when a limit is set.
    */
+  /**
+   * Records the next prompt the reply that ended a turn suggested (ADR-0055):
+   * read from that reply's last text, for a turn the user prompted only. The
+   * reply itself stays in the history as written.
+   */
+  function suggest(turn: RunningTurn, call: EventId): void {
+    if (turn.source === "agent") return;
+    const reply = history.messages.findLast(
+      (message) => message.role === "assistant" && message.call === call,
+    );
+    const last = reply?.blocks.findLast((block) => block.type === "text");
+    const next = last?.type === "text" ? nextPromptOf(last.text) : undefined;
+    if (next !== undefined) log.append({ kind: "prompt_suggested", text: next.suggested }, call);
+  }
+
   async function answer(turn: RunningTurn): Promise<TurnEnd> {
     // The calls the turn's replies asked for, whose results are rationed when it ends (ADR-0032).
     const asked: Extract<HistoryBlock, { type: "tool_call" }>[] = [];
@@ -776,7 +794,10 @@ export function createTurns(options: TurnsOptions): Turns {
           );
           continue;
         }
-        if (end.completed && turn.stop === undefined) await ration(turn, asked);
+        if (end.completed && turn.stop === undefined) {
+          suggest(turn, call);
+          await ration(turn, asked);
+        }
         return end;
       }
       asked.push(...calls);
@@ -1141,8 +1162,10 @@ export function createTurns(options: TurnsOptions): Turns {
     const reply = history.messages.findLast(
       (message) => message.role === "assistant" && message.conversation === subagent,
     );
-    const said =
+    const written =
       reply?.blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("") ?? "";
+    // A next prompt it suggested was meant for a user, so its boss reads the reply without it (ADR-0055).
+    const said = nextPromptOf(written)?.said ?? written;
     const asking =
       reply?.role === "assistant" &&
       reply.outcome.status === "completed" &&
@@ -1180,6 +1203,7 @@ export function createTurns(options: TurnsOptions): Turns {
     const turn: RunningTurn = {
       prompt: id,
       conversation,
+      source,
       controller: new AbortController(),
       stop: undefined,
       asking: Promise.resolve(),

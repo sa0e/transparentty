@@ -3286,6 +3286,35 @@ describe("createTurns, with tools", () => {
     });
   });
 
+  describe("a suggested next prompt (ADR-0055)", () => {
+    const suggesting = saying("Done.\n\n<next-prompt>Run it</next-prompt>");
+
+    test("records what the reply that ended a turn suggests, under its call, after its outcome", async () => {
+      const { log, asked, turns } = setup([suggesting, suggesting]);
+
+      await accepted(turns.submit("Do it", "client")).finished;
+
+      const events = log.since();
+      const completed = events.findIndex(({ kind }) => kind === "reply_completed");
+      expect(events[completed + 1]).toMatchObject({
+        kind: "prompt_suggested",
+        text: "Run it",
+        parent: events[completed]?.parent,
+      });
+      // The reply stays in the history as written, so the next request sends the tag back.
+      await accepted(turns.submit("Again", "client")).finished;
+      expect(said(asked[1]?.request)?.flat()).toContain(
+        "Done.\n\n<next-prompt>Run it</next-prompt>",
+      );
+    });
+
+    test("records nothing for a reply without the tag", async () => {
+      const { log, turns } = setup([REPLY]);
+      await accepted(turns.submit("Do it", "client")).finished;
+      expect(log.since().map(({ kind }) => kind)).not.toContain("prompt_suggested");
+    });
+  });
+
   describe("with subagents (ADR-0039)", () => {
     /** Starts a subagent on the task it is given, and gives back what came of it, as JSON. */
     const delegating: Tool = {
@@ -3353,6 +3382,9 @@ describe("createTurns, with tools", () => {
           }
           if (said === "Task: nest") return yield* asking(["delegate", task("Task: deeper")]);
           if (said === "Task: write") return yield* asking(["write", "{}"]);
+          if (said === "Task: suggest") {
+            return yield* saying("Done.\n\n<next-prompt>Ask again</next-prompt>");
+          }
           if (said.startsWith("Task:")) {
             await Promise.race([held, stopped(options?.signal)]);
             options?.signal?.throwIfAborted();
@@ -3425,6 +3457,19 @@ describe("createTurns, with tools", () => {
       const offered = asked.map(({ tools }) => tools?.map(({ name }) => name));
       const both = ["delegate", "message_subagent"];
       expect(offered).toEqual([both, undefined, both]);
+    });
+
+    test("records no next prompt for a subagent's turn, and its boss reads the reply without the tag (ADR-0055)", async () => {
+      const { log, asked, turns } = boss([["delegate", task("Task: suggest")]]);
+
+      await accepted(turns.submit("Do it", "client")).finished;
+
+      expect(kinds(log, "prompt_suggested")).toEqual([]);
+      const result = asked.at(-1)?.messages.at(-1)?.blocks[0];
+      expect(JSON.parse(result?.type === "tool_result" ? result.text : "")).toMatchObject({
+        ended: "answered",
+        text: "Done.",
+      });
     });
 
     test("decides the calls of an agent you start by its profile's rules, named by the profile and the tool (ADR-0046)", async () => {

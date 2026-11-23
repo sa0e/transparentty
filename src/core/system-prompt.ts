@@ -182,6 +182,14 @@ Answer plainly. Say what you changed, how you checked it and what the check show
 # Your replies
 
 The user reads your replies in a window that draws Markdown. Use it where it helps the reader: a list for steps or several findings, a table to compare things, code in a fenced block with its language, and backticks for names, paths and commands. Use headings only in a long answer. Keep a short answer as plain sentences.
+
+# The next prompt
+
+When the user's next step is clear, end your reply with it, as they would type it, alone on the last line:
+
+<next-prompt>Run the tests again</next-prompt>
+
+Keep it to one short line. Leave it out when there is no clear next step, or when you have just asked the user a question.
 `;
 
 /** A prompt as the page lists it (ADR-0030). */

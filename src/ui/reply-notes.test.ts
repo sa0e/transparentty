@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { UsageReport } from "../core/agent-event.ts";
 import {
   formatFailure,
+  formatPromptSuggested,
   formatQuestionAsked,
   formatReliefApplied,
   formatReliefFailed,
@@ -241,6 +242,14 @@ describe("formatQuestionAsked", () => {
     ).toBe(
       "[ask_user asks: Which framework? React · Plain HTML · or in your own words]\n" +
         "[ask_user asks: Which checks? Types · Tests · or in your own words]\n",
+    );
+  });
+});
+
+describe("formatPromptSuggested", () => {
+  test("names the next prompt a reply suggested, on a line of its own", () => {
+    expect(formatPromptSuggested("Show the same idea in Python")).toBe(
+      "[suggests: Show the same idea in Python]\n",
     );
   });
 });

@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type Ref, useState } from "react";
 import type { EventId } from "../../src/core/agent-event.ts";
 import type { ActivityStatus } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
@@ -9,7 +9,8 @@ import { CHAT_PROMPT_PLACEHOLDER, CODE_PROMPT_PLACEHOLDER } from "./text.ts";
  * The prompt box of one conversation: the text, and Send or Stop. A prompt
  * and a stop are commands to the agent; what comes of them arrives as events,
  * and the conversation panel draws them from there. Its placeholder is the
- * side's own, a chat's or a coding session's.
+ * side's own, a chat's or a coding session's, or the next prompt the model
+ * suggested (ADR-0055). Its text is the panel's, which a suggestion's Use fills.
  *
  * Which button is shown follows the log (`activity`), not what was clicked
  * here, so a reply started or stopped from elsewhere changes it just the same.
@@ -22,13 +23,20 @@ export function PromptBox({
   activity,
   conversation,
   chat,
+  text,
+  setText,
+  suggestion,
+  box,
 }: {
   token: string;
   activity: ActivityStatus;
   conversation: EventId;
   chat: boolean;
+  text: string;
+  setText: (text: string) => void;
+  suggestion: string | undefined;
+  box: Ref<HTMLTextAreaElement>;
 }) {
-  const [text, setText] = useState("");
   const [problem, setProblem] = useState<string>();
 
   async function submit(event: FormEvent): Promise<void> {
@@ -51,7 +59,9 @@ export function PromptBox({
         <PromptText
           value={text}
           placeholder={chat ? CHAT_PROMPT_PLACEHOLDER : CODE_PROMPT_PLACEHOLDER}
+          suggestion={suggestion}
           onChange={setText}
+          ref={box}
         />
         {activity === "idle" ? (
           <button type="submit">Send</button>

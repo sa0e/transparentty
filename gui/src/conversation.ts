@@ -52,6 +52,8 @@ export type Round = {
   readonly starts: ReadonlyMap<number, EventId>;
   /** What the harness told the model after this round's reply, when it told it anything (ADR-0043). */
   readonly sent?: HarnessMessage;
+  /** The next prompt this round's reply suggested, when it ended its turn with one (ADR-0055). */
+  readonly suggested?: string;
   /** Relief after this round's results, when the context neared the window (ADR-0044). */
   readonly relief?: ReliefNote;
 };
@@ -103,6 +105,8 @@ export type Turn = {
   readonly starts: ReadonlyMap<number, EventId>;
   /** What the harness told the model after the newest round's reply, if anything. */
   readonly sent: HarnessMessage | undefined;
+  /** The next prompt the newest round's reply suggested, if it did (ADR-0055). */
+  readonly suggested: string | undefined;
   /** Relief after the newest round's results, if any. */
   readonly relief: ReliefNote | undefined;
   /** Relief made before the turn's first request, shown at its top (ADR-0044, increment 7). */
@@ -141,6 +145,7 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
               outcome: { status: "arriving" },
               starts: new Map(),
               sent: undefined,
+              suggested: undefined,
               relief: undefined,
               waiting: false,
             };
@@ -170,6 +175,8 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
       const { prompt, text } = event;
       return onTurn(conversation, event, (turn) => ({ ...turn, sent: { prompt, text } }));
     }
+    case "prompt_suggested":
+      return onTurn(conversation, event, (turn) => ({ ...turn, suggested: event.text }));
     // Relief hangs under the turn's prompt, before its next call: the round it follows is the newest.
     case "relief_started": {
       const at = conversation.turns.findIndex((turn) => turn.id === event.parent);
@@ -255,13 +262,14 @@ export function roundsOf(turn: Turn): readonly Round[] {
   return [...turn.earlier, roundOf(turn)];
 }
 
-function roundOf({ call, draft, outcome, starts, sent, relief }: Turn): Round {
+function roundOf({ call, draft, outcome, starts, sent, suggested, relief }: Turn): Round {
   return {
     call,
     draft,
     outcome,
     starts,
     ...(sent === undefined ? {} : { sent }),
+    ...(suggested === undefined ? {} : { suggested }),
     ...(relief === undefined ? {} : { relief }),
   };
 }
@@ -300,6 +308,7 @@ function openTurn(id: EventId, prompt: string | undefined): Turn {
     unrecognizedEvents: 0,
     starts: new Map(),
     sent: undefined,
+    suggested: undefined,
     relief: undefined,
     opening: undefined,
     earlier: [],
@@ -327,6 +336,16 @@ function onTurn(
   const earlier = isOpen ? conversation.turns.slice(0, -1) : conversation.turns;
   const turns = [...earlier, change(isOpen ? last : openTurn(event.id, undefined))];
   return { ...conversation, turns };
+}
+
+/**
+ * The next prompt the newest turn of a line suggested (ADR-0055), for the
+ * prompt box: its reply's, until a prompt comes after it. A turn a split took
+ * over without its reply suggests nothing.
+ */
+export function suggestionOf(turns: readonly ShownTurn[]): string | undefined {
+  const newest = turns.at(-1);
+  return newest?.reply === true ? newest.turn.suggested : undefined;
 }
 
 /** One turn as a conversation's line shows it. */

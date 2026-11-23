@@ -1,30 +1,44 @@
-import { sendsPrompt } from "./prompt-keys.ts";
+import type { Ref } from "react";
+import { sendsPrompt, takesSuggestion } from "./prompt-keys.ts";
 
 /**
  * The text of a prompt box: a box of one line that grows with what is typed,
  * up to about eight lines, then scrolls. Enter sends it by submitting the
  * form it sits in, as the Send button does; Shift+Enter starts a new line.
+ * A next prompt the model suggested (ADR-0055) is its placeholder, and Tab
+ * in the empty box puts it in, to be edited or sent.
  */
 export function PromptText({
   value,
   placeholder,
+  suggestion,
   onChange,
+  ref,
 }: {
   value: string;
   placeholder: string;
+  suggestion?: string | undefined;
   onChange: (text: string) => void;
+  ref?: Ref<HTMLTextAreaElement>;
 }) {
   return (
     <textarea
+      ref={ref}
       className="prompttext"
       aria-label="Prompt"
       rows={1}
-      placeholder={placeholder}
+      placeholder={suggestion ?? placeholder}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
         const { key, shiftKey, nativeEvent } = event;
-        if (!sendsPrompt({ key, shiftKey, isComposing: nativeEvent.isComposing })) return;
+        const pressed = { key, shiftKey, isComposing: nativeEvent.isComposing };
+        if (suggestion !== undefined && takesSuggestion(pressed, value, suggestion)) {
+          event.preventDefault();
+          onChange(suggestion);
+          return;
+        }
+        if (!sendsPrompt(pressed)) return;
         event.preventDefault();
         event.currentTarget.form?.requestSubmit();
       }}

@@ -1114,6 +1114,26 @@ button:focus-visible {
   outline-offset: 1px;
 }
 
+/* A next prompt the reply suggested, in the tag's place: a quiet line, its text and Use. */
+.suggested {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.suggested .text {
+  flex: 1;
+  min-width: 0;
+}
+
+.suggested button {
+  flex: none;
+  padding: 2px 10px;
+}
+
 /* The bar's buttons are smaller than a form's. */
 .tools button,
 .head button {
