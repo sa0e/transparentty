@@ -11,7 +11,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { SETTING_NAMES, type SettingName } from "../core/settings.ts";
 import { codeOf } from "../tools/folder.ts";
@@ -95,6 +95,8 @@ export async function readSettingsFile(file: string): Promise<Settings> {
  * Writes the settings, whole, in the page's order, as a file only its owner
  * can read: a new file made with mode 600 and renamed over the old one, so
  * the file is never half written (ADR-0049). Makes its folder when missing.
+ * When the write or the rename fails, the new file is removed before the
+ * error goes on, since it holds the keys.
  */
 export async function writeSettingsFile(file: string, settings: Settings): Promise<void> {
   const ordered = Object.fromEntries(
@@ -105,8 +107,14 @@ export async function writeSettingsFile(file: string, settings: Settings): Promi
   );
   await mkdir(dirname(file), { recursive: true, mode: 0o700 });
   const fresh = `${file}.${randomUUID()}.tmp`;
-  await writeFile(fresh, `${JSON.stringify(ordered, null, 2)}\n`, { flag: "wx", mode: 0o600 });
-  await rename(fresh, file);
+  try {
+    await writeFile(fresh, `${JSON.stringify(ordered, null, 2)}\n`, { flag: "wx", mode: 0o600 });
+    await rename(fresh, file);
+  } catch (error) {
+    // The error that stopped the save is the one to report, not one from tidying up.
+    await rm(fresh, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 /**

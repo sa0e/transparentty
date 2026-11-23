@@ -154,6 +154,17 @@ describe("writeSettingsFile", () => {
     expect(await readSettingsFile(inside)).toEqual({ OPENAI_BASE_URL: "m" });
     expect(await readdir(join(base, "transparentty"))).toEqual(["settings.json"]);
   });
+
+  test("leaves no new file beside, with the keys in it, when the save fails", async () => {
+    // A folder where the file should be: the new file is written, and renaming it over the folder fails.
+    const inside = join(base, "transparentty", "settings.json");
+    await mkdir(inside, { recursive: true });
+    const error = await writeSettingsFile(inside, { ANTHROPIC_API_KEY: "k" }).catch(
+      (thrown: unknown) => thrown,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect(await readdir(join(base, "transparentty"))).toEqual(["settings.json"]);
+  });
 });
 
 describe("withSettingsFile", () => {
