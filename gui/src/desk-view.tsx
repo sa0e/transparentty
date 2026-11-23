@@ -481,7 +481,6 @@ function ToldPile({ parts }: { parts: readonly SystemPart[] }) {
   );
 }
 
-/** One item on the desk. Its size on screen follows the size of its text. */
 /**
  * The tools the next request offers. They are not items of the history, so
  * they cannot be chosen or thrown away; each is shown by its name, its size
@@ -520,6 +519,7 @@ function OfferedPile({ tools }: { tools: readonly OfferedTool[] }) {
   );
 }
 
+/** One item on the desk. Its size on screen follows the size of its text. */
 function Tile(props: {
   item: DeskItem;
   open: boolean;

@@ -41,15 +41,15 @@ export type CallView = {
   readonly change?: FileChange;
   /** Its output as it arrived, its last lines only, while it runs. */
   readonly output?: string;
+  /** The subagent its run started or spoke to, for a call that does (ADR-0039). */
+  readonly subagent?: EventId;
+  /** The prompt its run gave that subagent, whose work is this call's. */
+  readonly subagentPrompt?: EventId;
   /**
    * The questions its run put to the user (ADR-0038): their id, which an
    * answer names, whether they still wait, and the answers once given, or
    * that nobody could answer. A stop ends the wait with no answers.
    */
-  /** The subagent its run started or spoke to, for a call that does (ADR-0039). */
-  readonly subagent?: EventId;
-  /** The prompt its run gave that subagent, whose work is this call's. */
-  readonly subagentPrompt?: EventId;
   readonly question?: {
     readonly id: EventId;
     readonly questions: readonly Question[];

@@ -259,13 +259,13 @@ function shownEdits(
   return { ...editsIn(view.edits, shown), summaries, ...(relief === undefined ? {} : { relief }) };
 }
 
-/** The provider that answers that conversation, as the run offered it, or else the first offered. */
 /** The prompt a conversation started with, by name (ADR-0030): what a split of it keeps unless it names another. */
 export function ownPromptOf(view: DeskView, conversation?: EventId): string | undefined {
   const shown = conversation ?? firstConversation(view.history);
   return shown === undefined ? undefined : view.history.systems.get(shown)?.prompt;
 }
 
+/** The provider that answers that conversation, as the run offered it, or else the first offered. */
 export function answererOf(view: DeskView, conversation?: EventId): ProviderOffer | undefined {
   const shown = conversation ?? firstConversation(view.history);
   const named = shown === undefined ? undefined : view.history.answeredBy.get(shown);

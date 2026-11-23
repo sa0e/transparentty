@@ -256,10 +256,6 @@ export function formatSubagentWaiting(running: number): string {
   return `[a subagent waits to start: its boss has ${running} running]\n`;
 }
 
-/**
- * Says that a client started a conversation that takes over the beginning of
- * another, and what of that beginning stays thrown away in it.
- */
 /** A conversation a client started from nothing, or a subagent its boss started (ADR-0039), and who answers it. */
 export function formatStarted(started: {
   readonly id: EventId;
@@ -276,6 +272,10 @@ export function formatStarted(started: {
   return `[a client started conversation ${id} from nothing${by}]\n`;
 }
 
+/**
+ * Says that a client started a conversation that takes over the beginning of
+ * another, and what of that beginning stays thrown away in it.
+ */
 export function formatSplit(split: {
   readonly id: EventId;
   readonly from: ConversationOrigin;

@@ -368,7 +368,6 @@ async function main(argv: string[], env: Environment): Promise<number> {
     log.append({ kind: "rules_available", file: RULES_FILE, found, rules });
   }
 
-  /** The turns of one session's log. */
   // The user's prompts, beside the sessions (ADR-0030, decision 3); without a folder for them, the program does not start.
   if (config.promptsRoot === undefined) {
     throw new ConfigError(
