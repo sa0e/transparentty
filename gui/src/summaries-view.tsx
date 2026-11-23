@@ -84,9 +84,11 @@ export function SummariesView({
       : span.end - span.start - (span.anchor !== undefined && span.anchor >= span.start ? 1 : 0);
   const where = { conversation };
 
-  async function send(command: Command): Promise<void> {
+  /** Sends a command to the agent, and says whether it took it. */
+  async function send(command: Command): Promise<boolean> {
     const result = await sendCommand(token, command);
     setProblem(result.ok ? undefined : result.problem);
+    return result.ok;
   }
 
   return (
@@ -213,7 +215,10 @@ export function SummariesView({
                         relief: relief.id,
                         text: editing,
                       } as const;
-                      void send({ ...command, ...where }).then(() => setEditing(undefined));
+                      // A refused edit stays open with what was typed, as the desk's does.
+                      void send({ ...command, ...where }).then((took) => {
+                        if (took) setEditing(undefined);
+                      });
                     }}
                   >
                     {SAVE_RELIEF_TEXT}
