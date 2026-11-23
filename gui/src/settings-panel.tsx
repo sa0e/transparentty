@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import type { ListedSetting, SettingName, SettingsListing } from "../../src/core/settings.ts";
+import type { ListedSetting, SettingsListing } from "../../src/core/settings.ts";
 import { fetchSettings, sendCommand } from "./connection.ts";
 import { useSession } from "./session.ts";
+import { editsAfter, type SettingsChange } from "./setting-change.ts";
 import {
   applySettingsSaveEvent,
   fieldValueOf,
@@ -24,13 +25,6 @@ import {
   settingValueText,
 } from "./text.ts";
 import { useFold } from "./use-fold.ts";
-
-/** A change of the settings file the sheet asks for (ADR-0049). */
-type Change = {
-  readonly set?: Partial<Record<SettingName, string>>;
-  readonly clear?: readonly SettingName[];
-  readonly keep?: readonly SettingName[];
-};
 
 /**
  * The Settings sheet (ADR-0049): every setting in its group, its value and
@@ -57,11 +51,12 @@ export function SettingsPanel() {
     };
   }, [token, saves]);
 
-  async function send(change: Change): Promise<void> {
+  async function send(change: SettingsChange): Promise<void> {
     const { set = {}, clear = [], keep = [] } = change;
     const result = await sendCommand(token, { kind: "save_settings", set, clear, keep });
     setSaid(result.ok ? { saved: true } : { problem: result.problem });
-    if (result.ok) setEdits({});
+    // From what is typed by then: a Clear or a Keep leaves the other fields' text where it is.
+    if (result.ok) setEdits((now) => editsAfter(now, change));
   }
 
   const { listing, problem } = read;
@@ -86,7 +81,7 @@ export function SettingsPanel() {
                   key={name}
                   setting={setting}
                   typed={edits[name]}
-                  type={(text) => setEdits({ ...edits, [name]: text })}
+                  type={(text) => setEdits((now) => ({ ...now, [name]: text }))}
                   send={(change) => void send(change)}
                 />
               );
@@ -119,7 +114,7 @@ function SettingRow(props: {
   setting: ListedSetting;
   typed: string | undefined;
   type: (text: string) => void;
-  send: (change: Change) => void;
+  send: (change: SettingsChange) => void;
 }) {
   const { setting, typed, type, send } = props;
   const { name, source } = setting;
