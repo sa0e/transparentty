@@ -713,6 +713,7 @@ export function turnOf(view: DeskView, id: EventId, conversation?: EventId): rea
         : view.promptOf.get(holder.call);
   const ofTurn = (call: EventId | undefined) =>
     call !== undefined && prompt !== undefined && view.promptOf.get(call) === prompt;
+  const { removed } = shownEdits(view, conversation);
   return messages
     .filter((message) => {
       if (message.role === "user") return message.id === prompt;
@@ -720,7 +721,7 @@ export function turnOf(view: DeskView, id: EventId, conversation?: EventId): rea
       return ofTurn(message.call) && message.outcome.status === "completed";
     })
     .flatMap(({ blocks }) => blocks.map((block) => block.id))
-    .filter((item) => !shownEdits(view, conversation).removed.has(item));
+    .filter((item) => !removed.has(item));
 }
 
 /** The text a block holds: a call's input. A block the harness does not model holds none it can show a size for. */
