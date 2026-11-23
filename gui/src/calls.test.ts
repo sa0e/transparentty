@@ -214,6 +214,30 @@ describe("diffLines", () => {
       "add",
     ]);
   });
+
+  test("names a line after the first hunk's heading by its first character, one that reads like a header too", () => {
+    // As src/tools/diff.ts writes them: front matter taken off notes.md, and two lines added to a.txt.
+    const unfronted =
+      "--- a/notes.md\n+++ b/notes.md\n@@ -1,4 +1,1 @@\n----\n-title: x\n----\n # Notes";
+    expect(diffLines(unfronted).map(({ kind }) => kind)).toEqual([
+      "ctx",
+      "ctx",
+      "hunk",
+      "del",
+      "del",
+      "del",
+      "ctx",
+    ]);
+    const added = "--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,3 @@\n a\n+++x\n+--y";
+    expect(diffLines(added).map(({ kind }) => kind)).toEqual([
+      "ctx",
+      "ctx",
+      "hunk",
+      "ctx",
+      "add",
+      "add",
+    ]);
+  });
 });
 
 describe("whatOf", () => {

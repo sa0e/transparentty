@@ -33,7 +33,7 @@ import type { WireHeaders, WireRequest } from "../../src/core/wire-observer.ts";
 import type { ActivityStatus } from "./activity.ts";
 import type { AgentStatus } from "./agent-status.ts";
 import type { CallRow } from "./call-feed.ts";
-import type { Decision } from "./calls.ts";
+import { type Decision, diffLines } from "./calls.ts";
 import type {
   ContentsPart,
   Mark as EntryMark,
@@ -921,13 +921,13 @@ export function changeText(diff: string): string {
   return `The change · ${changeCountText(diff)}`;
 }
 
-/** How many lines a diff adds and removes. */
+/** How many lines a diff adds and removes, read as its drawing reads them. */
 export function changeCountText(diff: string): string {
   let added = 0;
   let removed = 0;
-  for (const line of diff.split("\n")) {
-    if (line.startsWith("+") && !line.startsWith("+++")) added += 1;
-    if (line.startsWith("-") && !line.startsWith("---")) removed += 1;
+  for (const { kind } of diffLines(diff)) {
+    if (kind === "add") added += 1;
+    if (kind === "del") removed += 1;
   }
   return `+${added} −${removed}`;
 }

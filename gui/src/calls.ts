@@ -272,14 +272,23 @@ export function foldedLines(text: string): number | undefined {
   return lines > RESULT_LINES ? lines : undefined;
 }
 
-/** A diff's lines, each with its kind, for drawing: added, removed, a hunk's heading, or context. */
+/**
+ * A diff's lines, each with its kind, for drawing: added, removed, a hunk's
+ * heading, or context. The file's `---` and `+++` headers come only before the
+ * first hunk's heading; after it a line's first character is its kind, so a
+ * removed line that reads `---` is still a removed line.
+ */
 export function diffLines(
   diff: string,
 ): { readonly kind: "add" | "del" | "hunk" | "ctx"; readonly text: string }[] {
+  let inHunk = false;
   return diff.split("\n").map((text) => {
-    if (text.startsWith("@@")) return { kind: "hunk", text };
-    if (text.startsWith("+") && !text.startsWith("+++")) return { kind: "add", text };
-    if (text.startsWith("-") && !text.startsWith("---")) return { kind: "del", text };
+    if (text.startsWith("@@")) {
+      inHunk = true;
+      return { kind: "hunk", text };
+    }
+    if (text.startsWith("+") && (inHunk || !text.startsWith("+++"))) return { kind: "add", text };
+    if (text.startsWith("-") && (inHunk || !text.startsWith("---"))) return { kind: "del", text };
     return { kind: "ctx", text };
   });
 }

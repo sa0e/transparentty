@@ -23,6 +23,7 @@ import {
   calledByText,
   callWhatText,
   chainHeading,
+  changeCountText,
   clock,
   clockText,
   closedSessionsText,
@@ -1126,6 +1127,16 @@ describe("a row of the Calls panel", () => {
   test("adds how many lines a write changed to what it names", () => {
     expect(callWhatText(row())).toBe("src/a.ts");
     expect(callWhatText(row({ diff: "--- a\n+++ b\n-x\n+y\n+z" }))).toBe("src/a.ts · +2 −1");
+  });
+
+  test("counts a changed line that reads like a file header once the first hunk has begun", () => {
+    // As src/tools/diff.ts writes them: front matter taken off notes.md, and two lines added to a.txt.
+    const unfronted =
+      "--- a/notes.md\n+++ b/notes.md\n@@ -1,4 +1,1 @@\n----\n-title: x\n----\n # Notes";
+    expect(changeCountText(unfronted)).toBe("+0 −3");
+    expect(changeCountText("--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,3 @@\n a\n+++x\n+--y")).toBe(
+      "+2 −0",
+    );
   });
 
   test("says who decided: a rule and where it came from, you, nobody, or no one was asked", () => {
