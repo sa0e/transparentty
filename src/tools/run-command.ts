@@ -85,8 +85,8 @@ export function createRunCommand(needs: CommandNeeds): Tool {
     });
     let ended: "limit" | "stopped" | undefined;
     let killer: ReturnType<typeof setTimeout> | undefined;
-    // The negative pid names the group, so whatever the command started is ended with it.
-    const signalGroup = (name: "SIGTERM" | "SIGKILL"): boolean => {
+    // The negative pid names the group, so whatever the command started is ended with it; 0 only asks whether it is there.
+    const signalGroup = (name: "SIGTERM" | "SIGKILL" | 0): boolean => {
       if (child.pid === undefined) return false;
       try {
         process.kill(-child.pid, name);
@@ -118,7 +118,8 @@ export function createRunCommand(needs: CommandNeeds): Tool {
     return new Promise((resolve, reject) => {
       const settle = (): void => {
         clearTimeout(timer);
-        clearTimeout(killer);
+        // The output can close while something left in the group ignores the SIGTERM: its SIGKILL is still due.
+        if (!signalGroup(0)) clearTimeout(killer);
         signal.removeEventListener("abort", stop);
       };
       child.once("error", (error) => {

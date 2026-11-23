@@ -1,7 +1,8 @@
 /**
  * `run_command` with real bash, in a folder in the system's temp directory.
  * The limits are given in milliseconds here, so the slow cases take under a
- * second; the model asks in whole seconds.
+ * second, but for the one that waits out `GRACE_MS`; the model asks in whole
+ * seconds.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -10,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NOTHING_SEEN, type RunContext, type Tool, type ToolResult } from "../core/tool.ts";
 import { openFolder } from "./folder.ts";
-import { createOutput, createRunCommand } from "./run-command.ts";
+import { createOutput, createRunCommand, GRACE_MS } from "./run-command.ts";
 
 let base: string;
 const { PATH = "" } = process.env;
@@ -110,6 +111,24 @@ describe("run_command", () => {
     expect(result.text).toMatch(/^Exit code 0 after/);
     expect(alive(child)).toBe(false);
   });
+
+  test("kills what the shell left running that ignores the SIGTERM, once the grace has passed", async () => {
+    const result = await run(await tool(), {
+      // The child writes its pid once it ignores SIGTERM, and holds none of the output open.
+      command:
+        "(trap '' TERM; echo $BASHPID > child.pid; exec sleep 30) >/dev/null 2>&1 & " +
+        "while [ ! -s child.pid ]; do sleep 0.01; done; echo done",
+    });
+    const child = Number(await readFile(join(base, "child.pid"), "utf8"));
+    try {
+      await new Promise((resolve) => setTimeout(resolve, GRACE_MS + 500));
+
+      expect(result.text).toMatch(/^Exit code 0 after/);
+      expect(alive(child)).toBe(false);
+    } finally {
+      if (alive(child)) process.kill(child, "SIGKILL");
+    }
+  }, 10_000);
 
   test("a stop ends the group, and the run is stopped with it", async () => {
     const stop = new AbortController();
