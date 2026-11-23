@@ -301,6 +301,48 @@ describe("applyAgentEvent, with replies of two calls arriving at once", () => {
     expect(turnsIn(conversation, lineOf(history, 1), 1).map(({ turn }) => turn.id)).toEqual([2]);
     expect(turnsIn(conversation, lineOf(history, undefined), undefined)).toHaveLength(2);
   });
+
+  test("keeps a turn waiting while a call that is not its own sends a request", () => {
+    const request: EventBody = {
+      kind: "wire_request_sent",
+      request: { method: "POST", url: "u", headers: {}, body: "{}" },
+    };
+    const retry: EventBody = {
+      kind: "retry_scheduled",
+      attempt: 2,
+      maxAttempts: 3,
+      waitMs: 1000,
+      waitFrom: "backoff",
+      error: { name: "NetworkError", message: "refused" },
+    };
+    const log = linked(
+      [{ kind: "conversation_started" }], // 1
+      [prompt("one"), 1], // 2
+      [{ kind: "conversation_started", from: { conversation: 1, after: 2 }, removed: [] }], // 3
+      [prompt("two"), 3], // 4
+      [CALL, 2], // 5
+      [CALL, 4], // 6
+      [request, 6], // 7
+      [retry, 6], // 8
+      // The first conversation rations a tool result: the request is the rationing call's.
+      [{ kind: "ration_started", item: 5, provider: "test", model: "m" }, 2], // 9
+      [request, 9], // 10
+      // So is the request of a list of models, asked for in between.
+      [{ kind: "models_asked", provider: "test", why: "request" }], // 11
+      [request, 11], // 12
+      // The waiting call's own next attempt.
+      [request, 6], // 13
+    );
+    const waitingAfter = (events: number): boolean[] =>
+      log
+        .slice(0, events)
+        .reduce(applyAgentEvent, EMPTY_CONVERSATION)
+        .turns.map((turn) => turn.waiting);
+
+    expect(waitingAfter(8)).toEqual([false, true]);
+    expect(waitingAfter(12)).toEqual([false, true]);
+    expect(waitingAfter(13)).toEqual([false, false]);
+  });
 });
 
 describe("a turn that used tools", () => {

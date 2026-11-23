@@ -233,6 +233,11 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
     }
     case "wire_request_sent": {
       // The next attempt is on its way, so the wait is over.
+      // A request under something other than a model call (a rationing, summary or relief call,
+      // a list of models) is not that attempt; only a log from before parents names nothing.
+      if (event.parent !== undefined && !conversation.turnOfCall.has(event.parent)) {
+        return conversation;
+      }
       const id = event.parent === undefined ? undefined : conversation.turnOfCall.get(event.parent);
       const at =
         id === undefined
