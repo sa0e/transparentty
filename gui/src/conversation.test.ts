@@ -210,7 +210,7 @@ describe("applyAgentEvent", () => {
 });
 
 describe("count", () => {
-  test("counts every event, and refused requests apart", () => {
+  test("counts refused requests, and notes a session that stopped being saved", () => {
     const refused: AgentEvent = {
       id: 2,
       time: 0,
@@ -222,7 +222,6 @@ describe("count", () => {
     const started: AgentEvent = { id: 1, time: 0, kind: "server_started", host: "h", port: 1 };
 
     expect([started, refused, refused].reduce(count, EMPTY_TALLY)).toEqual({
-      events: 3,
       refused: 2,
       unsaved: false,
     });
@@ -235,6 +234,30 @@ describe("count", () => {
       after: 3,
     };
     expect([started, failed].reduce(count, EMPTY_TALLY)).toMatchObject({ unsaved: true });
+  });
+
+  test("gives back the same tally for an event that changes no count, so the shell is not drawn again", () => {
+    const started: AgentEvent = { id: 1, time: 0, kind: "server_started", host: "h", port: 1 };
+    const delta: AgentEvent = {
+      id: 2,
+      time: 0,
+      kind: "reply",
+      event: { type: "text_delta", index: 0, text: "a" },
+    };
+    const failed: AgentEvent = {
+      id: 3,
+      time: 0,
+      kind: "session_write_failed",
+      session: "s",
+      code: "ENOSPC",
+      after: 2,
+    };
+    const unsaved = count(EMPTY_TALLY, failed);
+
+    expect(count(EMPTY_TALLY, started)).toBe(EMPTY_TALLY);
+    expect(count(EMPTY_TALLY, delta)).toBe(EMPTY_TALLY);
+    // A second failed write changes nothing the line shows.
+    expect(count(unsaved, { ...failed, id: 4 })).toBe(unsaved);
   });
 });
 

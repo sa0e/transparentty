@@ -7,7 +7,14 @@ import {
   type SerializedDockview,
   themeLight,
 } from "dockview-react";
-import { type FunctionComponent, type ReactNode, useEffect, useState } from "react";
+import {
+  type FunctionComponent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import appIcon from "../../desktop/icon.svg";
 import { CallsPanel } from "./calls-panel.tsx";
 import { ContentsPanel } from "./contents-panel.tsx";
@@ -110,7 +117,8 @@ export function Workspace(props: {
   // A chat says so when it opens; a coding session records its folder's tools.
   const known = where.chat || where.folder !== undefined;
   const { chat } = where;
-  const panels = panelsOn(chat);
+  // The same list until the side changes, so what is built from it can stay the same too.
+  const panels = useMemo(() => panelsOn(chat), [chat]);
   const [dock, setDock] = useState<DockviewApi>();
   // The rail is the window's, like the arrangement, so a change of session keeps it (ADR-0035).
   const [rail, setRail] = useState<RailState>(() => savedRail(preferences));
@@ -145,14 +153,22 @@ export function Workspace(props: {
     else shown.api.close();
   }
 
-  /** Opens a panel, or brings it to the front: what a panel asks for through `ShowPanelContext`. */
-  function showPanel(id: PanelId): void {
-    const panel = panels.find((described) => described.id === id);
-    if (dock === undefined || panel === undefined) return;
-    const shown = dock.getPanel(id);
-    if (shown === undefined) openPanel(dock, panel);
-    else shown.api.setActive();
-  }
+  /**
+   * Opens a panel, or brings it to the front: what a panel asks for through
+   * `ShowPanelContext`. It is the same function until the docking area or the
+   * side changes, so the panels that read it are not drawn again each time
+   * the bar is.
+   */
+  const showPanel = useCallback(
+    (id: PanelId): void => {
+      const panel = panels.find((described) => described.id === id);
+      if (dock === undefined || panel === undefined) return;
+      const shown = dock.getPanel(id);
+      if (shown === undefined) openPanel(dock, panel);
+      else shown.api.setActive();
+    },
+    [dock, panels],
+  );
 
   /** One ticked item a panel, which leaves the menu open, then Reset layout. */
   const panelItems: MenuItem[] = [

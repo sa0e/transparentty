@@ -405,20 +405,20 @@ function fold(draft: ReplyDraft, event: Extract<AgentEvent, { kind: "reply" }>):
   }
 }
 
-/** What the shell's status line counts. */
-/** How many events and refused requests the log holds, and whether the session stopped being saved. */
+/** What the shell's status line shows: how many requests the server refused, and whether the session stopped being saved. */
 export type Tally = {
-  readonly events: number;
   readonly refused: number;
   readonly unsaved: boolean;
 };
 
-export const EMPTY_TALLY: Tally = { events: 0, refused: 0, unsaved: false };
+export const EMPTY_TALLY: Tally = { refused: 0, unsaved: false };
 
+/**
+ * The tally after one more event. An event that changes neither count gives
+ * back the same tally, so the shell is not drawn again for it.
+ */
 export function count(tally: Tally, event: AgentEvent): Tally {
-  return {
-    events: tally.events + 1,
-    refused: tally.refused + (event.kind === "server_request_refused" ? 1 : 0),
-    unsaved: tally.unsaved || event.kind === "session_write_failed",
-  };
+  if (event.kind === "server_request_refused") return { ...tally, refused: tally.refused + 1 };
+  if (event.kind === "session_write_failed" && !tally.unsaved) return { ...tally, unsaved: true };
+  return tally;
 }
