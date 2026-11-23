@@ -269,7 +269,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
     /** The tool runs that have started and not ended: a stop during one is said at once, since no reply follows. */
     const running = new Set<EventId>();
     /** The calls that wait for permission, by their item: a stop during a wait is said at once too. */
-    const waiting = new Set<EventId>();
+    const asking = new Set<EventId>();
     /** The lists read again before a request (ADR-0044): one that answers is not a line, every round. */
     const rereads = new Set<EventId>();
 
@@ -337,7 +337,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         }
         case "tool_run_skipped":
-          waiting.delete(event.item);
+          asking.delete(event.item);
           // A denied call's line is its answer's, printed when the answer came.
           if (event.reason === "stopped" || event.reason === "round_limit") {
             notes(formatToolSkipped(event.name, event.reason, event.rounds));
@@ -347,7 +347,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           // Only a run's result line is printed, as for every tool (the owner's choice); its output is in the log.
           return;
         case "permission_asked":
-          waiting.add(event.item);
+          asking.add(event.item);
           notes(formatPermissionAsked(event.name, event.preview));
           return;
         case "question_asked":
@@ -355,7 +355,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "permission_answered": {
           const ask = event.parent === undefined ? undefined : asks.get(event.parent);
-          if (ask !== undefined && event.answer === "allow") waiting.delete(ask.item);
+          if (ask !== undefined && event.answer === "allow") asking.delete(ask.item);
           const name = ask?.name;
           notes(formatPermissionAnswered(name ?? "a tool", event));
           return;
@@ -379,7 +379,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
         case "cancel_requested":
           // An interrupt was typed into this terminal; a client's request was not.
           if (event.source !== "client") return;
-          if (running.size > 0 || waiting.size > 0) notes(formatCancelRequest("run"));
+          if (running.size > 0 || asking.size > 0) notes(formatCancelRequest("run"));
           else clientAskedToStop = true;
           return;
         case "reply_cancelled":
