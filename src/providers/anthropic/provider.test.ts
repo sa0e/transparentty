@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { APIConnectionError, APIError, APIUserAbortError } from "@anthropic-ai/sdk";
 import {
+  bodyOf,
   collect,
   fakeFetch,
   jsonResponse,
@@ -8,11 +9,13 @@ import {
   recording,
   recordingObserver,
   rejection,
+  streamResponse,
 } from "../../../test/fixtures/wire.ts";
 import { ApiError, NetworkError } from "../../core/errors.ts";
 import type { ModelRequest } from "../../core/provider.ts";
+import { ABANDONED } from "../sse-stream.ts";
 import { AnthropicSdkProvider, toCoreError } from "./provider.ts";
-import { ANTHROPIC_VERSION } from "./wire.ts";
+import { ANTHROPIC_VERSION, MalformedResponseError } from "./wire.ts";
 
 const PROMPT: ModelRequest = {
   model: "claude-opus-5-5",
@@ -85,7 +88,7 @@ describe("AnthropicSdkProvider", () => {
     expect(events.at(-1)).toEqual({ type: "message_end" });
   });
 
-  test("reads the model list through the SDK, as the hand-written client reads it", async () => {
+  test("reads the model list through the SDK, each model as readModels reads it", async () => {
     const { provider } = build(() => jsonResponse(JSON.parse(recording("anthropic/models.json"))));
 
     const models = await provider.listModels();
@@ -111,6 +114,126 @@ describe("AnthropicSdkProvider", () => {
   });
 });
 
+describe("AnthropicSdkProvider, when the body goes wrong after a success status", () => {
+  const served = recording("anthropic/stream-thinking-summarized.sse");
+  /** The recording's first record, its message_start, with the blank line that ends it. */
+  const first = served.slice(0, served.indexOf("\n\n") + 2);
+
+  test("turns a body that breaks off into a NetworkError that keeps the cause, before its first event and after it", async () => {
+    for (const before of [[], [first]]) {
+      const cause = new TypeError("The socket connection was closed unexpectedly");
+      const { provider } = build(() => streamResponse(bodyOf([...before, cause])));
+
+      const error = await rejection(collect(provider.stream(PROMPT)));
+
+      expect(error).toBeInstanceOf(NetworkError);
+      expect(error).toMatchObject({
+        message: "Request to Anthropic failed before a complete response was received",
+        cause,
+      });
+    }
+  });
+
+  test("turns a record that is not JSON into a MalformedResponseError", async () => {
+    const bad = "event: content_block_delta\ndata: {not json\n\n";
+    const { provider } = build(() => streamResponse(bodyOf([first, bad])));
+
+    const error = await rejection(collect(provider.stream(PROMPT)));
+
+    expect(error).toBeInstanceOf(MalformedResponseError);
+    expect(error).toMatchObject({
+      message: "Malformed Messages API response: event data is not valid JSON",
+    });
+  });
+
+  test("ends a call stopped while it streams with the call's own abort", async () => {
+    const { provider } = build((init) => streamResponse(stalledAfter(first, init.signal)));
+    const controller = new AbortController();
+
+    const events = provider.stream(PROMPT, { signal: controller.signal });
+    expect((await events.next()).value).toMatchObject({ type: "message_start" });
+    controller.abort();
+
+    expect(await rejection(collect(events))).toBe(controller.signal.reason);
+  });
+
+  test("passes its own mapping's error as it is, not as a failed connection", async () => {
+    const odd = 'event: message_start\ndata: {"type":"message_start","message":{}}\n\n';
+    const { provider } = build(() => streamResponse(bodyOf([odd])));
+
+    const error = await rejection(collect(provider.stream(PROMPT)));
+
+    expect(error).toBeInstanceOf(MalformedResponseError);
+    expect(error).toMatchObject({
+      message: "Malformed Messages API response: message_start has no message id and model",
+    });
+  });
+
+  test("cancels the body, and reports it abandoned, when its caller stops reading", async () => {
+    let cancelled = false;
+    const { provider } = build(() =>
+      streamResponse(bodyOf([first, served.slice(first.length)], () => (cancelled = true))),
+    );
+    const { observer, reports } = recordingObserver();
+
+    const events = provider.stream(PROMPT, { observer });
+    await events.next();
+    await events.return(undefined);
+
+    expect(cancelled).toBe(true);
+    expect(reports.at(-1)).toMatchObject({ event: "failed", error: { message: ABANDONED } });
+  });
+
+  test("turns a model list that breaks off into a NetworkError, and one that is not JSON into a MalformedResponseError", async () => {
+    const cause = new TypeError("The socket connection was closed unexpectedly");
+    const listOf = (body: ReadableStream<Uint8Array> | string) => () =>
+      new Response(body, { headers: { "content-type": "application/json" } });
+
+    const broken = await rejection(
+      build(listOf(bodyOf(['{"data": [', cause]))).provider.listModels(),
+    );
+    const garbled = await rejection(build(listOf("{not json")).provider.listModels());
+
+    expect(broken).toBeInstanceOf(NetworkError);
+    expect(broken).toMatchObject({ cause });
+    expect(garbled).toBeInstanceOf(MalformedResponseError);
+    expect(garbled).toMatchObject({
+      message: 'Malformed Messages API response: A list of models has no "data" array',
+    });
+  });
+});
+
+/**
+ * A body that serves `text`, then waits until `signal` fires and breaks off
+ * with its reason, as the runtime's body does when its request is stopped.
+ */
+function stalledAfter(
+  text: string,
+  signal: AbortSignal | null | undefined,
+): ReadableStream<Uint8Array> {
+  let started = false;
+  return new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (!started) {
+          started = true;
+          controller.enqueue(new TextEncoder().encode(text));
+          return;
+        }
+        return new Promise<void>((resolve) => {
+          const stop = () => {
+            controller.error(signal?.reason);
+            resolve();
+          };
+          if (signal?.aborted === true) stop();
+          else signal?.addEventListener("abort", stop, { once: true });
+        });
+      },
+    },
+    { highWaterMark: 0 },
+  );
+}
+
 describe("toCoreError", () => {
   test("keeps an abort the runtime's, with the call's own reason", () => {
     const controller = new AbortController();
@@ -126,7 +249,7 @@ describe("toCoreError", () => {
     expect((error as NetworkError).cause).toBe(cause);
   });
 
-  test("makes an error reported mid-stream the one the hand-written client throws for it", () => {
+  test("makes an error reported mid-stream the one stream.ts builds for its record", () => {
     const body = { type: "error", error: { type: "overloaded_error", message: "Overloaded" } };
     const error = toCoreError(new APIError(undefined, body, undefined, undefined), undefined);
     expect(error).toBeInstanceOf(ApiError);

@@ -331,26 +331,18 @@ function optionalString(value: unknown): string | undefined {
 }
 
 /**
- * One page of `GET /v1/models` (ADR-0029): its models as the harness lists
- * them, and the id to ask after for the next page, when there is one. A model
- * `reasons` when its capabilities say it takes adaptive thinking, the only
- * kind this adapter asks for. Its `max_input_tokens` is its `inputLimit`
- * (ADR-0036) and its `max_tokens` its `outputLimit` (ADR-0043), each kept
- * only when it is a whole number above nought, so that an odd one costs the
- * limit and not the list; its `efforts` are the levels
- * `capabilities.effort` says it supports (ADR-0037).
+ * The models of `GET /v1/models` (ADR-0029), every page's in turn, as the
+ * harness lists them. A model `reasons` when its capabilities say it takes
+ * adaptive thinking, the only kind this adapter asks for. Its
+ * `max_input_tokens` is its `inputLimit` (ADR-0036) and its `max_tokens` its
+ * `outputLimit` (ADR-0043), each kept only when it is a whole number above
+ * nought, so that an odd one costs the limit and not the list; its `efforts`
+ * are the levels `capabilities.effort` says it supports (ADR-0037).
  *
- * @throws {MalformedResponseError} if the page is not a list of models with ids.
+ * @throws {MalformedResponseError} if an entry is not a model with an id.
  */
-export function readModelsPage(body: unknown): {
-  readonly models: readonly ListedModel[];
-  readonly next: string | undefined;
-} {
-  const { data, has_more: more, last_id: last } = isRecord(body) ? body : {};
-  if (!Array.isArray(data)) {
-    throw new MalformedResponseError('A list of models has no "data" array', body);
-  }
-  const models = data.map((entry: unknown, index): ListedModel => {
+export function readModels(entries: readonly unknown[]): readonly ListedModel[] {
+  return entries.map((entry: unknown, index): ListedModel => {
     const {
       id,
       display_name: name,
@@ -359,7 +351,7 @@ export function readModelsPage(body: unknown): {
       max_tokens: most,
     } = isRecord(entry) ? entry : {};
     if (typeof id !== "string") {
-      throw new MalformedResponseError(`data[${index}] is a model without an "id"`, body);
+      throw new MalformedResponseError(`data[${index}] is a model without an "id"`, entries);
     }
     const adaptive = supported(capabilities, ["thinking", "types", "adaptive"]);
     const inputLimit = positiveCount(limit);
@@ -374,7 +366,6 @@ export function readModelsPage(body: unknown): {
       ...(efforts.length === 0 ? {} : { efforts }),
     };
   });
-  return { models, next: more === true && typeof last === "string" ? last : undefined };
 }
 
 /** A count of something: a whole number above nought, or `undefined` for anything else. */
