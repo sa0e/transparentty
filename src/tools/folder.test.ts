@@ -164,6 +164,51 @@ describe("a path to write", () => {
     expect(await folder.resolveForWrite("src/a.ts/below")).toMatchObject({ ok: false });
   });
 
+  test("through a link to nothing yet is checked where the link leads, and refused there as anywhere", async () => {
+    await symlink(join(outside, "escaped.txt"), join(inside, "notes.md"));
+    await symlink(join(outside, "missing"), join(inside, "away"));
+    await symlink(".env.local", join(inside, "config.txt"));
+    await symlink(".git/hooks/pre-commit", join(inside, "hook.txt"));
+    await symlink("missing/../loop", join(inside, "loop"));
+    const folder = await openFolder(inside);
+
+    expect(await folder.resolveForWrite("notes.md")).toEqual({
+      ok: false,
+      problem: '"notes.md" is a link, or lies in one, that leads outside the folder.',
+    });
+    expect(await folder.resolveForWrite("away/x.txt")).toEqual({
+      ok: false,
+      problem: '"away/x.txt" is a link, or lies in one, that leads outside the folder.',
+    });
+    expect(await folder.resolveForWrite("config.txt")).toEqual({
+      ok: false,
+      problem:
+        '"config.txt" leads to .env.local, which may not be written: it is on the deny list.',
+    });
+    expect(await folder.resolveForWrite("hook.txt")).toEqual({
+      ok: false,
+      problem:
+        '"hook.txt" leads to .git/hooks/pre-commit, which may not be written: nothing under .git is written.',
+    });
+    expect(await folder.resolveForWrite("loop")).toEqual({
+      ok: false,
+      problem: '"loop" cannot be written (ELOOP).',
+    });
+  });
+
+  test("through a link to nothing yet inside the folder, lands where the link leads", async () => {
+    await symlink("src/new/b.ts", join(inside, "later.ts"));
+    const folder = await openFolder(inside);
+
+    expect(await folder.resolveForWrite("later.ts")).toEqual({
+      ok: true,
+      real: join(inside, "src", "new", "b.ts"),
+      shown: "later.ts",
+      canonical: "src/new/b.ts",
+      exists: false,
+    });
+  });
+
   test("is refused under .transparentty, which holds the rules, also through a link", async () => {
     await mkdir(join(inside, ".transparentty"));
     await writeFile(join(inside, ".transparentty", "rules.json"), '{"rules": []}\n');

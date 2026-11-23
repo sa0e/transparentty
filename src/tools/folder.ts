@@ -9,7 +9,7 @@
  * no read tool reaches them.
  */
 
-import { realpath } from "node:fs/promises";
+import { lstat, readlink, realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Target } from "../core/rules.ts";
 
@@ -92,15 +92,23 @@ export async function openFolder(root: string): Promise<Folder> {
       let existing = absolute;
       const toMake: string[] = [];
       let followed: string;
-      for (;;) {
+      for (let links = 0; ; ) {
         try {
           followed = join(await realpath(existing), ...toMake);
           break;
         } catch (error) {
           if (codeOf(error) !== "ENOENT")
             return refused(`${given} cannot be written (${codeOf(error)}).`);
+        }
+        // A link to nothing yet is not a name to make: a write lands where it leads, so that is what is checked.
+        const leadsOn = await linkTarget(existing);
+        if (leadsOn === undefined) {
           toMake.unshift(basename(existing));
           existing = dirname(existing);
+        } else if (++links > MAX_LINKS) {
+          return refused(`${given} cannot be written (ELOOP).`);
+        } else {
+          existing = leadsOn;
         }
       }
       const leadsTo = within(followed);
@@ -114,6 +122,19 @@ export async function openFolder(root: string): Promise<Folder> {
       return { ok: true, real: followed, shown, canonical: leadsTo, exists: toMake.length === 0 };
     },
   };
+}
+
+/** How many links a path to write may pass through, as the system allows, before it is refused as a loop. */
+const MAX_LINKS = 40;
+
+/** Where the link at `path` leads, from the folder it lies in, its links followed; nothing when no link is there. */
+async function linkTarget(path: string): Promise<string | undefined> {
+  try {
+    if (!(await lstat(path)).isSymbolicLink()) return undefined;
+    return resolve(await realpath(dirname(path)), await readlink(path));
+  } catch {
+    return undefined;
+  }
 }
 
 /** A path the folder resolved, as the rules match it: where every link leads; nothing when it cannot be opened. */
