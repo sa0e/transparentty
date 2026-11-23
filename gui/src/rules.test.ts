@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Agent, AgentEvent, EventBody } from "../../src/core/agent-event.ts";
+import type { Rule } from "../../src/core/rules.ts";
 import { applyRulesEvent, fileTextOf, NO_RULES, type RulesView } from "./rules.ts";
 
 let next = 1;
@@ -8,6 +9,8 @@ const at = (body: EventBody, parent?: number): AgentEvent =>
 const fold = (...events: AgentEvent[]): RulesView => events.reduce(applyRulesEvent, NO_RULES);
 
 const FILE = ".transparentty/rules.json";
+const WRITE_SRC: Rule = { id: "write-src", effect: "allow", tool: "write_file", path: "src/**" };
+const RUN_LS: Rule = { id: "run-1", effect: "allow", tool: "run_command", command: "ls" };
 
 const coder = (rules: Agent["rules"]): Agent => ({
   name: "coder",
@@ -88,6 +91,63 @@ describe("applyRulesEvent", () => {
     ]);
     // A profile's rules live in the profile, not the rules file.
     expect(fileTextOf(view.rows)).toBe('{\n  "rules": []\n}\n');
+  });
+
+  test("keeps the run's rules, the profiles' and every count when a saved limit records the rules again", () => {
+    const file = at({ kind: "rules_available", file: FILE, found: true, rules: [WRITE_SRC] });
+    const begun = at({ kind: "session_started", session: "s1", file: "/s/s1.jsonl" });
+    const mine = at({ kind: "conversation_started" });
+    const sub = at({ kind: "conversation_started", boss: mine.id });
+    const view = fold(
+      file,
+      begun,
+      mine,
+      at({ kind: "agent_set", agent: coder({ run_command: "allow" }) }, mine.id),
+      sub,
+      at({ kind: "permission_answered", answer: "allow", by: "rule", rule: "write-src" }, 9),
+      at({ kind: "rule_added", rule: RUN_LS }, 10),
+      at({ kind: "permission_answered", answer: "allow", by: "rule", rule: "run-1" }, 11),
+      at({ kind: "permission_answered", answer: "allow", by: "rule", rule: "coder:run_command" }),
+      // A limit saved from the page: the same file's rules, recorded again.
+      at({ kind: "rules_available", file: FILE, found: true, rules: [WRITE_SRC] }),
+    );
+
+    expect(view.rows.map(({ rule, from, decided }) => [rule.id, from, decided])).toEqual([
+      ["write-src", "file", 1],
+      ["coder:run_command", "profile", 1],
+      ["run-1", "run", 1],
+    ]);
+    expect(view.subagents).toEqual(new Set([sub.id]));
+    expect(fileTextOf(view.rows)).toContain('"id":"run-1"');
+  });
+
+  test("starts a saved session opened again with the profiles' rules, none of the last run's own, and every count at 0", () => {
+    const mine = at({ kind: "conversation_started" });
+    const lastRun = [
+      at({ kind: "rules_available", file: FILE, found: true, rules: [WRITE_SRC] }),
+      at({ kind: "session_started", session: "s1", file: "/s/s1.jsonl" }),
+      mine,
+      at({ kind: "agent_set", agent: coder({ run_command: "allow" }) }, mine.id),
+      at({ kind: "permission_answered", answer: "allow", by: "rule", rule: "write-src" }),
+      at({ kind: "rule_added", rule: RUN_LS }),
+      at({ kind: "permission_answered", answer: "allow", by: "rule", rule: "coder:run_command" }),
+    ];
+    const view = fold(
+      ...lastRun,
+      // Opened again: its start recorded once more, then a new run whose first rule is run-1 too.
+      at({ kind: "rules_available", file: FILE, found: true, rules: [WRITE_SRC] }),
+      at({ kind: "session_started", session: "s1", file: "/s/s1.jsonl", resumedAfter: next - 1 }),
+      at({ kind: "rule_added", rule: { ...RUN_LS, command: "pwd" } }),
+      at({ kind: "permission_answered", answer: "allow", by: "rule", rule: "run-1" }),
+    );
+
+    expect(
+      view.rows.map(({ rule, from, decided }) => [rule.id, rule.command, from, decided]),
+    ).toEqual([
+      ["write-src", undefined, "file", 0],
+      ["coder:run_command", undefined, "profile", 0],
+      ["run-1", "pwd", "run", 1],
+    ]);
   });
 });
 
