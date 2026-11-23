@@ -7,6 +7,7 @@
 import { Buffer } from "node:buffer";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -159,17 +160,36 @@ function listIn(folder: string, open: string | undefined): SessionSummary[] {
     .flatMap((name): SessionSummary[] => {
       const session = name.slice(0, -SUFFIX.length);
       const loaded = loadFile(join(folder, name));
-      const stat = statSync(join(folder, name));
-      const common = { session, bytes: stat.size, open: session === open };
+      const found = sizeAndTime(join(folder, name));
+      // A name gone since the folder was read, moved or deleted by another run, is no session.
+      if (found === undefined) return [];
+      const common = { session, bytes: found.bytes, open: session === open };
       // A file that cannot be read back is listed as such, not hidden.
       if (typeof loaded === "string") {
-        const at = stat.mtimeMs;
+        const { at } = found;
         const blank = { title: "", conversations: 0, prompts: 0, started: at, lastUsed: at };
         return [{ ...common, ...blank, unreadable: true }];
       }
       return [{ ...common, ...summaryOf(loaded.events) }];
     })
     .sort((a, b) => b.lastUsed - a.lastUsed);
+}
+
+/**
+ * A listed name's size and when it last changed. A link whose file is gone
+ * has no size, only the link's own time; a name that is gone too has neither.
+ */
+function sizeAndTime(file: string): { readonly bytes: number; readonly at: number } | undefined {
+  try {
+    const { size, mtimeMs } = statSync(file);
+    return { bytes: size, at: mtimeMs };
+  } catch {
+    try {
+      return { bytes: 0, at: lstatSync(file).mtimeMs };
+    } catch {
+      return undefined;
+    }
+  }
 }
 
 /**
@@ -206,9 +226,12 @@ function loadFile(file: string): Loaded | LoadFailure {
 
 /**
  * Takes the lock on a session for this process: a file beside it that holds
- * the process's id. A lock whose process is gone, left by a run that
- * stopped, is taken over. Returns a function that gives the lock back, or
- * `undefined` when another process that is still running holds it.
+ * the process's id. The place is made first (the user's alone), since a
+ * folder's first session takes its lock before its own file makes the folder.
+ * A lock whose process is gone, left by a run that stopped, is taken over, and
+ * so is one that holds no process's id. Returns a function that gives the
+ * lock back, or `undefined` when another process that is still running holds
+ * it, or when no lock can be made there.
  *
  * @param alive whether a process of that id is running; the composition root asks the system.
  */
@@ -220,10 +243,17 @@ export function lockSession(
 ): (() => void) | undefined {
   const file = join(place, `${session}.lock`);
   try {
-    writeFileSync(file, `${pid}\n`, { flag: "wx", mode: 0o600 });
+    mkdirSync(place, { recursive: true, mode: 0o700 });
   } catch {
+    // Left to the session's file, whose failure names the folder that cannot be made.
+  }
+  try {
+    writeFileSync(file, `${pid}\n`, { flag: "wx", mode: 0o600 });
+  } catch (error) {
+    // Only a lock that is there already may be held; any other failure leaves no lock to take.
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) return undefined;
     const holder = Number(readFileQuietly(file).trim());
-    if (Number.isInteger(holder) && holder !== pid && alive(holder)) return undefined;
+    if (Number.isInteger(holder) && holder > 0 && holder !== pid && alive(holder)) return undefined;
     writeFileSync(file, `${pid}\n`, { mode: 0o600 });
   }
   return () => {

@@ -1,5 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { appendFile, mkdtemp, readFile, realpath, rm, utimes, writeFile } from "node:fs/promises";
+import {
+  appendFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  symlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentEvent } from "../core/agent-event.ts";
@@ -123,6 +134,19 @@ describe("listSessions", () => {
     expect(listed[0]?.bytes).toBeGreaterThan(0);
     expect(listSessions(sessionsFolderOf(base, "/no/sessions/yet"), undefined)).toEqual([]);
   });
+
+  test("lists a link whose file is gone as unreadable, with no size, and throws nothing", async () => {
+    save("real", [conversation(1, 100), prompt(2, "Here", 200)]);
+    await symlink(join(base, "gone.jsonl"), join(at(), "dangling.jsonl"));
+
+    const listed = listSessions(at(), undefined);
+    expect(listed.map(({ session, unreadable }) => [session, unreadable === true])).toEqual([
+      ["dangling", true],
+      ["real", false],
+    ]);
+    expect(listed[0]?.bytes).toBe(0);
+    expect(listEverySession(base, undefined)).toHaveLength(2);
+  });
 });
 
 describe("lockSession", () => {
@@ -141,6 +165,27 @@ describe("lockSession", () => {
     await expect(readFile(lock, "utf8")).rejects.toThrow();
     await writeFile(lock, "300\n");
     expect(lockSession(at(), "s1", 300, () => true)).toBeDefined();
+  });
+
+  // The system answers a signal to process 0, its own group, so `alive` says yes to every id here.
+  test("locks a folder's first session, before its file has made the folder", async () => {
+    const release = lockSession(at(), "s1", 100, () => true);
+    expect(release).toBeDefined();
+    expect(await readFile(join(at(), "s1.lock"), "utf8")).toBe("100\n");
+    expect((await stat(at())).mode & 0o777).toBe(0o700);
+  });
+
+  test("takes over a lock left empty, which no process holds", async () => {
+    await mkdir(at(), { recursive: true });
+    await writeFile(join(at(), "s2.lock"), "");
+    expect(lockSession(at(), "s2", 100, () => true)).toBeDefined();
+    expect(await readFile(join(at(), "s2.lock"), "utf8")).toBe("100\n");
+  });
+
+  test("takes no lock, and throws nothing, where no lock can be made", async () => {
+    const notAFolder = join(base, "a-file");
+    await writeFile(notAFolder, "");
+    expect(lockSession(notAFolder, "s1", 100, () => false)).toBeUndefined();
   });
 });
 
