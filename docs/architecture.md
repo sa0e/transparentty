@@ -61,28 +61,84 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
 ## Components
 
 ```
-   gui/ (React, in the user's browser)            ui/ (plain terminal)
-      ▲ events            │ commands                 ▲ events    │ commands
-      │                   ▼                          │           ▼
-   local protocol server (loopback, token)       in-process calls
-      └───────────────────┬──────────────────────────┘
-                          ▼
- user ──▶ main.ts (composition root)
-                          ▼
-   ┌──────────────────────────── core (pure, no I/O) ────────────────────────────┐
-   │  messages      canonical Message / ContentBlock unions                      │
-   │  events        StreamEvent (provider → core), AgentEvent (core → UIs)       │
-   │  event-log     append-only record of AgentEvents; every UI reads from it    │
-   │  accumulator   folds StreamEvents into one assistant message                │
-   │  sse           parser for server-sent events; providers and the GUI use it  │
-   │  agent-loop    async generator: model → tools → model … until done          │
-   │  ports         Provider, Tool, PermissionPolicy, SessionStore               │
-   └───────┬───────────────────┬──────────────────┬─────────────────┬────────────┘
-           ▼                   ▼                  ▼                 ▼
-   providers/            tools/             permissions/       session/
-   ├ http (retry)        read, glob, grep   rule engine        JSONL append-only log
-   ├ anthropic/          write, edit, bash  + settings file
-   └ openai-compat/      registry
+ desktop/ (Electron shell; you start it with bun run desktop, or from the app menu)
+    │ opens its window, then starts the harness, bun src/main.ts --serve, as its child
+    │ process, with the server's port and token in its environment, and keeps the last
+    │ lines the harness prints, to show if it stops; once the harness answers, the window
+    │ loads its address, the token after its #. window.desktop, an object the page can
+    │ call, gives the page the window's buttons and the folder dialog
+    ▼
+ gui/ (React page in that window;                       terminal: bun run start "<prompt>"
+    a browser tab is unsupported)                          ▲ printed        │ the prompt
+    ▲ events: GET /events (SSE)  │ commands:               │ lines          │ and Ctrl-C
+    │ lists: GET /sessions, …    ▼ POST /commands, …       │                │
+ server/ (only with --serve): on loopback,              ui/: prints the     │
+    checks the Host and Origin headers, and             EventLog, in every  │
+    the token on all but the pages; serves              run, --serve too    │
+    gui/dist; streams the EventLog; appends                                 │
+    its own events                                                          │
+    │ CommandHandler, and functions for the log, the lists and rule tries   │
+    ▼                                                                       │
+ src/main.ts (composition root) ◀───────────────────────────────────────────┘
+    │ reads the environment, the settings file and each working folder's rules file,
+    │ and writes the settings, prompt, profile and memory files when the page saves
+    │ them, and a stock prompt file when one it needs is missing; keeps one session open
+    │ at a time, with its EventLog and the Turns that createTurns(TurnsOptions) makes for
+    │ it, both made again when another one opens; builds server/, ui/ and every adapter
+    │ below; and calls these folders, which implement no core port:
+    │   config/   the environment, the settings file, the rules file
+    │   agents/   profiles and their memory files
+    │   prompts/  prompt files and AGENTS.md
+    │   system/   the file manager, and links opened in the browser
+    ▼
+ ┌──────────────── core/ (pure: no I/O, imports nothing outside itself) ────────────────┐
+ │ turn           Turns: model → tools → model … until a reply asks for no tool, the    │
+ │                user stops it, a model call fails for good, or the prompt has made    │
+ │                its limit of model calls; waits for permission, retries, subagents    │
+ │ history        History: what was said, worked out from the log by applyHistoryEvent  │
+ │ selection      what the next request sends, and why the rest is left out             │
+ │ agent-event    AgentEvent: each fact the harness records                             │
+ │ event-log      EventLog: append-only, in memory                                      │
+ │ stream-event   StreamEvent: a reply as an adapter streams it; accumulator folds      │
+ │                those into an AssistantReply                                          │
+ │ wire-observer  WireObserver: each HTTP exchange, credential headers redacted;        │
+ │                wire-recorder writes it into the log                                  │
+ │ mask           the keys and the token, masked out of every tool result               │
+ │ retry, silence whether to send a failed call again; when to end a quiet one          │
+ │ rules          which rule, if any, decides a tool call; try-rules: proposed rules    │
+ │                tried on a session's past calls                                       │
+ │ command        Command, parseCommand: what a client may ask                          │
+ │ sse            the server-sent events parser, for providers/sse-stream and gui/      │
+ │ (also)         relief, summary, cache, effort, models, totals, usage, system-prompt, │
+ │                plan, question, …                                                     │
+ │ (ports)        Provider (a ModelRequest in, StreamEvents out), RequestReader (reads  │
+ │                a sent request back as an outline), Tool, EventListener (called with  │
+ │                each event appended): implemented below; WireObserver: implemented in │
+ │                core by wire-recorder, called by providers/; TurnsOptions,            │
+ │                CommandHandler, Clock: filled in by main.ts                           │
+ └┬────────────────────────────────────┬──────────────────────────────┬─────────────────┘
+  ▼ Provider, RequestReader            ▼ Tool                         ▼ EventListener
+  providers/                           tools/: 13 tools               session/
+  ├ sse-stream: HTTP and SSE by hand,  read_file, list_files,         session-file: an
+  │ for openai-compatible/, gemini/    search, edit_file,             EventListener that
+  ├ observed-fetch: the fetch that     write_file, run_command,       writes each event as
+  │ anthropic/ hands the SDK; both     clock, timer, remember,        a line of JSONL;
+  │ report to the WireObserver         ask_user, update_plan,         sessions.ts: list,
+  ├ anthropic/: our body and events,   delegate, message_subagent;    load, lock, archive,
+  │ the SDK's HTTP and parsing         schema.ts: the check every     delete, called by
+  ├ openai-compatible/: by hand        input passes; folder.ts: the   main.ts
+  └ gemini/: by hand                   fence a file tool's path passes
+    ▼ HTTP, out to each provider's API
+
+ Everything from server/ down is one process, the harness, and ui/ runs in it too. The
+ page, desktop/ and the terminal are outside it; the arrows into server/ and main.ts
+ cross into it. A ▼ under core names the ports that the folder below implements; ui/
+ and server/ follow the EventLog too. The harness starts processes of its own, a bash
+ for each run_command and system/'s programs, and runs each search on a thread of its
+ own. Every folder in src/ and gui/ imports core/; the page keeps its own copy of the
+ log and folds it with core's own history, selection and totals. Beyond those imports
+ and main.ts's, only config/ and agents/ import across folders: helpers from tools/ (a
+ known debt). desktop/ imports no code from src/ or gui/; gui/ takes its icon from it.
 ```
 
 The graphical interface (`gui/`, built with `bun run gui:build`; [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md)) is a workspace of panels the user arranges ([ADR-0011](adr/0011-panel-workspace-with-dockview.md)): a conversation that streams, with a box to send a prompt and, while a reply is awaited, a button to stop it; an inspector that shows each HTTP exchange as sent and as it arrived; the event log itself; the context, which is the desk, what the next request will hold, drawn as tiles sized by their text ([ADR-0020](adr/0020-the-context-is-drawn-as-a-desk.md)), and behind it each request that was sent, its settings and the items the model was given, with their sizes ([ADR-0012](adr/0012-context-panel-reads-an-outline-the-agent-records.md)); the history, everything that was said, with what one request did with each item: sent it, left it out and why, or was built before it existed; the conversations, a tree that chooses which one the others show; and the tools the run offers, each with its input and its use so far. Each panel is a fold over the same log. A panel behind another tab takes in nothing until it is shown; the Events, Inspector and Calls lists draw only their newest rows, Events folding each run of a reply's pieces into one row, and those three and the Monitor have a switch that stops them recording ([ADR-0051](adr/0051-a-list-panel-draws-its-newest-rows-and-can-stop-recording.md)). The history panel folds with core's own `applyHistoryEvent`, the function the agent builds its requests from. The context panel reads an outline of each request that the agent records as an event; the provider adapter makes it from the bytes that were sent, so the page knows no provider's format. The local protocol server (`src/server/`, started only with `--serve`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) serves that page, sends the event log to it and takes a prompt command. The only web page it accepts requests from is one it served itself. The SSE parser lives in core (`core/sse.ts`), because the provider adapter and the page both use it. The event log is in use: the wire reports reach it through a recorder, the turn (`core/turn.ts`) appends every prompt, every reply event and the reply's outcome, and the terminal interface (`ui/terminal-view.ts`) prints from the log alone. A turn asks for its reply through the `Provider` port (`core/provider.ts`), which the Anthropic adapter implements, and it runs a prompt whether it came from the command line or from a client. `main.ts` only wires these together and decides what a failed turn means for the process. Since Milestone 5 increment 5 a turn is a loop: while a reply asks for tools, the turn runs them through the `Tool` port (`core/tool.ts`), records each run, and asks again with the results, up to a limit of model calls per prompt.
