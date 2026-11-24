@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -107,5 +108,16 @@ describe("listing", () => {
 
     expect(text.length).toBeLessThanOrEqual(1_000);
     expect(text).toContain("100 paths match");
+  });
+});
+
+describe("a named pipe as the path", () => {
+  test("is refused, and the model is not sent to read_file, which refuses it too", async () => {
+    execFileSync("mkfifo", [join(base, "pipe")]);
+
+    expect(await list({ pattern: "*", path: "pipe" })).toEqual({
+      text: "pipe is not a regular file; list_files lists a folder.",
+      failed: true,
+    });
   });
 });

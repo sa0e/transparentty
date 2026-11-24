@@ -47,9 +47,12 @@ export function createListFiles(folder: Folder, resultChars: number): Tool {
       }
       const where = await folder.resolve(path);
       if (!where.ok) return failure(where.problem);
-      if (!(await stat(where.real)).isDirectory()) {
+      const facts = await stat(where.real);
+      if (!facts.isDirectory()) {
         return failure(
-          `${where.shown} is a file; list_files lists a folder. Read it with read_file.`,
+          facts.isFile()
+            ? `${where.shown} is a file; list_files lists a folder. Read it with read_file.`
+            : `${where.shown} is not a regular file; list_files lists a folder.`,
         );
       }
       const hidden = hiderOf(context.hiding ?? []);

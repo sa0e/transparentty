@@ -8,7 +8,7 @@
  *     { "rules": [{ "id": "edit-src", "effect": "allow", "tool": "edit_file", "path": "src/**" }] }
  */
 
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { problemsOf, type Rule, type RuledTool } from "../core/rules.ts";
 import { codeOf } from "../tools/folder.ts";
@@ -41,9 +41,15 @@ const SHAPE = s.object({ rules: s.array(RULE) });
  * @throws {ConfigError} when the file cannot be read, is not JSON, or does not fit.
  */
 export async function readRulesFile(root: string, tools: readonly RuledTool[]): Promise<RulesFile> {
+  const file = join(root, RULES_FILE);
+  // A named pipe would hold the read for good; a folder is left to the read, which names it.
+  const facts = await stat(file).catch(() => undefined);
+  if (facts !== undefined && !facts.isFile() && !facts.isDirectory()) {
+    throw refused("is not a regular file");
+  }
   let text: string;
   try {
-    text = await readFile(join(root, RULES_FILE), "utf8");
+    text = await readFile(file, "utf8");
   } catch (error) {
     const code = codeOf(error);
     if (code === "ENOENT" || code === "ENOTDIR") return { found: false, rules: [] };

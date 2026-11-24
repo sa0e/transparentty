@@ -75,11 +75,15 @@ export function createSearch(folder: Folder, resultChars: number, limitMs: numbe
       }
       const where = await folder.resolve(path);
       if (!where.ok) return failure(where.problem);
+      const facts = await stat(where.real);
+      if (!facts.isFile() && !facts.isDirectory()) {
+        return failure(`${where.shown} is not a regular file; search reads a file or a folder.`);
+      }
       const job: SearchJob = {
         root: folder.root,
         start: where.shown,
         startLeadsTo: where.canonical,
-        isFile: (await stat(where.real)).isFile(),
+        isFile: facts.isFile(),
         pattern,
         flags,
         ...(glob === undefined ? {} : { glob }),

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRemember, NOTE_CHARS } from "./remember.ts";
@@ -55,5 +56,31 @@ describe("createRemember", () => {
     expect(await run("  ", { memory })).toMatchObject({ failed: true });
     expect(await run("x".repeat(NOTE_CHARS + 1), { memory })).toMatchObject({ failed: true });
     expect(await stat(memory).catch(() => "none")).toBe("none");
+  });
+});
+
+describe("a named pipe or a folder where the memory should be", () => {
+  test("gets no note, as a write to a pipe would wait for good", async () => {
+    const memory = join(base, "reviewer.md");
+    execFileSync("mkfifo", [memory]);
+
+    expect(
+      await createRemember().run({ note: "A note." }, signal, { ...noneSeen, memory }),
+    ).toEqual({
+      text: `${memory} is not a regular file. Nothing was added.`,
+      failed: true,
+    });
+  });
+
+  test("gets no note, and says it is a folder", async () => {
+    const memory = join(base, "reviewer.md");
+    await mkdir(memory);
+
+    expect(
+      await createRemember().run({ note: "A note." }, signal, { ...noneSeen, memory }),
+    ).toEqual({
+      text: `${memory} is a folder, not a file. Nothing was added.`,
+      failed: true,
+    });
   });
 });

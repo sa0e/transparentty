@@ -18,6 +18,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -144,6 +145,7 @@ export function saveAgent(
   const found = checkAgent({ name, from: "yours", file }, text);
   if (!found.ok) return found;
   mkdirSync(userRoot, { recursive: true, mode: 0o700 });
+  mustBeAFile(file);
   writeFileSync(file, text, { mode: 0o600 });
   return found;
 }
@@ -168,6 +170,7 @@ export function deleteAgent(userRoot: string, name: string): string | undefined 
 /** Writes an agent's memory whole, the user's alone: mode 600, its folders 700. */
 export function saveMemory(file: string, text: string): void {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  mustBeAFile(file);
   writeFileSync(file, text, { mode: 0o600 });
 }
 
@@ -317,11 +320,19 @@ function namesIn(folder: string): readonly string[] {
   }
 }
 
-/** A file's text, or `undefined` when it cannot be read. */
+/** A file's text, or `undefined` when it cannot be read or is not a regular file. */
 function readText(file: string): string | undefined {
   try {
+    // A named pipe would hold the read, and with it the whole program, for good.
+    if (!statSync(file).isFile()) return undefined;
     return readFileSync(file, "utf8");
   } catch {
     return undefined;
   }
+}
+
+/** Throws when something other than a regular file is at `file`: a named pipe would hold the write for good. */
+function mustBeAFile(file: string): void {
+  if (existsSync(file) && !statSync(file).isFile())
+    throw new Error(`${file} is not a regular file.`);
 }

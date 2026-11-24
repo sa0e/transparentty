@@ -11,7 +11,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { SETTING_NAMES, type SettingName } from "../core/settings.ts";
 import { codeOf } from "../tools/folder.ts";
@@ -58,6 +58,11 @@ export function settingsFileOf(env: Environment): string | undefined {
  * @throws {ConfigError} when the file cannot be read, is not JSON, or does not fit.
  */
 export async function readSettingsFile(file: string): Promise<Settings> {
+  // A named pipe would hold the read for good; a folder is left to the read, which names it.
+  const facts = await stat(file).catch(() => undefined);
+  if (facts !== undefined && !facts.isFile() && !facts.isDirectory()) {
+    throw new ConfigError(`${file} is not a regular file.`);
+  }
   let text: string;
   try {
     text = await readFile(file, "utf8");

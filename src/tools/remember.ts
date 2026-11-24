@@ -6,10 +6,11 @@
  * note. The model never names the file: the run is handed it.
  */
 
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Tool } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
+import { notAFile } from "./file-check.ts";
 import { s } from "./schema.ts";
 
 /** The most a note may hold: a memory is read into every conversation of its agent. */
@@ -43,6 +44,8 @@ export function createRemember(): Tool {
           failed: true,
         };
       }
+      const kind = existsSync(memory) ? notAFile(statSync(memory), memory) : undefined;
+      if (kind !== undefined) return { text: `${kind} Nothing was added.`, failed: true };
       mkdirSync(dirname(memory), { recursive: true, mode: 0o700 });
       appendFileSync(memory, `${text}\n\n`, { mode: 0o600 });
       return {

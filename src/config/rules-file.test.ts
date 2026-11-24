@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -136,5 +137,14 @@ describe("checkRules", () => {
     const checked = checkRules({ rules: [{ id: "x", effect: "maybe" }] }, TOOLS);
     expect(checked.ok).toBe(false);
     expect(checked.ok ? [] : checked.problems).not.toHaveLength(0);
+  });
+});
+
+describe("a named pipe where the rules file should be", () => {
+  test("is refused, naming the file, as its read would wait for good", async () => {
+    await mkdir(join(base, ".transparentty"), { recursive: true });
+    execFileSync("mkfifo", [join(base, RULES_FILE)]);
+
+    expect(await refusal()).toBe(`${RULES_FILE} is not a regular file${AFTER}`);
   });
 });

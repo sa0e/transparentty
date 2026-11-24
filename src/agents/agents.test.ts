@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -266,5 +267,25 @@ describe("moveOldProfiles (G3 increment 4)", () => {
     await mkdir(join(base, "profiles"));
     expect(moveOldProfiles(join(base, "agents"), join(base, "profiles"))).toBeUndefined();
     expect((await stat(join(base, "agents"))).isDirectory()).toBe(true);
+  });
+});
+
+describe("a named pipe where a profile or a memory should be", () => {
+  test("is listed as unreadable, and a save over one is refused, as either would wait for good", () => {
+    execFileSync("mkfifo", [join(project, ".transparentty", "profiles", "reviewer.json")]);
+    execFileSync("mkfifo", [join(user, "notes.json")]);
+    const memory = join(base, "memory.md");
+    execFileSync("mkfifo", [memory]);
+
+    expect(readAgent(user, project, "reviewer")).toBeUndefined();
+    expect(listAgents(user, project)).toMatchObject([
+      { name: "reviewer", problems: ["It cannot be read"] },
+      { name: "notes", problems: ["It cannot be read"] },
+    ]);
+    expect(readMemory(memory)).toBe("");
+    expect(() => saveAgent(user, "notes", { description: "Takes notes", prompt: "notes" })).toThrow(
+      `${join(user, "notes.json")} is not a regular file.`,
+    );
+    expect(() => saveMemory(memory, "A note.")).toThrow(`${memory} is not a regular file.`);
   });
 });

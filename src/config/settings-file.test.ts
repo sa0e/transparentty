@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -177,5 +178,15 @@ describe("withSettingsFile", () => {
     const { ANTHROPIC_BASE_URL, OPENAI_BASE_URL } = env;
     expect([ANTHROPIC_BASE_URL, OPENAI_BASE_URL]).toEqual(["from-env", "http://file/v1"]);
     expect(await withSettingsFile({})).toEqual({});
+  });
+});
+
+describe("a named pipe where the settings file should be", () => {
+  test("is refused, naming the file, as its read would wait for good", async () => {
+    execFileSync("mkfifo", [file]);
+
+    const error = await readSettingsFile(file).catch((thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(ConfigError);
+    expect((error as ConfigError).message).toBe(`${file} is not a regular file.`);
   });
 });

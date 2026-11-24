@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import {
   appendFile,
   mkdir,
@@ -363,5 +364,18 @@ describe("sessions of every folder (ADR-0034)", () => {
 
   test("lists nothing when there is no sessions folder yet", () => {
     expect(listEverySession(join(base, "none"), undefined)).toEqual([]);
+  });
+});
+
+describe("a named pipe where a session's file or lock should be", () => {
+  test("is listed as unreadable, and a lock that is one is neither read nor taken over", async () => {
+    await mkdir(at(), { recursive: true });
+    execFileSync("mkfifo", [join(at(), "s1.jsonl")]);
+    execFileSync("mkfifo", [join(at(), "s2.lock")]);
+
+    expect(loadSession(at(), "s1")).toBe("unknown_session");
+    expect(listSessions(at(), undefined)).toMatchObject([{ session: "s1", unreadable: true }]);
+    expect(lockedElsewhere(at(), "s2", 100, () => true)).toBe(false);
+    expect(lockSession(at(), "s2", 100, () => false)).toBeUndefined();
   });
 });

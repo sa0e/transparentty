@@ -12,6 +12,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -173,6 +174,7 @@ export function listPrompts(
 export function savePrompt(userRoot: string, name: string, text: string): string {
   const file = userFile(userRoot, name);
   mkdirSync(userRoot, { recursive: true, mode: 0o700 });
+  mustBeAFile(file);
   writeFileSync(file, text, { mode: 0o600 });
   return file;
 }
@@ -218,13 +220,21 @@ function promptsIn(folder: string, from: ListedPrompt["from"]): ListedPrompt[] {
     });
 }
 
-/** A file's text, or `undefined` when it cannot be read: missing, a folder, or not ours to read. */
+/** A file's text, or `undefined` when it cannot be read: missing, a folder, not ours to read, or not a regular file. */
 function readText(file: string): string | undefined {
   try {
+    // A named pipe would hold the read, and with it the whole program, for good.
+    if (!statSync(file).isFile()) return undefined;
     return readFileSync(file, "utf8");
   } catch {
     return undefined;
   }
+}
+
+/** Throws when something other than a regular file is at `file`: a named pipe would hold the write for good. */
+function mustBeAFile(file: string): void {
+  if (existsSync(file) && !statSync(file).isFile())
+    throw new Error(`${file} is not a regular file.`);
 }
 
 function codeOf(error: unknown): string | undefined {

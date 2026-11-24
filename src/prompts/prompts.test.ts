@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -194,5 +195,22 @@ describe("ensureOutputLimitPrompt", () => {
     await writeFile(file, "Go on.");
     expect(ensureOutputLimitPrompt(user)).toBeUndefined();
     expect(await readFile(file, "utf8")).toBe("Go on.");
+  });
+});
+
+describe("a named pipe where a prompt file should be", () => {
+  test("is read as no file, and a save over one is refused, as either would wait for good", async () => {
+    await mkdir(join(project, ".transparentty", "prompts"), { recursive: true });
+    await mkdir(user, { recursive: true });
+    execFileSync("mkfifo", [join(project, "AGENTS.md")]);
+    execFileSync("mkfifo", [join(project, ".transparentty", "prompts", "code.md")]);
+    execFileSync("mkfifo", [join(user, "review.md")]);
+
+    expect(readAgentsFile(project)).toBeUndefined();
+    expect(readPrompt(user, project, "code")).toBeUndefined();
+    expect(listPrompts(user, project)).toEqual([]);
+    expect(() => savePrompt(user, "review", "Your review.")).toThrow(
+      `${join(user, "review.md")} is not a regular file.`,
+    );
   });
 });

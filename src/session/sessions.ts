@@ -202,6 +202,7 @@ export function loadSession(place: string, session: string): Loaded | LoadFailur
 }
 
 function loadFile(file: string): Loaded | LoadFailure {
+  if (!isRegularFile(file)) return "unknown_session";
   let text: string;
   try {
     text = readFileSync(file, "utf8");
@@ -252,6 +253,8 @@ export function lockSession(
   } catch (error) {
     // Only a lock that is there already may be held; any other failure leaves no lock to take.
     if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) return undefined;
+    // Something other than a regular file is not taken over: a write to a named pipe would wait for good.
+    if (existsSync(file) && !isRegularFile(file)) return undefined;
     const holder = Number(readFileQuietly(file).trim());
     if (Number.isInteger(holder) && holder > 0 && holder !== pid && alive(holder)) return undefined;
     writeFileSync(file, `${pid}\n`, { mode: 0o600 });
@@ -278,6 +281,7 @@ function parsed(line: string): AgentEvent | undefined {
 }
 
 function readFileQuietly(file: string): string {
+  if (!isRegularFile(file)) return "";
   try {
     return readFileSync(file, "utf8");
   } catch {
@@ -302,4 +306,13 @@ export function trySessions(place: string, rules: readonly Rule[]): TriedSession
     differ: all.filter(({ differs }) => differs).length,
     unreadable: listed.filter(({ unreadable }) => unreadable === true).length,
   };
+}
+
+/** Whether a regular file is at `file`: a named pipe in its place would hold a read or a write for good. */
+function isRegularFile(file: string): boolean {
+  try {
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
 }

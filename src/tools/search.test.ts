@@ -5,6 +5,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -148,5 +149,16 @@ describe("report", () => {
     expect(text.length).toBeLessThanOrEqual(2_000);
     expect(text).toContain("50 matches in 1 file, of 1 file searched.");
     expect(text).toContain("fit in one result; narrow the pattern or the path.");
+  });
+});
+
+describe("a named pipe as the path", () => {
+  test("is refused, not walked as a folder that holds nothing", async () => {
+    execFileSync("mkfifo", [join(base, "pipe")]);
+
+    expect(await search({ pattern: "x", path: "pipe" })).toEqual({
+      text: "pipe is not a regular file; search reads a file or a folder.",
+      failed: true,
+    });
   });
 });
