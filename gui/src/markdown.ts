@@ -154,6 +154,19 @@ export function plainOf(inlines: readonly Inline[]): string {
 }
 
 /**
+ * Whether a paragraph is bold words alone, a colon after them at most: the
+ * line a model often writes in place of a heading, which the page sets as a
+ * title. The paragraph is still read as written; only its drawing differs.
+ */
+export function isBoldLine(children: readonly Inline[]): boolean {
+  const [first, ...rest] = children;
+  return (
+    first?.kind === "strong" &&
+    rest.every((part) => part.kind === "text" && /^\s*:?\s*$/.test(part.text))
+  );
+}
+
+/**
  * A text's words without their marks, line by line, empty lines left out:
  * what a row that shows one line reads a reply from (ADR-0045), so it says
  * "What I changed", not "## What I changed".

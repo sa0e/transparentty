@@ -59,7 +59,7 @@ Mine:
 8. **GitHub's Markdown, with a single line break kept** (`gfm: true, breaks: true`).
    - Tables, struck text and tasks are read, and a bare address is read as a link.
    - A reply that breaks a line shows it broken, as it was shown before.
-9. **A reply's headings are set below the page's own.** The bar's name is `h1` and a part's label `h2`, so a reply's `#` is `h3`, `##` is `h4`, `###` is `h5`, and anything deeper is `h6`.
+9. **A reply's headings are set below the page's own.** The bar's name is `h1` and a part's label `h2`, so a reply's `#` is `h3`, `##` is `h4`, `###` is `h5`, and anything deeper is `h6`. _Added on 2026-11-23, at the owner's word, after a reply of Opus 5.5 read as busy: it wrote its section titles as bold lines (`**How it works**`) and not as headings. A paragraph of bold words alone, a colon after them at most, is now set as a title: like a heading, it has more room above it than below, so it sits with what it names. It is still read as the paragraph it was written as; only its drawing differs. In the same change, a reply's parts are further apart (10px, and 4px between a list's items), and the conversation is one column held to a reading width (84ch) and centred, its text left-aligned. The widths and spaces are the owner's choices after seeing the first try (72ch, 12px and 6px)._
 10. **The reply is read again whole each time it grows,** inside `useMemo`.
     - A part's place is its React key, since a reply grows only at its end.
     - A table or a `**` still being written shows as typed until the rest arrives.

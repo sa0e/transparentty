@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type Inline, plainLines, plainOf, readMarkdown } from "./markdown.ts";
+import { type Inline, isBoldLine, plainLines, plainOf, readMarkdown } from "./markdown.ts";
 
 const text = (value: string): Inline => ({ kind: "text", text: value });
 
@@ -147,6 +147,35 @@ describe("readMarkdown", () => {
 
   test("reads nothing from an empty reply", () => {
     expect(readMarkdown("")).toEqual([]);
+  });
+
+  test("reads a bold line with a list on the next line as a paragraph, then the list", () => {
+    const [line, list] = readMarkdown("**How it works**\n- **Updates:** it reads");
+    expect(line).toEqual({
+      kind: "paragraph",
+      children: [{ kind: "strong", children: [text("How it works")] }],
+    });
+    expect(list?.kind).toBe("list");
+  });
+});
+
+describe("isBoldLine", () => {
+  const lineOf = (markdown: string): Inline[] => {
+    const [read] = readMarkdown(markdown);
+    return read?.kind === "paragraph" ? read.children : [];
+  };
+
+  test("is true of bold words alone, with a colon after them or not", () => {
+    expect(isBoldLine(lineOf("**How it works**"))).toBe(true);
+    expect(isBoldLine(lineOf("**How it works:**"))).toBe(true);
+    expect(isBoldLine(lineOf("**How it works**:"))).toBe(true);
+  });
+
+  test("is false of bold words with more after them, or of plain words", () => {
+    expect(isBoldLine(lineOf("**Not checked:** I haven't run it"))).toBe(false);
+    expect(isBoldLine(lineOf("**One**\n**Two**"))).toBe(false);
+    expect(isBoldLine(lineOf("How it works"))).toBe(false);
+    expect(isBoldLine([])).toBe(false);
   });
 });
 

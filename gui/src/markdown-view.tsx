@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { webAddress } from "../../src/core/link.ts";
-import { type Block, type Inline, plainOf, readMarkdown } from "./markdown.ts";
+import { type Block, type Inline, isBoldLine, plainOf, readMarkdown } from "./markdown.ts";
 import {
   CODE_COPIED_TEXT,
   COPY_CODE_TEXT,
@@ -44,7 +44,12 @@ export function MarkdownView({ text, open }: { text: string; open?: (address: st
 function BlockPart({ block }: { block: Block }): ReactNode {
   switch (block.kind) {
     case "paragraph":
-      return <p>{inlines(block.children)}</p>;
+      // Bold words alone stand in for a heading, and are set as a title.
+      return (
+        <p className={isBoldLine(block.children) ? "title" : undefined}>
+          {inlines(block.children)}
+        </p>
+      );
     case "heading":
       return <Heading level={block.level}>{inlines(block.children)}</Heading>;
     case "code":
