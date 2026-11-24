@@ -354,6 +354,7 @@ const REFUSALS: Record<Refusal, string> = {
   already_open: "That session is the one open",
   answering: "A reply is being written or an ask waits; a session opens once nothing is going",
   in_use: "Another run of the program has that session open",
+  no_lock: "No lock can be taken on that session, so it was not opened",
   unreadable_session:
     "That session's file cannot be read back: a line in its middle is not an event",
   already_new: "The open session is new: it holds no agent yet",

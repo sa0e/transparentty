@@ -527,15 +527,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
   function beginSession(): void {
     if (open.file !== undefined) return;
     const { session, log } = open;
-    const release = lockSession(
-      sessionsFolderOf(root, open.folder),
-      session,
-      process.pid,
-      isRunning,
-    );
+    // A new session's lock is never held; when none can be made there, it goes on without one.
+    const lock = lockSession(sessionsFolderOf(root, open.folder), session, process.pid, isRunning);
     const file = startSession(log, root, open.folder, session);
     log.append({ kind: "session_started", session, file: file.file });
-    open = { ...open, file, ...(release === undefined ? {} : { release }) };
+    open = { ...open, file, ...(lock.kind === "taken" ? { release: lock.release } : {}) };
   }
 
   /**
@@ -571,8 +567,9 @@ async function main(argv: string[], env: Environment): Promise<number> {
     if (open !== asked) return openSession(session);
     // A reply may have begun in the same session, which does not put a new one in its place.
     if (open.turns.busy()) return { refused: "answering" };
-    const release = lockSession(place, session, process.pid, isRunning);
-    if (release === undefined) return { refused: "in_use" };
+    const lock = lockSession(place, session, process.pid, isRunning);
+    if (lock.kind === "held") return { refused: "in_use" };
+    if (lock.kind === "none") return { refused: "no_lock", detail: lock.why };
     leave(session);
     const log = createEventLog(Date.now, loaded.events);
     log.subscribe(terminal(loaded.events));
@@ -598,7 +595,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       log,
       turns: turnsOf(log, workspace, opensAt === undefined),
       file,
-      release,
+      release: lock.release,
       ...(opensAt === undefined ? { chat: true as const } : { folder: opensAt }),
       ...(workspace === undefined ? {} : { workspace }),
     };

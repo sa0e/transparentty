@@ -150,7 +150,7 @@ function closeQuietly(fd: number): void {
 }
 
 /** The system's code for a failure, such as `ENOSPC`, without the message, which names paths. */
-function codeOf(error: unknown): string {
+export function codeOf(error: unknown): string {
   return error instanceof Error && "code" in error && typeof error.code === "string"
     ? error.code
     : "an unknown error";

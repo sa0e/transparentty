@@ -259,6 +259,7 @@ export type CommandOutcome =
  * - `already_open`: that session is the one open.
  * - `answering`: a reply is being written or an ask waits, so the open session cannot be closed now.
  * - `in_use`: another run of the program has that session open.
+ * - `no_lock`: no lock can be taken on that session: its lock is not a regular file, or cannot be written; the detail says which.
  * - `unreadable_session`: that session's file cannot be read back: a line in its middle is not an event.
  * - `already_new`: the open session has not begun: it holds no conversation, so a new one would be the same.
  * - `unknown_model`: the model named is neither the one set up for its provider nor one the provider's newest list holds.
@@ -295,6 +296,7 @@ export type Refusal =
   | "already_open"
   | "answering"
   | "in_use"
+  | "no_lock"
   | "unreadable_session"
   | "already_new"
   | "unknown_model"

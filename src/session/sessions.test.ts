@@ -154,24 +154,22 @@ describe("lockSession", () => {
   test("keeps a second process off, takes over a lock whose process is gone, and gives it back", async () => {
     save("s1", [conversation(1)]);
     const lock = join(sessionsFolderOf(base, PROJECT), "s1.lock");
-    const release = lockSession(at(), "s1", 100, () => true);
-    expect(release).toBeDefined();
+    expect(lockSession(at(), "s1", 100, () => true).kind).toBe("taken");
     expect(await readFile(lock, "utf8")).toBe("100\n");
 
-    expect(lockSession(at(), "s1", 200, () => true)).toBeUndefined();
+    expect(lockSession(at(), "s1", 200, () => true)).toEqual({ kind: "held" });
     const takenOver = lockSession(at(), "s1", 200, () => false);
     expect(await readFile(lock, "utf8")).toBe("200\n");
 
-    takenOver?.();
+    if (takenOver.kind === "taken") takenOver.release();
     await expect(readFile(lock, "utf8")).rejects.toThrow();
     await writeFile(lock, "300\n");
-    expect(lockSession(at(), "s1", 300, () => true)).toBeDefined();
+    expect(lockSession(at(), "s1", 300, () => true).kind).toBe("taken");
   });
 
   // The system answers a signal to process 0, its own group, so `alive` says yes to every id here.
   test("locks a folder's first session, before its file has made the folder", async () => {
-    const release = lockSession(at(), "s1", 100, () => true);
-    expect(release).toBeDefined();
+    expect(lockSession(at(), "s1", 100, () => true).kind).toBe("taken");
     expect(await readFile(join(at(), "s1.lock"), "utf8")).toBe("100\n");
     expect((await stat(at())).mode & 0o777).toBe(0o700);
   });
@@ -179,14 +177,27 @@ describe("lockSession", () => {
   test("takes over a lock left empty, which no process holds", async () => {
     await mkdir(at(), { recursive: true });
     await writeFile(join(at(), "s2.lock"), "");
-    expect(lockSession(at(), "s2", 100, () => true)).toBeDefined();
+    expect(lockSession(at(), "s2", 100, () => true).kind).toBe("taken");
     expect(await readFile(join(at(), "s2.lock"), "utf8")).toBe("100\n");
   });
 
-  test("takes no lock, and throws nothing, where no lock can be made", async () => {
+  test("takes no lock, and throws nothing, where no lock can be made, and says why", async () => {
     const notAFolder = join(base, "a-file");
     await writeFile(notAFolder, "");
-    expect(lockSession(notAFolder, "s1", 100, () => false)).toBeUndefined();
+    expect(lockSession(notAFolder, "s1", 100, () => false)).toEqual({
+      kind: "none",
+      why: `${join(notAFolder, "s1.lock")} cannot be written (ENOTDIR)`,
+    });
+  });
+
+  test("says why, and throws nothing, when a lock no process holds cannot be written over", async () => {
+    await mkdir(at(), { recursive: true });
+    // A link whose target's folder is missing: the lock is there, and a write through it fails.
+    await symlink(join(at(), "gone", "s3.lock"), join(at(), "s3.lock"));
+    expect(lockSession(at(), "s3", 100, () => false)).toEqual({
+      kind: "none",
+      why: `${join(at(), "s3.lock")} cannot be written (ENOENT)`,
+    });
   });
 });
 
@@ -376,6 +387,9 @@ describe("a named pipe where a session's file or lock should be", () => {
     expect(loadSession(at(), "s1")).toBe("unknown_session");
     expect(listSessions(at(), undefined)).toMatchObject([{ session: "s1", unreadable: true }]);
     expect(lockedElsewhere(at(), "s2", 100, () => true)).toBe(false);
-    expect(lockSession(at(), "s2", 100, () => false)).toBeUndefined();
+    expect(lockSession(at(), "s2", 100, () => false)).toEqual({
+      kind: "none",
+      why: `${join(at(), "s2.lock")} is not a regular file`,
+    });
   });
 });

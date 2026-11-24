@@ -21,6 +21,7 @@ import type { AgentEvent } from "../core/agent-event.ts";
 import type { Rule } from "../core/rules.ts";
 import { type SessionSummary, summaryOf } from "../core/session.ts";
 import { type TriedSessions, tryRules } from "../core/try-rules.ts";
+import { codeOf } from "./session-file.ts";
 
 const SUFFIX = ".jsonl";
 
@@ -225,14 +226,23 @@ function loadFile(file: string): Loaded | LoadFailure {
   };
 }
 
+/** What taking a session's lock came to. */
+export type Lock =
+  /** The lock is this process's; `release` gives it back. */
+  | { readonly kind: "taken"; readonly release: () => void }
+  /** Another process that is still running holds it. */
+  | { readonly kind: "held" }
+  /** No lock can be made there, and `why` names the file and the cause. */
+  | { readonly kind: "none"; readonly why: string };
+
 /**
  * Takes the lock on a session for this process: a file beside it that holds
  * the process's id. The place is made first (the user's alone), since a
  * folder's first session takes its lock before its own file makes the folder.
  * A lock whose process is gone, left by a run that stopped, is taken over, and
- * so is one that holds no process's id. Returns a function that gives the
- * lock back, or `undefined` when another process that is still running holds
- * it, or when no lock can be made there.
+ * so is one that holds no process's id. Gives the lock with the function
+ * that gives it back; says when another process that is still running holds
+ * it; and says why when no lock can be made there.
  *
  * @param alive whether a process of that id is running; the composition root asks the system.
  */
@@ -241,7 +251,7 @@ export function lockSession(
   session: string,
   pid: number,
   alive: (pid: number) => boolean,
-): (() => void) | undefined {
+): Lock {
   const file = join(place, `${session}.lock`);
   try {
     mkdirSync(place, { recursive: true, mode: 0o700 });
@@ -252,20 +262,31 @@ export function lockSession(
     writeFileSync(file, `${pid}\n`, { flag: "wx", mode: 0o600 });
   } catch (error) {
     // Only a lock that is there already may be held; any other failure leaves no lock to take.
-    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) return undefined;
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) {
+      return { kind: "none", why: `${file} cannot be written (${codeOf(error)})` };
+    }
     // Something other than a regular file is not taken over: a write to a named pipe would wait for good.
-    if (existsSync(file) && !isRegularFile(file)) return undefined;
+    if (otherThanAFileAt(file)) {
+      return { kind: "none", why: `${file} is not a regular file` };
+    }
     const holder = Number(readFileQuietly(file).trim());
-    if (Number.isInteger(holder) && holder > 0 && holder !== pid && alive(holder)) return undefined;
-    writeFileSync(file, `${pid}\n`, { mode: 0o600 });
+    if (Number.isInteger(holder) && holder > 0 && holder !== pid && alive(holder)) {
+      return { kind: "held" };
+    }
+    try {
+      writeFileSync(file, `${pid}\n`, { mode: 0o600 });
+    } catch (thrown) {
+      return { kind: "none", why: `${file} cannot be written (${codeOf(thrown)})` };
+    }
   }
-  return () => {
+  const release = () => {
     try {
       unlinkSync(file);
     } catch {
       // Already gone: nothing to give back.
     }
   };
+  return { kind: "taken", release };
 }
 
 function parsed(line: string): AgentEvent | undefined {
@@ -312,6 +333,18 @@ export function trySessions(place: string, rules: readonly Rule[]): TriedSession
 function isRegularFile(file: string): boolean {
   try {
     return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether something other than a regular file is at `file`, in one look, so a
+ * lock given back meanwhile reads as gone, not as something else.
+ */
+function otherThanAFileAt(file: string): boolean {
+  try {
+    return !statSync(file).isFile();
   } catch {
     return false;
   }
