@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { linesChanged, linesOf, NO_FINAL_BREAK, unifiedDiff } from "./diff.ts";
+import { linesChanged, linesOf, MAX_DIFF_CHARS, NO_FINAL_BREAK, unifiedDiff } from "./diff.ts";
 
 const numbered = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, n) => `line ${from + n}`);
+const headings = (diff: string) => diff.split("\n").filter((line) => line.startsWith("@@"));
 
 describe("unifiedDiff", () => {
   test("shows one changed line with three lines of context on each side", () => {
@@ -44,6 +45,34 @@ describe("unifiedDiff", () => {
         .split("\n")
         .filter((line) => line.startsWith("@@")),
     ).toEqual(["@@ -7,11 +7,11 @@"]);
+  });
+
+  test("numbers each hunk by the lines before it in each text, as git does", () => {
+    const before = `${numbered(1, 40).join("\n")}\n`;
+    const after = before
+      .replace("line 5\n", "line five\nline five b\n")
+      .replace("line 20\n", "line 20!\n")
+      .replace("line 35\n", "");
+
+    expect(headings(unifiedDiff("a", before, after))).toEqual([
+      "@@ -2,7 +2,8 @@",
+      "@@ -17,7 +18,7 @@",
+      "@@ -32,7 +33,6 @@",
+    ]);
+  });
+
+  test("joins changes seven lines apart in one hunk, and splits them at eight, as git does", () => {
+    const lines = numbered(1, 30);
+    const changed = (...which: string[]) =>
+      lines.map((line) => (which.includes(line) ? `${line}!` : line)).join("\n");
+
+    expect(headings(unifiedDiff("a", lines.join("\n"), changed("line 10", "line 17")))).toEqual([
+      "@@ -7,14 +7,14 @@",
+    ]);
+    expect(headings(unifiedDiff("a", lines.join("\n"), changed("line 10", "line 18")))).toEqual([
+      "@@ -7,7 +7,7 @@",
+      "@@ -15,7 +15,7 @@",
+    ]);
   });
 
   test("diffs a new file from nothing, and is empty when nothing changed", () => {
@@ -116,6 +145,16 @@ describe("unifiedDiff", () => {
 
     expect(diff.startsWith("--- /dev/null\n+++ b/many\n@@ -0,0 +1,1000000 @@\n+\n")).toBe(true);
     expect(diff.endsWith("(the diff is cut at 1,000,000 characters)")).toBe(true);
+  });
+
+  test("cuts a diff only once it passes the limit, even when a line ends right at it", () => {
+    const head = "--- /dev/null\n+++ b/f\n@@ -0,0 +1,2 @@\n+";
+    const long = "y".repeat(MAX_DIFF_CHARS - head.length);
+    const cut = "\n… (the diff is cut at 1,000,000 characters)";
+
+    expect(unifiedDiff("f", undefined, `${long}\nz\n`)).toBe(`${head}${long}${cut}`);
+    // One line fewer gives a diff of exactly the limit, which is kept whole.
+    expect(unifiedDiff("f", undefined, `${long}\n`)).toBe(`${head.replace("+1,2", "+1,1")}${long}`);
   });
 
   test("keeps the lines both share in the middle of a change", () => {

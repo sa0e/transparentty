@@ -28,12 +28,14 @@ type Op = { readonly kind: " " | "-" | "+"; readonly line: string };
 export function unifiedDiff(path: string, before: string | undefined, after: string): string {
   const ops = compare(comparable(before ?? ""), comparable(after));
   if (ops.every(({ kind }) => kind === " ")) return "";
-  // Spread into an array, not into `push`: a hunk can hold more lines than a call takes arguments.
-  const parts = [
-    before === undefined ? "--- /dev/null" : `--- a/${path}`,
-    `+++ b/${path}`,
-    ...hunksOf(ops).flat(),
-  ];
+  const parts = [before === undefined ? "--- /dev/null" : `--- a/${path}`, `+++ b/${path}`];
+  // Once the lines so far pass the cut, the ones after them would only be cut off.
+  let length = parts.join("\n").length;
+  for (const line of hunkLines(ops)) {
+    parts.push(line);
+    length += 1 + line.length;
+    if (length > MAX_DIFF_CHARS) break;
+  }
   const diff = parts.join("\n");
   return diff.length <= MAX_DIFF_CHARS
     ? diff
@@ -158,38 +160,62 @@ function middleOps(a: readonly string[], b: readonly string[]): Op[] {
   return [...ops, ...removed.slice(i), ...added.slice(j)];
 }
 
-/** The changes with their context, as hunks with `@@ -a,n +b,m @@` headings; near changes share one. */
-function hunksOf(ops: readonly Op[]): string[][] {
-  const changed = ops.flatMap(({ kind }, at) => (kind === " " ? [] : [at]));
-  const ranges: [number, number][] = [];
-  for (const at of changed) {
-    const from = Math.max(0, at - CONTEXT_LINES);
-    const to = Math.min(ops.length - 1, at + CONTEXT_LINES);
-    const last = ranges.at(-1);
-    if (last !== undefined && from <= last[1] + 1) last[1] = to;
-    else ranges.push([from, to]);
-  }
-  // The lines of each text before each op, to number the hunks.
-  const before: [number, number][] = [];
+/**
+ * The lines of the hunks: the changes with their context, under
+ * `@@ -a,n +b,m @@` headings; near changes share one. They are made one by
+ * one, so a diff that is cut builds no more of them than it keeps.
+ */
+function* hunkLines(ops: readonly Op[]): Generator<string> {
+  // The lines of each text before `ops[counted]`, to number the hunks.
+  let counted = 0;
   let inA = 0;
   let inB = 0;
-  for (const { kind } of ops) {
-    before.push([inA, inB]);
-    if (kind !== "+") inA += 1;
-    if (kind !== "-") inB += 1;
+  for (const [from, to] of rangesOf(ops)) {
+    const [skippedA, skippedB] = linesIn(ops, counted, from);
+    inA += skippedA;
+    inB += skippedB;
+    counted = from;
+    const [aLength, bLength] = linesIn(ops, from, to + 1);
+    const aStart = aLength === 0 ? inA : inA + 1;
+    const bStart = bLength === 0 ? inB : inB + 1;
+    yield `@@ -${aStart},${aLength} +${bStart},${bLength} @@`;
+    for (let at = from; at <= to; at += 1) {
+      const { kind, line } = ops[at] ?? { kind: " ", line: "" };
+      if (!line.endsWith("\n")) {
+        yield `${kind}${line}`;
+        continue;
+      }
+      yield `${kind}${line.slice(0, -1)}`;
+      yield NO_FINAL_BREAK;
+    }
   }
-  return ranges.map(([from, to]) => {
-    const slice = ops.slice(from, to + 1);
-    const [aBefore, bBefore] = before[from] ?? [0, 0];
-    const aLength = slice.filter(({ kind }) => kind !== "+").length;
-    const bLength = slice.filter(({ kind }) => kind !== "-").length;
-    const aStart = aLength === 0 ? aBefore : aBefore + 1;
-    const bStart = bLength === 0 ? bBefore : bBefore + 1;
-    return [
-      `@@ -${aStart},${aLength} +${bStart},${bLength} @@`,
-      ...slice.flatMap(({ kind, line }) =>
-        line.endsWith("\n") ? [`${kind}${line.slice(0, -1)}`, NO_FINAL_BREAK] : [`${kind}${line}`],
-      ),
-    ];
-  });
+}
+
+/** The runs of ops the hunks show, first to last: each change with its context, near ones joined. */
+function* rangesOf(ops: readonly Op[]): Generator<readonly [number, number]> {
+  let open: [number, number] | undefined;
+  for (let at = 0; at < ops.length; at += 1) {
+    if (ops[at]?.kind === " ") continue;
+    const from = Math.max(0, at - CONTEXT_LINES);
+    const to = Math.min(ops.length - 1, at + CONTEXT_LINES);
+    if (open !== undefined && from <= open[1] + 1) {
+      open[1] = to;
+      continue;
+    }
+    if (open !== undefined) yield open;
+    open = [from, to];
+  }
+  if (open !== undefined) yield open;
+}
+
+/** How many of `ops[from]` up to `ops[to]`, not counting it, are lines of the old text, and of the new. */
+function linesIn(ops: readonly Op[], from: number, to: number): readonly [number, number] {
+  let inA = 0;
+  let inB = 0;
+  for (let at = from; at < to; at += 1) {
+    const kind = ops[at]?.kind;
+    if (kind === " " || kind === "-") inA += 1;
+    if (kind === " " || kind === "+") inB += 1;
+  }
+  return [inA, inB];
 }
