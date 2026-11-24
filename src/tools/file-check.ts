@@ -1,7 +1,7 @@
 /**
- * What the file tools share: a file's hash, its text, and the edit check,
- * which refuses to change a file the model has not seen as it now is
- * (ADR-0025, decision 4).
+ * What the file tools share: a file's hash, its text, the check that a path
+ * is a regular file, and the edit check, which refuses to change a file the
+ * model has not seen as it now is (ADR-0025, decision 4).
  */
 
 import { createHash } from "node:crypto";
@@ -20,6 +20,21 @@ export function textOf(bytes: Uint8Array): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Why what is at a path cannot be read or written as a file, or `undefined`
+ * when it can. Only a regular file can: a named pipe would hold the read
+ * until some other program wrote to it and closed it, and a stop cannot end
+ * that wait.
+ */
+export function notAFile(
+  facts: { isDirectory(): boolean; isFile(): boolean },
+  shown: string,
+): string | undefined {
+  if (facts.isDirectory()) return `${shown} is a folder, not a file.`;
+  if (!facts.isFile()) return `${shown} is not a regular file.`;
+  return undefined;
 }
 
 /**

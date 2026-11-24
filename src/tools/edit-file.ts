@@ -12,7 +12,7 @@ import { readFile, stat, writeFile } from "node:fs/promises";
 import type { FileChange, RunContext, Tool } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
 import { linesChanged, unifiedDiff } from "./diff.ts";
-import { notAsSeen, sha256Of, textOf } from "./file-check.ts";
+import { notAFile, notAsSeen, sha256Of, textOf } from "./file-check.ts";
 import { type Folder, targetOf } from "./folder.ts";
 import { MAX_FILE_BYTES } from "./read-file.ts";
 import { s } from "./schema.ts";
@@ -55,7 +55,8 @@ export function createEditFile(folder: Folder): Tool {
     if (!where.exists)
       return { failed: `There is nothing at ${shown}. write_file makes a new file.` };
     const facts = await stat(real);
-    if (facts.isDirectory()) return { failed: `${shown} is a folder, not a file.` };
+    const kind = notAFile(facts, shown);
+    if (kind !== undefined) return { failed: kind };
     if (facts.size > MAX_FILE_BYTES) {
       return { failed: `${shown} is larger than 10 MiB; edit_file edits files up to 10 MiB.` };
     }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, realpath, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,6 +55,15 @@ describe("read_file", () => {
       failed: true,
     });
     expect(await run(tool, { path: "../x" })).toMatchObject({ failed: true });
+  });
+
+  test("refuses a named pipe, whose read would wait for a writer for good", async () => {
+    execFileSync("mkfifo", [join(base, "pipe")]);
+
+    expect(await run(await readTool(), { path: "pipe" })).toEqual({
+      text: "pipe is not a regular file.",
+      failed: true,
+    });
   });
 
   test("says when the path is a folder, the file is empty, or the offset is past its end", async () => {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -147,6 +148,15 @@ describe("edit_file", () => {
     ).toBe(true);
   });
 
+  test("refuses a named pipe, whose text it would wait for good", async () => {
+    execFileSync("mkfifo", [join(base, "pipe")]);
+    const edit = await tool(createEditFile);
+
+    expect(
+      (await run(edit, { path: "pipe", old_text: "a", new_text: "b" }, NOTHING_SEEN)).text,
+    ).toBe("pipe is not a regular file.");
+  });
+
   test("asks first: it does not only read", async () => {
     expect((await tool(createEditFile)).readOnly).toBe(false);
   });
@@ -177,6 +187,15 @@ describe("write_file", () => {
 
     expect(result.text).toBe("Wrote src/a.ts: 1 line, where there were 3 lines.");
     expect(await onDisk("src/a.ts")).toBe("x\n");
+  });
+
+  test("refuses to write over a named pipe, whose old text it would wait for good", async () => {
+    execFileSync("mkfifo", [join(base, "pipe")]);
+    const write = await tool(createWriteFile);
+
+    expect((await run(write, { path: "pipe", text: "x" }, NOTHING_SEEN)).text).toBe(
+      "pipe is not a regular file.",
+    );
   });
 
   test("refuses a folder, a path under .git and .env", async () => {

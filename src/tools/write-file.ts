@@ -13,7 +13,7 @@ import { dirname } from "node:path";
 import type { FileChange, RunContext, Tool } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
 import { linesOf, unifiedDiff } from "./diff.ts";
-import { notAsSeen, sha256Of, textOf } from "./file-check.ts";
+import { notAFile, notAsSeen, sha256Of, textOf } from "./file-check.ts";
 import { type Folder, targetOf } from "./folder.ts";
 import { s } from "./schema.ts";
 
@@ -38,7 +38,8 @@ export function createWriteFile(folder: Folder): Tool {
     const { real, shown, canonical, exists } = where;
     let before: { readonly sha256: string; readonly text: string | undefined } | undefined;
     if (exists) {
-      if ((await stat(real)).isDirectory()) return { failed: `${shown} is a folder, not a file.` };
+      const kind = notAFile(await stat(real), shown);
+      if (kind !== undefined) return { failed: kind };
       const bytes = await readFile(real, { signal });
       const sha256 = sha256Of(bytes);
       const stale = notAsSeen(shown, canonical, sha256, context);

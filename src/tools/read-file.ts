@@ -10,7 +10,7 @@
 import { readFile, stat } from "node:fs/promises";
 import type { Tool, ToolResult } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
-import { sha256Of } from "./file-check.ts";
+import { notAFile, sha256Of } from "./file-check.ts";
 import { codeOf, type Folder, targetOf } from "./folder.ts";
 import { s } from "./schema.ts";
 
@@ -54,7 +54,8 @@ export function createReadFile(folder: Folder, resultChars: number): Tool {
       } catch (error) {
         return failure(`${shown} cannot be read (${codeOf(error)}).`);
       }
-      if (facts.isDirectory()) return failure(`${shown} is a folder, not a file.`);
+      const kind = notAFile(facts, shown);
+      if (kind !== undefined) return failure(kind);
       if (facts.size > MAX_FILE_BYTES) {
         return failure(
           `${shown} is ${mebibytes(facts.size)} MiB; read_file reads files of up to 10 MiB.`,
