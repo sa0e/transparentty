@@ -11,7 +11,9 @@
 # The steps:
 #   install  bun install: the packages of the harness, the page (gui/) and the window (desktop/)
 #   build    the page into gui/dist/ and the window's shell into desktop/dist/
-#   menu     add or refresh transparentty in the app menu, starting from this checkout
+#   menu     add or refresh transparentty in the app menu, starting from this checkout;
+#            refused in a linked worktree, or where git cannot tell, as the app menu would
+#            then start the window from the worktree
 #   check    bun run check
 #   open     bun run desktop: build, then open the window
 #   reset    delete for good, once you type yes, everything the harness and its window keep:
@@ -86,6 +88,37 @@ function reset_data
     echo "Deleted. The harness writes each stock prompt again when it first needs it."
 end
 
+# What this checkout is: "linked", a linked worktree, which has a git folder of its own
+# apart from the repository's shared one; "primary"; or "unknown", when git cannot read it.
+# A folder with no .git of its own is primary. git's variables are set aside, so the answer
+# is about this folder: a hook or an alias run in a worktree exports that worktree's GIT_DIR.
+function checkout_kind
+    if not test -e .git
+        echo primary
+        return
+    end
+    if not command -q git
+        echo unknown
+        return
+    end
+    set -l git env -u GIT_DIR -u GIT_COMMON_DIR -u GIT_WORK_TREE git
+    set -l own ($git rev-parse --absolute-git-dir 2>/dev/null)
+    or begin
+        echo unknown
+        return
+    end
+    set -l shared ($git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    or begin
+        echo unknown
+        return
+    end
+    if test "$own" = "$shared"
+        echo primary
+    else
+        echo linked
+    end
+end
+
 function run_step --argument-names name
     switch $name
         case install
@@ -98,6 +131,14 @@ function run_step --argument-names name
             bun run --cwd desktop build
         case menu
             step "Adding transparentty to the app menu (bun run desktop:install)"
+            switch (checkout_kind)
+                case linked
+                    echo "This checkout is a linked worktree, so the app menu would start the window from it. Run the menu step from the primary checkout." >&2
+                    return 4
+                case unknown
+                    echo "git cannot read this checkout, so it cannot tell whether it is a linked worktree, which the app menu must not start the window from. Run the menu step once git can read it." >&2
+                    return 4
+            end
             bun run desktop:install
         case check
             step "Checking: types, lint, tests (bun run check)"
@@ -141,9 +182,11 @@ for name in $steps
     set -l result $status
     if test $result -ne 0
         set_color red
-        # 3 is a step the user did not confirm, which is not a failure.
+        # 3 is a step the user did not confirm, and 4 one that may not run here: neither is a failure.
         if test $result -eq 3
             echo "Stopped: the step \"$name\" was not confirmed." >&2
+        else if test $result -eq 4
+            echo "Stopped: the step \"$name\" cannot run here." >&2
         else
             echo "Stopped: the step \"$name\" failed." >&2
         end
