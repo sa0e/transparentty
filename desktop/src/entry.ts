@@ -7,6 +7,7 @@
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { mustBeAFile } from "./files.ts";
 
 /**
  * The app's identity on Linux, the owner's choice: the entry's file name, the
@@ -51,12 +52,16 @@ export function entryText(where: { readonly repo: string; readonly bun: string }
  * Copies the icon, then writes the entry, making their folders when missing.
  * The icon goes first: the desktop reads a new entry the moment it appears,
  * and one that named an icon not there yet was seen to keep showing none.
+ *
+ * @throws {Error} when something other than a regular file is at the icon, its source or the entry, before anything is written.
  */
 export function installEntry(
   dataHome: string,
   where: { readonly repo: string; readonly bun: string; readonly iconSource: string },
 ): { readonly entry: string; readonly icon: string } {
   const files = entryFiles(dataHome);
+  // All three are looked at first, so a pipe at any of them leaves nothing written.
+  for (const file of [where.iconSource, files.icon, files.entry]) mustBeAFile(file);
   mkdirSync(join(files.icon, ".."), { recursive: true });
   copyFileSync(where.iconSource, files.icon);
   mkdirSync(join(files.entry, ".."), { recursive: true });

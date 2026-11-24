@@ -8,11 +8,13 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { isRegularFile, mustBeAFile } from "./files.ts";
 
 export type DesktopSettings = { readonly port?: number };
 
-/** The settings in `file`; none when it is missing or unreadable, and any field that is not right is left out. */
+/** The settings in `file`; none when it is missing, unreadable or not a regular file, and any field that is not right is left out. */
 export function readSettings(file: string): DesktopSettings {
+  if (!isRegularFile(file)) return {};
   let value: unknown;
   try {
     value = JSON.parse(readFileSync(file, "utf8"));
@@ -26,8 +28,13 @@ export function readSettings(file: string): DesktopSettings {
     : {};
 }
 
-/** Writes the settings whole, making the folder when it is missing. */
+/**
+ * Writes the settings whole, making the folder when it is missing.
+ *
+ * @throws {Error} when the file cannot be written, or something other than a regular file is there.
+ */
 export function writeSettings(file: string, settings: DesktopSettings): void {
+  mustBeAFile(file);
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`, { mode: 0o600 });
 }

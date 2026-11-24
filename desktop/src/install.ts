@@ -25,7 +25,11 @@ const files = installEntry(dataHome, {
   iconSource: join(repo, "desktop", "icon.svg"),
 });
 // The desktop notices a new entry by itself; where this tool exists, it notices at once.
-spawnSync("update-desktop-database", [join(dataHome, "applications")], { stdio: "ignore" });
+// It reads every entry in the folder, so a named pipe among them would hold it: it gets a limit.
+spawnSync("update-desktop-database", [join(dataHome, "applications")], {
+  stdio: "ignore",
+  timeout: 10_000,
+});
 console.log(
   `Added transparentty to the app menu, starting the window from ${repo}:\n  ${files.entry}\n  ${files.icon}\nTo take it away, delete those two files.`,
 );

@@ -139,7 +139,14 @@ async function run(): Promise<void> {
     settings.port !== undefined && (await portIsFree(settings.port))
       ? settings.port
       : await freePort();
-  writeSettings(SETTINGS, { port });
+  try {
+    writeSettings(SETTINGS, { port });
+  } catch (error) {
+    // Saving the port is a convenience: the window opens on it all the same.
+    console.error(
+      `The window's settings were not saved, so the next start may use another port: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
   const address = `http://${LOOPBACK}:${port}/`;
   const shown = window ?? openWindow(address);
   window = shown;

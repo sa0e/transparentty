@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,6 +28,14 @@ describe("settings", () => {
     expect(readSettings(file)).toEqual({ port: 41990 });
     expect((await stat(file)).mode & 0o777).toBe(0o600);
     expect(await readFile(file, "utf8")).toEndWith("}\n");
+  });
+
+  test("a named pipe is no settings, and is not written over, as either would wait for good", () => {
+    const file = join(base, "desktop.json");
+    execFileSync("mkfifo", [file]);
+
+    expect(readSettings(file)).toEqual({});
+    expect(() => writeSettings(file, { port: 41990 })).toThrow(`${file} is not a regular file.`);
   });
 
   test("a port that is not right is left out, and a folder an older file names is passed over", async () => {
