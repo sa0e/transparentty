@@ -19,7 +19,7 @@ The unattended run never touches `main`. `main` moves only in the morning, by a 
 
 The owner's choices that shape every run (first made for another project on 2026-10-25, adapted to transparentty on 2026-11-14):
 
-- **Scope:** everything merged since the last nightly review, plus one older area of the code on a rotation (table below), so the whole codebase is covered about once a week.
+- **Scope:** everything merged since the last nightly review, plus one older area of the code on a rotation (table below), so the whole codebase is covered about every eight nights.
 - **Backlog:** topics the owner queued in `BACKLOG.md` (next to this file), up to two a night, oldest first.
 - **Fix limits:** fix bugs, performance and code quality, and move small pieces where it helps organisation. Never change any of these; they become questions in the PR:
   - the bytes of a request sent to a provider;
@@ -66,17 +66,18 @@ Anything in steps 1 to 3 that fails goes into the start check (step 9), and the 
 
 Each area includes the `*.test.ts` files next to its sources.
 
-| key          | what                                                                                                                                                                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `edges`      | `src/main.ts`, `src/config/`, `src/server/` (the local protocol and its security boundary, ADR-0009), `src/ui/`                                                                                                                                        |
-| `turn`       | in `src/core/`: `turn`, `history`, `selection`, `reasoning`, `accumulator`, `reply`, `context`, `command`                                                                                                                                              |
-| `events`     | the rest of `src/core/` (`agent-event`, `event-log`, `wire-observer`, `wire-recorder`, `sse`, `retry`, `silence`, `errors`, `usage`, `stream-event`, `provider`, `tool`) and `src/tools/`                                                              |
-| `providers`  | `src/providers/` (both adapters, the shared stream code, the contract suite)                                                                                                                                                                           |
-| `page-model` | `gui/src/*.ts`: the page's view models, connection and event store                                                                                                                                                                                     |
-| `page-view`  | `gui/src/*.tsx`, `gui/src/styles.css`, `gui/index.html`, `gui/package.json`, `gui/tsconfig.json`                                                                                                                                                       |
-| `tooling`    | `scripts/`, `test/fixtures/`, the root config files (`package.json`, `tsconfig.json`, `biome.json`, `.gitignore`, `docs/settings.md`), and `CLAUDE.md` and `docs/architecture.md` checked against the code (a difference in `CLAUDE.md` is a question) |
+| key          | what                                                                                                                                                                                                                                                                        |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `edges`      | `src/main.ts`, `src/config/`, `src/server/` (the local protocol and its security boundary, ADR-0009), `src/ui/`                                                                                                                                                             |
+| `turn`       | in `src/core/`: `turn`, `history`, `selection`, `reasoning`, `accumulator`, `reply`, `context`, `command`                                                                                                                                                                   |
+| `events`     | the rest of `src/core/` (`agent-event`, `event-log`, `wire-observer`, `wire-recorder`, `sse`, `retry`, `silence`, `errors`, `usage`, `stream-event`, `provider`, `tool`) and `src/tools/`                                                                                   |
+| `providers`  | `src/providers/` (both adapters, the shared stream code, the contract suite)                                                                                                                                                                                                |
+| `page-model` | `gui/src/*.ts`: the page's view models, connection and event store                                                                                                                                                                                                          |
+| `page-view`  | `gui/src/*.tsx`, `gui/src/styles.css`, `gui/index.html`, `gui/package.json`, `gui/tsconfig.json`                                                                                                                                                                            |
+| `tooling`    | `scripts/`, `update.fish`, `test/fixtures/`, the root config files (`package.json`, `tsconfig.json`, `biome.json`, `.gitignore`, `docs/settings.md`), and `CLAUDE.md` and `docs/architecture.md` checked against the code (a difference in `CLAUDE.md` is a question)       |
+| `local`      | `src/agents/`, `src/prompts/`, `src/session/` and `src/system/`: what lives on this machine around the agent (the user's profiles and memories, prompts and `AGENTS.md`, sessions and their locks, the browser and the file manager); and `desktop/`, the window (ADR-0033) |
 
-Every tracked code file was in exactly one row on 2026-11-14. Some files are in no row, on purpose:
+Every tracked code file was in exactly one row on 2026-11-23. Some files are in no row, on purpose:
 
 - the ADRs, the research notes and `docs/investigate.md`: the owner's, read for context and never edited, not even a stale path (a stale one is a question);
 - the handoff notes and `docs/roadmap.html`;
@@ -103,7 +104,7 @@ If the range is empty, the deep-dive and any backlog topics alone are the run. I
 
 Load the `workflow-authoring` skill and run one workflow. This skill's instruction is the owner's opt-in to it.
 
-- **The files.** List the range's changed files with `git diff --numstat <range> -- src gui scripts test package.json tsconfig.json biome.json .gitignore docs/settings.md CLAUDE.md docs/architecture.md`, counting tests and fixtures with their sources. Range files in tonight's deep-dive area go to the deep-dive group only. Split the rest into 3-4 groups of similar size by area; neighbouring areas may share a group (`turn` with `events`, `providers` with `scripts/`, `page-model` with `page-view`). The deep-dive area is a group of its own. One reviewer per group (4-5 agents), each piped into one skeptic for that reviewer's findings (4-5 agents). About 10 agents in all.
+- **The files.** List the range's changed files with `git diff --numstat <range> -- src gui desktop scripts test update.fish package.json tsconfig.json biome.json .gitignore docs/settings.md CLAUDE.md docs/architecture.md`, counting tests and fixtures with their sources. Range files in tonight's deep-dive area go to the deep-dive group only. Split the rest into 3-4 groups of similar size by area; neighbouring areas may share a group (`turn` with `events`, `providers` with `scripts/`, `page-model` with `page-view`). The deep-dive area is a group of its own. One reviewer per group (4-5 agents), each piped into one skeptic for that reviewer's findings (4-5 agents). About 10 agents in all.
 - **Backlog topics.** Each one is a group of its own (a reviewer and a skeptic), free to read whatever files the topic needs, under the same fix limits. It takes a range group's slot: 3-4 range groups with no topics, 3 with one, 2 with two.
 - **What every reviewer and skeptic is told.** Pass the notes' line ranges from step 0 in the workflow's `args`, since a workflow script can't read files. Give each one:
   - the diff range, their files and the fix limits above;
