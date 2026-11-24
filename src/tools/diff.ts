@@ -28,8 +28,12 @@ type Op = { readonly kind: " " | "-" | "+"; readonly line: string };
 export function unifiedDiff(path: string, before: string | undefined, after: string): string {
   const ops = compare(comparable(before ?? ""), comparable(after));
   if (ops.every(({ kind }) => kind === " ")) return "";
-  const parts = [before === undefined ? "--- /dev/null" : `--- a/${path}`, `+++ b/${path}`];
-  for (const hunk of hunksOf(ops)) parts.push(...hunk);
+  // Spread into an array, not into `push`: a hunk can hold more lines than a call takes arguments.
+  const parts = [
+    before === undefined ? "--- /dev/null" : `--- a/${path}`,
+    `+++ b/${path}`,
+    ...hunksOf(ops).flat(),
+  ];
   const diff = parts.join("\n");
   return diff.length <= MAX_DIFF_CHARS
     ? diff

@@ -111,6 +111,13 @@ describe("unifiedDiff", () => {
     ]);
   });
 
+  test("diffs a new file of a million lines, more than a call takes arguments", () => {
+    const diff = unifiedDiff("many", undefined, "\n".repeat(1_000_000));
+
+    expect(diff.startsWith("--- /dev/null\n+++ b/many\n@@ -0,0 +1,1000000 @@\n+\n")).toBe(true);
+    expect(diff.endsWith("(the diff is cut at 1,000,000 characters)")).toBe(true);
+  });
+
   test("keeps the lines both share in the middle of a change", () => {
     const diff = unifiedDiff("a", "a\nb\nc\nd\n", "a\nx\nc\ny\n");
 
