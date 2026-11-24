@@ -523,7 +523,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
   // Asked to end, the program gives its session's lock back on the way out.
   process.on("SIGTERM", () => process.exit(EXIT_TERMINATED));
 
-  /** Makes the open session's file, if it has none yet: a session begins with its first conversation. */
+  /**
+   * Makes the open session's file, if it has none yet: a session begins with
+   * its first conversation. The turns run it once a prompt or a start is
+   * taken, before it is recorded, so a refused one begins no session.
+   */
   function beginSession(): void {
     if (open.file !== undefined) return;
     const { session, log } = open;
@@ -984,8 +988,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
   });
 
   if (!values.serve) {
-    beginSession();
-    const submission = open.turns.submit(prompt, "command_line");
+    const submission = open.turns.submit(prompt, "command_line", undefined, beginSession);
     if ("refused" in submission) throw new Error("The first prompt of a run was refused");
     return exitCodeOf(await submission.finished);
   }
@@ -995,8 +998,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
 
   function take(text: string, source: PromptSource, conversation?: EventId): CommandOutcome {
     if (folderGone()) return { refused: "folder_gone" };
-    beginSession();
-    const submission = open.turns.submit(text, source, conversation);
+    const submission = open.turns.submit(text, source, conversation, beginSession);
     if ("refused" in submission) return submission;
     // Not awaited: the reply arrives as events. An unexpected failure still ends the program.
     void submission.finished.then(exitCodeOf);
@@ -1057,7 +1059,6 @@ async function main(argv: string[], env: Environment): Promise<number> {
           case "start":
             if (folderGone()) return { refused: "folder_gone" };
             if (open.chat === true && command.agent !== undefined) return { refused: "in_chat" };
-            beginSession();
             return withLifetime(
               open.turns.start(
                 command.provider,
@@ -1065,6 +1066,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
                 command.prompt,
                 command.agent,
                 command.effort,
+                beginSession,
               ),
               command.cache,
             );

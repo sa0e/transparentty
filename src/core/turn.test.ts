@@ -4001,3 +4001,91 @@ describe("createTurns, with relief (ADR-0044)", () => {
     expect(kinds(log, "model_call_started")).toMatchObject([{ maxTokens, fittedFrom: 5000 }]);
   });
 });
+
+describe("createTurns, before a start or a prompt is recorded", () => {
+  /** A hook that notes how many events the log held each time it ran. */
+  function counting(log: ReturnType<typeof createEventLog>) {
+    const ran: number[] = [];
+    return { ran, hook: () => void ran.push(log.since().length) };
+  }
+
+  test("runs a start's hook only once the start is accepted, before anything of it is recorded", () => {
+    const { log, turns } = twoProviders();
+    const { ran, hook } = counting(log);
+
+    expect(turns.start("third", undefined, undefined, undefined, undefined, hook)).toEqual({
+      refused: "unknown_provider",
+    });
+    expect(turns.start("second", "m1", undefined, undefined, undefined, hook)).toEqual({
+      refused: "unknown_model",
+    });
+    expect(turns.start(undefined, undefined, undefined, undefined, "high", hook)).toEqual({
+      refused: "unknown_effort",
+    });
+    expect(turns.start(undefined, undefined, "missing", undefined, undefined, hook)).toEqual({
+      refused: "unknown_prompt",
+    });
+    expect(ran).toEqual([]);
+
+    const before = log.since().length;
+    expect(turns.start("second", undefined, undefined, undefined, undefined, hook)).toHaveProperty(
+      "accepted",
+    );
+    expect(ran).toEqual([before]);
+  });
+
+  test("runs a profile's start's hook too, and a first prompt's not before its prompt is found", () => {
+    const log = createEventLog(() => 0);
+    const { provider } = standIn([]);
+    const reviewer: Agent = {
+      name: "reviewer",
+      from: "project",
+      file: "/a/reviewer.json",
+      description: "Reviews a change",
+      prompt: "review",
+    };
+    const turns = createTurns({
+      log,
+      providers: only(provider),
+      settings: SETTINGS,
+      systemPrompt: (prompt) => (prompt === "review" ? { prompt, parts: [] } : undefined),
+      agent: (name) => (name === "reviewer" ? reviewer : undefined),
+    });
+    const { ran, hook } = counting(log);
+
+    expect(turns.submit("one", "client", undefined, hook)).toEqual({ refused: "unknown_prompt" });
+    expect(ran).toEqual([]);
+    const before = log.since().length;
+    expect(
+      turns.start(undefined, undefined, undefined, "reviewer", undefined, hook),
+    ).toHaveProperty("accepted");
+    expect(ran).toEqual([before]);
+  });
+
+  test("runs a prompt's hook only once it is taken, before the prompt or the conversation it starts", async () => {
+    const { log, turns } = setup([REPLY, REPLY]);
+    const { ran, hook } = counting(log);
+
+    expect(turns.submit("one", "client", 999, hook)).toEqual({ refused: "unknown_conversation" });
+    expect(ran).toEqual([]);
+    const before = log.since().length;
+    const first = accepted(turns.submit("one", "client", undefined, hook));
+    expect(ran).toEqual([before]);
+    expect(turns.submit("two", "client", undefined, hook)).toEqual({ refused: "busy" });
+    await first.finished;
+    expect(ran).toEqual([before]);
+
+    const conversation = log.since().find(({ kind }) => kind === "conversation_started")?.id;
+    const again = log.since().length;
+    await accepted(turns.submit("two", "client", conversation, hook)).finished;
+    expect(ran).toEqual([before, again]);
+    // As a session saved by a run that had a provider this one has not.
+    const gone = log.append({ kind: "conversation_started", provider: "gone", model: "g1" }).id;
+    expect(turns.submit("three", "client", gone, hook)).toEqual({ refused: "provider_not_set_up" });
+    expect(ran).toEqual([before, again]);
+
+    const none = createTurns({ log: createEventLog(() => 0), providers: [], settings: SETTINGS });
+    expect(none.submit("one", "client", undefined, hook)).toEqual({ refused: "no_provider" });
+    expect(ran).toEqual([before, again]);
+  });
+});

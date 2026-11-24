@@ -230,9 +230,16 @@ export type Turns = {
   /**
    * Takes a prompt, said in the conversation named, or else the first one, or
    * else one started for it with the first provider, and starts answering it,
-   * unless one is being answered there already.
+   * unless one is being answered there already. `beforeRecord` runs once the
+   * prompt is taken, before anything of it is recorded: the composition root
+   * begins the session there, so a refused prompt begins none (ADR-0028).
    */
-  submit(text: string, source: PromptSource, conversation?: EventId): Submission;
+  submit(
+    text: string,
+    source: PromptSource,
+    conversation?: EventId,
+    beforeRecord?: () => void,
+  ): Submission;
   /**
    * Asks the turn being answered in the conversation named to stop, or every
    * turn being answered when none is named, and records who asked. A reply
@@ -261,9 +268,17 @@ export type Turns = {
    * Starts a conversation from nothing, answered by the provider named, or
    * else by the first, with the model named, or else the one set up for it;
    * or as the profile named, by its prompt, and by its preferred provider
-   * and model when neither is named.
+   * and model when neither is named. `beforeRecord` runs once the start is
+   * accepted, before it is recorded, as for `submit`.
    */
-  start(provider?: string, model?: string, prompt?: string, agent?: string, effort?: Effort): Start;
+  start(
+    provider?: string,
+    model?: string,
+    prompt?: string,
+    agent?: string,
+    effort?: Effort,
+    beforeRecord?: () => void,
+  ): Start;
   /**
    * Takes an item out of what the conversation named, or else the first,
    * sends, or puts it back, and records that. It shapes that conversation's
@@ -1175,13 +1190,15 @@ export function createTurns(options: TurnsOptions): Turns {
 
   /**
    * Takes a prompt for a conversation and answers it; `run` is the boss's
-   * call that sent it, for a subagent's prompt (ADR-0039).
+   * call that sent it, for a subagent's prompt (ADR-0039). `beforeRecord`
+   * runs once the prompt is taken, before anything of it is recorded.
    */
   function submitTurn(
     text: string,
     source: PromptSource,
     named: EventId | undefined,
     run?: EventId,
+    beforeRecord?: () => void,
   ): Submission {
     // With no provider set up, nothing can answer (ADR-0049, decision 10).
     const [firstChoice] = providersNow();
@@ -1191,11 +1208,15 @@ export function createTurns(options: TurnsOptions): Turns {
     if (conversation === undefined) {
       const system = systemFor(undefined);
       if (system === "unknown_prompt") return { refused: "unknown_prompt" };
+      beforeRecord?.();
       conversation = begin({ kind: "conversation_started", ...answererOf(firstChoice) }, system);
+    } else {
+      // Only one named or found is checked: one begun above is there, answers nothing yet, and has the first provider.
+      if (!history.conversations.has(conversation)) return { refused: "unknown_conversation" };
+      if (running.has(conversation)) return { refused: "busy" };
+      if (providerGone(conversation)) return { refused: "provider_not_set_up" };
+      beforeRecord?.();
     }
-    if (!history.conversations.has(conversation)) return { refused: "unknown_conversation" };
-    if (running.has(conversation)) return { refused: "busy" };
-    if (providerGone(conversation)) return { refused: "provider_not_set_up" };
     const { id } = log.append(
       { kind: "prompt_submitted", text, source, ...(run === undefined ? {} : { run }) },
       conversation,
@@ -1717,7 +1738,8 @@ export function createTurns(options: TurnsOptions): Turns {
   }
 
   const self: Turns = {
-    submit: (text, source, named) => submitTurn(text, source, named),
+    submit: (text, source, named, beforeRecord) =>
+      submitTurn(text, source, named, undefined, beforeRecord),
     cancel(source, conversation) {
       if (conversation !== undefined && !history.conversations.has(conversation)) {
         return { refused: "unknown_conversation" };
@@ -1793,7 +1815,7 @@ export function createTurns(options: TurnsOptions): Turns {
       } as const;
       return { accepted: begin(started, system, answeredAs, effort) };
     },
-    start(wanted, model, prompt, agentName, effort) {
+    start(wanted, model, prompt, agentName, effort, beforeRecord) {
       if (providersNow().length === 0) return { refused: "no_provider" };
       const agent = agentName === undefined ? undefined : agentFor(agentName);
       if (typeof agent === "string") return { refused: agent };
@@ -1814,6 +1836,7 @@ export function createTurns(options: TurnsOptions): Turns {
       }
       const system = systemFor(prompt, agent);
       if (system === "unknown_prompt") return { refused: "unknown_prompt" };
+      beforeRecord?.();
       const started = { kind: "conversation_started", ...answererOf(answerer) } as const;
       return { accepted: begin(started, system, agent, effort) };
     },
