@@ -5,7 +5,9 @@
  * The lines both texts share at the start and the end are set aside first.
  * What is left is compared by its longest common run of lines when it is
  * small enough, and otherwise shown as removed and added whole, so a diff of
- * two large unrelated texts costs no more than reading them.
+ * two large unrelated texts costs no more than reading them. A last line with
+ * no line break after it is followed by git's marker line, so a change of only
+ * the final line break shows, and a diff can rebuild the file exactly.
  */
 
 /** Lines of context shown around each change. */
@@ -14,6 +16,8 @@ export const CONTEXT_LINES = 3;
 export const MAX_DIFF_CHARS = 1_000_000;
 /** The most cells the comparison of the changed middle may fill. */
 const MAX_CELLS = 4_000_000;
+/** The line git writes after a line that has no line break after it. */
+export const NO_FINAL_BREAK = "\\ No newline at end of file";
 
 type Op = { readonly kind: " " | "-" | "+"; readonly line: string };
 
@@ -22,7 +26,7 @@ type Op = { readonly kind: " " | "-" | "+"; readonly line: string };
  * undefined for a new file. Empty when nothing changed.
  */
 export function unifiedDiff(path: string, before: string | undefined, after: string): string {
-  const ops = compare(linesOf(before ?? ""), linesOf(after));
+  const ops = compare(comparable(before ?? ""), comparable(after));
   if (ops.every(({ kind }) => kind === " ")) return "";
   const parts = [before === undefined ? "--- /dev/null" : `--- a/${path}`, `+++ b/${path}`];
   for (const hunk of hunksOf(ops)) parts.push(...hunk);
@@ -55,26 +59,69 @@ export function linesOf(text: string): string[] {
   return (text.endsWith("\n") ? text.slice(0, -1) : text).split("\n");
 }
 
+/**
+ * A text's lines as they are compared. A last line with no line break after
+ * it keeps a `\n` on its end, which no line split at `\n` can hold, so it
+ * differs from the same line with a break, and its hunk can mark it.
+ */
+function comparable(text: string): string[] {
+  const lines = linesOf(text);
+  if (text === "" || text.endsWith("\n")) return lines;
+  return [...lines.slice(0, -1), `${lines.at(-1) ?? ""}\n`];
+}
+
+/** A compared line's text, without the `\n` that marks a last line with no break. */
+function textOf(line: string | undefined): string | undefined {
+  return line?.endsWith("\n") === true ? line.slice(0, -1) : line;
+}
+
 function compare(a: readonly string[], b: readonly string[]): Op[] {
   let start = 0;
   while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
-  let end = 0;
-  while (
-    end < a.length - start &&
-    end < b.length - start &&
-    a[a.length - 1 - end] === b[b.length - 1 - end]
-  )
-    end += 1;
+  const sharedEnd = (alike: (x: string | undefined, y: string | undefined) => boolean): number => {
+    let end = 0;
+    while (
+      end < a.length - start &&
+      end < b.length - start &&
+      alike(a[a.length - 1 - end], b[b.length - 1 - end])
+    )
+      end += 1;
+    return end;
+  };
+  // A change of the final line break alone stops the shared end at the last
+  // line. Were the middle left then too large to compare, it would be shown
+  // removed and added whole, so the end is found by the lines' text instead.
+  let end = sharedEnd((x, y) => x === y);
+  if (tooLarge(a.length - start - end, b.length - start - end)) {
+    end = sharedEnd((x, y) => textOf(x) === textOf(y));
+  }
   const same = (lines: readonly string[]): Op[] => lines.map((line) => ({ kind: " ", line }));
   const middle = middleOps(a.slice(start, a.length - end), b.slice(start, b.length - end));
-  return [...same(a.slice(0, start)), ...middle, ...same(a.slice(a.length - end))];
+  const lastA = a.at(-1) ?? "";
+  const lastB = b.at(-1) ?? "";
+  if (end === 0 || lastA === lastB) {
+    return [...same(a.slice(0, start)), ...middle, ...same(a.slice(a.length - end))];
+  }
+  // Only the last lines can differ in their break, so the rest of the shared end is the same.
+  return [
+    ...same(a.slice(0, start)),
+    ...middle,
+    ...same(a.slice(a.length - end, -1)),
+    { kind: "-", line: lastA },
+    { kind: "+", line: lastB },
+  ];
+}
+
+/** Whether comparing so many lines with so many would fill more cells than allowed. */
+function tooLarge(a: number, b: number): boolean {
+  return (a + 1) * (b + 1) > MAX_CELLS;
 }
 
 /** The changed middle: by longest common run of lines when small enough, else removed and added whole. */
 function middleOps(a: readonly string[], b: readonly string[]): Op[] {
   const removed = a.map((line): Op => ({ kind: "-", line }));
   const added = b.map((line): Op => ({ kind: "+", line }));
-  if (a.length === 0 || b.length === 0 || (a.length + 1) * (b.length + 1) > MAX_CELLS) {
+  if (a.length === 0 || b.length === 0 || tooLarge(a.length, b.length)) {
     return [...removed, ...added];
   }
   // longest[i][j]: the longest common run of a[i..] and b[j..], kept in one flat array.
@@ -136,7 +183,9 @@ function hunksOf(ops: readonly Op[]): string[][] {
     const bStart = bLength === 0 ? bBefore : bBefore + 1;
     return [
       `@@ -${aStart},${aLength} +${bStart},${bLength} @@`,
-      ...slice.map(({ kind, line }) => `${kind}${line}`),
+      ...slice.flatMap(({ kind, line }) =>
+        line.endsWith("\n") ? [`${kind}${line.slice(0, -1)}`, NO_FINAL_BREAK] : [`${kind}${line}`],
+      ),
     ];
   });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { linesChanged, linesOf, unifiedDiff } from "./diff.ts";
+import { linesChanged, linesOf, NO_FINAL_BREAK, unifiedDiff } from "./diff.ts";
 
 const numbered = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, n) => `line ${from + n}`);
@@ -51,6 +51,64 @@ describe("unifiedDiff", () => {
       "--- /dev/null\n+++ b/new.ts\n@@ -0,0 +1,2 @@\n+one\n+two",
     );
     expect(unifiedDiff("a", "same\n", "same\n")).toBe("");
+  });
+
+  test("marks a last line with no line break after it, as git does", () => {
+    const added = unifiedDiff("f.txt", "a\nb", "a\nb\n");
+    expect(added.split("\n")).toEqual([
+      "--- a/f.txt",
+      "+++ b/f.txt",
+      "@@ -1,2 +1,2 @@",
+      " a",
+      "-b",
+      "\\ No newline at end of file",
+      "+b",
+    ]);
+    expect(linesChanged(added)).toEqual({ added: 1, removed: 1 });
+    expect(unifiedDiff("f.txt", "a\nb\n", "a\nb").split("\n").slice(3)).toEqual([
+      " a",
+      "-b",
+      "+b",
+      NO_FINAL_BREAK,
+    ]);
+  });
+
+  test("marks an unchanged last line with no break, and a new file that ends in none", () => {
+    expect(unifiedDiff("f.txt", "a\nb\nc", "x\nb\nc").split("\n").slice(2)).toEqual([
+      "@@ -1,3 +1,3 @@",
+      "-a",
+      "+x",
+      " b",
+      " c",
+      NO_FINAL_BREAK,
+    ]);
+    expect(unifiedDiff("new.txt", undefined, "one")).toBe(
+      `--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1,1 @@\n+one\n${NO_FINAL_BREAK}`,
+    );
+  });
+
+  test("keeps the shared end of a large file when its final line break changes too", () => {
+    const before = `${numbered(1, 3000).join("\n")}\n`;
+    const after = before.replace("line 1\n", "line one\n").slice(0, -1);
+    const diff = unifiedDiff("big", before, after);
+
+    expect(linesChanged(diff)).toEqual({ added: 2, removed: 2 });
+    expect(diff.split("\n").slice(-4)).toEqual([
+      " line 2999",
+      "-line 3000",
+      "+line 3000",
+      NO_FINAL_BREAK,
+    ]);
+  });
+
+  test("keeps a diff as short as git's when the last line's text is found above it", () => {
+    expect(unifiedDiff("f", "@@\n@@", "\n@@\n").split("\n").slice(2)).toEqual([
+      "@@ -1,2 +1,2 @@",
+      "+",
+      " @@",
+      "-@@",
+      NO_FINAL_BREAK,
+    ]);
   });
 
   test("keeps the lines both share in the middle of a change", () => {
