@@ -4,7 +4,12 @@
  * closes what its last run left open. Pure: the files are an adapter's.
  */
 
-import type { AgentEvent, EventId } from "./agent-event.ts";
+import {
+  type AgentEvent,
+  describeError,
+  type ErrorDescription,
+  type EventId,
+} from "./agent-event.ts";
 import type { EventLog } from "./event-log.ts";
 import { historyOf } from "./history.ts";
 
@@ -65,12 +70,23 @@ export function summaryOf(
 }
 
 /**
+ * A summary has no stop: one left going when its session ended, by a stop of
+ * the program or by a move to another session, fails saying so (the owner's choice).
+ */
+const SESSION_ENDED: ErrorDescription = {
+  name: "SessionEndedError",
+  message: "The session ended before the summary was written.",
+};
+
+/**
  * Ends what the last run of a session left open when it stopped mid-turn,
  * with the events a stop records (the owner's choice, ADR-0028), so that no
  * view shows it as still going: a reply arriving is cancelled, a tool run
  * going ends cancelled, and a call that waited for an answer, or never ran,
  * is skipped as `program_stopped`, which tells the model the program
- * stopped, not the user. Returns how many events it appended.
+ * stopped, not the user. A relief or a ration going fails as a stop fails it,
+ * with the runtime's own abort, and a summary, which has no stop, fails saying
+ * its session ended. Returns how many events it appended.
  */
 export function closeUnfinished(log: EventLog): number {
   const events = log.since();
@@ -78,6 +94,7 @@ export function closeUnfinished(log: EventLog): number {
   const ended = new Set<EventId>();
   const finishedRuns = new Set<EventId>();
   const settledItems = new Set<EventId>();
+  const sidesEnded = new Set<EventId>();
   const promptOf = new Map<EventId, EventId>();
   for (const event of events) {
     if (event.parent === undefined) continue;
@@ -97,10 +114,20 @@ export function closeUnfinished(log: EventLog): number {
       case "tool_run_skipped":
         settledItems.add(event.item);
         break;
+      case "relief_applied":
+      case "relief_failed":
+      case "ration_finished":
+      case "ration_failed":
+      case "summary_proposed":
+      case "summary_failed":
+        sidesEnded.add(event.parent);
+        break;
       default:
         break;
     }
   }
+  // What a stop records for a call it ends: the runtime's abort, as the providers rethrow it.
+  const stopped = describeError(AbortSignal.abort().reason);
   const roundsOf = (call: EventId): number => {
     const prompt = promptOf.get(call);
     return [...promptOf.values()].filter((each) => each === prompt).length;
@@ -114,6 +141,16 @@ export function closeUnfinished(log: EventLog): number {
     }
     if (event.kind === "tool_run_started" && !finishedRuns.has(event.id)) {
       log.append({ kind: "tool_run_finished", outcome: { kind: "cancelled" } }, event.id);
+    }
+    if (sidesEnded.has(event.id)) continue;
+    if (event.kind === "relief_started") {
+      log.append({ kind: "relief_failed", why: "failed", error: stopped }, event.id);
+    }
+    if (event.kind === "ration_started") {
+      log.append({ kind: "ration_failed", item: event.item, error: stopped }, event.id);
+    }
+    if (event.kind === "summary_started") {
+      log.append({ kind: "summary_failed", error: SESSION_ENDED }, event.id);
     }
   }
   // Every call of a reply that asked for tools, and has no run, skip or ask answered by now, is skipped.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { AgentEvent, EventBody, EventId } from "./agent-event.ts";
+import { type AgentEvent, describeError, type EventBody, type EventId } from "./agent-event.ts";
 import { createEventLog } from "./event-log.ts";
 import { historyOf } from "./history.ts";
 import { closeUnfinished, summaryOf } from "./session.ts";
@@ -107,6 +107,61 @@ describe("summaryOf", () => {
 });
 
 describe("closeUnfinished", () => {
+  test("fails a relief and a ration that were going as a stop fails them, and a summary saying its session ended", () => {
+    const { log, add } = logWith();
+    const conversation = add({ kind: "conversation_started", provider: "p", model: "m" });
+    const prompt = add({ kind: "prompt_submitted", text: "hi", source: "client" }, conversation);
+    const relieving = (): EventBody => ({
+      kind: "relief_started",
+      conversation,
+      reason: "ceiling",
+      shape: "round",
+      held: 900,
+      window: 1000,
+      ceiling: 800,
+      through: prompt,
+      provider: "p",
+      model: "m",
+      prompt: "relief",
+      text: "Summarize.",
+    });
+    const summarizing = (): EventBody => ({
+      kind: "summary_started",
+      from: prompt,
+      to: prompt,
+      provider: "p",
+      model: "m",
+    });
+    const relief = add(relieving(), prompt);
+    const ration = add({ kind: "ration_started", item: 99, provider: "p", model: "m" }, prompt);
+    const summary = add(summarizing(), conversation);
+    // Each also ended once, as it may: none of those gets a second end.
+    add({ kind: "relief_applied", text: "Short.", usage: {} }, add(relieving(), prompt));
+    const rationed = add({ kind: "ration_started", item: 98, provider: "p", model: "m" }, prompt);
+    add({ kind: "ration_finished", item: 98, text: "cut", usage: {}, applied: true }, rationed);
+    add({ kind: "summary_proposed", text: "Short.", usage: {} }, add(summarizing(), conversation));
+    const failed = add(summarizing(), conversation);
+    add({ kind: "summary_failed", error: { name: "ApiError", message: "overloaded" } }, failed);
+
+    expect(closeUnfinished(log)).toBe(3);
+    const added = log.since().slice(-3);
+    expect(added.map(({ kind, parent }) => [kind, parent])).toEqual([
+      ["relief_failed", relief],
+      ["ration_failed", ration],
+      ["summary_failed", summary],
+    ]);
+    const stopped = describeError(AbortSignal.abort().reason);
+    expect(stopped.name).toBe("AbortError");
+    expect(added.map((event) => ("error" in event ? event.error : undefined))).toEqual([
+      stopped,
+      stopped,
+      { name: "SessionEndedError", message: "The session ended before the summary was written." },
+    ]);
+    expect(added[0]).toMatchObject({ why: "failed" });
+    expect(added[1]).toMatchObject({ item: 99 });
+    expect(closeUnfinished(log)).toBe(0);
+  });
+
   test("cancels a reply that was arriving, as the opening of the session asked", () => {
     const { log, add } = logWith();
     const conversation = add({ kind: "conversation_started", provider: "p", model: "m" });
