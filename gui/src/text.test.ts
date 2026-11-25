@@ -137,6 +137,7 @@ import {
   toolsSummaryText,
   toolUseText,
   totalsText,
+  usageNameText,
   whoText,
   windowLineText,
   workLineText,
@@ -1286,6 +1287,11 @@ describe("an agent's row in the Session panel", () => {
     expect(agentNameText({ agent: "test1", prompt: "Howdy" })).toBe("test1");
     expect(agentNameText({ prompt: "\nRename the field\nthen test" })).toBe("Rename the field");
     expect(agentNameText({})).toBe("New agent");
+  });
+
+  test("is said to be closed in its Usage row's hover text, once the user closed it", () => {
+    expect(usageNameText("Which way?", true)).toBe("Which way? (closed)");
+    expect(usageNameText("Which way?", false)).toBe("Which way?");
   });
 
   test("asks once before it is closed, saying what goes with it", () => {

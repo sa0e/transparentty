@@ -24,6 +24,7 @@ import {
   CAP_RESET_LABEL,
   CAP_RESET_NOTE,
   CHOOSE_AGENT_TEXT,
+  CLOSED_MARK_TEXT,
   capResetText,
   capResetTitle,
   estimateText,
@@ -57,6 +58,7 @@ import {
   spendText,
   spendTitle,
   USAGE_LABEL,
+  usageNameText,
 } from "./text.ts";
 import {
   type AgentSpend,
@@ -295,27 +297,40 @@ function Card({
   );
 }
 
-/** An agent's row: its name under its boss, its model, its cost, where the money went, its last call. */
+/**
+ * An agent's row: its name under its boss, its model, its cost, where the
+ * money went, its last call. One the user closed stays, since what it cost
+ * is in the session's sum, marked so and greyed; it cannot be chosen (ADR-0057).
+ */
 function AgentRow({ row, mine, choose }: { row: AgentSpend; mine: boolean; choose: () => void }) {
   const { agent, costs, last } = row;
   const name = agentNameText(agent);
   const model = agent.answerer?.model;
+  const closed = agent.closed === true;
+  const who = (
+    // The depth is a number, set as a property the stylesheet indents by.
+    <span className="agent" style={{ "--depth": agent.depth } as CSSProperties}>
+      {agent.depth > 0 ? <span className="nest">└</span> : null}
+      <span className="name">{name}</span>
+      <span className="id">({agentIdText(agent.id)})</span>
+      {closed ? <span className="closedmark">{CLOSED_MARK_TEXT}</span> : null}
+    </span>
+  );
   return (
     // The button in the Agent cell is the keyboard's way in; its click reaches the row's.
     <tr
-      className={mine ? "mine" : undefined}
-      onClick={choose}
-      title={spendRowTitle(name, model, costs, last)}
+      className={closed ? "closed" : mine ? "mine" : undefined}
+      onClick={closed ? undefined : choose}
+      title={spendRowTitle(usageNameText(name, closed), model, costs, last)}
     >
       <td className="who">
-        <button type="button" className="go" aria-pressed={mine} title={CHOOSE_AGENT_TEXT}>
-          {/* The depth is a number, set as a property the stylesheet indents by. */}
-          <span className="agent" style={{ "--depth": agent.depth } as CSSProperties}>
-            {agent.depth > 0 ? <span className="nest">└</span> : null}
-            <span className="name">{name}</span>
-            <span className="id">({agentIdText(agent.id)})</span>
-          </span>
-        </button>
+        {closed ? (
+          who
+        ) : (
+          <button type="button" className="go" aria-pressed={mine} title={CHOOSE_AGENT_TEXT}>
+            {who}
+          </button>
+        )}
       </td>
       <td className="model">{model ?? "—"}</td>
       <td className="cost">{spendText(costs)}</td>

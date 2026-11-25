@@ -2771,6 +2771,23 @@ details.section:not([open]) > .sectionname {
   color: var(--text-muted);
 }
 
+/* An agent the user closed: what it cost still counts, but it can no longer be chosen. */
+.usage .spend tr.closed {
+  cursor: default;
+}
+
+.usage .spend tr.closed td {
+  color: var(--text-muted);
+}
+
+/* The word after its number, which gives way first when the panel is narrow; the hover text says it too. */
+.usage .agent .closedmark {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* A subagent or a split sits under its boss: indented by its depth, after a corner. */
 .usage .agent {
   padding-left: calc(max(var(--depth, 0) - 1, 0) * 2ch);

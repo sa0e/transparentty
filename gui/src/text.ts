@@ -473,6 +473,14 @@ export function agentIdText(id: number): string {
   return `Agent ${id}`;
 }
 
+/** How the Usage panel marks an agent the user closed, after its number, and in its row's hover text (ADR-0057). */
+export const CLOSED_MARK_TEXT = "closed";
+
+/** An agent's name in its Usage row's hover text, saying when the user closed it. */
+export function usageNameText(name: string, closed: boolean): string {
+  return closed ? `${name} (${CLOSED_MARK_TEXT})` : name;
+}
+
 /** Where a split began: after which item, and of which agent when that one is not listed above it. */
 export function splitText({ from, depth }: ConversationRow): string | undefined {
   if (from === undefined) return undefined;

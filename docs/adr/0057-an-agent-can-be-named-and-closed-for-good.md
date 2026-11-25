@@ -30,7 +30,7 @@ Mine, in the plan:
 7. **What a closed agent refuses, as `closed`:** a prompt, a split, a rename and a second close. A boss's `message_subagent` to a closed subagent ends as `closed`, and so does a `delegate` or message call waiting on one the user closed. The boss reads "The user closed subagent 41 for good". The list of the boss's own subagents leaves closed ones out. Effort, cache and context edits stay allowed: they change nothing ever sent.
 8. **A stop for a close is recorded as `cancel_requested {source: "closed"}`,** after every `agent_closed` event, and each request before any switch is thrown, as a stop always was.
 9. **The first agent is the first open one:** `firstConversation` passes over closed agents. A command or prompt that names none goes there, and every panel that falls back to the first does too. An agent chosen and then closed gives way to it.
-10. **On the page,** the Session panel and the Monitor leave closed agents out. A split of a closed agent stands at the top, named by its origin's number. A closed subagent shows "Closed" on its boss's `delegate` card, in Open's place. Calls, Events and the Inspector are unchanged, since they show what happened.
+10. **On the page,** the Session panel and the Monitor leave closed agents out. A split of a closed agent stands at the top, named by its origin's number. A closed subagent shows "Closed" on its boss's `delegate` card, in Open's place. Usage keeps a closed agent, since what it cost is in the session's sum, greyed and marked "closed" after its number, and it cannot be chosen there. Calls, Events and the Inspector are unchanged, since they show what happened.
 11. **The Session panel's right-click menu** offers Rename… and Close agent for an agent, and Close agent alone for a subagent. Rename… edits the name in the row's place: Enter or leaving the box keeps it, Escape gives it up, and the empty name takes it away. Close agent asks once, in the row's place, since nothing brings it back. It says how many subagents close with it, and the focus starts on Keep it.
 12. **The page names an agent by the user's name first,** then its profile, then its first prompt. In the view models the user's name is the row's `title`, since a call's row already has a `name`, its tool's.
 
@@ -73,7 +73,6 @@ Closing for good keeps one meaning for "closed" and nothing more to list, at the
 ## Consequences
 
 - A session's log now says which agents the user closed and what each was called. A page that predates this shows every agent with its old name, as before.
-- The Usage panel still lists closed agents, unmarked. `main` has rewritten that panel since this branch began, so marking them there waits until the two meet.
 - A `no_change` refusal of a rename reads "The item is already in that state", as for effort and cache. The page sends no rename that changes nothing.
 
 ## Not covered
