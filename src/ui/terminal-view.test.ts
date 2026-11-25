@@ -384,6 +384,36 @@ describe("createTerminalView and the protocol server", () => {
     );
   });
 
+  test("says what the account has spent, as it said it, or why it was not read, and nothing for the asking", () => {
+    const { log, read } = setup(false);
+
+    const asked = log.append({ kind: "account_read_asked", provider: "anthropic", why: "open" }).id;
+    log.append(
+      {
+        kind: "account_read",
+        provider: "anthropic",
+        month: "2026-11",
+        spent: 12.345,
+        byModel: [{ model: "claude-opus-5-5", spent: 12.345 }],
+        refreshedAt: "2026-11-24T23:57:24Z",
+      },
+      asked,
+    );
+    log.append(
+      {
+        kind: "account_not_read",
+        provider: "anthropic",
+        error: { name: "ApiError", message: "Anthropic API error 404: Not found", status: 404 },
+      },
+      asked,
+    );
+
+    expect(read("notes")).toBe(
+      "[anthropic's account has spent $12.35 in 2026-11, complete to 2026-11-24T23:57:24Z]\n" +
+        "[anthropic's account was not read: Anthropic API error 404: Not found]\n",
+    );
+  });
+
   test("names a conversation's agent and system prompt part by part, and says when it wrote code.md", () => {
     const { log, read } = setup(false);
 

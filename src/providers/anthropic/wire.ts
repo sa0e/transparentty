@@ -215,8 +215,9 @@ export class MalformedResponseError extends Error {
   override readonly name = "MalformedResponseError";
   readonly body: unknown;
 
-  constructor(detail: string, body: unknown) {
-    super(`Malformed Messages API response: ${detail}`);
+  /** `api` names the answer's API, where it is not the Messages API: the Admin API, say. */
+  constructor(detail: string, body: unknown, api = "Messages API") {
+    super(`Malformed ${api} response: ${detail}`);
     this.body = body;
   }
 }

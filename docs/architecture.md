@@ -1172,7 +1172,8 @@ Its increments, each with a brief of its own:
 5. **Rate limits from the log,** and a spend-cap refusal, with their card.
 6. **The account read in the harness.**
    - 6a: the `ANTHROPIC_ADMIN_KEY` setting, its place in Settings, withheld from a command's environment and masked in results.
-   - 6b: the `AccountReader` port, its SDK adapter, its events, the `read_account` command, and the read when a session opens.
+   - 6b: the `AccountReader` port, its SDK adapter and its events.
+   - 6c: the `read_account` command, and the read when a session opens or the key is saved.
 7. **The page, the account half:** the month's card, the reset, the Billing link, Refresh, and the states with no key, an error and no data yet.
 8. **A live check in the desktop window,** approved first.
 
