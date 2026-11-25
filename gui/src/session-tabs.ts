@@ -28,6 +28,8 @@ export type OpenSession = {
   readonly folder?: string;
   /** It is a chat (ADR-0054): the strip then lists chats only. */
   readonly chat?: true;
+  /** The name the user gave it (ADR-0057), which names its tab before its first prompt does. */
+  readonly name?: string;
 };
 
 export const NO_SESSION: OpenSession = {
@@ -40,9 +42,12 @@ export const NO_SESSION: OpenSession = {
 export function applyOpenSessionEvent(open: OpenSession, event: AgentEvent): OpenSession {
   const started = open.started ?? event.time;
   switch (event.kind) {
-    // Recorded when the session begins, and again each time it is opened.
+    // Recorded when the session begins, and again each time it is opened, with its name.
     case "session_started":
-      return { ...open, started, session: event.session };
+      return named({ ...open, started, session: event.session }, event.name);
+    case "session_renamed":
+      if (event.session !== open.session) return { ...open, started };
+      return named({ ...open, started }, event.name);
     case "conversation_started":
       return { ...open, started, conversations: open.conversations + 1 };
     case "tools_available":
@@ -57,11 +62,18 @@ export function applyOpenSessionEvent(open: OpenSession, event: AgentEvent): Ope
   }
 }
 
-/** Counts every session closed, reopened or deleted, so the strip and the Closed menu are read again after each. */
+/** The open session with the name given, or with none. */
+function named(open: OpenSession, name: string | undefined): OpenSession {
+  const { name: _old, ...rest } = open;
+  return name === undefined ? rest : { ...rest, name };
+}
+
+/** Counts every session closed, reopened, deleted or renamed, so the strip and the Closed menu are read again after each. */
 export function applySessionListEvent(count: number, event: AgentEvent): number {
   return event.kind === "session_archived" ||
     event.kind === "session_unarchived" ||
-    event.kind === "session_deleted"
+    event.kind === "session_deleted" ||
+    event.kind === "session_renamed"
     ? count + 1
     : count;
 }
@@ -103,6 +115,8 @@ export type SessionTab =
       /** Its file cannot be read back, so opening it is refused. */
       readonly unreadable: boolean;
       readonly folder?: string;
+      /** The name the user gave it (ADR-0057). */
+      readonly name?: string;
     };
 
 /**
@@ -116,7 +130,7 @@ export type SessionTab =
 export function tabsOf(saved: readonly SessionSummary[], open: OpenSession): readonly SessionTab[] {
   const tabs: Extract<SessionTab, { kind: "saved" }>[] = saved
     .filter((summary) => summary.session !== open.session && onSide(summary, open.chat === true))
-    .map(({ session, title, conversations, started, unreadable, folder }) => ({
+    .map(({ session, title, conversations, started, unreadable, folder, name }) => ({
       kind: "saved",
       session,
       title,
@@ -125,6 +139,7 @@ export function tabsOf(saved: readonly SessionSummary[], open: OpenSession): rea
       open: false,
       unreadable: unreadable === true,
       ...(folder === undefined ? {} : { folder }),
+      ...(name === undefined ? {} : { name }),
     }));
   if (open.session !== undefined) {
     tabs.push({
@@ -136,6 +151,7 @@ export function tabsOf(saved: readonly SessionSummary[], open: OpenSession): rea
       open: true,
       unreadable: false,
       ...(open.folder === undefined ? {} : { folder: open.folder }),
+      ...(open.name === undefined ? {} : { name: open.name }),
     });
   }
   tabs.sort((one, other) => one.started - other.started);

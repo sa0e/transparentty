@@ -409,8 +409,9 @@ export const NEW_SESSION_NOTE = "not saved until it starts";
 
 type SavedTab = Extract<SessionTab, { kind: "saved" }>;
 
-/** A saved session's name on its tab: its first prompt, or what else names it. */
+/** A saved session's name on its tab: the name the user gave it, its first prompt, or what else names it. */
 export function tabTitle(tab: SavedTab): string {
+  if (tab.name !== undefined) return tab.name;
   if (tab.title !== "") return tab.title;
   return tab.unreadable ? tab.session : "No prompt yet";
 }
@@ -1574,6 +1575,8 @@ export const SHOW_IN_FILE_MANAGER_TEXT = "Show in file manager";
 export const CLOSE_SESSION_MENU_TEXT = "Close session";
 export const DELETE_SESSION_MENU_TEXT = "Delete\u2026";
 export const NOT_SAVED_YET_TEXT = "Not saved until it starts";
+export const RENAME_SESSION_TEXT = "Rename\u2026";
+export const SESSION_NAME_LABEL = "Session's name";
 
 /** The words of an agent's right-click menu in the Session panel. */
 export const AGENT_MENU_LABEL = "Agent";

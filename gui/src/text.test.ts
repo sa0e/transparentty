@@ -371,7 +371,8 @@ describe("a session's tab", () => {
     expect(startedText(new Date(2025, 0, 3, 8, 0).getTime(), now)).toBe("3 Jan 2025 08:00");
   });
 
-  test("names a session by its first prompt, or says it has none, or gives a file that cannot be read its name", () => {
+  test("names a session by the name you gave it, its first prompt, or says it has none, or gives a file that cannot be read its name", () => {
+    expect(tabTitle({ ...tab, title: "Fix the parser", name: "Parser" })).toBe("Parser");
     expect(tabTitle({ ...tab, title: "Fix the parser" })).toBe("Fix the parser");
     expect(tabTitle(tab)).toBe("No prompt yet");
     expect(tabTitle({ ...tab, unreadable: true })).toBe("2026-11-15T22-57-07Z-l6c5");

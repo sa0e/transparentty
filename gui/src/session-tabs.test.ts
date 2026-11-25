@@ -98,11 +98,48 @@ describe("tabsOf", () => {
 });
 
 describe("applySessionListEvent", () => {
-  test("counts each session closed, reopened or deleted, so the lists are read again", () => {
+  test("counts each session closed, reopened, deleted or renamed, so the lists are read again", () => {
     const event = (kind: string) =>
       ({ kind, id: 1, time: 0, session: "s", file: "f" }) as unknown as AgentEvent;
-    const kinds = ["session_archived", "session_unarchived", "session_deleted", "session_closed"];
-    expect(kinds.map(event).reduce(applySessionListEvent, 0)).toBe(3);
+    const kinds = [
+      "session_archived",
+      "session_unarchived",
+      "session_deleted",
+      "session_renamed",
+      "session_closed",
+    ];
+    expect(kinds.map(event).reduce(applySessionListEvent, 0)).toBe(4);
+  });
+});
+
+describe("a session's name (ADR-0057)", () => {
+  const renamed = (session: string, name?: string): EventBody => ({
+    kind: "session_renamed",
+    session,
+    file: `/s/${session}.name`,
+    ...(name === undefined ? {} : { name }),
+  });
+
+  test("comes with the open session's start, follows its renames, and not another's", () => {
+    expect(openOf({ ...BEGUN, name: "Release" }).name).toBe("Release");
+    expect(openOf(BEGUN, renamed("s-now", "Notes")).name).toBe("Notes");
+    expect(openOf(BEGUN, renamed("s-now", "Notes"), renamed("s-now"))).not.toHaveProperty("name");
+    expect(openOf(BEGUN, renamed("s-other", "Other"))).not.toHaveProperty("name");
+  });
+
+  test("is what a start says when the session is opened again, over an older rename", () => {
+    expect(openOf(BEGUN, renamed("s-now", "Old"), BEGUN)).not.toHaveProperty("name");
+  });
+
+  test("goes on each tab, from the list and from the open session's log", () => {
+    const open = openOf({ ...BEGUN, name: "Now" });
+    const tabs = tabsOf([saved("s-old", 1, { name: "Before" })], open);
+
+    expect(tabs.map((tab) => (tab.kind === "saved" ? tab.name : tab.kind))).toEqual([
+      "Before",
+      "Now",
+      "new",
+    ]);
   });
 });
 

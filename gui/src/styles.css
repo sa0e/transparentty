@@ -2122,6 +2122,12 @@ details.section:not([open]) > .sectionname {
   background: var(--surface-raised);
 }
 
+/* A tab's name being edited, in the tab's place, about as wide as a tab. */
+.sessions .tab > .namebox {
+  width: 200px;
+  margin: 6px 8px;
+}
+
 .sessions .tab > .close {
   margin-right: 6px;
   padding: 2px 5px;

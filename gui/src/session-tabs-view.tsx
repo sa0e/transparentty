@@ -6,6 +6,7 @@ import { ClosedSessions } from "./closed-sessions.tsx";
 import { fetchClosedSessions, fetchSessions, sendCommand } from "./connection.ts";
 import { type MenuItem, menuOrigin } from "./context-menu.ts";
 import { ContextMenu, type OpenMenu } from "./context-menu.tsx";
+import { NameBox } from "./name-box.tsx";
 import { useSession } from "./session.ts";
 import {
   applyOpenSessionEvent,
@@ -24,7 +25,9 @@ import {
   NEW_SESSION_TEXT,
   NOT_SAVED_YET_TEXT,
   newSessionNote,
+  RENAME_SESSION_TEXT,
   SESSION_MENU_LABEL,
+  SESSION_NAME_LABEL,
   SHOW_IN_FILE_MANAGER_TEXT,
   showShortfallText,
   tabNote,
@@ -39,8 +42,9 @@ import { useFold } from "./use-fold.ts";
  * session, or a new one; the page then starts over by itself, because the
  * stream names another session. A refusal, such as while a reply is being
  * written, is shown under the strip in the agent's words. A right-click on a
- * tab opens the page's own menu (ADR-0033), whose "Show in file manager" asks
- * the agent; a note says when that fell short. The closed sessions are a
+ * tab opens the page's own menu (ADR-0033): Rename… edits the tab's name in
+ * its place (ADR-0057), and "Show in file manager" asks the agent; a note
+ * says when that fell short. The closed sessions are a
  * list under the strip's last button (`closed-sessions.tsx`). The strip
  * lists one side of the bar's switch, the open session's: chats, or coding
  * sessions (ADR-0054); the switch's own refusal is shown here too.
@@ -55,6 +59,8 @@ export function SessionTabs({ sideProblem }: { sideProblem: string | undefined }
   const [menu, setMenu] = useState<OpenMenu>();
   const outcomes = useFold(store, applyShowEvent, NO_OUTCOMES);
   const [asked, setAsked] = useState<EventId>();
+  // The session whose tab is a box its name is edited in.
+  const [renaming, setRenaming] = useState<string>();
 
   // Read each time the page starts over, which opening any session makes it do,
   // and again after a session is closed, reopened or deleted.
@@ -116,6 +122,23 @@ export function SessionTabs({ sideProblem }: { sideProblem: string | undefined }
           {tabsOf(saved, open).map((tab) => {
             const newText = chat ? NEW_CHAT_TEXT : NEW_SESSION_TEXT;
             const title = tab.kind === "new" ? newText : tabTitle(tab);
+            if (tab.kind === "saved" && tab.session === renaming) {
+              const { session } = tab;
+              return (
+                <div className={tab.open ? "tab open" : "tab"} key={session}>
+                  <NameBox
+                    current={tab.name}
+                    shown={title}
+                    label={SESSION_NAME_LABEL}
+                    done={(name) => {
+                      setRenaming(undefined);
+                      if (name !== undefined) void send({ kind: "rename_session", session, name });
+                    }}
+                  />
+                </div>
+              );
+            }
+            const rename = { label: RENAME_SESSION_TEXT };
             return (
               <div
                 className={tab.open ? "tab open" : "tab"}
@@ -128,8 +151,12 @@ export function SessionTabs({ sideProblem }: { sideProblem: string | undefined }
                     openMenu(
                       event,
                       tab.kind === "new"
-                        ? [{ ...showItem(""), unavailable: NOT_SAVED_YET_TEXT }]
+                        ? [
+                            { ...rename, choose: () => {}, unavailable: NOT_SAVED_YET_TEXT },
+                            { ...showItem(""), unavailable: NOT_SAVED_YET_TEXT },
+                          ]
                         : [
+                            { ...rename, choose: () => setRenaming(tab.session) },
                             showItem(tab.session),
                             {
                               label: CLOSE_SESSION_MENU_TEXT,
