@@ -25,6 +25,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
+import type { FileRefusal } from "../core/agent-event.ts";
 import {
   CHAT_PROMPT,
   CHAT_TEMPLATE,
@@ -61,14 +62,10 @@ export type ProjectFence = {
   readonly refused?: (refusal: RefusedFile) => void;
 };
 
-/**
- * A project file that is there but is not read, and why: every link on it
- * leads `outside` the project, to a path that is `denied`, or to something
- * `not_a_file`; or it is `unreadable`, `code` saying why, such as `EACCES`.
- */
+/** A project file that is there but is not read, and why; for `unreadable`, `code` is the system's, such as `EACCES`. */
 export type RefusedFile = {
   readonly file: string;
-  readonly why: "outside" | "denied" | "not_a_file" | "unreadable";
+  readonly why: FileRefusal;
   readonly code?: string;
 };
 

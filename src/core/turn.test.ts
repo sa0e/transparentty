@@ -1607,6 +1607,37 @@ describe("createTurns, with a system prompt", () => {
     expect(asked[0]?.request.system).toEqual(["Run the tests."]);
   });
 
+  test("records each of the project's files that was not read under the conversation, after its system prompt", async () => {
+    const log = createEventLog(() => 0);
+    const answers = standIn([THOUGHTFUL]);
+    const refused = {
+      part: "agents_md",
+      name: "AGENTS.md",
+      file: "/w/AGENTS.md",
+      why: "outside",
+    } as const;
+    const turns = createTurns({
+      log,
+      providers: only(answers.provider),
+      settings: SETTINGS,
+      systemPrompt: () => ({
+        prompt: "code",
+        parts: [{ kind: "prompt", name: "code", file: "/p/code.md", text: "Be brief." }],
+        refused: [refused],
+      }),
+    });
+    await accepted(turns.submit("hi", "client")).finished;
+
+    const under = log.since().filter(({ parent }) => parent === 1);
+    expect(under.slice(0, 2).map(({ kind }) => kind)).toEqual([
+      "system_prompt_set",
+      "prompt_file_refused",
+    ]);
+    expect(under[0]).not.toHaveProperty("refused");
+    expect(under[1]).toMatchObject(refused);
+    expect(answers.asked[0]?.request.system).toEqual(["Be brief."]);
+  });
+
   test("keeps the origin's system prompt for a split, and leaves out the reasoning written under another when a split names one", async () => {
     const { log, turns, asked } = prompted();
     await accepted(turns.submit("one", "client")).finished;

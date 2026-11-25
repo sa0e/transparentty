@@ -36,6 +36,7 @@ import type {
   ErrorDescription,
   EventId,
   PromptSource,
+  RefusedPart,
   SystemPart,
   ToolListing,
   UsageReport,
@@ -189,8 +190,15 @@ export type History = {
 /** Whether a conversation's tool results are rationed, and by whom (ADR-0032). */
 export type Rationing = { readonly on: boolean; readonly provider: string; readonly model: string };
 
-/** A conversation's system prompt: the prompt it was started with, by name, and the parts sent. */
-export type SystemPrompt = { readonly prompt: string; readonly parts: readonly SystemPart[] };
+/**
+ * A conversation's system prompt: the prompt it was started with, by name,
+ * the parts sent, and the project's files that were there but not read.
+ */
+export type SystemPrompt = {
+  readonly prompt: string;
+  readonly parts: readonly SystemPart[];
+  readonly refused?: readonly RefusedPart[];
+};
 
 /** A run, as its result needs it: the model call whose reply asked, the call's block, the tool's name. */
 type Run = { readonly call: EventId; readonly item: EventId; readonly name: string };

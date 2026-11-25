@@ -417,6 +417,14 @@ export type EventBody =
    */
   | { readonly kind: "prompt_file_written"; readonly file: string }
   /**
+   * A project's prompt file is there but was not read, as a file tool would
+   * not open its path (the owner's answer to the nightly review of
+   * 2026-11-23): a refused `AGENTS.md` is not sent, and a refused prompt
+   * gives way to the user's of its name. Under the conversation whose system
+   * prompt it was read for; one of the harness's own prompts has no parent.
+   */
+  | ({ readonly kind: "prompt_file_refused" } & RefusedPart)
+  /**
    * A conversation, its parent, is answered as an agent (ADR-0030, decision 6):
    * its definition as it was read when the conversation started, which
    * chose the prompt, provider and model recorded beside it.
@@ -790,6 +798,25 @@ export type SystemPart = {
   readonly file: string;
   /** Its text as sent, its placeholders filled. */
   readonly text: string;
+};
+
+/**
+ * Why a project's file was not read: every link on it leads `outside` the
+ * project, to a path on the deny list (`denied`), or to something that is
+ * `not_a_file`; or it is `unreadable`.
+ */
+export type FileRefusal = "outside" | "denied" | "not_a_file" | "unreadable";
+
+/** A project's file that is there but was not read: which part it would have been, and why. */
+export type RefusedPart = {
+  /** A prompt from the project's prompts folder, or the project's instructions. */
+  readonly part: "prompt" | "agents_md";
+  /** The prompt's name, or `AGENTS.md`. */
+  readonly name: string;
+  readonly file: string;
+  readonly why: FileRefusal;
+  /** For `unreadable`, the system's code, such as `EACCES`. */
+  readonly code?: string;
 };
 
 /**

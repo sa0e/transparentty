@@ -50,6 +50,7 @@ import {
   formatModelsListed,
   formatModelsUnlisted,
   formatPromptDeleted,
+  formatPromptFileRefused,
   formatPromptFileWritten,
   formatPromptSaved,
   formatRationed,
@@ -561,6 +562,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "prompt_file_written":
           notes(formatPromptFileWritten(event.file));
+          return;
+        case "prompt_file_refused":
+          notes(formatPromptFileRefused(event));
           return;
         case "prompt_saved":
           notes(formatPromptSaved(event.name, event.file));

@@ -694,9 +694,18 @@ export function createTurns(options: TurnsOptions): Turns {
   ): EventId {
     const { id } = log.append(started);
     if (agent !== undefined) log.append({ kind: "agent_set", agent }, id);
-    if (system !== undefined) log.append({ kind: "system_prompt_set", ...system }, id);
+    if (system !== undefined) recordSystem(system, id);
     if (effort !== undefined) log.append({ kind: "effort_set", effort }, id);
     return id;
+  }
+
+  /** Records a conversation's system prompt under it, then each of the project's files that was there but not read. */
+  function recordSystem(system: SystemPrompt, conversation: EventId): void {
+    const { refused, ...set } = system;
+    log.append({ kind: "system_prompt_set", ...set }, conversation);
+    for (const part of refused ?? []) {
+      log.append({ kind: "prompt_file_refused", ...part }, conversation);
+    }
   }
 
   /** The effort levels a provider's model takes, as its newest list gives them (ADR-0037). */
@@ -1097,7 +1106,7 @@ export function createTurns(options: TurnsOptions): Turns {
         run,
       );
       if (agent !== undefined) log.append({ kind: "agent_set", agent }, subagent);
-      if (system !== undefined) log.append({ kind: "system_prompt_set", ...system }, subagent);
+      if (system !== undefined) recordSystem(system, subagent);
       return speak(boss, run, subagent, task);
     });
   }

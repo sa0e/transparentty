@@ -1,4 +1,10 @@
-import type { AgentEvent, ConversationOrigin, EventId, ShowTry } from "../core/agent-event.ts";
+import type {
+  AgentEvent,
+  ConversationOrigin,
+  EventId,
+  RefusedPart,
+  ShowTry,
+} from "../core/agent-event.ts";
 import { NEXT_START_SETTINGS, type SettingName } from "../core/settings.ts";
 import { spelledOut } from "./text.ts";
 
@@ -115,6 +121,21 @@ export function formatPromptFileWritten(file: string): string {
         ? "what a model is told when its reply reaches its output limit"
         : "what every new conversation is told";
   return `[wrote ${file} from the stock template; edit it to change ${told}]\n`;
+}
+
+/** Says that a project's prompt file was not read, and why: the fence on a project's files. */
+export function formatPromptFileRefused(refused: RefusedPart): string {
+  const why =
+    refused.why === "outside"
+      ? "is a link that leads outside the folder"
+      : refused.why === "denied"
+        ? "leads to a file on the deny list"
+        : refused.why === "not_a_file"
+          ? "is not a regular file"
+          : `cannot be read (${refused.code ?? "an unknown error"})`;
+  return refused.part === "agents_md"
+    ? `[AGENTS.md not sent: ${refused.file} ${why}]\n`
+    : `[the project's prompt ${refused.name} not used: ${refused.file} ${why}]\n`;
 }
 
 /** Says that one of the user's prompts was saved from the page, and where (ADR-0030). */

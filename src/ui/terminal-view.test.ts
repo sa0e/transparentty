@@ -405,6 +405,48 @@ describe("createTerminalView and the protocol server", () => {
     );
   });
 
+  test("says when a project's prompt file was not read, and why", () => {
+    const { log, read } = setup(false);
+    const prompts = "/w/.transparentty/prompts";
+
+    log.append({
+      kind: "prompt_file_refused",
+      part: "agents_md",
+      name: "AGENTS.md",
+      file: "/w/AGENTS.md",
+      why: "outside",
+    });
+    log.append({
+      kind: "prompt_file_refused",
+      part: "prompt",
+      name: "code",
+      file: `${prompts}/code.md`,
+      why: "denied",
+    });
+    log.append({
+      kind: "prompt_file_refused",
+      part: "prompt",
+      name: "relief",
+      file: `${prompts}/relief.md`,
+      why: "not_a_file",
+    });
+    log.append({
+      kind: "prompt_file_refused",
+      part: "prompt",
+      name: "review",
+      file: `${prompts}/review.md`,
+      why: "unreadable",
+      code: "EACCES",
+    });
+
+    expect(read("notes")).toBe(
+      "[AGENTS.md not sent: /w/AGENTS.md is a link that leads outside the folder]\n" +
+        `[the project's prompt code not used: ${prompts}/code.md leads to a file on the deny list]\n` +
+        `[the project's prompt relief not used: ${prompts}/relief.md is not a regular file]\n` +
+        `[the project's prompt review not used: ${prompts}/review.md cannot be read (EACCES)]\n`,
+    );
+  });
+
   test("says where the server listens", () => {
     const { log, read } = setup(false);
 
