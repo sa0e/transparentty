@@ -112,6 +112,7 @@ function desk(): Desk {
       },
     ],
     told: [],
+    refused: [],
   };
 }
 

@@ -58,7 +58,7 @@ export type Arriving = {
 };
 
 export type Fill = {
-  /** A part with nothing in it has no row. */
+  /** A part with nothing in it has no row, unless it is a part of the system prompt the fence refused. */
   readonly parts: readonly Part<PartKind>[];
   /** The messages' row opened: a row for each pile, then the summaries, then the reply arriving. */
   readonly messages: readonly Part<MessagesKind>[];
@@ -108,7 +108,11 @@ export function fillOf(
     characters: sum(messages.map(({ characters }) => characters)),
     tokens: sum(messages.map(({ tokens }) => tokens)),
   };
-  const parts = [...told, tools, conversation].filter(({ count }) => count > 0);
+  // A part of the system prompt the fence refused keeps its row, empty, so why it is empty can be read.
+  const refused: ReadonlySet<string> = new Set(desk.refused.map(({ part }) => part));
+  const parts = [...told, tools, conversation].filter(
+    ({ kind, count }) => count > 0 || refused.has(kind),
+  );
   const used = sum(parts.map(({ tokens }) => tokens));
   const kept = window === undefined ? undefined : window - ceilingOf(window);
   // A reply still arriving is off the desk until it ends; it has a row of its own.

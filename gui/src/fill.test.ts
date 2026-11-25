@@ -49,6 +49,7 @@ const DESK: Desk = {
     { kind: "prompt", name: "local", file: "/prompts/local.md", text: "p".repeat(200) },
     { kind: "memory", name: "memory", file: "/memory.md", text: "m".repeat(100) },
   ],
+  refused: [],
 };
 
 const QUARTER = { perCharacter: 0.25 };
@@ -88,6 +89,26 @@ describe("fillOf", () => {
     expect(fill.messages).toEqual([
       { kind: "you", count: 1, characters: 400, tokens: 100 },
       { kind: "reply", count: 2, characters: 800, tokens: 200 },
+    ]);
+    expect(fill.used).toBe(450);
+  });
+
+  test("keeps an empty row for AGENTS.md when the fence refused it, so why can be read", () => {
+    const refused = [
+      {
+        part: "agents_md" as const,
+        name: "AGENTS.md",
+        file: "/w/AGENTS.md",
+        why: "outside" as const,
+      },
+    ];
+    const fill = fillOf({ ...DESK, refused }, QUARTER, 200_000);
+    expect(fill.parts.map(({ kind, count }) => [kind, count])).toEqual([
+      ["prompt", 1],
+      ["agents_md", 0],
+      ["memory", 1],
+      ["tools", 1],
+      ["messages", 3],
     ]);
     expect(fill.used).toBe(450);
   });

@@ -382,6 +382,27 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       const { prompt, parts } = event;
       return { ...history, systems: new Map(history.systems).set(conversation, { prompt, parts }) };
     }
+    case "prompt_file_refused": {
+      // A project's file not read for a conversation's system prompt goes with it, so the page can say why.
+      const conversation = event.parent;
+      const system = conversation === undefined ? undefined : history.systems.get(conversation);
+      if (conversation === undefined || system === undefined) return history;
+      const { part, name, file, why, code } = event;
+      const refused: RefusedPart = {
+        part,
+        name,
+        file,
+        why,
+        ...(code === undefined ? {} : { code }),
+      };
+      return {
+        ...history,
+        systems: new Map(history.systems).set(conversation, {
+          ...system,
+          refused: [...(system.refused ?? []), refused],
+        }),
+      };
+    }
     case "rationing_set": {
       const conversation = event.parent;
       if (conversation === undefined) return history;

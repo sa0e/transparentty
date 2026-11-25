@@ -14,10 +14,12 @@ import {
   NEW_PROMPT_PLACEHOLDER,
   NO_PROMPTS_NOTE,
   NO_PROMPTS_TEXT,
+  NOT_USED_TEXT,
   PROMPTS_NOTE,
   projectPromptNote,
   promptFromText,
   RESET_CONFIRM_TEXT,
+  refusedPromptNote,
   sizeText,
 } from "./text.ts";
 
@@ -110,12 +112,18 @@ export function PromptsPanel() {
                     <button
                       type="button"
                       aria-pressed={prompt === shown}
-                      className={prompt.hidden === true ? "hidden" : ""}
+                      className={
+                        prompt.hidden === true || prompt.refused !== undefined ? "hidden" : ""
+                      }
                       onClick={() => choose(prompt)}
                     >
                       <span>{prompt.name}</span>
                       <span className="note">
-                        {prompt.hidden === true ? "hidden" : sizeText(prompt.text.length)}
+                        {prompt.refused !== undefined
+                          ? NOT_USED_TEXT
+                          : prompt.hidden === true
+                            ? "hidden"
+                            : sizeText(prompt.text.length)}
                       </span>
                     </button>
                   </li>
@@ -150,13 +158,17 @@ export function PromptsPanel() {
             )}
             {!yours && <p className="note">{projectPromptNote(shown.file)}</p>}
             {shown.hidden === true && <p className="note">{HIDDEN_PROMPT_NOTE}</p>}
-            <textarea
-              aria-label={`The prompt ${shown.name}`}
-              spellCheck={false}
-              readOnly={!yours}
-              value={text}
-              onChange={(event) => setDraft(event.target.value)}
-            />
+            {shown.refused !== undefined ? (
+              <p className="note">{refusedPromptNote(shown.name, shown.refused)}</p>
+            ) : (
+              <textarea
+                aria-label={`The prompt ${shown.name}`}
+                spellCheck={false}
+                readOnly={!yours}
+                value={text}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+            )}
             {yours && (
               <div className="keeprow">
                 <button type="button" onClick={() => void save()} disabled={draft === undefined}>

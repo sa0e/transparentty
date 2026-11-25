@@ -21,6 +21,7 @@ import type {
   EditedItem,
   EventId,
   ProviderOffer,
+  RefusedPart,
   SystemPart,
   ToolListing,
 } from "../../src/core/agent-event.ts";
@@ -233,6 +234,8 @@ export type Desk = {
   readonly offered: readonly OfferedTool[];
   /** The conversation's system prompt, part by part, as recorded when it started (ADR-0030). */
   readonly told: readonly SystemPart[];
+  /** The project's files that were there when it started but were not read, and why. */
+  readonly refused: readonly RefusedPart[];
   /** What the next request will likely read from the cache and write to it (ADR-0031); absent with nothing to go by. */
   readonly cache?: CachePreview;
   /** Where the conversation's last request asked the cache to keep its start, and for how long. */
@@ -371,8 +374,9 @@ export function deskOf(
     ...tool,
     characters: sizeOfTool(tool),
   }));
-  const told =
-    view.history.systems.get(conversation ?? firstConversation(view.history) ?? 0)?.parts ?? [];
+  const system = view.history.systems.get(conversation ?? firstConversation(view.history) ?? 0);
+  const told = system?.parts ?? [];
+  const refused = system?.refused ?? [];
   const cache = cacheOf(view, selection, conversation, now);
   const markers = markersOf(view, conversation ?? firstConversation(view.history));
   return {
@@ -384,6 +388,7 @@ export function deskOf(
     characters: total(on),
     offered,
     told,
+    refused,
     ...(cache === undefined ? {} : { cache }),
     ...(markers === undefined ? {} : { markers }),
   };

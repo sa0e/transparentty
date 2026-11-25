@@ -59,6 +59,7 @@ import {
   partTitleText,
   rateLineText,
   readerFiguresText,
+  refusedPartNote,
   roomText,
   showAllText,
   TOOLS_MODEL_TEXT,
@@ -226,10 +227,19 @@ function Reader(props: {
     case "agents_md":
     case "memory": {
       const parts = desk.told.filter(({ kind }) => kind === part);
+      const refused = desk.refused.filter((refusal) => refusal.part === part);
       return (
         <>
           {head()}
-          {parts.length === 0 && <p className="note">{NONE_SENT_TEXT}</p>}
+          {parts.length === 0 && refused.length === 0 && <p className="note">{NONE_SENT_TEXT}</p>}
+          {refused.map((refusal) => (
+            // A conversation's start reads each file once, so a file names its refusal.
+            <p key={refusal.file} className="note">
+              {refusedPartNote(refusal)}
+              <br />
+              {refusal.file}
+            </p>
+          ))}
           {parts.map(({ name, file, text }) => (
             <TextCard key={file} title={name} path={file} text={text} characters={text.length} />
           ))}

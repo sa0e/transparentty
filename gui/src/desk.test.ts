@@ -602,6 +602,7 @@ describe("deskOf, with the providers the run offers", () => {
       characters: 0,
       offered: [],
       told: [],
+      refused: [],
     });
   });
 
@@ -629,6 +630,39 @@ describe("deskOf, with the providers the run offers", () => {
     );
 
     expect(made?.told).toEqual(parts);
+  });
+
+  test("keeps the project's files a conversation's start did not read, and why, but not those of no conversation", () => {
+    const refused = {
+      part: "agents_md" as const,
+      name: "AGENTS.md",
+      file: "/w/AGENTS.md",
+      why: "outside" as const,
+    };
+    const parts = [
+      { kind: "prompt" as const, name: "code", file: "/p/code.md", text: "Be brief." },
+    ];
+    const made = deskOf(
+      view([
+        offered({ name: "test", model: "m", reasoning: "never" }),
+        { id: 2, time: 0, kind: "conversation_started", provider: "test", model: "m" },
+        { id: 3, time: 0, kind: "system_prompt_set", prompt: "code", parts, parent: 2 },
+        { id: 4, time: 0, kind: "prompt_file_refused", ...refused, parent: 2 },
+        {
+          id: 5,
+          time: 0,
+          kind: "prompt_file_refused",
+          part: "prompt",
+          name: "relief",
+          file: "/w/.transparentty/prompts/relief.md",
+          why: "unreadable",
+          code: "EACCES",
+        },
+      ]),
+    );
+
+    expect(made?.told).toEqual(parts);
+    expect(made?.refused).toEqual([refused]);
   });
 
   test("names the prompt a conversation started with, which a split keeps unless it names another", () => {

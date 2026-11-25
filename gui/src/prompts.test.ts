@@ -48,6 +48,16 @@ describe("offeredPromptsOf (ADR-0054, decision 19)", () => {
       "project review",
     ]);
   });
+
+  test("leaves out a project's prompt the fence refused, so yours of its name is the one offered", () => {
+    const prompts = [
+      listed("code", "project", { text: "", refused: { why: "outside" } }),
+      listed("code", "yours"),
+    ];
+    expect(offeredPromptsOf(prompts).map(({ name, from }) => `${from} ${name}`)).toEqual([
+      "yours code",
+    ]);
+  });
 });
 
 describe("promptGroupsOf", () => {

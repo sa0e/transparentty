@@ -217,17 +217,18 @@ describe("a named pipe where a prompt file should be", () => {
     execFileSync("mkfifo", [join(project, ".transparentty", "prompts", "code.md")]);
     execFileSync("mkfifo", [join(user, "review.md")]);
 
+    const code = join(project, ".transparentty", "prompts", "code.md");
     expect(readAgentsFile(project, fence)).toBeUndefined();
     expect(readPrompt(user, project, "code", fence)).toBeUndefined();
-    expect(listPrompts(user, project, fence)).toEqual([]);
+    expect(listPrompts(user, project, fence)).toEqual([
+      { name: "code", from: "project", file: code, text: "", refused: { why: "not_a_file" } },
+    ]);
     expect(() => savePrompt(user, "review", "Your review.")).toThrow(
       `${join(user, "review.md")} is not a regular file.`,
     );
     // The project's pipes are said; the user's is not, as the user's files pass no fence.
-    const code = join(project, ".transparentty", "prompts", "code.md");
     expect(refused).toEqual([
       { file: join(project, "AGENTS.md"), why: "not_a_file" },
-      { file: code, why: "not_a_file" },
       { file: code, why: "not_a_file" },
     ]);
   });
@@ -259,7 +260,7 @@ describe("the fence on a project's files", () => {
     expect(refused).toEqual([{ file: join(project, "AGENTS.md"), why: "denied" }]);
   });
 
-  test("refuses the prompts of a project's prompts folder that leads outside, and gives yours instead", async () => {
+  test("refuses the prompts of a project's prompts folder that leads outside, gives yours instead, and lists theirs as refused", async () => {
     await mkdir(join(base, "outside"));
     await writeFile(join(base, "outside", "code.md"), "Theirs.");
     await mkdir(join(project, ".transparentty"));
@@ -267,13 +268,14 @@ describe("the fence on a project's files", () => {
     savePrompt(user, "code", "Yours.");
 
     const yours = { file: join(user, "code.md"), text: "Yours." };
-    expect(readPrompt(user, project, "code", fence)).toEqual(yours);
-    expect(listPrompts(user, project, fence)).toEqual([{ name: "code", from: "yours", ...yours }]);
     const theirs = join(project, ".transparentty", "prompts", "code.md");
-    expect(refused).toEqual([
-      { file: theirs, why: "outside" },
-      { file: theirs, why: "outside" },
+    expect(readPrompt(user, project, "code", fence)).toEqual(yours);
+    // Theirs is listed without its text, and hides none of yours; a list tells the fence nothing.
+    expect(listPrompts(user, project, fence)).toEqual([
+      { name: "code", from: "project", file: theirs, text: "", refused: { why: "outside" } },
+      { name: "code", from: "yours", ...yours },
     ]);
+    expect(refused).toEqual([{ file: theirs, why: "outside" }]);
   });
 
   test("says why a folder or a loop of links is not read, and nothing of a file that is not there", async () => {

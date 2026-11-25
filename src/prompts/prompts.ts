@@ -184,13 +184,16 @@ export function listPrompts(
   projectRoot: string | undefined,
   fence: ProjectFence,
 ): readonly ListedPrompt[] {
+  // One the fence refuses is listed, marked, without its text; it tells no one, as a list is no read for a request.
   const project =
     projectRoot === undefined
       ? []
       : promptsIn(join(projectRoot, PROJECT_PROMPTS), "project", (file) =>
-          readProjectText(projectRoot, file, fence),
+          fencedText(projectRoot, file, fence.denied),
         );
-  const shadowing = new Set(project.map(({ name }) => name));
+  const shadowing = new Set(
+    project.flatMap(({ name, refused }) => (refused === undefined ? [name] : [])),
+  );
   const yours = promptsIn(userRoot, "yours", readText).map((prompt) =>
     shadowing.has(prompt.name) ? { ...prompt, hidden: true as const } : prompt,
   );
@@ -238,7 +241,7 @@ function userFile(userRoot: string, name: string): string {
 function promptsIn(
   folder: string,
   from: ListedPrompt["from"],
-  read: (file: string) => string | undefined,
+  read: (file: string) => string | RefusedFile | undefined,
 ): ListedPrompt[] {
   let names: string[];
   try {
@@ -249,10 +252,16 @@ function promptsIn(
   return names
     .filter((entry) => entry.endsWith(".md") && PROMPT_NAME.test(entry.slice(0, -3)))
     .sort()
-    .flatMap((entry) => {
+    .flatMap((entry): ListedPrompt[] => {
       const file = join(folder, entry);
+      const name = entry.slice(0, -3);
       const text = read(file);
-      return text === undefined ? [] : [{ name: entry.slice(0, -3), from, file, text }];
+      if (text === undefined) return [];
+      if (typeof text === "string") return [{ name, from, file, text }];
+      const { why, code } = text;
+      return [
+        { name, from, file, text: "", refused: { why, ...(code === undefined ? {} : { code }) } },
+      ];
     });
 }
 

@@ -8,6 +8,8 @@
 import type {
   AgentEvent,
   Answerer,
+  FileRefusal,
+  RefusedPart,
   ShowTry,
   ToolListing,
   UsageReport,
@@ -1307,6 +1309,38 @@ export function deleteConfirmText(name: string): string {
 /** Says where a project's prompt is changed: in its file, not here. */
 export function projectPromptNote(file: string): string {
   return `The project's prompts are edited as files: ${file}`;
+}
+
+/** Why the fence on a project's files did not let one through, after "it". */
+function refusalWords(why: FileRefusal, code?: string): string {
+  switch (why) {
+    case "outside":
+      return "is a link that leads outside the project folder";
+    case "denied":
+      return "leads to a file on the deny list, which no tool reads";
+    case "not_a_file":
+      return "is not a regular file";
+    case "unreadable":
+      return `cannot be read (${code ?? "an unknown error"})`;
+  }
+}
+
+/** The Prompts sheet's word for a project's prompt the fence refused, where a size would be. */
+export const NOT_USED_TEXT = "not used";
+
+/** Why a project's prompt in the Prompts sheet is not used, and what is used in its place. */
+export function refusedPromptNote(
+  name: string,
+  refused: { why: FileRefusal; code?: string },
+): string {
+  return `This prompt is not used: it ${refusalWords(refused.why, refused.code)}. Yours called ${name}, if you have one, is used in its place.`;
+}
+
+/** Why a project's file was not sent with a conversation's system prompt. */
+export function refusedPartNote({ part, name, why, code }: RefusedPart): string {
+  const what =
+    part === "agents_md" ? "AGENTS.md was not sent" : `The project's prompt ${name} was not used`;
+  return `${what}: it ${refusalWords(why, code)}.`;
 }
 
 /** The folder a file is in. */

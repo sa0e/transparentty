@@ -5,7 +5,7 @@
  * adapter's.
  */
 
-import type { Agent, SystemPart } from "./agent-event.ts";
+import type { Agent, FileRefusal, SystemPart } from "./agent-event.ts";
 
 /** The prompt a coding session's conversation starts with when it names none. */
 export const DEFAULT_PROMPT = "code";
@@ -205,6 +205,12 @@ export type ListedPrompt = {
   readonly text: string;
   /** One of the user's that a project's prompt of the same name hides. */
   readonly hidden?: true;
+  /**
+   * A project's prompt that the fence on a project's files does not let
+   * through: why, and for `unreadable` the system's code. Its text is not
+   * read, so `text` is empty, and it hides none of the user's.
+   */
+  readonly refused?: { readonly why: FileRefusal; readonly code?: string };
 };
 
 /**

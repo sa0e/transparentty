@@ -33,9 +33,15 @@ export function promptGroupsOf(listed: readonly ListedPrompt[]): readonly Prompt
   });
 }
 
-/** The prompts a conversation can start with: every one but the harness's own (ADR-0054, decision 19). */
+/**
+ * The prompts a conversation can start with: every one but the harness's own
+ * (ADR-0054, decision 19), and a project's the fence refuses, since yours of
+ * its name would be read in its place.
+ */
 export function offeredPromptsOf(listed: readonly ListedPrompt[]): readonly ListedPrompt[] {
-  return listed.filter(({ name }) => !HARNESS_PROMPTS.includes(name));
+  return listed.filter(
+    ({ name, refused }) => !HARNESS_PROMPTS.includes(name) && refused === undefined,
+  );
 }
 
 /** The stock template a side's default is reset to, `code`'s or `chat`'s (ADR-0054, decision 20); none for another prompt. */

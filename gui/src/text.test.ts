@@ -81,6 +81,8 @@ import {
   readableBody,
   readerFiguresText,
   reasoningLabel,
+  refusedPartNote,
+  refusedPromptNote,
   refusedText,
   reliefFactsText,
   reliefInForceText,
@@ -157,6 +159,30 @@ describe("the question tool's words (ADR-0038)", () => {
     const question = { question: "Which?", options: [], multiple: false };
     expect(questionsWhatText([question])).toBe("Which?");
     expect(questionsWhatText([question, question, question])).toBe("Which? +2");
+  });
+});
+
+describe("the words for a project's file the fence refused", () => {
+  test("say what was not sent or not used, and why, in plain words", () => {
+    const agents = { part: "agents_md", name: "AGENTS.md", file: "/w/AGENTS.md" } as const;
+    expect(refusedPartNote({ ...agents, why: "outside" })).toBe(
+      "AGENTS.md was not sent: it is a link that leads outside the project folder.",
+    );
+    expect(
+      refusedPartNote({
+        part: "prompt",
+        name: "code",
+        file: "/w/code.md",
+        why: "unreadable",
+        code: "EACCES",
+      }),
+    ).toBe("The project's prompt code was not used: it cannot be read (EACCES).");
+    expect(refusedPromptNote("code", { why: "denied" })).toBe(
+      "This prompt is not used: it leads to a file on the deny list, which no tool reads. Yours called code, if you have one, is used in its place.",
+    );
+    expect(refusedPartNote({ ...agents, why: "not_a_file" })).toBe(
+      "AGENTS.md was not sent: it is not a regular file.",
+    );
   });
 });
 
