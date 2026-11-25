@@ -78,6 +78,27 @@ export function anyCalls({ priced, free, unpriced, uncounted }: CostTotals): boo
   return priced + free + unpriced + uncounted > 0;
 }
 
+/**
+ * The Console's Billing page, where the credit balance is, which no API
+ * gives (ADR-0056). A guess: Anthropic's documentation links the Console's
+ * other pages at this host but not this one; the live check confirms it.
+ */
+export const BILLING_ADDRESS = "https://platform.claude.com/settings/billing";
+
+/**
+ * When the tier's monthly spend cap resets after `now`: 00:00 UTC on the
+ * first of the next month, as Anthropic's rate-limit page gives the rule.
+ */
+export function capResetOf(now: number): number {
+  const at = new Date(now);
+  return Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1);
+}
+
+/** The providers set up besides Anthropic, whose account the panel cannot read, in the run's order. */
+export function otherProvidersOf(providers: readonly { readonly name: string }[]): string[] {
+  return providers.map(({ name }) => name).filter((name) => name !== "anthropic");
+}
+
 /** A model's rate-limit card: its newest limits, the tightest of them, and the share of that one left. */
 export type LimitCard = {
   readonly limits: RateLimits;

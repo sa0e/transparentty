@@ -23,6 +23,7 @@ import {
   cacheText,
   calledByText,
   callWhatText,
+  capResetText,
   chainHeading,
   changeCountText,
   clock,
@@ -78,6 +79,7 @@ import {
   offeredText,
   offText,
   olderRowsText,
+  otherAccountsText,
   ownLifetimeText,
   pausedNoteText,
   pausedText,
@@ -1651,6 +1653,15 @@ describe("the Usage panel's account cards (ADR-0056)", () => {
     expect(pausedText({ kind: "own_limit", at: 0, message: "m" })).toBe("until access returns");
     expect(pausedNoteText({ kind: "own_limit", at: 0, message: "m" })).toBe(
       "your own spend limit reached",
+    );
+  });
+});
+
+describe("the Usage panel's reset and other providers (ADR-0056)", () => {
+  test("say the day the cap resets as UTC counts it, and why the others show no account", () => {
+    expect(capResetText(Date.parse("2026-12-01T00:00:00Z"))).toBe("1 Dec");
+    expect(otherAccountsText(["openai-compatible", "gemini"])).toBe(
+      "The endpoint: counted as free · Gemini: its API key gives no account data",
     );
   });
 });

@@ -1,5 +1,6 @@
 import { type CSSProperties, useState } from "react";
 import { applyAccountEvent, NO_ACCOUNT } from "../../src/core/account.ts";
+import type { EventId } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
 import {
   applyModelsEvent,
@@ -11,13 +12,20 @@ import { applyRateLimitEvent, NO_RATE_LIMITS } from "../../src/core/rate-limits.
 import { applyTotalsEvent, EMPTY_TOTALS_STATE } from "../../src/core/totals.ts";
 import { sendCommand } from "./connection.ts";
 import { applyProvidersEvent, NO_PROVIDERS, rowsOf, shownConversation } from "./conversations.ts";
+import { applyLinkEvent, NO_LINKS_NOT_OPENED } from "./links.ts";
 import { useSession } from "./session.ts";
 import {
   ACCOUNT_HEADING,
   agentIdText,
   agentNameText,
+  BILLING_LABEL,
+  BILLING_TITLE,
   CACHE_SAVED_LABEL,
+  CAP_RESET_LABEL,
+  CAP_RESET_NOTE,
   CHOOSE_AGENT_TEXT,
+  capResetText,
+  capResetTitle,
   estimateText,
   estimateTitle,
   exactMoneyText,
@@ -26,6 +34,7 @@ import {
   lastCallText,
   limitNoteText,
   limitTitle,
+  linkNotOpenedText,
   MONTH_SPENT_LABEL,
   moneyText,
   monthNoteText,
@@ -33,6 +42,7 @@ import {
   monthTitle,
   OWN_WORK_LABEL,
   OWN_WORK_NOTE,
+  otherAccountsText,
   PART_TEXT,
   PAUSED_LABEL,
   pausedNoteText,
@@ -52,7 +62,10 @@ import {
   type AgentSpend,
   agentSpendsOf,
   anyCalls,
+  BILLING_ADDRESS,
+  capResetOf,
   limitCardsOf,
+  otherProvidersOf,
   PARTS,
   type Part,
   sessionSpendOf,
@@ -69,9 +82,9 @@ const PART_CLASS: Readonly<Record<Part, string>> = {
 };
 
 /**
- * The Usage panel (ADR-0056). On top, once a response has said anything of
- * the account: each model's rate limits as the newest response gave them,
- * and a refusal at a spend limit. Then the session: what it cost, what the
+ * The Usage panel (ADR-0056). On top, Anthropic's account (`AccountBlock`):
+ * its month, when its spend cap resets, a refusal at a spend limit, and each
+ * model's rate limits. Then the session: what it cost, what the
  * cache saved and what the harness's own work cost, and a row for each agent
  * in the Session panel's order, the session's sum last. Every figure of the
  * session is an estimate at list prices. A click on a row chooses that agent.
@@ -156,16 +169,20 @@ export function UsagePanel() {
 
 /**
  * The account block (ADR-0056): Anthropic's own figure for the month, read
- * with the Admin key, then a refusal at a spend limit and each model's rate
- * limits as the newest responses gave them. Shown while Anthropic is set
- * up, a key is, or a response has said anything of the account.
+ * with the Admin key; when the spend cap resets, or a refusal at a spend
+ * limit in its stead; each model's rate limits as the newest responses gave
+ * them; the Billing link; and why the other providers set up have none.
+ * Shown while Anthropic is set up, a key is, or a response has said
+ * anything of the account.
  */
 function AccountBlock({ lists }: { lists: ModelLists }) {
   const { store, token } = useSession();
   const account = useFold(store, applyAccountEvent, NO_ACCOUNT);
   const limits = useFold(store, applyRateLimitEvent, NO_RATE_LIMITS);
   const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
+  const notOpened = useFold(store, applyLinkEvent, NO_LINKS_NOT_OPENED);
   const [problem, setProblem] = useState<string>();
+  const [billing, setBilling] = useState<EventId>();
   const cards = limitCardsOf(limits);
   const { reached } = limits;
   const anthropic = providers.some(({ name }) => name === "anthropic");
@@ -175,24 +192,44 @@ function AccountBlock({ lists }: { lists: ModelLists }) {
     const result = await sendCommand(token, { kind: "read_account" });
     setProblem(result.ok ? undefined : result.problem);
   }
+  // The agent opens it in the browser and records it (ADR-0045); a note says when nothing could.
+  async function openBilling(): Promise<void> {
+    const result = await sendCommand(token, { kind: "open_link", address: BILLING_ADDRESS });
+    setProblem(result.ok ? undefined : result.problem);
+    setBilling(result.ok ? result.events[0] : undefined);
+  }
+  const tries = billing === undefined ? undefined : notOpened.get(billing);
+  const reset = capResetOf(Date.now());
+  const others = otherProvidersOf(providers);
   return (
     <>
       <div className="usage-head">
         <h3>{ACCOUNT_HEADING}</h3>
-        {account.keyed ? (
+        <span className="actions">
           <button
             type="button"
-            className="refresh"
-            aria-label={READ_ACCOUNT_LABEL}
-            title={READ_ACCOUNT_LABEL}
-            disabled={account.asking !== undefined}
-            onClick={() => void refresh()}
+            className="billing"
+            title={BILLING_TITLE}
+            onClick={() => void openBilling()}
           >
-            ↻
+            {BILLING_LABEL}
           </button>
-        ) : null}
+          {account.keyed ? (
+            <button
+              type="button"
+              className="refresh"
+              aria-label={READ_ACCOUNT_LABEL}
+              title={READ_ACCOUNT_LABEL}
+              disabled={account.asking !== undefined}
+              onClick={() => void refresh()}
+            >
+              ↻
+            </button>
+          ) : null}
+        </span>
       </div>
       {problem === undefined ? null : <p className="problem">{problem}</p>}
+      {tries === undefined ? null : <p className="problem">{linkNotOpenedText(tries)}</p>}
       <div className="cards">
         <Card
           {...(account.failed === undefined ? {} : { className: "failed" })}
@@ -201,7 +238,14 @@ function AccountBlock({ lists }: { lists: ModelLists }) {
           note={monthNoteText(account, Date.now())}
           title={monthTitle(account, nameOf)}
         />
-        {reached === undefined ? null : (
+        {reached === undefined ? (
+          <Card
+            label={CAP_RESET_LABEL}
+            value={capResetText(reset)}
+            note={CAP_RESET_NOTE}
+            title={capResetTitle(reset)}
+          />
+        ) : (
           <Card
             className="paused"
             label={PAUSED_LABEL}
@@ -224,6 +268,7 @@ function AccountBlock({ lists }: { lists: ModelLists }) {
           );
         })}
       </div>
+      {others.length === 0 ? null : <p className="note others">{otherAccountsText(others)}</p>}
     </>
   );
 }

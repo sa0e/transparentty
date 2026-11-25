@@ -5,7 +5,15 @@ import { historyOf } from "../../src/core/history.ts";
 import { NO_RATE_LIMITS } from "../../src/core/rate-limits.ts";
 import { applyTotalsEvent, EMPTY_TOTALS_STATE, NO_COSTS } from "../../src/core/totals.ts";
 import { rowsOf } from "./conversations.ts";
-import { agentSpendsOf, anyCalls, limitCardsOf, sessionSpendOf, sharesOf } from "./usage.ts";
+import {
+  agentSpendsOf,
+  anyCalls,
+  capResetOf,
+  limitCardsOf,
+  otherProvidersOf,
+  sessionSpendOf,
+  sharesOf,
+} from "./usage.ts";
 
 const MILLION = 1_000_000;
 const TABLE = {
@@ -143,5 +151,22 @@ describe("limitCardsOf", () => {
     expect(opus?.tightest?.kind).toBe("input-tokens");
     expect(opus?.free).toBeCloseTo(0.95, 9);
     expect(haiku).toMatchObject({ tightest: undefined, free: 1 });
+  });
+});
+
+describe("the account block's surroundings", () => {
+  test("resets the spend cap at 00:00 UTC on the next month's first, whatever the time zone", () => {
+    expect(capResetOf(Date.parse("2026-11-25T09:30:00Z"))).toBe(Date.parse("2026-12-01T00:00:00Z"));
+    expect(capResetOf(Date.parse("2026-12-31T23:59:59Z"))).toBe(Date.parse("2027-01-01T00:00:00Z"));
+    // Already December in UTC, though still the 30th west of it.
+    expect(capResetOf(Date.parse("2026-11-30T23:30:00-05:00"))).toBe(
+      Date.parse("2027-01-01T00:00:00Z"),
+    );
+  });
+
+  test("names the providers set up besides Anthropic, in the run's order", () => {
+    const offered = [{ name: "anthropic" }, { name: "openai-compatible" }, { name: "gemini" }];
+    expect(otherProvidersOf(offered)).toEqual(["openai-compatible", "gemini"]);
+    expect(otherProvidersOf([{ name: "anthropic" }])).toEqual([]);
   });
 });

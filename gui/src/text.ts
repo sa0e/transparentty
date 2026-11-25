@@ -1103,6 +1103,36 @@ export function spendRowTitle(
 /** The Usage panel's account block (ADR-0056): what the provider's own responses said. */
 export const ACCOUNT_HEADING = "Anthropic account";
 
+/** The reset card: when the tier's monthly spend cap starts again. */
+export const CAP_RESET_LABEL = "Spend cap resets";
+export const CAP_RESET_NOTE = "00:00 UTC";
+
+/** The day it resets, as UTC counts it: "1 Dec". */
+export function capResetText(at: number): string {
+  const day = new Date(at);
+  return `${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`;
+}
+
+export function capResetTitle(at: number): string {
+  return `Anthropic's monthly spend cap, set by the organization's tier, starts again at 00:00 UTC on the first of each month: ${new Date(at).toLocaleString()} where you are. A request past the cap is refused until then.`;
+}
+
+/** The link to the Console's Billing page, which the agent opens in the browser (ADR-0045). */
+export const BILLING_LABEL = "Billing ↗";
+export const BILLING_TITLE =
+  "Open the Console's Billing page in your browser: the credit balance is there, as no API gives it.";
+
+/** Why the panel shows no account for a provider set up besides Anthropic. */
+const NO_ACCOUNT_TEXT: Readonly<Record<string, string>> = {
+  gemini: "Gemini: its API key gives no account data",
+  "openai-compatible": "The endpoint: counted as free",
+};
+
+/** One line for the providers set up besides Anthropic. */
+export function otherAccountsText(providers: readonly string[]): string {
+  return providers.map((name) => NO_ACCOUNT_TEXT[name] ?? `${name}: no account data`).join(" · ");
+}
+
 /** The month's card: Anthropic's own figure, read with the Admin key. */
 export const MONTH_SPENT_LABEL = "Spent this month";
 export const READ_ACCOUNT_LABEL = "Read the month again";

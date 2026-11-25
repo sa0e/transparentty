@@ -280,6 +280,7 @@ Each kind holds the facts of what happened and no display text. By what they rec
 - **The run:** `providers_available`, `tools_available`, `rules_available`, `server_started`, `server_request_refused`, `prompt_file_written`, `profiles_moved`, `prompt_moved`.
 - **Sessions:** `session_started`, `session_closed`, `session_archived`, `session_unarchived`, `session_deleted`, `session_folder_set`, `session_folder_gone`, `session_write_failed`, `chat_opened`.
 - **The providers' lists of models:** `models_asked`, `models_listed`, `models_unlisted`.
+- **Anthropic's account, read with the Admin key (ADR-0056):** `account_read_asked`, `account_read`, `account_not_read`.
 - **What the page asked the harness to do:** `file_show_asked`, `file_shown`, `file_not_shown`, `link_open_asked`, `link_opened`, `link_not_opened`, `folder_open_asked`, `folder_opened`, `folder_not_opened`.
 - **A conversation and its settings:** `conversation_started`, `system_prompt_set`, `agent_set`, `cache_lifetime_set`, `effort_set`, `rationing_set`.
 - **A prompt and its model calls:** `prompt_submitted`, `harness_message_sent`, `prompt_suggested`, `context_selected`, `model_call_started`, `context_sent`, `reply`, `reply_completed`, `reply_failed`, `reply_cancelled`, `retry_scheduled`, `cancel_requested`, `round_limit_reached`.
@@ -299,7 +300,7 @@ Commands (`command.ts`; [ADR-0009](adr/0009-local-protocol-and-its-security-boun
 - **A tool call waiting on the user:** `allow`, `always_allow`, `deny`, `answer`.
 - **Sessions:** `new_session`, `new_chat`, `open_session`, `close_session`, `reopen_session`, `delete_session`, `choose_folder`.
 - **What the user keeps:** `save_agent`, `delete_agent`, `save_memory`, `save_prompt`, `delete_prompt`, `save_settings`.
-- **The providers and the system:** `list_models`, `open_folder`, `open_link`, `show_in_file_manager`.
+- **The providers and the system:** `list_models`, `read_account`, `open_folder`, `open_link`, `show_in_file_manager`.
 
 ```ts
 type Command =
