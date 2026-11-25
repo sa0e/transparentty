@@ -9,8 +9,9 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { posixDescribe } from "../../test/fixtures/system.ts";
+import { posixDescribe, windowsDescribe } from "../../test/fixtures/system.ts";
 import { NOTHING_SEEN, type RunContext, type Tool, type ToolResult } from "../core/tool.ts";
+import { commandShell } from "../system/shell.ts";
 import { openFolder } from "./folder.ts";
 import { type CommandShell, createOutput, createRunCommand, GRACE_MS } from "./run-command.ts";
 
@@ -235,6 +236,81 @@ posixDescribe("run_command where the tree is ended, as on Windows", () => {
       await missing.preview?.({ command: "echo hi" }, new AbortController().signal, NOTHING_SEEN),
     ).toEqual({ ok: false, text: "Install Git." });
   });
+});
+
+/**
+ * Windows itself, with the Git Bash this system has and the real taskkill:
+ * what the tests above imitate. The command keeps the environment the
+ * program gives it, everything but the program's own settings.
+ */
+windowsDescribe("run_command on Windows itself, with Git Bash and taskkill", () => {
+  const shell = commandShell(process.platform, process.env);
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !/^(ANTHROPIC_|OPENAI_|GEMINI_|TRANSPARENTTY_)/i.test(name)) {
+      env[name] = value;
+    }
+  }
+  const windowsTool = async (defaultMs = 10_000): Promise<Tool> =>
+    createRunCommand({
+      folder: await openFolder(base),
+      env,
+      defaultMs,
+      maxSeconds: 600,
+      resultChars: 30_000,
+      shell,
+    });
+
+  test("finds Git Bash, and not WSL's bash in the system's folder", () => {
+    expect(shell.program).toBeDefined();
+    expect(shell.name).toStartWith("Git Bash (");
+    expect(shell.program?.toLowerCase()).not.toContain("system32");
+  });
+
+  test("runs a command in Git Bash, in the folder", async () => {
+    const result = await run(await windowsTool(), { command: "echo hello; uname -s; pwd -W" });
+    expect(result.text).toMatch(/^Exit code 0 after/);
+    expect(result.text).toContain("\nhello\n");
+    expect(result.text).toMatch(/\n(MINGW|MSYS)/);
+    expect(result.text.toLowerCase()).toContain(base.replaceAll("\\", "/").toLowerCase());
+  });
+
+  test("ends the tree at the time limit, the command it started with it", async () => {
+    const began = Date.now();
+    // Git Bash keeps each program's Windows pid under /proc, where the test can read it.
+    const result = await run(await windowsTool(500), {
+      command: "sleep 30 & cat /proc/$!/winpid > child.pid; echo before; wait",
+    });
+    const child = Number(await readFile(join(base, "child.pid"), "utf8"));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(child).toBeGreaterThan(0);
+    expect(result.text).toStartWith("Ended after its time limit of 0.5 seconds");
+    expect(result.text).toContain("before");
+    expect(Date.now() - began).toBeLessThan(GRACE_MS + 2500);
+    expect(alive(child)).toBe(false);
+  });
+
+  test("a stop ends the tree, and the run is stopped with it", async () => {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(new Error("stopped")), 300);
+    const began = Date.now();
+
+    await expect(
+      run(await windowsTool(), { command: "sleep 30" }, NOTHING_SEEN, stop.signal),
+    ).rejects.toThrow("stopped");
+    expect(Date.now() - began).toBeLessThan(GRACE_MS + 2500);
+  });
+
+  test("lets go of the output that something left running holds once bash is done", async () => {
+    const began = Date.now();
+    // Started from / so the folder is not held when the test removes it; it keeps the output open.
+    const result = await run(await windowsTool(), { command: "(cd / && sleep 4) & echo started" });
+
+    expect(result.text).toMatch(/^Exit code 0 after/);
+    expect(result.text).toContain("started");
+    expect(Date.now() - began).toBeLessThan(GRACE_MS + 1500);
+  }, 10_000);
 });
 
 describe("createOutput", () => {

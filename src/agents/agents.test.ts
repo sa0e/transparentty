@@ -171,15 +171,17 @@ describe("readAgent and listAgents", () => {
       listAgents(user, undefined, { root: "/m", projectFolder: undefined }).map(
         ({ name, from, hidden, memory }) => ({ name, from, hidden, file: memory?.file }),
       ),
-    ).toEqual([{ name: "notes", from: "yours", hidden: undefined, file: "/m/notes.md" }]);
+    ).toEqual([{ name: "notes", from: "yours", hidden: undefined, file: join("/m", "notes.md") }]);
   });
 });
 
 describe("memoryFileOf and readMemory", () => {
   test("keep a memory in the user's data folder, a project's agent under that project's folder there", async () => {
-    expect(memoryFileOf("/m", "work-abc123", { name: "notes", from: "yours" })).toBe("/m/notes.md");
+    expect(memoryFileOf("/m", "work-abc123", { name: "notes", from: "yours" })).toBe(
+      join("/m", "notes.md"),
+    );
     expect(memoryFileOf("/m", "work-abc123", { name: "reviewer", from: "project" })).toBe(
-      "/m/projects/work-abc123/reviewer.md",
+      join("/m", "projects", "work-abc123", "reviewer.md"),
     );
     expect(readMemory(join(base, "missing.md"))).toBe("");
     await writeFile(join(base, "kept.md"), "A note.\n\n");

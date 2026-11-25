@@ -4,12 +4,12 @@
  * takes about 250 ms for a line of 60 "a"s and a "b".
  */
 
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { linkDescribe, posixTest } from "../../test/fixtures/system.ts";
+import { LINKS, posixTest } from "../../test/fixtures/system.ts";
 import { NOTHING_SEEN, type RunContext, type ToolResult } from "../core/tool.ts";
 import { openFolder } from "./folder.ts";
 import { createSearch, report } from "./search.ts";
@@ -28,7 +28,8 @@ beforeEach(async () => {
   await writeFile(join(base, "notes.md"), "readOnly in prose\n");
   await writeFile(join(base, ".env"), "readOnly=secret\n");
   await writeFile(join(base, "logo.png"), new Uint8Array([0xff, 0xfe, 0x00]));
-  await symlink(join(base, "notes.md"), join(base, "also.md"));
+  // Where the system makes no link, the test that a link is never read has none to pass over.
+  if (LINKS) await symlink(join(base, "notes.md"), join(base, "also.md"));
 });
 
 afterEach(async () => {
@@ -44,7 +45,7 @@ async function search(
   return createSearch(await openFolder(base), 30_000, limitMs).run(input, signal, context);
 }
 
-linkDescribe("search", () => {
+describe("search", () => {
   test("reads no file a deny rule covers, and counts each by its rule", async () => {
     const going = new AbortController().signal;
     const hiding = { ...NOTHING_SEEN, hiding: [{ rule: "no-src", path: "src/**" }] };
@@ -132,7 +133,7 @@ linkDescribe("search", () => {
   });
 });
 
-linkDescribe("report", () => {
+describe("report", () => {
   test("stops the matches under the cap and says so", () => {
     const matches = Array.from({ length: 50 }, (_, n) => ({
       path: "a.txt",
@@ -153,7 +154,7 @@ linkDescribe("report", () => {
   });
 });
 
-linkDescribe("a named pipe as the path", () => {
+describe("a named pipe as the path", () => {
   posixTest("is refused, not walked as a folder that holds nothing", async () => {
     execFileSync("mkfifo", [join(base, "pipe")]);
 

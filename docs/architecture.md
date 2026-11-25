@@ -1208,7 +1208,7 @@ Its builds:
    - `run_command` finds Git Bash (`src/system/shell.ts`), never WSL's `bash.exe`, names it in its description, and ends a command's tree with `taskkill`.
    - The window finds `bun.exe`, sets the taskbar's application ID, and stops the harness by closing its stdin (`--until-stdin-ends`), on every system.
    - `edit_file` and `write_file` keep a file's CRLF endings.
-   - The tests skip named pipes and bash on Windows, and links where the system refuses them (`test/fixtures/system.ts`).
+   - The tests skip named pipes and bash on Windows, and links where the system refuses them (`test/fixtures/system.ts`). On Windows alone, `run_command` is tried with the system's Git Bash and `taskkill`.
    - `.gitattributes` keeps every text file LF on Windows, so Biome and the recorded streams see what they see here.
    - Its checks for the owner's PC are in `todo.md`.
 2. **It is an app on Windows.** To be briefed.

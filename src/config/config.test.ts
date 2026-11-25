@@ -404,7 +404,7 @@ describe("loadConfig", () => {
   );
 
   test("gives the defaults of this run where each is one value, the folders as found", () => {
-    const defaults = defaultsIn(loadConfig({ HOME: "/h" }));
+    const defaults = defaultsIn(loadConfig({ HOME: "/h" }, "linux"));
     expect(defaults).toMatchObject({
       TRANSPARENTTY_COMMAND_SECONDS: "120",
       TRANSPARENTTY_SESSIONS_DIR: "/h/.local/share/transparentty/sessions",

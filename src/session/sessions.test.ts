@@ -14,7 +14,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expectMode, linkTest, posixTest } from "../../test/fixtures/system.ts";
+import { expectMode, linkTest, posixTest, WINDOWS } from "../../test/fixtures/system.ts";
 import type { AgentEvent } from "../core/agent-event.ts";
 import { createEventLog } from "../core/event-log.ts";
 import { createSessionFile, sessionsFolderOf } from "./session-file.ts";
@@ -190,9 +190,10 @@ describe("lockSession", () => {
   test("takes no lock, and throws nothing, where no lock can be made, and says why", async () => {
     const notAFolder = join(base, "a-file");
     await writeFile(notAFolder, "");
+    // Windows says a path through a file is not found, where POSIX says a part of it is no folder.
     expect(lockSession(notAFolder, "s1", 100, () => false)).toEqual({
       kind: "none",
-      why: `${join(notAFolder, "s1.lock")} cannot be written (ENOTDIR)`,
+      why: `${join(notAFolder, "s1.lock")} cannot be written (${WINDOWS ? "ENOENT" : "ENOTDIR"})`,
     });
   });
 

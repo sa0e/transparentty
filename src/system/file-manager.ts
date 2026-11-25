@@ -79,7 +79,9 @@ function fileManagerCall(method: "ShowItems" | "ShowFolders", path: string): str
     FILE_MANAGER_PATH,
     "--method",
     `${FILE_MANAGER}.${method}`,
-    `[${gvariantString(pathToFileURL(path).href)}]`,
+    // A freedesktop file manager's path is a POSIX one, so it is read by POSIX's rules on any system;
+    // Windows' would put the drive the tests run from in front of it.
+    `[${gvariantString(pathToFileURL(path, { windows: false }).href)}]`,
     gvariantString(""),
   ];
 }

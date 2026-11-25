@@ -6,10 +6,8 @@
 
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { posixDescribe } from "../../test/fixtures/system.ts";
+import { WINDOWS } from "../../test/fixtures/system.ts";
 import { agentSpec, failureOf, findBun, lastLines, startAgent, untilAnswered } from "./agent.ts";
-
-const { PATH = "" } = process.env;
 
 describe("agentSpec", () => {
   const spec = agentSpec({
@@ -129,18 +127,23 @@ describe("untilAnswered", () => {
   });
 });
 
-posixDescribe("startAgent", () => {
-  const bash = (script: string) => ({
-    program: "bash",
-    args: ["-c", script],
-    cwd: "/",
-    env: { PATH },
+describe("startAgent", () => {
+  // Bun itself stands in for the agent, so these run on every system, Windows among them,
+  // with the whole environment, as the window gives the agent.
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env))
+    if (value !== undefined) env[name] = value;
+  const bun = (script: string) => ({
+    program: process.execPath,
+    args: ["-e", script],
+    cwd: import.meta.dir,
+    env,
   });
   const never = async () => false;
 
   test("keeps what a program printed when it ends before answering", async () => {
     const agent = startAgent(
-      bash("echo starting; echo 'no provider is set up' >&2; exit 3"),
+      bun('console.log("starting"); console.error("no provider is set up"); process.exit(3);'),
       never,
     );
     expect(await agent.ready).toBe("exited");
@@ -149,20 +152,29 @@ posixDescribe("startAgent", () => {
   });
 
   test("is ready once asked and answering, and stopped by closing its stdin", async () => {
-    const agent = startAgent(bash("cat > /dev/null; echo stdin ended; exit 143"), async () => true);
+    // What main.ts does with --until-stdin-ends.
+    const agent = startAgent(
+      bun(
+        'process.stdin.on("data", () => {}); process.stdin.once("end", () => { console.log("stdin ended"); process.exit(143); });',
+      ),
+      async () => true,
+    );
     expect(await agent.ready).toBe("ready");
     expect(await agent.stop()).toEqual({ code: 143 });
     expect(agent.lines()).toContain("stdin ended");
   });
 
   test("is ended with SIGKILL when it does not stop within the grace", async () => {
-    const agent = startAgent(bash("trap '' TERM; while true; do sleep 0.05; done"), never);
-    await new Promise((done) => setTimeout(done, 100));
-    expect(await agent.stop(100)).toEqual({ signal: "SIGKILL" });
+    const agent = startAgent(bun("setInterval(() => {}, 50);"), never);
+    await new Promise((done) => setTimeout(done, 300));
+    const ended = await agent.stop(100);
+    // Windows has no signals: the kill ends the process at once, and how its end is reported is the runtime's.
+    if (WINDOWS) expect(ended).not.toHaveProperty("problem");
+    else expect(ended).toEqual({ signal: "SIGKILL" });
   });
 
   test("says why when the program cannot start", async () => {
-    const agent = startAgent({ ...bash(""), program: "transparentty-no-such-program" }, never);
+    const agent = startAgent({ ...bun(""), program: "transparentty-no-such-program" }, never);
     expect(await agent.ended).toEqual({ problem: "ENOENT" });
     expect(await agent.ready).toBe("exited");
   });

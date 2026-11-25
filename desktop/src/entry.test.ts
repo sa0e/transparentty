@@ -37,12 +37,12 @@ describe("where the entry goes", () => {
   test("in $XDG_DATA_HOME, else ~/.local/share", () => {
     expect(dataHomeOf({ XDG_DATA_HOME: "/x", HOME: "/home/someone" })).toBe("/x");
     expect(dataHomeOf({ XDG_DATA_HOME: "", HOME: "/home/someone" })).toBe(
-      "/home/someone/.local/share",
+      join("/home/someone", ".local", "share"),
     );
     expect(dataHomeOf({})).toBeUndefined();
     expect(entryFiles("/d")).toEqual({
-      entry: `/d/applications/${APP_ID}.desktop`,
-      icon: `/d/icons/hicolor/scalable/apps/${APP_ID}.svg`,
+      entry: join("/d", "applications", `${APP_ID}.desktop`),
+      icon: join("/d", "icons", "hicolor", "scalable", "apps", `${APP_ID}.svg`),
     });
   });
 });

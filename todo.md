@@ -10,15 +10,18 @@ Build 1 is on GitHub on the branch `claude/app-windows-setup-c04aec`, not on `ma
 
 ### Set up the PC
 
-- [ ] **Install Git for Windows** from https://git-scm.com/download/win, with the installer's defaults. It brings Git Bash, which `run_command` uses.
-- [ ] **Install Bun for Windows**, in PowerShell: `powershell -c "irm bun.sh/install.ps1 | iex"`. Then open a new PowerShell window.
-- [ ] **Clone and install**, in PowerShell:
+- [x] **Install Git for Windows** from https://git-scm.com/download/win, with the installer's defaults. It brings Git Bash, which `run_command` uses.
+- [x] **Install Bun for Windows**, in PowerShell: `powershell -c "irm bun.sh/install.ps1 | iex"`. Then open a new PowerShell window.
+- [x] **Clone and install**, in PowerShell:
   - `git clone -b claude/app-windows-setup-c04aec https://github.com/sa0e/transparentty.git`
   - `cd transparentty`
   - `bun install`
-- [ ] **Run the checks:** `bun run check`.
-  - Expect: no test fails. Some are skipped: those of named pipes and of bash, and those that make links unless Developer Mode is on.
-  - Paste me the last lines, and any failure in full.
+- [x] **Run the checks:** `bun run check`. Your first run, 2026-11-25: typecheck and lint were clean, and 8 of 2,379 tests failed. Each failure was in a test written for Linux alone, and they are fixed.
+- [ ] **Run the checks again**, once the fixes are on GitHub: `git pull`, then `bun run check`.
+  - Expect: 2,385 tests, none failing, about 53 skipped. The skipped ones are of named pipes, of bash on the `PATH`, and the few that make links.
+  - New this time: five tests run on Windows alone, `run_command on Windows itself`. They use your Git Bash and the real `taskkill`: the time limit, Stop, and a command left running. The window's start and stop tests now run with Bun. They try what I could only imitate here, so paste any failure of theirs in full.
+  - A failure that says `EBUSY` while a test's folder is removed means a `sleep` was left running in it.
+  - Paste me the last lines.
 
 ### The window
 

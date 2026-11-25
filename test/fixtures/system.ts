@@ -18,6 +18,9 @@ export const WINDOWS = process.platform === "win32";
 export const posixTest = test.skipIf(WINDOWS);
 export const posixDescribe = describe.skipIf(WINDOWS);
 
+/** Tests of Windows itself, its Git Bash and its taskkill, which the others can only imitate: run there alone. */
+export const windowsDescribe = describe.skipIf(!WINDOWS);
+
 /** Whether this system lets these tests make a link: always but on Windows, where it depends on rights. */
 export const LINKS = WINDOWS ? await canLink() : true;
 

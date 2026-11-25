@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { linkDescribe } from "../../test/fixtures/system.ts";
+import { LINKS, linkTest } from "../../test/fixtures/system.ts";
 import { belowStart, type Entry, walk } from "./walk.ts";
 
 let base: string;
@@ -22,7 +22,8 @@ beforeEach(async () => {
   ]) {
     await writeFile(join(base, file), "x\n");
   }
-  await symlink(join(base, "src"), join(base, "loop"));
+  // Only the tests that need the link are skipped where the system makes none.
+  if (LINKS) await symlink(join(base, "src"), join(base, "loop"));
 });
 
 afterEach(async () => {
@@ -35,19 +36,22 @@ async function all(start = "."): Promise<Entry[]> {
   return entries;
 }
 
-linkDescribe("walk", () => {
-  test("goes depth first in the order of names, skipping .git and node_modules, and lists a link without entering it", async () => {
-    expect((await all()).map(({ path, kind }) => `${path} ${kind}`)).toEqual([
-      "a.md file",
-      "b folder",
-      "b/z.md file",
-      "loop link",
-      "src folder",
-      "src/core folder",
-      "src/core/tool.ts file",
-      "src/main.ts file",
-    ]);
-  });
+describe("walk", () => {
+  linkTest(
+    "goes depth first in the order of names, skipping .git and node_modules, and lists a link without entering it",
+    async () => {
+      expect((await all()).map(({ path, kind }) => `${path} ${kind}`)).toEqual([
+        "a.md file",
+        "b folder",
+        "b/z.md file",
+        "loop link",
+        "src folder",
+        "src/core folder",
+        "src/core/tool.ts file",
+        "src/main.ts file",
+      ]);
+    },
+  );
 
   test("starts in a folder below, with paths still relative to the root", async () => {
     expect((await all("src")).map(({ path }) => path)).toEqual([
@@ -65,7 +69,7 @@ linkDescribe("walk", () => {
   });
 });
 
-linkDescribe("belowStart", () => {
+describe("belowStart", () => {
   test("names a path the walk found from its start, with / whatever the system", () => {
     expect(belowStart("src", "src/core/tool.ts")).toBe("core/tool.ts");
     expect(belowStart(".", "src/main.ts")).toBe("src/main.ts");

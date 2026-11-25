@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { linkDescribe, posixTest } from "../../test/fixtures/system.ts";
+import { LINKS, linkTest, posixTest } from "../../test/fixtures/system.ts";
 import { NOTHING_SEEN, type RunContext, type Tool } from "../core/tool.ts";
 import { openFolder } from "./folder.ts";
 import { createListFiles, listing, MAX_PATHS } from "./list-files.ts";
@@ -18,7 +18,8 @@ beforeEach(async () => {
     await writeFile(join(base, file), "x\n");
   }
   await writeFile(join(base, "node_modules", "x", "i.ts"), "x\n");
-  await symlink(join(base, "src"), join(base, "code"));
+  // Only the tests that need the link are skipped where the system makes none.
+  if (LINKS) await symlink(join(base, "src"), join(base, "code"));
 });
 
 afterEach(async () => {
@@ -33,9 +34,10 @@ async function list(
   return tool.run(input, new AbortController().signal, context);
 }
 
-linkDescribe("list_files", () => {
-  test("leaves out what a deny rule covers, counted by its rule, also through a link", async () => {
-    const hiding = { ...NOTHING_SEEN, hiding: [{ rule: "no-core", path: "src/core" }] };
+describe("list_files", () => {
+  const hiding = { ...NOTHING_SEEN, hiding: [{ rule: "no-core", path: "src/core" }] };
+
+  test("leaves out what a deny rule covers, counted by its rule", async () => {
     expect((await list({ pattern: "**/*.ts" }, hiding)).text).toBe(
       [
         "src/main.ts",
@@ -43,6 +45,12 @@ linkDescribe("list_files", () => {
         "2 paths that match are left out by rule no-core.",
       ].join("\n"),
     );
+    expect((await list({ pattern: "*", path: "src/core" }, hiding)).text).toBe(
+      "2 paths that match are left out by rule no-core.",
+    );
+  });
+
+  linkTest("leaves out what a deny rule covers through a link too", async () => {
     // `code` leads to `src`, so its `core` is the rule's.
     expect((await list({ pattern: "*", path: "code" }, hiding)).text).toBe(
       [
@@ -51,12 +59,9 @@ linkDescribe("list_files", () => {
         "1 path that matches is left out by rule no-core.",
       ].join("\n"),
     );
-    expect((await list({ pattern: "*", path: "src/core" }, hiding)).text).toBe(
-      "2 paths that match are left out by rule no-core.",
-    );
   });
 
-  test("lists what a glob picks, sorted, a folder ending in / and a link marked", async () => {
+  linkTest("lists what a glob picks, sorted, a folder ending in / and a link marked", async () => {
     expect((await list({ pattern: "*" })).text).toBe(
       [".env", "README.md", "code (a link)", "src/", '4 paths match "*".'].join("\n"),
     );
@@ -90,7 +95,7 @@ linkDescribe("list_files", () => {
   });
 });
 
-linkDescribe("listing", () => {
+describe("listing", () => {
   test(`gives at most ${MAX_PATHS} paths, and counts them all`, () => {
     const found = Array.from({ length: MAX_PATHS + 5 }, (_, n) => `f${n}.txt`);
 
@@ -112,7 +117,7 @@ linkDescribe("listing", () => {
   });
 });
 
-linkDescribe("a named pipe as the path", () => {
+describe("a named pipe as the path", () => {
   posixTest(
     "is refused, and the model is not sent to read_file, which refuses it too",
     async () => {
