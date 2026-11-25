@@ -4,8 +4,9 @@
  *
  * An outline describes a request that was already sent. It is read back out of
  * the bytes that went out, by the adapter that knows their format, so it can
- * only show what was really in the request. It is for looking at. Deciding what
- * goes into the next request is Milestone 3's work and may reshape these types.
+ * only show what was really in the request. It is for looking at: what goes
+ * into a request is decided before it is sent, in `selection.ts`, and recorded
+ * as `context_selected`; this is the other side, recorded as `context_sent`.
  */
 
 import type { WireRequest } from "./wire-observer.ts";

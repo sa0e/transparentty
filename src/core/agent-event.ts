@@ -826,7 +826,6 @@ export type ProviderOffer = {
 /** Where a prompt came from: the command line, a client, or a boss that gave a subagent its task (ADR-0039). */
 export type PromptSource = "command_line" | "client" | "agent";
 
-/** Who asked for a reply to be stopped: a protocol client, or an interrupt (Ctrl-C) in the terminal. */
 /**
  * Who asked for a stop: a client, Ctrl-C in the terminal, the opening of a
  * session whose last run ended while a reply was arriving (ADR-0028), or the

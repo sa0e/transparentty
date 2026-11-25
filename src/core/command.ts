@@ -16,7 +16,7 @@ import { SETTING_NAMES, type SettingName } from "./settings.ts";
 import { PROMPT_NAME } from "./system-prompt.ts";
 
 export type Command =
-  /** A prompt, said in the conversation it names, or in the first one when it names none. */
+  /** A prompt, said in the conversation it names; one that names none is refused as `no_conversation_named`. */
   | { readonly kind: "prompt"; readonly text: string; readonly conversation?: EventId }
   /** Stop the reply that is being awaited in the conversation it names, or every one when it names none. */
   | { readonly kind: "cancel"; readonly conversation?: EventId }

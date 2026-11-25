@@ -120,7 +120,11 @@ export type Tool = ToolOffer & {
   ) =>
     | { readonly ok: true; readonly value: unknown }
     | { readonly ok: false; readonly problems: readonly string[] };
-  /** Whether it only reads (ADR-0004). Until there is a permission step, nothing else runs. */
+  /**
+   * Whether it only reads (ADR-0004). One that does not is decided by the
+   * rules, and asks first when none decides (ADR-0025, ADR-0026); a memory
+   * tool runs without asking (`memory`).
+   */
   readonly readOnly: boolean;
   /**
    * Runs it on the value its check gave. The signal is the turn's stop. A

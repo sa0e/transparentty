@@ -1,9 +1,12 @@
 /**
  * The rules file, `.transparentty/rules.json` in the folder (ADR-0026,
- * decision 6): read once when the program starts, so editing it takes a
- * restart. No file means no rules. A file that cannot be read, is not JSON
- * or does not fit stops the start, with every problem at once, since a rule
- * that is quietly dropped or misread could allow more than it says.
+ * decision 6): read each time the harness moves into a folder, when it
+ * starts and when a session is opened or a new session's folder is chosen
+ * (ADR-0034, decision 7), so an edit takes effect at the next of those. No
+ * file means no rules. A file that cannot be read, is not JSON or does not
+ * fit is refused with every problem at once, since a rule that is quietly
+ * dropped or misread could allow more than it says: the start stops, the
+ * folder chosen is refused, or the session opens with its folder gone.
  *
  *     { "rules": [{ "id": "edit-src", "effect": "allow", "tool": "edit_file", "path": "src/**" }] }
  */

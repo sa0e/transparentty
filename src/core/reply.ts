@@ -1,8 +1,8 @@
 /**
  * One complete reply from a model, in provider-neutral terms.
  *
- * This is the assistant's side only. Roles, user messages and conversation
- * history arrive with the canonical message model in Milestone 3.
+ * This is the assistant's side only. What a request sends is `ModelMessage`
+ * in `provider.ts`, and what was said is the history in `history.ts`.
  */
 
 import type { Usage } from "./usage.ts";

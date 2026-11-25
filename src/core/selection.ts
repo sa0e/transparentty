@@ -51,6 +51,8 @@ import { type Relief, reliefSpan, type Summary, turnsSpan } from "./summary.ts";
  *   provider whose data with it covers the tools (ADR-0027, decision 12).
  * - `system_changed`: reasoning written under another system prompt, under a
  *   provider whose data with it covers the system prompt (ADR-0030, decision 11).
+ * - `summarized`: what a summary is sent in place of: an accepted summary of
+ *   old turns (ADR-0032) or the relief in force (ADR-0044).
  * - `empty`: a message with nothing left in it to send.
  */
 export type OmissionReason =
