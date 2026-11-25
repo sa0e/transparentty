@@ -1,0 +1,464 @@
+{
+  "sentTo": "Anthropic",
+  "when": "2026-11-25T01:12:04.841Z",
+  "keyKind": "sk-ant-admin",
+  "organizationType": "organization",
+  "reads": {
+    "whole": {
+      "status": 200,
+      "pages": 1,
+      "rows": 1,
+      "refreshedAt": "2026-11-24T23:57:24Z",
+      "fieldsSet": []
+    },
+    "byModel": {
+      "status": 200,
+      "pages": 1,
+      "rows": 4,
+      "refreshedAt": "2026-11-24T23:57:24Z",
+      "fieldsSet": ["model"]
+    },
+    "byType": {
+      "status": 200,
+      "pages": 1,
+      "rows": 8,
+      "refreshedAt": "2026-11-24T23:57:24Z",
+      "fieldsSet": ["cost_type", "token_type"]
+    }
+  },
+  "sides": {
+    "legacyCost": {
+      "status": 200,
+      "fields": ["data", "has_more", "next_page"],
+      "rows": 7,
+      "rowFields": ["starting_at", "ending_at", "results"]
+    },
+    "legacyUsage": {
+      "status": 200,
+      "fields": ["data", "has_more", "next_page"],
+      "rows": 7,
+      "rowFields": ["starting_at", "ending_at", "results"]
+    },
+    "analyticsUsage": {
+      "status": 200,
+      "fields": ["data", "has_more", "next_page", "data_refreshed_at"],
+      "rows": 1,
+      "rowFields": ["starting_at", "ending_at", "group", "usage"]
+    },
+    "apiKeys": {
+      "status": 200
+    }
+  },
+  "checks": [
+    {
+      "expects": "the key belongs to an organization",
+      "held": true
+    },
+    {
+      "expects": "the read whole answers 200",
+      "held": true
+    },
+    {
+      "expects": "the read byModel answers 200",
+      "held": true
+    },
+    {
+      "expects": "the read byType answers 200",
+      "held": true
+    },
+    {
+      "expects": "the whole is one row",
+      "held": true
+    },
+    {
+      "expects": "every amount is cents with six places, in USD",
+      "held": true
+    },
+    {
+      "expects": "data_refreshed_at is at most 24 hours old",
+      "held": true
+    },
+    {
+      "expects": "the rows by model add up to the whole",
+      "held": true
+    },
+    {
+      "expects": "the rows by cost and token type add up to the whole",
+      "held": true
+    }
+  ],
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.anthropic.com/v1/organizations/me",
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate, br, zstd",
+          "anthropic-version": "2026-10-21",
+          "authorization": "[redacted]",
+          "connection": "keep-alive",
+          "host": "api.anthropic.com",
+          "user-agent": "Anthropic/JS 1.5.0",
+          "x-stainless-arch": "x64",
+          "x-stainless-lang": "js",
+          "x-stainless-os": "Linux",
+          "x-stainless-package-version": "1.5.0",
+          "x-stainless-retry-count": "0",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v26.3.0",
+          "x-stainless-timeout": "60"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "anthropic-organization-id": "<uuid>",
+        "anthropic-ratelimit-requests-limit": "100",
+        "anthropic-ratelimit-requests-remaining": "99",
+        "anthropic-ratelimit-requests-reset": "2026-11-25T01:13:05Z",
+        "cache-control": "private, no-store",
+        "cf-cache-status": "DYNAMIC",
+        "cf-ray": "a5fcc875b9c1dd1e-ATL",
+        "connection": "keep-alive",
+        "content-encoding": "br",
+        "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+        "content-type": "application/json",
+        "date": "Wed, 25 Nov 2026 01:12:04 GMT",
+        "request-id": "req_<id>",
+        "server": "cloudflare",
+        "server-timing": "x-originResponse;dur=42",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "transfer-encoding": "chunked",
+        "vary": "Accept-Encoding",
+        "x-robots-tag": "none"
+      },
+      "bodyCharacters": 98
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.anthropic.com/v1/organizations/analytics/cost?starting_at=2026-11-01T00%3A00%3A00Z&limit=100",
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate, br, zstd",
+          "anthropic-beta": "analytics-usage-cost-2026-08-24",
+          "anthropic-version": "2026-10-21",
+          "authorization": "[redacted]",
+          "connection": "keep-alive",
+          "host": "api.anthropic.com",
+          "user-agent": "Anthropic/JS 1.5.0",
+          "x-stainless-arch": "x64",
+          "x-stainless-lang": "js",
+          "x-stainless-os": "Linux",
+          "x-stainless-package-version": "1.5.0",
+          "x-stainless-retry-count": "0",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v26.3.0",
+          "x-stainless-timeout": "60"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "anthropic-organization-id": "<uuid>",
+        "anthropic-ratelimit-requests-limit": "60",
+        "anthropic-ratelimit-requests-remaining": "59",
+        "anthropic-ratelimit-requests-reset": "2026-11-25T01:13:05Z",
+        "cache-control": "private, no-store",
+        "cf-cache-status": "DYNAMIC",
+        "cf-ray": "a5fcc8764a6add1e-ATL",
+        "connection": "keep-alive",
+        "content-encoding": "br",
+        "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+        "content-type": "application/json",
+        "date": "Wed, 25 Nov 2026 01:12:05 GMT",
+        "request-id": "req_<id>",
+        "server": "cloudflare",
+        "server-timing": "x-originResponse;dur=480",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "transfer-encoding": "chunked",
+        "vary": "Accept-Encoding",
+        "x-robots-tag": "none"
+      },
+      "bodyCharacters": 722
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.anthropic.com/v1/organizations/analytics/cost?starting_at=2026-11-01T00%3A00%3A00Z&limit=100&group_by%5B%5D=model",
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate, br, zstd",
+          "anthropic-beta": "analytics-usage-cost-2026-08-24",
+          "anthropic-version": "2026-10-21",
+          "authorization": "[redacted]",
+          "connection": "keep-alive",
+          "host": "api.anthropic.com",
+          "user-agent": "Anthropic/JS 1.5.0",
+          "x-stainless-arch": "x64",
+          "x-stainless-lang": "js",
+          "x-stainless-os": "Linux",
+          "x-stainless-package-version": "1.5.0",
+          "x-stainless-retry-count": "0",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v26.3.0",
+          "x-stainless-timeout": "60"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "anthropic-organization-id": "<uuid>",
+        "anthropic-ratelimit-requests-limit": "60",
+        "anthropic-ratelimit-requests-remaining": "58",
+        "anthropic-ratelimit-requests-reset": "2026-11-25T01:13:05Z",
+        "cache-control": "private, no-store",
+        "cf-cache-status": "DYNAMIC",
+        "cf-ray": "a5fcc879be33dd1e-ATL",
+        "connection": "keep-alive",
+        "content-encoding": "br",
+        "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+        "content-type": "application/json",
+        "date": "Wed, 25 Nov 2026 01:12:07 GMT",
+        "request-id": "req_<id>",
+        "server": "cloudflare",
+        "server-timing": "x-originResponse;dur=2540",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "transfer-encoding": "chunked",
+        "vary": "Accept-Encoding",
+        "x-robots-tag": "none"
+      },
+      "bodyCharacters": 2676
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.anthropic.com/v1/organizations/analytics/cost?starting_at=2026-11-01T00%3A00%3A00Z&limit=100&group_by%5B%5D=cost_type&group_by%5B%5D=token_type",
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate, br, zstd",
+          "anthropic-beta": "analytics-usage-cost-2026-08-24",
+          "anthropic-version": "2026-10-21",
+          "authorization": "[redacted]",
+          "connection": "keep-alive",
+          "host": "api.anthropic.com",
+          "user-agent": "Anthropic/JS 1.5.0",
+          "x-stainless-arch": "x64",
+          "x-stainless-lang": "js",
+          "x-stainless-os": "Linux",
+          "x-stainless-package-version": "1.5.0",
+          "x-stainless-retry-count": "0",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v26.3.0",
+          "x-stainless-timeout": "60"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "anthropic-organization-id": "<uuid>",
+        "anthropic-ratelimit-requests-limit": "60",
+        "anthropic-ratelimit-requests-remaining": "57",
+        "anthropic-ratelimit-requests-reset": "2026-11-25T01:13:05Z",
+        "cache-control": "private, no-store",
+        "cf-cache-status": "DYNAMIC",
+        "cf-ray": "a5fcc889d920dd1e-ATL",
+        "connection": "keep-alive",
+        "content-encoding": "br",
+        "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+        "content-type": "application/json",
+        "date": "Wed, 25 Nov 2026 01:12:08 GMT",
+        "request-id": "req_<id>",
+        "server": "cloudflare",
+        "server-timing": "x-originResponse;dur=403",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "transfer-encoding": "chunked",
+        "vary": "Accept-Encoding",
+        "x-robots-tag": "none"
+      },
+      "bodyCharacters": 5335
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.anthropic.com/v1/organizations/cost_report?starting_at=2026-11-01T00%3A00%3A00Z",
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate, br, zstd",
+          "anthropic-version": "2026-10-21",
+          "authorization": "[redacted]",
+          "connection": "keep-alive",
+          "host": "api.anthropic.com",
+          "user-agent": "Anthropic/JS 1.5.0",
+          "x-stainless-arch": "x64",
+          "x-stainless-lang": "js",
+          "x-stainless-os": "Linux",
+          "x-stainless-package-version": "1.5.0",
+          "x-stainless-retry-count": "0",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v26.3.0",
+          "x-stainless-timeout": "60"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "anthropic-organization-id": "<uuid>",
+        "anthropic-ratelimit-requests-limit": "90",
+        "anthropic-ratelimit-requests-remaining": "89",
+        "anthropic-ratelimit-requests-reset": "2026-11-25T02:12:09Z",
+        "cache-control": "private, no-store",
+        "cf-cache-status": "DYNAMIC",
+        "cf-ray": "a5fcc88cbd16dd1e-ATL",
+        "connection": "keep-alive",
+        "content-encoding": "br",
+        "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+        "content-type": "application/json",
+        "date": "Wed, 25 Nov 2026 01:12:08 GMT",
+        "request-id": "req_<id>",
+        "server": "cloudflare",
+        "server-timing": "x-originResponse;dur=244",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "transfer-encoding": "chunked",
+        "vary": "Accept-Encoding",
+        "x-robots-tag": "none"
+      },
+      "bodyCharacters": 683
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.anthropic.com/v1/organizations/usage_report/messages?starting_at=2026-11-01T00%3A00%3A00Z&bucket_width=1d",
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate, br, zstd",
+          "anthropic-version": "2026-10-21",
+          "authorization": "[redacted]",
+          "connection": "keep-alive",
+          "host": "api.anthropic.com",
+          "user-agent": "Anthropic/JS 1.5.0",
+          "x-stainless-arch": "x64",
+          "x-stainless-lang": "js",
+          "x-stainless-os": "Linux",
+          "x-stainless-package-version": "1.5.0",
+          "x-stainless-retry-count": "0",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v26.3.0",
+          "x-stainless-timeout": "60"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "anthropic-organization-id": "<uuid>",
+        "anthropic-ratelimit-requests-limit": "90",
+        "anthropic-ratelimit-requests-remaining": "89",
+        "anthropic-ratelimit-requests-reset": "2026-11-25T02:12:09Z",
+        "cache-control": "private, no-store",
+        "cf-cache-status": "DYNAMIC",
+        "cf-ray": "a5fcc88e7fb0dd1e-ATL",
+        "connection": "keep-alive",
+        "content-encoding": "br",
+        "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+        "content-type": "application/json",
+        "date": "Wed, 25 Nov 2026 01:12:10 GMT",
+        "request-id": "req_<id>",
+        "server": "cloudflare",
+        "server-timing": "x-originResponse;dur=1328",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "transfer-encoding": "chunked",
+        "vary": "Accept-Encoding",
+        "x-robots-tag": "none"
+      },
+      "bodyCharacters": 683
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.anthropic.com/v1/organizations/analytics/usage?starting_at=2026-11-01T00%3A00%3A00Z&limit=1",
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate, br, zstd",
+          "anthropic-beta": "analytics-usage-cost-2026-08-24",
+          "anthropic-version": "2026-10-21",
+          "authorization": "[redacted]",
+          "connection": "keep-alive",
+          "host": "api.anthropic.com",
+          "user-agent": "Anthropic/JS 1.5.0",
+          "x-stainless-arch": "x64",
+          "x-stainless-lang": "js",
+          "x-stainless-os": "Linux",
+          "x-stainless-package-version": "1.5.0",
+          "x-stainless-retry-count": "0",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v26.3.0",
+          "x-stainless-timeout": "60"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "anthropic-organization-id": "<uuid>",
+        "anthropic-ratelimit-requests-limit": "60",
+        "anthropic-ratelimit-requests-remaining": "56",
+        "anthropic-ratelimit-requests-reset": "2026-11-25T01:13:05Z",
+        "cache-control": "private, no-store",
+        "cf-cache-status": "DYNAMIC",
+        "cf-ray": "a5fcc8970a01dd1e-ATL",
+        "connection": "keep-alive",
+        "content-encoding": "br",
+        "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+        "content-type": "application/json",
+        "date": "Wed, 25 Nov 2026 01:12:10 GMT",
+        "request-id": "req_<id>",
+        "server": "cloudflare",
+        "server-timing": "x-originResponse;dur=295",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "transfer-encoding": "chunked",
+        "vary": "Accept-Encoding",
+        "x-robots-tag": "none"
+      },
+      "bodyCharacters": 864
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.anthropic.com/v1/organizations/api_keys?limit=1",
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate, br, zstd",
+          "anthropic-version": "2026-10-21",
+          "authorization": "[redacted]",
+          "connection": "keep-alive",
+          "host": "api.anthropic.com",
+          "user-agent": "Anthropic/JS 1.5.0",
+          "x-stainless-arch": "x64",
+          "x-stainless-lang": "js",
+          "x-stainless-os": "Linux",
+          "x-stainless-package-version": "1.5.0",
+          "x-stainless-retry-count": "0",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v26.3.0",
+          "x-stainless-timeout": "60"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "anthropic-organization-id": "<uuid>",
+        "anthropic-ratelimit-requests-limit": "100",
+        "anthropic-ratelimit-requests-remaining": "98",
+        "anthropic-ratelimit-requests-reset": "2026-11-25T01:13:05Z",
+        "cache-control": "private, no-store",
+        "cf-cache-status": "DYNAMIC",
+        "cf-ray": "a5fcc8992cfddd1e-ATL",
+        "connection": "keep-alive",
+        "content-encoding": "br",
+        "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+        "content-type": "application/json",
+        "date": "Wed, 25 Nov 2026 01:12:10 GMT",
+        "request-id": "req_<id>",
+        "server": "cloudflare",
+        "server-timing": "x-originResponse;dur=63",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "transfer-encoding": "chunked",
+        "vary": "Accept-Encoding",
+        "x-robots-tag": "none"
+      },
+      "bodyCharacters": 515
+    }
+  ]
+}

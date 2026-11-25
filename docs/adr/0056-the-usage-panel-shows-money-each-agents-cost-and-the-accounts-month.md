@@ -72,6 +72,8 @@ The increments, each with its own brief:
 7. **The page, the account half:** the month's card, the reset, the Billing link, Refresh, and the states with no key, an error, and no data landed yet.
 8. **A live check in the desktop window,** approved first: one short turn on Opus 5.5.
 
+_Increment 1, 2026-11-24, the probe ([the note](../research/2026-11-24-account-probe.md)), three runs, none billed. On the owner's individual Console account a personal key (`sk-ant-usr…`) was taken by `organizations/me`, but the cost reads answered 404 and the older reports and the key list 403: the Admin API is not for individual accounts, as its documentation says. The owner turned the account into an organization in the Console and made an Admin key. With it, every read answered 200 and every check held. The data was about an hour behind, rows by model name dated ids as well as aliases, and rows by type split token cost into the same five kinds the harness counts. So decision 12's setting must say, where the key is asked for, that an individual account must become an organization first; and the price table of increment 2 takes dated ids._
+
 ## Options considered
 
 Where Anthropic's month comes from:
