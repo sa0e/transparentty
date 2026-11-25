@@ -1,6 +1,7 @@
 import type { CallOptions, ListedModel, ModelRequest, Provider } from "../../core/provider.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import type { GeminiClient } from "./client.ts";
+import { GEMINI_PRICES } from "./prices.ts";
 import { toInteractionsRequest } from "./wire.ts";
 
 /**
@@ -10,6 +11,7 @@ import { toInteractionsRequest } from "./wire.ts";
  */
 export class GeminiProvider implements Provider {
   readonly name = "gemini";
+  readonly prices = GEMINI_PRICES;
   /**
    * Every thought goes back as it came, with its signature: Google's docs ask
    * for it, and the probe of 2026-11-21 saw one taken after an earlier

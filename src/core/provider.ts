@@ -7,6 +7,7 @@
  */
 
 import type { CacheLifetime } from "./cache.ts";
+import type { PriceTable } from "./cost.ts";
 import type { Effort } from "./effort.ts";
 import type { ReasoningPolicy } from "./reasoning.ts";
 import type { StreamEvent } from "./stream-event.ts";
@@ -164,4 +165,6 @@ export interface Provider {
    * that has no such list leaves it out.
    */
   listModels?(options?: CallOptions): Promise<readonly ListedModel[]>;
+  /** Its list prices, dated (ADR-0056); a provider with no table leaves it out, and its calls have no price. */
+  readonly prices?: PriceTable;
 }

@@ -53,7 +53,7 @@ Mine, shown in the plan:
    - Below about 260px, the bar and the last call go.
    - A long name ends in an ellipsis. Numbers never wrap. The session's sum stays the last line.
    - What leaves the line is in the row's hover text.
-8. **Prices travel in the log.** At start, beside `providers_available`, the harness records `prices_known` for each provider: the table's date, where it was read, and for each model its prices per million tokens for input, output, a cache read, a cache write kept 5 minutes and one kept an hour, with a long-prompt tier where the provider has one (Claude Haiku 5.5 above 100K tokens; Gemini's Pro models). A session read later is priced as it was then. The endpoint's table is empty and its agents read "free".
+8. **Prices travel in the log.** At start, beside `providers_available`, the harness records `prices_known` for each provider: the table's date, where it was read, and for each model its prices per million tokens for input, output, a cache read, a cache write kept 5 minutes and one kept an hour, with a long-prompt tier where the provider has one (Claude Haiku 5.5 above 100K tokens; Gemini's Pro models). A session read later is priced as it was then. The endpoint's table is empty and its agents read "free". _Changed in increment 2 (2026-11-24): no event of its own. Each provider's entry in `providers_available` carries its table as `prices`, since that event is appended from five places and a second one beside it could drift from it; the record and its moments are the same._
 9. **Cost is worked out in core,** in `src/core/cost.ts`, pure: a call's counts times its model's prices. Output is priced once, thinking inside it. What the cache saved is what its reads would have cost at the full price, less what they cost and less what writing them cost above the full price. `src/core/totals.ts` keeps a cost beside each token sum, per conversation and per kind of call.
 10. **Reading the account is a port in core,** `AccountReader`, implemented in `src/providers/anthropic/account.ts` through the SDK, sending through `observedFetch` like the provider. Its events: `account_read_asked {provider}`, the wire events under it, then `account_read {month, spent, byModel, refreshedAt}` or `account_not_read {error}`. The panel is a fold of them.
 11. **It reads when a session opens and when Refresh is pressed;** no timer, since the data is hours behind.
@@ -64,7 +64,7 @@ Mine, shown in the plan:
 The increments, each with its own brief:
 
 1. **The probe**, read-only and not billed, once the owner has made an Admin key: the month's cost whole, by model, and by cost and token type; whether the account is an organization; and the rate-limit headers of a recorded response. Its note in `docs/research/`, and a recording with the amounts replaced in `test/fixtures/anthropic/`.
-2. **Prices in core:** the type, `prices_known`, Anthropic's and Gemini's tables read from their pricing pages that day, the endpoint's empty one, and `costOf`.
+2. **Prices in core:** the type, the prices in `providers_available`, Anthropic's and Gemini's tables read from their pricing pages that day, the endpoint's empty one, and `costOf`.
 3. **Cost in the totals,** per conversation, per kind of call and per kind of token, with the cache's saving; the terminal's line for a conversation adds the estimate.
 4. **The page, the session half,** the narrow layouts with it; the old columns go, and what the Monitor still uses stays.
 5. **Rate limits from the log,** and the spend-cap refusal, with their card.
@@ -73,6 +73,8 @@ The increments, each with its own brief:
 8. **A live check in the desktop window,** approved first: one short turn on Opus 5.5.
 
 _Increment 1, 2026-11-24, the probe ([the note](../research/2026-11-24-account-probe.md)), three runs, none billed. On the owner's individual Console account a personal key (`sk-ant-usr…`) was taken by `organizations/me`, but the cost reads answered 404 and the older reports and the key list 403: the Admin API is not for individual accounts, as its documentation says. The owner turned the account into an organization in the Console and made an Admin key. With it, every read answered 200 and every check held. The data was about an hour behind, rows by model name dated ids as well as aliases, and rows by type split token cost into the same five kinds the harness counts. So decision 12's setting must say, where the key is asked for, that an individual account must become an organization first; and the price table of increment 2 takes dated ids._
+
+_Increment 2, 2026-11-24: `src/core/cost.ts` holds the types, `priceOf` (an id, else the id without its date; the entry in force at the call's time) and `costOf` (four parts, a long prompt's rates for the whole call over its line, the input price for a cache write a table gives no rate for). The tables, read that day: Anthropic's 15 models, from the 4.5s up, without Claude Mythos; Gemini's 10, without `gemini-3-pro-preview`, whose price could not be read, and with the two rises Google's page announces, Gemini 4 Carbon and Argon on 2026-12-01 and 3.8 and 3.6 Flash on 2027-01-01, from 00:00 UTC, my guess; the endpoint's, free. Gemini's are the paid tier's: a key on the free tier pays nothing, which the harness cannot tell._
 
 ## Options considered
 

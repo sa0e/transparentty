@@ -25,6 +25,7 @@ import type { StreamEvent } from "../../core/stream-event.ts";
 import { silentWireObserver, type WireObserver } from "../../core/wire-observer.ts";
 import { observedFetch } from "../observed-fetch.ts";
 import { type FetchLike, isPassingStatus, readRetryAfter } from "../sse-stream.ts";
+import { ANTHROPIC_PRICES } from "./prices.ts";
 import { streamErrorOf, toStreamEvents } from "./stream.ts";
 import {
   type AnthropicSettings,
@@ -55,6 +56,7 @@ export type AnthropicSdkOptions = {
 
 export class AnthropicSdkProvider implements Provider {
   readonly name = "anthropic";
+  readonly prices = ANTHROPIC_PRICES;
   /** Anthropic's rule for its signed reasoning. */
   readonly reasoning = "while_unchanged";
   readonly cacheMarkers = true;

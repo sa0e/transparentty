@@ -1166,7 +1166,7 @@ On 2026-11-24 the owner asked for the Usage panel to be redone around billing, s
 Its increments, each with a brief of its own:
 
 1. **The probe,** read-only and not billed, once the owner has an Admin key: the month's cost whole, by model and by cost and token type; whether the account is an organization; the rate-limit headers of a recorded response. A note and a recording with the amounts replaced.
-2. **Prices in core:** the type, the `prices_known` event, Anthropic's and Gemini's tables read from their pricing pages that day, the endpoint's empty one, and `costOf` in `src/core/cost.ts`.
+2. **Prices in core:** the type, each provider's table carried in `providers_available`, Anthropic's and Gemini's tables read from their pricing pages that day, the endpoint's empty one, and `costOf` in `src/core/cost.ts`.
 3. **Cost in the totals,** per conversation, per kind of call and per kind of token, with the cache's saving; the terminal's line for a conversation adds the estimate.
 4. **The page, the session half,** with the narrow layouts. The old columns go; what the Monitor still uses stays.
 5. **Rate limits from the log,** and a spend-cap refusal, with their card.

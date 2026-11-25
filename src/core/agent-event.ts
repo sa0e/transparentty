@@ -9,6 +9,7 @@
 
 import type { CacheLifetime, CacheMarker } from "./cache.ts";
 import type { RequestOutline } from "./context.ts";
+import type { PriceTable } from "./cost.ts";
 import type { Effort } from "./effort.ts";
 import { ApiError } from "./errors.ts";
 import type { ListedModel, ToolOffer } from "./provider.ts";
@@ -848,6 +849,8 @@ export type ProviderOffer = {
   readonly name: string;
   readonly model: string;
   readonly reasoning: ReasoningPolicy;
+  /** Its list prices, when its adapter has a table (ADR-0056), so a session read later is priced as it was then. */
+  readonly prices?: PriceTable;
 };
 
 /** Where a prompt came from: the command line, a client, or a boss that gave a subagent its task (ADR-0039). */
