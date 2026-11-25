@@ -1,9 +1,16 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, useState } from "react";
+import { applyAccountEvent, NO_ACCOUNT } from "../../src/core/account.ts";
 import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
-import { applyModelsEvent, listedModel, NO_MODEL_LISTS } from "../../src/core/models.ts";
+import {
+  applyModelsEvent,
+  listedModel,
+  type ModelLists,
+  NO_MODEL_LISTS,
+} from "../../src/core/models.ts";
 import { applyRateLimitEvent, NO_RATE_LIMITS } from "../../src/core/rate-limits.ts";
 import { applyTotalsEvent, EMPTY_TOTALS_STATE } from "../../src/core/totals.ts";
-import { rowsOf, shownConversation } from "./conversations.ts";
+import { sendCommand } from "./connection.ts";
+import { applyProvidersEvent, NO_PROVIDERS, rowsOf, shownConversation } from "./conversations.ts";
 import { useSession } from "./session.ts";
 import {
   ACCOUNT_HEADING,
@@ -19,13 +26,18 @@ import {
   lastCallText,
   limitNoteText,
   limitTitle,
+  MONTH_SPENT_LABEL,
   moneyText,
+  monthNoteText,
+  monthSpentText,
+  monthTitle,
   OWN_WORK_LABEL,
   OWN_WORK_NOTE,
   PART_TEXT,
   PAUSED_LABEL,
   pausedNoteText,
   pausedText,
+  READ_ACCOUNT_LABEL,
   rateLimitLabel,
   SESSION_HEADING,
   SESSION_ROW_TEXT,
@@ -69,10 +81,7 @@ export function UsagePanel() {
   const { store, chosenConversation, chooseConversation } = useSession();
   const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
   const totals = useFold(store, applyTotalsEvent, EMPTY_TOTALS_STATE);
-  const limits = useFold(store, applyRateLimitEvent, NO_RATE_LIMITS);
   const lists = useFold(store, applyModelsEvent, NO_MODEL_LISTS);
-  const cards = limitCardsOf(limits);
-  const { reached } = limits;
   const session = sessionSpendOf(totals);
   const agents = agentSpendsOf(rowsOf(history), totals);
   const chosen = shownConversation(history, chosenConversation);
@@ -81,37 +90,7 @@ export function UsagePanel() {
   return (
     <section className="panel" aria-label={USAGE_LABEL}>
       <div className="feed usage">
-        {cards.length === 0 && reached === undefined ? null : (
-          <>
-            <div className="usage-head">
-              <h3>{ACCOUNT_HEADING}</h3>
-            </div>
-            <div className="cards">
-              {reached === undefined ? null : (
-                <Card
-                  className="paused"
-                  label={PAUSED_LABEL}
-                  value={pausedText(reached)}
-                  note={pausedNoteText(reached)}
-                  title={reached.message}
-                />
-              )}
-              {cards.map((card) => {
-                const { provider, model } = card.limits;
-                const name = listedModel(lists, provider, model)?.name ?? model;
-                return (
-                  <Card
-                    key={`${provider} ${model}`}
-                    label={rateLimitLabel(name)}
-                    value={freeText(card.free)}
-                    note={limitNoteText(card)}
-                    title={limitTitle(card)}
-                  />
-                );
-              })}
-            </div>
-          </>
-        )}
+        <AccountBlock lists={lists} />
         <div className="usage-head">
           <h3>{SESSION_HEADING}</h3>
           <span className="note" title={estimateTitle(session.asOf)}>
@@ -175,6 +154,80 @@ export function UsagePanel() {
   );
 }
 
+/**
+ * The account block (ADR-0056): Anthropic's own figure for the month, read
+ * with the Admin key, then a refusal at a spend limit and each model's rate
+ * limits as the newest responses gave them. Shown while Anthropic is set
+ * up, a key is, or a response has said anything of the account.
+ */
+function AccountBlock({ lists }: { lists: ModelLists }) {
+  const { store, token } = useSession();
+  const account = useFold(store, applyAccountEvent, NO_ACCOUNT);
+  const limits = useFold(store, applyRateLimitEvent, NO_RATE_LIMITS);
+  const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
+  const [problem, setProblem] = useState<string>();
+  const cards = limitCardsOf(limits);
+  const { reached } = limits;
+  const anthropic = providers.some(({ name }) => name === "anthropic");
+  if (!account.keyed && !anthropic && cards.length === 0 && reached === undefined) return null;
+  const nameOf = (model: string) => listedModel(lists, "anthropic", model)?.name ?? model;
+  async function refresh(): Promise<void> {
+    const result = await sendCommand(token, { kind: "read_account" });
+    setProblem(result.ok ? undefined : result.problem);
+  }
+  return (
+    <>
+      <div className="usage-head">
+        <h3>{ACCOUNT_HEADING}</h3>
+        {account.keyed ? (
+          <button
+            type="button"
+            className="refresh"
+            aria-label={READ_ACCOUNT_LABEL}
+            title={READ_ACCOUNT_LABEL}
+            disabled={account.asking !== undefined}
+            onClick={() => void refresh()}
+          >
+            ↻
+          </button>
+        ) : null}
+      </div>
+      {problem === undefined ? null : <p className="problem">{problem}</p>}
+      <div className="cards">
+        <Card
+          {...(account.failed === undefined ? {} : { className: "failed" })}
+          label={MONTH_SPENT_LABEL}
+          value={monthSpentText(account)}
+          note={monthNoteText(account, Date.now())}
+          title={monthTitle(account, nameOf)}
+        />
+        {reached === undefined ? null : (
+          <Card
+            className="paused"
+            label={PAUSED_LABEL}
+            value={pausedText(reached)}
+            note={pausedNoteText(reached)}
+            title={reached.message}
+          />
+        )}
+        {cards.map((card) => {
+          const { provider, model } = card.limits;
+          const name = listedModel(lists, provider, model)?.name ?? model;
+          return (
+            <Card
+              key={`${provider} ${model}`}
+              label={rateLimitLabel(name)}
+              value={freeText(card.free)}
+              note={limitNoteText(card)}
+              title={limitTitle(card)}
+            />
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 function Card({
   label,
   value,
@@ -192,7 +245,7 @@ function Card({
     <div className={className === undefined ? "card" : `card ${className}`} title={title}>
       <div className="card-label">{label}</div>
       <div className="card-value">{value}</div>
-      {note === undefined ? null : <div className="note">{note}</div>}
+      {note === undefined || note === "" ? null : <div className="note">{note}</div>}
     </div>
   );
 }

@@ -69,6 +69,9 @@ import {
   meterPieceTitle,
   moneyText,
   monitorOffText,
+  monthNoteText,
+  monthSpentText,
+  monthTitle,
   moreText,
   newSessionNote,
   nodeText,
@@ -1648,6 +1651,50 @@ describe("the Usage panel's account cards (ADR-0056)", () => {
     expect(pausedText({ kind: "own_limit", at: 0, message: "m" })).toBe("until access returns");
     expect(pausedNoteText({ kind: "own_limit", at: 0, message: "m" })).toBe(
       "your own spend limit reached",
+    );
+  });
+});
+
+describe("the Usage panel's month card (ADR-0056)", () => {
+  const now = new Date(2026, 10, 25, 9, 30).getTime();
+  const read = {
+    month: "2026-11",
+    spent: 123.456,
+    byModel: [
+      { model: "claude-opus-5-5", spent: 100 },
+      { model: null, spent: 23.456 },
+    ],
+    refreshedAt: new Date(2026, 10, 25, 8, 57).toISOString(),
+    at: new Date(2026, 10, 25, 9, 29, 5).getTime(),
+  };
+  const nameOf = (model: string) => (model === "claude-opus-5-5" ? "Claude Opus 5.5" : model);
+
+  test("says Anthropic's figure to the cent, and how fresh it is", () => {
+    const state = { keyed: true, read };
+    expect(monthSpentText(state)).toBe("$123.46");
+    expect(monthNoteText(state, now)).toBe("complete to today 08:57");
+    expect(monthTitle(state, nameOf)).toStartWith(
+      "Anthropic's own figure for Nov 2026, after discounts and before credits, read at 09:29:05:\nClaude Opus 5.5: $100.00\nno model: $23.46\nIts data is complete to ",
+    );
+  });
+
+  test("says that no key is set, or that it is being read", () => {
+    expect(monthSpentText({ keyed: false })).toBe("—");
+    expect(monthNoteText({ keyed: false }, now)).toBe("set an Admin key in Settings");
+    expect(monthTitle({ keyed: false }, nameOf)).toContain("Only an organization can make one");
+    expect(monthSpentText({ keyed: true, asking: 4 })).toBe("reading…");
+    expect(monthNoteText({ keyed: true, asking: 4 }, now)).toBe("");
+  });
+
+  test("says why the newest read failed, keeping the figure before it", () => {
+    const failed = { message: "Anthropic API error 404: Not found", at: read.at };
+    expect(monthSpentText({ keyed: true, asking: 7, failed })).toBe("—");
+    expect(monthSpentText({ keyed: true, read, failed })).toBe("$123.46");
+    expect(monthNoteText({ keyed: true, read, failed }, now)).toBe(
+      "not read: Anthropic API error 404: Not found",
+    );
+    expect(monthTitle({ keyed: true, read, failed }, nameOf)).toEndWith(
+      "The newest read, at 09:29:05, failed: Anthropic API error 404: Not found",
     );
   });
 });

@@ -5,6 +5,7 @@
  * view models, which hold facts only.
  */
 
+import type { AccountState } from "../../src/core/account.ts";
 import type {
   AgentEvent,
   Answerer,
@@ -1101,6 +1102,52 @@ export function spendRowTitle(
 
 /** The Usage panel's account block (ADR-0056): what the provider's own responses said. */
 export const ACCOUNT_HEADING = "Anthropic account";
+
+/** The month's card: Anthropic's own figure, read with the Admin key. */
+export const MONTH_SPENT_LABEL = "Spent this month";
+export const READ_ACCOUNT_LABEL = "Read the month again";
+const NO_ACCOUNT_KEY_NOTE = "set an Admin key in Settings";
+const NO_ACCOUNT_KEY_TITLE =
+  "An Admin key, in Settings under Anthropic, lets this panel read what the organization has spent this month from Anthropic's Admin API. Only an organization can make one: an individual account must be made an organization first, in the Console.";
+
+/** The card's value: Anthropic's figure to the cent, that it is being read, or a dash. */
+export function monthSpentText({ keyed, asking, read, failed }: AccountState): string {
+  if (read !== undefined) return moneyText(read.spent);
+  return keyed && asking !== undefined && failed === undefined ? "reading…" : "—";
+}
+
+/** The line under it: that no key is set, that the newest read failed, or how fresh the figure is. */
+export function monthNoteText({ keyed, read, failed }: AccountState, now: number): string {
+  if (!keyed) return NO_ACCOUNT_KEY_NOTE;
+  if (failed !== undefined) return `not read: ${failed.message}`;
+  if (read?.refreshedAt === undefined) return "";
+  return `complete to ${startedText(Date.parse(read.refreshedAt), now)}`;
+}
+
+/** What the card says on hover: whose figure, for which month, each model, how fresh, and when it was read. */
+export function monthTitle(
+  { keyed, read, failed }: AccountState,
+  nameOf: (model: string) => string,
+): string {
+  if (!keyed) return NO_ACCOUNT_KEY_TITLE;
+  const lines: string[] = [];
+  if (read !== undefined) {
+    const [year, month] = read.month.split("-");
+    lines.push(
+      `Anthropic's own figure for ${MONTHS[Number(month) - 1]} ${year}, after discounts and before credits, read at ${timeOfDayText(read.at)}:`,
+      ...read.byModel.map(
+        ({ model, spent }) => `${model === null ? "no model" : nameOf(model)}: ${moneyText(spent)}`,
+      ),
+      read.refreshedAt === undefined
+        ? "Anthropic did not say how far its data is complete."
+        : `Its data is complete to ${new Date(read.refreshedAt).toLocaleString()}: it runs an hour or more behind.`,
+    );
+  }
+  if (failed !== undefined) {
+    lines.push(`The newest read, at ${timeOfDayText(failed.at)}, failed: ${failed.message}`);
+  }
+  return lines.length === 0 ? "Reading the month from Anthropic's Admin API." : lines.join("\n");
+}
 
 /** Each limit as a card's line says it. */
 const LIMIT_TEXT: Readonly<Record<LimitKind, string>> = {

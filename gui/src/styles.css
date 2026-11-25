@@ -2500,6 +2500,17 @@ details.section:not([open]) > .sectionname {
   font-size: 13px;
 }
 
+/* Read the account again: as the model picker's ↻. */
+.usage-head .refresh {
+  padding: 2px 8px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.feed.usage > .problem {
+  margin: 4px 8px 0;
+}
+
 .usage .note {
   color: var(--text-muted);
 }
@@ -2526,7 +2537,14 @@ details.section:not([open]) > .sectionname {
   color: var(--waiting-text);
 }
 
-.usage .card.paused :is(.card-label, .note) {
+/* The newest read of the account failed: the figure, if any, is an older one. */
+.usage .card.failed {
+  border-color: var(--problem-text);
+  background: var(--problem-surface);
+  color: var(--problem-text);
+}
+
+.usage .card:is(.paused, .failed) :is(.card-label, .note) {
   color: inherit;
 }
 
