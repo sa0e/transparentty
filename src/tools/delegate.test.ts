@@ -67,7 +67,7 @@ describe("createDelegate", () => {
     );
   });
 
-  test("fails, saying why, when the subagent did not finish, failed or was stopped, or the profile is not there", async () => {
+  test("fails, saying why, when the subagent did not finish, failed, was stopped or closed, or the profile is not there", async () => {
     const named = { subagent: 41, model: "m" };
     const cases: Array<[Delegated, string]> = [
       [
@@ -81,6 +81,10 @@ describe("createDelegate", () => {
       [
         { ended: "stopped", ...named, text: "" },
         "Subagent 41 (m) was stopped by the user before it finished.",
+      ],
+      [
+        { ended: "closed", subagent: 41 },
+        "The user closed subagent 41 for good: it takes no more prompts. Start another if you still need one.",
       ],
       [
         { ended: "unknown_profile", profile: "tester" },

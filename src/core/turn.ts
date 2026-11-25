@@ -168,6 +168,7 @@ export type Submission =
    * `provider_not_set_up`: the conversation is answered by a provider this
    * run has not set up; a split that names one goes on (ADR-0027).
    * `no_provider`: the run has no provider set up at all (ADR-0049).
+   * `closed`: the conversation is closed for good.
    */
   | {
       readonly refused:
@@ -175,7 +176,8 @@ export type Submission =
         | "unknown_conversation"
         | "provider_not_set_up"
         | "unknown_prompt"
-        | "no_provider";
+        | "no_provider"
+        | "closed";
     }
   | {
       /** The id of the `prompt_submitted` event. */
@@ -211,10 +213,12 @@ export type Fork =
    * `provider_not_set_up`: none is named, and the conversation's own is not set up.
    * `unknown_effort`: the model's newest list does not give the effort named (ADR-0037).
    * `no_provider`: the run has no provider set up at all (ADR-0049).
+   * `closed`: the conversation is closed for good.
    */
   | {
       readonly refused:
         | "no_provider"
+        | "closed"
         | "unknown_item"
         | "arriving"
         | "unknown_conversation"
@@ -314,7 +318,17 @@ export type Turns = {
   rename(
     conversation: EventId,
     name: string,
-  ): { readonly accepted: EventId } | { readonly refused: "unknown_conversation" | "no_change" };
+  ):
+    | { readonly accepted: EventId }
+    | { readonly refused: "unknown_conversation" | "closed" | "no_change" };
+  /**
+   * Closes a conversation for good, and with it every subagent it started,
+   * then stops a turn any of them is answering. A subagent's boss reads that
+   * it was closed.
+   */
+  close(
+    conversation: EventId,
+  ): { readonly accepted: EventId } | { readonly refused: "unknown_conversation" | "closed" };
   /**
    * Switches a conversation's rationing on or off, the first one when none is
    * named (ADR-0032), by the provider and model named, or else its own.
@@ -1125,8 +1139,8 @@ export function createTurns(options: TurnsOptions): Turns {
   /**
    * Sends one of a boss's subagents a new prompt, once the boss has a place
    * for it, and waits for its turn to end (ADR-0039, increment 3); refused
-   * when there is no such subagent, another boss started it, or it is
-   * answering a prompt already.
+   * when there is no such subagent, another boss started it, the user closed
+   * it, or it is answering a prompt already.
    */
   async function message(
     boss: RunningTurn,
@@ -1135,12 +1149,13 @@ export function createTurns(options: TurnsOptions): Turns {
     text: string,
   ): Promise<Delegated> {
     const yours = [...history.bosses]
-      .filter(([, of]) => of === boss.conversation)
+      .filter(([id, of]) => of === boss.conversation && !history.closed.has(id))
       .map(([id]) => id);
     if (!history.conversations.has(subagent)) return { ended: "unknown_subagent", subagent, yours };
     if (history.bosses.get(subagent) !== boss.conversation) {
       return { ended: "not_yours", subagent, yours };
     }
+    if (history.closed.has(subagent)) return { ended: "closed", subagent };
     if (running.has(subagent)) return { ended: "busy", subagent };
     return withPlace(boss, run, () => speak(boss, run, subagent, text));
   }
@@ -1190,7 +1205,11 @@ export function createTurns(options: TurnsOptions): Turns {
     const end = await submitted.finished.finally(() => signal.removeEventListener("abort", stop));
     signal.throwIfAborted();
     if (!end.completed) {
-      if ("cancelled" in end) return { ended: "stopped", ...named, text: "" };
+      if ("cancelled" in end) {
+        return history.closed.has(subagent)
+          ? { ended: "closed", subagent }
+          : { ended: "stopped", ...named, text: "" };
+      }
       return { ended: "failed", ...named, text: describeError(end.error).message };
     }
     // Its last reply: one that still asks for tools reached its limit of rounds.
@@ -1233,6 +1252,7 @@ export function createTurns(options: TurnsOptions): Turns {
     } else {
       // Only one named or found is checked: one begun above is there, answers nothing yet, and has the first provider.
       if (!history.conversations.has(conversation)) return { refused: "unknown_conversation" };
+      if (history.closed.has(conversation)) return { refused: "closed" };
       if (running.has(conversation)) return { refused: "busy" };
       if (providerGone(conversation)) return { refused: "provider_not_set_up" };
       beforeRecord?.();
@@ -1757,6 +1777,21 @@ export function createTurns(options: TurnsOptions): Turns {
     }
   }
 
+  /**
+   * Asks each turn to stop, for `source`, and gives the ids of the requests.
+   * Every request is recorded before any switch is thrown, so the log has the
+   * requests before their effects.
+   */
+  function stop(source: CancelSource, turns: readonly RunningTurn[]): EventId[] {
+    const asked = turns.map((turn) => {
+      const { id } = log.append({ kind: "cancel_requested", source }, turn.prompt);
+      turn.stop = id;
+      return id;
+    });
+    for (const turn of turns) turn.controller.abort();
+    return asked;
+  }
+
   const self: Turns = {
     submit: (text, source, named, beforeRecord) =>
       submitTurn(text, source, named, undefined, beforeRecord),
@@ -1771,14 +1806,22 @@ export function createTurns(options: TurnsOptions): Turns {
       if (asked.length === 0) return { refused: "idle" };
       const toStop = asked.filter((turn) => turn.stop === undefined);
       if (toStop.length === 0) return { refused: "stopping" };
-      // Every request is recorded before any switch is thrown, so the log has the requests before their effects.
-      const accepted = toStop.map((turn) => {
-        const { id } = log.append({ kind: "cancel_requested", source }, turn.prompt);
-        turn.stop = id;
-        return id;
+      return { accepted: stop(source, toStop) };
+    },
+    close(conversation) {
+      if (!history.conversations.has(conversation)) return { refused: "unknown_conversation" };
+      if (history.closed.has(conversation)) return { refused: "closed" };
+      const { id } = log.append({ kind: "agent_closed" }, conversation);
+      const subagents = [...history.bosses]
+        .filter(([subagent, boss]) => boss === conversation && !history.closed.has(subagent))
+        .map(([subagent]) => subagent);
+      for (const subagent of subagents) log.append({ kind: "agent_closed", by: id }, subagent);
+      const answering = [conversation, ...subagents].flatMap((closed) => {
+        const turn = running.get(closed);
+        return turn === undefined || turn.stop !== undefined ? [] : [turn];
       });
-      for (const turn of toStop) turn.controller.abort();
-      return { accepted };
+      stop("closed", answering);
+      return { accepted: id };
     },
     fork(after, named, wanted, model, prompt, agentName, effort) {
       if (providersNow().length === 0) return { refused: "no_provider" };
@@ -1794,6 +1837,7 @@ export function createTurns(options: TurnsOptions): Turns {
       }
       const conversation = named ?? holderOf(history.messages, after)?.conversation;
       if (conversation === undefined) return { refused: "unknown_item" };
+      if (history.closed.has(conversation)) return { refused: "closed" };
       if (wanted === undefined && providerGone(conversation)) {
         return { refused: "provider_not_set_up" };
       }
@@ -2000,6 +2044,7 @@ export function createTurns(options: TurnsOptions): Turns {
     },
     rename(conversation, name) {
       if (!history.conversations.has(conversation)) return { refused: "unknown_conversation" };
+      if (history.closed.has(conversation)) return { refused: "closed" };
       if ((history.names.get(conversation) ?? "") === name) return { refused: "no_change" };
       const named = name === "" ? {} : { name };
       return { accepted: log.append({ kind: "agent_renamed", ...named }, conversation).id };

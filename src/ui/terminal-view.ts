@@ -33,6 +33,7 @@ import {
   formatWindowReached,
 } from "./reply-notes.ts";
 import {
+  formatAgentClosed,
   formatAgentDeleted,
   formatAgentRenamed,
   formatAgentSaved,
@@ -551,6 +552,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "agent_renamed":
           notes(formatAgentRenamed(event.parent, event.name));
+          return;
+        case "agent_closed":
+          notes(formatAgentClosed(event.parent, event.by !== undefined));
           return;
         case "agent_saved":
           notes(formatAgentSaved(event.agent.name, event.agent.file));

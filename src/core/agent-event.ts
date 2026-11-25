@@ -437,6 +437,12 @@ export type EventBody =
    */
   | { readonly kind: "agent_renamed"; readonly name?: string }
   /**
+   * A conversation, its parent, is closed for good by the user: it takes no
+   * more prompts, and a turn it was answering is stopped. What it did stays
+   * in the log. A subagent closed with its boss names the boss's event as `by`.
+   */
+  | { readonly kind: "agent_closed"; readonly by?: EventId }
+  /**
    * How long the provider is asked to keep a conversation's start, its
    * parent, from its next request on (ADR-0031, decision 2). A conversation
    * with none takes its origin's, or 5 minutes.
@@ -861,10 +867,10 @@ export type PromptSource = "command_line" | "client" | "agent";
 
 /**
  * Who asked for a stop: a client, Ctrl-C in the terminal, the opening of a
- * session whose last run ended while a reply was arriving (ADR-0028), or the
- * stop of a subagent's boss (ADR-0039).
+ * session whose last run ended while a reply was arriving (ADR-0028), the
+ * stop of a subagent's boss (ADR-0039), or the close of its agent.
  */
-export type CancelSource = "client" | "interrupt" | "session_opened" | "boss";
+export type CancelSource = "client" | "interrupt" | "session_opened" | "boss" | "closed";
 
 /**
  * Which check a refused request failed: its `Host` header named another

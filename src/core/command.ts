@@ -84,6 +84,8 @@ export type Command =
     }
   /** Name a conversation, as `nameOf` gives the name; the empty name takes its name away. */
   | { readonly kind: "rename_agent"; readonly conversation: EventId; readonly name: string }
+  /** Close a conversation for good, and every subagent it started; a turn either is answering stops. */
+  | { readonly kind: "close_agent"; readonly conversation: EventId }
   /** Set how long a conversation's start is kept in the provider's cache (ADR-0031); the first when none is named. */
   | {
       readonly kind: "set_cache";
@@ -282,6 +284,7 @@ export type CommandOutcome =
  * - `folder_gone`: the open session's folder could not be opened, so it is there to be read and nothing new runs in it.
  * - `no_conversation_named`: a prompt from a client names no conversation; one is started first, in the panel (ADR-0034, decision 4).
  * - `in_chat`: the open session is a chat, which has no folder to choose or open and starts from no profile (ADR-0054).
+ * - `closed`: that conversation is closed for good, so it takes no prompt, split or name.
  */
 export type Refusal =
   | "busy"
@@ -319,6 +322,7 @@ export type Refusal =
   | "folder_gone"
   | "no_conversation_named"
   | "in_chat"
+  | "closed"
   | NoRule
   | AnswerProblem;
 
@@ -466,6 +470,12 @@ export function parseCommand(value: unknown): ParsedCommand {
         ...(typeof model === "string" ? { model } : {}),
       },
     };
+  }
+  if (kind === "close_agent") {
+    if (conversation === undefined) {
+      return { ok: false, problem: 'A close_agent command needs a "conversation"' };
+    }
+    return { ok: true, command: { kind, conversation } };
   }
   if (kind === "rename_agent") {
     const name = nameOf((value as { readonly name?: unknown }).name);

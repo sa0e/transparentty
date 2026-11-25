@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  formatAgentClosed,
   formatAgentRenamed,
   formatClientPrompt,
   formatContextEdit,
@@ -38,6 +39,17 @@ describe("formatSettingsSaved", () => {
     ];
     expect(formatSettingsSaved("/c/settings.json", changed)).toBe(
       "[saved in /c/settings.json: OPENAI_BASE_URL, TRANSPARENTTY_MAX_ROUNDS in effect now; TRANSPARENTTY_SESSIONS_DIR from the next start]\n",
+    );
+  });
+});
+
+describe("formatAgentClosed", () => {
+  test("says a conversation takes no more prompts, closed by the user or with its boss", () => {
+    expect(formatAgentClosed(14, false)).toBe(
+      "[conversation 14: closed for good; it takes no more prompts]\n",
+    );
+    expect(formatAgentClosed(15, true)).toBe(
+      "[conversation 15: closed with its boss; it takes no more prompts]\n",
     );
   });
 });

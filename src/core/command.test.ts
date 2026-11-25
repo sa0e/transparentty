@@ -483,6 +483,14 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts closing the conversation named, and refuses one that names none", () => {
+    expect(parseCommand({ kind: "close_agent", conversation: 4 })).toStrictEqual({
+      ok: true,
+      command: { kind: "close_agent", conversation: 4 },
+    });
+    expect(parseCommand({ kind: "close_agent" })).toMatchObject({ ok: false });
+  });
+
   test("accepts saving an agent from its fields, deleting one, and saving a memory whole, each by an agent's name", () => {
     expect(
       parseCommand({ kind: "save_agent", name: "reviewer", description: "R", prompt: "review" }),

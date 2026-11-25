@@ -93,6 +93,11 @@ export function resultOf(delegated: Delegated, profiles: readonly ListedProfile[
         text: `Subagent ${delegated.subagent} is busy: it is answering a prompt already, perhaps the user's. Try again later.`,
         failed: true,
       };
+    case "closed":
+      return {
+        text: `The user closed subagent ${delegated.subagent} for good: it takes no more prompts. Start another if you still need one.`,
+        failed: true,
+      };
     default: {
       const { subagent, profile, model, text } = delegated;
       const who = `Subagent ${subagent} (${profile === undefined ? model : `${profile} · ${model}`})`;

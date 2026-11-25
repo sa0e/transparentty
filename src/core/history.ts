@@ -181,6 +181,8 @@ export type History = {
   readonly agents: ReadonlyMap<EventId, Agent>;
   /** The name the user gave each conversation, by its id, where it has one now. */
   readonly names: ReadonlyMap<EventId, string>;
+  /** The conversations closed for good, which take no more prompts. */
+  readonly closed: ReadonlySet<EventId>;
   /** The cache lifetime each conversation was given, by its id, where one was (ADR-0031); see `lifetimeOf`. */
   readonly lifetimes: ReadonlyMap<EventId, CacheLifetime>;
   /** The effort each conversation was given, by its id, where one was (ADR-0037); see `effortOf`. */
@@ -230,6 +232,7 @@ export const EMPTY_HISTORY: History = {
   systemAt: new Map(),
   agents: new Map(),
   names: new Map(),
+  closed: new Set(),
   lifetimes: new Map(),
   efforts: new Map(),
   rationing: new Map(),
@@ -441,6 +444,11 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       else names.set(conversation, event.name);
       return { ...history, names };
     }
+    case "agent_closed": {
+      const conversation = event.parent;
+      if (conversation === undefined || history.closed.has(conversation)) return history;
+      return { ...history, closed: new Set(history.closed).add(conversation) };
+    }
     case "tools_available": {
       // Every session's start lists the tools again; only a different list is news.
       const tools = toolsKey(event.tools);
@@ -610,11 +618,13 @@ function withResult(
 
 /**
  * The conversation a prompt goes to when it names none: the first the log
- * holds. `undefined` when it holds none.
+ * holds that is not closed. `undefined` when it holds none.
  */
 export function firstConversation(history: History): EventId | undefined {
-  const [first] = history.conversations.keys();
-  return first;
+  for (const conversation of history.conversations.keys()) {
+    if (!history.closed.has(conversation)) return conversation;
+  }
+  return undefined;
 }
 
 /**

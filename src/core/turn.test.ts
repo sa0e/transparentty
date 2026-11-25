@@ -1181,6 +1181,34 @@ describe("createTurns, with more than one conversation", () => {
     expect(turns.rename(1, "")).toEqual({ refused: "no_change" });
     expect(historyOf(log.since()).names.size).toBe(0);
   });
+
+  test("closes an idle conversation for good, not its split: no prompt, split, name or second close, and the split is first", async () => {
+    const { log, asked, turns } = setup([REPLY, REPLY]);
+    await accepted(turns.submit("one", "client")).finished;
+    const after = newestReplyBlock(log);
+    const fork = turns.fork(after);
+    if (!("accepted" in fork)) throw new Error("expected the split to be taken");
+
+    expect(turns.close(1)).toEqual({ accepted: expect.any(Number) });
+    expect(log.since().at(-1)).toStrictEqual({
+      id: expect.any(Number),
+      time: 0,
+      kind: "agent_closed",
+      parent: 1,
+    });
+    expect(turns.close(1)).toEqual({ refused: "closed" });
+    expect(turns.close(999)).toEqual({ refused: "unknown_conversation" });
+    expect(turns.submit("two", "client", 1)).toEqual({ refused: "closed" });
+    expect(turns.fork(after)).toEqual({ refused: "closed" });
+    expect(turns.rename(1, "Old")).toEqual({ refused: "closed" });
+    await accepted(turns.submit("two", "client")).finished;
+
+    expect(log.since().findLast(({ kind }) => kind === "prompt_submitted")).toMatchObject({
+      parent: fork.accepted,
+    });
+    expect(historyOf(log.since()).closed).toEqual(new Set([1]));
+    expect(asked).toHaveLength(2);
+  });
 });
 
 describe("createTurns, with removals in more than one conversation", () => {
@@ -3730,6 +3758,51 @@ describe("createTurns, with tools", () => {
           (event) => "outcome" in event && event.outcome.kind === "done",
         ),
       ).toBe(true);
+    });
+
+    test("closes a boss with its subagent while both answer, and stops both, each as closed", async () => {
+      const { log, turns } = boss([["delegate", task("Task: long")]], new Promise(() => {}));
+      const finished = accepted(turns.submit("Do it", "client")).finished;
+      await until(() => kinds(log, "prompt_submitted").length === 2);
+      const [first, subagent] = kinds(log, "conversation_started");
+      const [prompt, task_] = kinds(log, "prompt_submitted");
+
+      const closed = turns.close(first?.id ?? 0);
+      if (!("accepted" in closed)) throw new Error("expected the close to be taken");
+
+      expect(await finished).toMatchObject({ completed: false, cancelled: expect.any(Number) });
+      expect(
+        log.since().filter(({ kind }) => kind === "agent_closed" || kind === "cancel_requested"),
+      ).toMatchObject([
+        { kind: "agent_closed", parent: first?.id },
+        { kind: "agent_closed", parent: subagent?.id, by: closed.accepted },
+        { kind: "cancel_requested", source: "closed", parent: prompt?.id },
+        { kind: "cancel_requested", source: "closed", parent: task_?.id },
+      ]);
+      expect(kinds(log, "agent_closed")[0]).not.toHaveProperty("by");
+      expect(turns.close(subagent?.id ?? 0)).toEqual({ refused: "closed" });
+      expect(turns.busy()).toBe(false);
+    });
+
+    test("tells a boss that waits on its subagent that the user closed it, and refuses to speak to it after", async () => {
+      const { log, asked, turns } = boss([["delegate", task("Task: long")]], new Promise(() => {}));
+      const finished = accepted(turns.submit("Do it", "client")).finished;
+      await until(() => kinds(log, "prompt_submitted").length === 2);
+      const [first, subagent] = kinds(log, "conversation_started");
+      const resultOf = () => {
+        const block = asked.at(-1)?.messages.at(-1)?.blocks[0];
+        return JSON.parse(block?.type === "tool_result" ? block.text : "");
+      };
+
+      expect(turns.close(subagent?.id ?? 0)).toEqual({ accepted: expect.any(Number) });
+      expect(await finished).toEqual({ completed: true });
+      expect(resultOf()).toEqual({ ended: "closed", subagent: subagent?.id });
+      expect(kinds(log, "cancel_requested")).toMatchObject([{ source: "closed" }]);
+
+      await accepted(turns.submit(`Again ${subagent?.id}`, "client", first?.id)).finished;
+      expect(resultOf()).toEqual({ ended: "closed", subagent: subagent?.id });
+      await accepted(turns.submit("Again 999", "client", first?.id)).finished;
+      expect(resultOf()).toEqual({ ended: "unknown_subagent", subagent: 999, yours: [] });
     });
   });
 });

@@ -95,6 +95,12 @@ export function formatAgentRenamed(
   return `[conversation ${conversation ?? "?"}: ${what}]\n`;
 }
 
+/** Says that a conversation was closed for good, by the user or with its boss. */
+export function formatAgentClosed(conversation: number | undefined, withBoss: boolean): string {
+  const how = withBoss ? "closed with its boss" : "closed for good";
+  return `[conversation ${conversation ?? "?"}: ${how}; it takes no more prompts]\n`;
+}
+
 /** Says whether a conversation's tool results are now rationed, and by whom (ADR-0032). */
 export function formatRationingSet(
   conversation: number | undefined,

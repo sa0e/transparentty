@@ -95,7 +95,9 @@ export type Delegated =
       readonly subagent: EventId;
       readonly yours: readonly EventId[];
     }
-  | { readonly ended: "busy"; readonly subagent: EventId };
+  | { readonly ended: "busy"; readonly subagent: EventId }
+  /** The user closed the subagent for good: before the message, or while it answered. */
+  | { readonly ended: "closed"; readonly subagent: EventId };
 
 /**
  * What a tool would do, worked out before the user is asked (ADR-0025,
