@@ -34,6 +34,7 @@ import {
 } from "./reply-notes.ts";
 import {
   formatAgentDeleted,
+  formatAgentRenamed,
   formatAgentSaved,
   formatAgentSet,
   formatCacheLifetime,
@@ -547,6 +548,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "effort_set":
           notes(formatEffortSet(event.parent, event.effort));
+          return;
+        case "agent_renamed":
+          notes(formatAgentRenamed(event.parent, event.name));
           return;
         case "agent_saved":
           notes(formatAgentSaved(event.agent.name, event.agent.file));

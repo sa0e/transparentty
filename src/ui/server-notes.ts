@@ -86,6 +86,15 @@ export function formatEffortSet(conversation: number | undefined, effort: string
   return `[conversation ${conversation ?? "?"}: the model is asked to work at ${effort} effort, from its next request]\n`;
 }
 
+/** Says the name the user gave a conversation, or that they took its name away. */
+export function formatAgentRenamed(
+  conversation: number | undefined,
+  name: string | undefined,
+): string {
+  const what = name === undefined ? "its name taken away" : `named ${JSON.stringify(name)}`;
+  return `[conversation ${conversation ?? "?"}: ${what}]\n`;
+}
+
 /** Says whether a conversation's tool results are now rationed, and by whom (ADR-0032). */
 export function formatRationingSet(
   conversation: number | undefined,

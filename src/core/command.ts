@@ -82,6 +82,8 @@ export type Command =
       readonly effort: Effort;
       readonly conversation?: EventId;
     }
+  /** Name a conversation, as `nameOf` gives the name; the empty name takes its name away. */
+  | { readonly kind: "rename_agent"; readonly conversation: EventId; readonly name: string }
   /** Set how long a conversation's start is kept in the provider's cache (ADR-0031); the first when none is named. */
   | {
       readonly kind: "set_cache";
@@ -465,6 +467,16 @@ export function parseCommand(value: unknown): ParsedCommand {
       },
     };
   }
+  if (kind === "rename_agent") {
+    const name = nameOf((value as { readonly name?: unknown }).name);
+    if (conversation === undefined || name === undefined) {
+      return {
+        ok: false,
+        problem: `A rename_agent command needs a "conversation" and a "name" of at most ${MAX_NAME} characters, empty to take its name away`,
+      };
+    }
+    return { ok: true, command: { kind, conversation, name } };
+  }
   if (kind === "set_effort") {
     if (!isEffort(effort)) {
       return {
@@ -746,6 +758,22 @@ function agentCommand(
 /** A cache lifetime, as a command names it (ADR-0031). */
 function isLifetime(value: unknown): value is CacheLifetime {
   return value === "5m" || value === "1h";
+}
+
+/** The most characters a name the user gives may have, so a list of them stays readable. */
+export const MAX_NAME = 80;
+
+/**
+ * A name as the user gave it, each run of white space made one space and its
+ * ends trimmed; the empty name takes a name away. `undefined` when it is no
+ * name: not text, longer than `MAX_NAME` characters, or holding a control
+ * character, since a name is shown wherever its agent is.
+ */
+export function nameOf(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const name = value.replace(/\s+/g, " ").trim();
+  if ([...name].length > MAX_NAME || /\p{Cc}/u.test(name)) return undefined;
+  return name;
 }
 
 /** An event is named by its id, a whole number from 1. */

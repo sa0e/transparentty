@@ -1096,6 +1096,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return turns.setCache(command.lifetime, command.conversation);
           case "set_effort":
             return turns.setEffort(command.effort, command.conversation);
+          case "rename_agent":
+            return turns.rename(command.conversation, command.name);
           case "summarize":
             if (folderGone()) return { refused: "folder_gone" };
             return turns.summarize(command.from, command.to, command.conversation);

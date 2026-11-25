@@ -431,6 +431,12 @@ export type EventBody =
    */
   | { readonly kind: "agent_set"; readonly agent: Agent }
   /**
+   * A conversation, its parent, is given a name by the user, or without one
+   * has its name taken away, and is called again by its profile or its first
+   * prompt. A name is how the user tells agents apart: it is never sent.
+   */
+  | { readonly kind: "agent_renamed"; readonly name?: string }
+  /**
    * How long the provider is asked to keep a conversation's start, its
    * parent, from its next request on (ADR-0031, decision 2). A conversation
    * with none takes its origin's, or 5 minutes.

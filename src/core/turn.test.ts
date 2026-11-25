@@ -3,6 +3,7 @@ import { fakeClock, settled } from "../../test/fixtures/fake-clock.ts";
 import type { Agent, AgentEvent } from "./agent-event.ts";
 import { ApiError, NetworkError, SilenceError } from "./errors.ts";
 import { createEventLog } from "./event-log.ts";
+import { historyOf } from "./history.ts";
 import { maskable, type Secret } from "./mask.ts";
 import type { CallOptions, ModelRequest, Provider } from "./provider.ts";
 import type { Question } from "./question.ts";
@@ -1149,6 +1150,36 @@ describe("createTurns, with more than one conversation", () => {
     expect(log.since().find((event) => event.id === fork.accepted)).toMatchObject({
       from: { conversation: 1, after: 2 },
     });
+  });
+
+  test("names a conversation while it answers, not its split, sends no name, and takes a name away", async () => {
+    const { log, asked, finish, turns } = heldOpen();
+    const opening = accepted(turns.submit("one", "client"));
+    await settled();
+
+    expect(turns.rename(1, "Reviewer")).toEqual({ accepted: expect.any(Number) });
+    finish(0);
+    await opening.finished;
+    const fork = turns.fork(newestReplyBlock(log));
+    if (!("accepted" in fork)) throw new Error("expected the split to be taken");
+    expect(turns.rename(1, "Reviewer")).toEqual({ refused: "no_change" });
+    expect(turns.rename(999, "Reviewer")).toEqual({ refused: "unknown_conversation" });
+    expect(historyOf(log.since()).names).toEqual(new Map([[1, "Reviewer"]]));
+    const next = accepted(turns.submit("two", "client"));
+    await settled();
+    finish(1);
+    await next.finished;
+    expect(JSON.stringify(asked[1]?.request)).not.toContain("Reviewer");
+
+    expect(turns.rename(1, "")).toEqual({ accepted: expect.any(Number) });
+    expect(log.since().at(-1)).toStrictEqual({
+      id: expect.any(Number),
+      time: 0,
+      kind: "agent_renamed",
+      parent: 1,
+    });
+    expect(turns.rename(1, "")).toEqual({ refused: "no_change" });
+    expect(historyOf(log.since()).names.size).toBe(0);
   });
 });
 

@@ -179,6 +179,8 @@ export type History = {
   readonly systemAt: ReadonlyMap<EventId, string>;
   /** The agent each conversation is answered as, by its id, when it was started with one (ADR-0030). */
   readonly agents: ReadonlyMap<EventId, Agent>;
+  /** The name the user gave each conversation, by its id, where it has one now. */
+  readonly names: ReadonlyMap<EventId, string>;
   /** The cache lifetime each conversation was given, by its id, where one was (ADR-0031); see `lifetimeOf`. */
   readonly lifetimes: ReadonlyMap<EventId, CacheLifetime>;
   /** The effort each conversation was given, by its id, where one was (ADR-0037); see `effortOf`. */
@@ -227,6 +229,7 @@ export const EMPTY_HISTORY: History = {
   systems: new Map(),
   systemAt: new Map(),
   agents: new Map(),
+  names: new Map(),
   lifetimes: new Map(),
   efforts: new Map(),
   rationing: new Map(),
@@ -429,6 +432,14 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       const conversation = event.parent;
       if (conversation === undefined) return history;
       return { ...history, agents: new Map(history.agents).set(conversation, event.agent) };
+    }
+    case "agent_renamed": {
+      const conversation = event.parent;
+      if (conversation === undefined) return history;
+      const names = new Map(history.names);
+      if (event.name === undefined) names.delete(conversation);
+      else names.set(conversation, event.name);
+      return { ...history, names };
     }
     case "tools_available": {
       // Every session's start lists the tools again; only a different list is news.

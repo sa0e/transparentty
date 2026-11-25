@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  formatAgentRenamed,
   formatClientPrompt,
   formatContextEdit,
   formatFileShowAsked,
@@ -38,6 +39,15 @@ describe("formatSettingsSaved", () => {
     expect(formatSettingsSaved("/c/settings.json", changed)).toBe(
       "[saved in /c/settings.json: OPENAI_BASE_URL, TRANSPARENTTY_MAX_ROUNDS in effect now; TRANSPARENTTY_SESSIONS_DIR from the next start]\n",
     );
+  });
+});
+
+describe("formatAgentRenamed", () => {
+  test("says the name a conversation was given, quoted, or that it was taken away", () => {
+    expect(formatAgentRenamed(14, 'The "careful" one')).toBe(
+      '[conversation 14: named "The \\"careful\\" one"]\n',
+    );
+    expect(formatAgentRenamed(14, undefined)).toBe("[conversation 14: its name taken away]\n");
   });
 });
 

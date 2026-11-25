@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseCommand } from "./command.ts";
+import { MAX_NAME, nameOf, parseCommand } from "./command.ts";
 
 describe("parseCommand", () => {
   test("accepts a prompt with its text", () => {
@@ -458,6 +458,29 @@ describe("parseCommand", () => {
     });
     expect(parseCommand({ kind: "start", effort: "extreme" })).toMatchObject({ ok: false });
     expect(parseCommand({ kind: "set_effort" })).toMatchObject({ ok: false });
+  });
+
+  test("accepts a name for a conversation with its white space made single, the empty one to take it away, and nothing else", () => {
+    expect(
+      parseCommand({ kind: "rename_agent", conversation: 4, name: "  Code\t review\n" }),
+    ).toStrictEqual({
+      ok: true,
+      command: { kind: "rename_agent", conversation: 4, name: "Code review" },
+    });
+    expect(parseCommand({ kind: "rename_agent", conversation: 4, name: " " })).toStrictEqual({
+      ok: true,
+      command: { kind: "rename_agent", conversation: 4, name: "" },
+    });
+    expect(nameOf("🦉".repeat(MAX_NAME))).toBe("🦉".repeat(MAX_NAME));
+    for (const bad of [
+      { name: "Reviewer" },
+      { conversation: 4 },
+      { conversation: 4, name: 7 },
+      { conversation: 4, name: "x".repeat(MAX_NAME + 1) },
+      { conversation: 4, name: "red\u001b[31m" },
+    ]) {
+      expect(parseCommand({ kind: "rename_agent", ...bad })).toMatchObject({ ok: false });
+    }
   });
 
   test("accepts saving an agent from its fields, deleting one, and saving a memory whole, each by an agent's name", () => {

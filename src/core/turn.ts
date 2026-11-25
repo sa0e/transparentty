@@ -308,6 +308,14 @@ export type Turns = {
         readonly refused: "unknown_conversation" | "unknown_effort" | "no_change" | "no_provider";
       };
   /**
+   * Gives a conversation the name, or takes its name away with the empty
+   * one; while it answers too, since nothing it sends changes.
+   */
+  rename(
+    conversation: EventId,
+    name: string,
+  ): { readonly accepted: EventId } | { readonly refused: "unknown_conversation" | "no_change" };
+  /**
    * Switches a conversation's rationing on or off, the first one when none is
    * named (ADR-0032), by the provider and model named, or else its own.
    */
@@ -1989,6 +1997,12 @@ export function createTurns(options: TurnsOptions): Turns {
         return { refused: "no_change" };
       }
       return { accepted: log.append({ kind: "effort_set", effort }, conversation).id };
+    },
+    rename(conversation, name) {
+      if (!history.conversations.has(conversation)) return { refused: "unknown_conversation" };
+      if ((history.names.get(conversation) ?? "") === name) return { refused: "no_change" };
+      const named = name === "" ? {} : { name };
+      return { accepted: log.append({ kind: "agent_renamed", ...named }, conversation).id };
     },
     remove(item, conversation = first()) {
       const refused = cannotEdit(item, conversation);
