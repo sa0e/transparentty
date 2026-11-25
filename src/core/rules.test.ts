@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  agentRules,
   argumentFromAsk,
   hiderOf,
   isSimple,
@@ -30,6 +31,36 @@ describe("profileRules (ADR-0046)", () => {
     const book = ruleBook([fileAllows, ...profileRules(coder, false)]);
     expect(book.decide("run_command", { command: "bun test" })?.id).toBe("coder:run_command");
     expect(book.decide("write_file", { path: "a.txt" })?.id).toBe("coder:write_file");
+  });
+});
+
+describe("agentRules (ADR-0046, decision 2 as changed)", () => {
+  const coder = { name: "coder", rules: { write_file: "allow", run_command: "deny" } } as const;
+  const careful = { name: "careful", rules: { write_file: "deny", edit_file: "allow" } } as const;
+
+  test("gives an agent you start its own profile in full", () => {
+    expect(agentRules(coder)).toEqual(profileRules(coder, false));
+    expect(agentRules(undefined)).toEqual([]);
+  });
+
+  test("gives a subagent its boss's rules in full, then only the deny rules of the profile its boss named", () => {
+    expect(agentRules(careful, { profile: coder })).toEqual([
+      { id: "coder:write_file", effect: "allow", tool: "write_file" },
+      { id: "coder:run_command", effect: "deny", tool: "run_command" },
+      { id: "careful:write_file", effect: "deny", tool: "write_file" },
+    ]);
+    // The named profile's denial wins over the boss's allow, as every deny rule is checked first.
+    expect(
+      ruleBook(agentRules(careful, { profile: coder })).decide("write_file", { path: "a.txt" })?.id,
+    ).toBe("careful:write_file");
+  });
+
+  test("gives a subagent of a boss with no profile only its own deny rules, and keeps a rule both give once", () => {
+    expect(agentRules(coder, { profile: undefined })).toEqual([
+      { id: "coder:run_command", effect: "deny", tool: "run_command" },
+    ]);
+    expect(agentRules(undefined, { profile: coder })).toEqual(profileRules(coder, false));
+    expect(agentRules(coder, { profile: coder })).toEqual(profileRules(coder, false));
   });
 });
 

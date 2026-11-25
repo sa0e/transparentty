@@ -93,6 +93,21 @@ describe("applyRulesEvent", () => {
     expect(fileTextOf(view.rows)).toBe('{\n  "rules": []\n}\n');
   });
 
+  test("counts a subagent's call decided by its boss's profile rule on that rule's row (ADR-0046, decision 2 as changed)", () => {
+    const start = at({ kind: "rules_available", file: FILE, found: true, rules: [] });
+    const mine = at({ kind: "conversation_started" });
+    const mineSet = at({ kind: "agent_set", agent: coder({ write_file: "allow" }) }, mine.id);
+    const sub = at({ kind: "conversation_started", boss: mine.id });
+    const decided = at(
+      { kind: "permission_answered", answer: "allow", by: "rule", rule: "coder:write_file" },
+      sub.id,
+    );
+    const view = fold(start, mine, mineSet, sub, decided);
+    expect(view.rows.map(({ rule, from, decided }) => [rule.id, from, decided])).toEqual([
+      ["coder:write_file", "profile", 1],
+    ]);
+  });
+
   test("keeps the run's rules, the profiles' and every count when a saved limit records the rules again", () => {
     const file = at({ kind: "rules_available", file: FILE, found: true, rules: [WRITE_SRC] });
     const begun = at({ kind: "session_started", session: "s1", file: "/s/s1.jsonl" });

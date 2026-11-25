@@ -24,7 +24,11 @@ export type RulesView = {
   readonly found: boolean;
   /** The file's rules in its order, then the run's and the profiles' in the order they came. */
   readonly rows: readonly RuleRow[];
-  /** The conversations a boss started, whose profiles give only their deny rules (ADR-0046, decision 2). */
+  /**
+   * The conversations a boss started, whose own profiles give only their deny
+   * rules (ADR-0046, decision 2). The boss's rules they work under are its own
+   * rows already, which count the calls they decide for its subagents too.
+   */
   readonly subagents: ReadonlySet<EventId>;
 };
 

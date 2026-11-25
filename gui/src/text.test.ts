@@ -465,12 +465,11 @@ describe("toolAccessText", () => {
     expect(toolAccessText({ readOnly: false })).toMatchObject({ label: "asks first", asks: true });
   });
 
-  test("says delegate runs without asking, and that its subagent asks before it changes anything", () => {
+  test("says delegate runs without asking, and that its subagent works under its boss's rules", () => {
     const access = toolAccessText({ readOnly: true, delegates: true });
     expect(access).toMatchObject({ label: "starts an agent", asks: false });
-    expect(access.why).toContain(
-      "The subagent it starts asks you before it writes or runs a command",
-    );
+    expect(access.why).toContain("works under its boss's profile rules");
+    expect(access.why).toContain("it asks you about any other write or command");
   });
 
   test("says the memory tool runs without asking, though it writes", () => {

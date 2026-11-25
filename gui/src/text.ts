@@ -190,7 +190,7 @@ export function toolAccessText(tool: Pick<ToolListing, "readOnly" | "memory" | "
     return {
       label: "starts an agent",
       asks: false,
-      why: "Runs without asking. The subagent it starts asks you before it writes or runs a command, as any agent does.",
+      why: "Runs without asking. The subagent it starts works under its boss's profile rules, which its own profile can only narrow; it asks you about any other write or command.",
     };
   }
   if (tool.memory === true) {
@@ -1216,7 +1216,7 @@ export const NOT_SAVED_NOTE = "not saved yet";
 export const PROFILE_HEADING = "Profile";
 export const PROFILE_RULES_HEADING = "Rules";
 export const PROFILE_RULES_NOTE =
-  "What an agent you start as this profile does about each tool that asks. A subagent the model starts as it keeps only Always deny, and asks you about the rest.";
+  "What an agent you start as this profile does about each tool that asks, and every subagent it starts with it. A subagent the model starts as this profile takes only its Always deny.";
 
 /** A profile's choice for a tool that asks (ADR-0046): none asks each time. */
 export function profileRuleText(effect: "allow" | "deny" | undefined): string {

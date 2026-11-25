@@ -90,10 +90,10 @@ import {
 import type { StopKind } from "./reply.ts";
 import { decideRetry, type RetryPolicy } from "./retry.ts";
 import {
+  agentRules,
   argumentFromAsk,
   type NoRule,
   problemsOf,
-  profileRules,
   type Rule,
   type RuleBook,
   ruleBook,
@@ -721,13 +721,16 @@ export function createTurns(options: TurnsOptions): Turns {
 
   /**
    * The rules a conversation's calls are decided by: the file's, its
-   * profile's, then the run's, so a deny rule wins whatever its source and an
+   * profiles', then the run's, so a deny rule wins whatever its source and an
    * allow rule names itself in that order (ADR-0046, decision 7). A subagent
-   * keeps its profile's deny rules alone (decision 2).
+   * has its boss's profile rules, and its own profile's deny rules (decision 2).
    */
   function rulesFor(conversation: EventId): RuleBook {
-    const agent = history.agents.get(conversation);
-    const own = agent === undefined ? [] : profileRules(agent, history.bosses.has(conversation));
+    const boss = history.bosses.get(conversation);
+    const own = agentRules(
+      history.agents.get(conversation),
+      boss === undefined ? undefined : { profile: history.agents.get(boss) },
+    );
     return own.length === 0 ? rules : ruleBook([...fromFile, ...own, ...forTheRun]);
   }
 

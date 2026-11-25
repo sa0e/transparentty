@@ -21,7 +21,7 @@ What the code and the documents held when it was asked:
 Decided by the owner, each the recommended option:
 
 1. **A profile's rules are set from the page.** The Profiles panel's Rules section saves them into the profile file, as its description and model are saved. This reverses ADR-0026's decision 2 for profiles only: a lasting rule can now come through the server, into the user's own profiles and nowhere else. What it adds to a stolen token is persistence: the rule outlasts the run, until the user next starts that profile.
-2. **A profile's allow rules hold only for an agent the user starts.** A subagent that the model starts with the profile, through `delegate`, keeps the profile's deny rules and asks the user as any call does, so the model cannot choose its way out of an ask.
+2. **A profile's allow rules hold only for an agent the user starts.** A subagent that the model starts with the profile, through `delegate`, keeps the profile's deny rules and asks the user as any call does, so the model cannot choose its way out of an ask. _2026-11-25, at the owner's request ("subagent should inherit permissions of agent profile"), the recommended option: a subagent also works under its boss's profile rules, allow and deny, as `agentRules` in `src/core/rules.ts` gives them; the profile its boss names for it still adds only its deny rules. A subagent may then do without asking what its boss may, never more: "never more than its boss" below, with the named profile's denials on top. A rule both give is kept once, under the boss's id (`coder:write_file`), and counted on that row in the Rules panel. A split of a subagent has no boss, and takes its own profile in full, as before. The words of `delegate`'s description changed with it, so a session resumed after this drops its earlier reasoning once as written under other tools._
 3. **Each tool that asks offers three choices:** Ask each time, the default and what a profile without rules does; Always allow; Always deny. A denial goes back to the model as a rule's denial does, naming the rule.
 4. **A rule covers the whole tool.** Always allow `write_file` allows it anywhere in the folder; the built-in list stays beneath it and the project's deny rules still win. A path or a command's words, as the rules file allows, can come later.
 
@@ -77,7 +77,7 @@ ADR-0026 kept the page from making anything lasting, and the owner now wants a p
 - An agent started with a profile that allows a tool never waits on that tool; each such call still records its ask and the rule that answered it, so the log, the page and the terminal show it.
 - A profile file gains a field, and an older profile without it asks as before.
 - ADR-0026's decisions 2 and 10 and ADR-0030's decision 13 carry notes.
-- **Not covered:** a path or command narrowing in a profile's rule; rules for a subagent that its boss hands on; rules of the user's own for every project.
+- **Not covered:** a path or command narrowing in a profile's rule; rules for a subagent that its boss hands on (_covered since 2026-11-25, see decision 2_); rules of the user's own for every project.
 
 ## Revisit when
 

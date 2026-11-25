@@ -50,7 +50,8 @@ function descriptionOf(profiles: readonly ListedProfile[]): string {
     "Starts a subagent: another agent, which sees nothing of this conversation, does the task you give it " +
     "with tools of its own, and its last reply comes back to you as this call's result. Calls in one reply " +
     "run side by side, at most four at a time. Give each a task that stands on its own. The user sees " +
-    "everything a subagent does, and is asked before it changes anything.";
+    "everything a subagent does. It works under your permissions, which the profile you name can narrow " +
+    "but never widen; the user is asked about anything they leave open.";
   if (profiles.length === 0) return `${about} There are no profiles, so it runs as you do.`;
   const lines = profiles.map(({ name, description, provider, model }) => {
     const on = [provider, model].filter((part) => part !== undefined).join(" · ");

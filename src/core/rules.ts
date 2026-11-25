@@ -100,19 +100,36 @@ export function ruleBook(rules: readonly Rule[]): RuleBook {
   };
 }
 
+/** A profile, as far as its rules go: its name, which names them, and the rules. */
+export type Profiled = { readonly name: string; readonly rules?: ProfileRules };
+
 /**
  * A profile's rules as rules of the run's kind (ADR-0046): one per tool,
- * named by the profile and the tool, as `coder:write_file`. An agent the
- * model started as a subagent keeps only the deny rules (decision 2), so the
- * model cannot choose a profile to escape an ask.
+ * named by the profile and the tool, as `coder:write_file`. With `denyOnly`,
+ * the deny rules alone, as the profile a boss names for its subagent gives.
  */
-export function profileRules(
-  agent: { readonly name: string; readonly rules?: ProfileRules },
-  subagent: boolean,
-): Rule[] {
+export function profileRules(agent: Profiled, denyOnly: boolean): Rule[] {
   return Object.entries(agent.rules ?? {}).flatMap(([tool, effect]): Rule[] =>
-    subagent && effect === "allow" ? [] : [{ id: `${agent.name}:${tool}`, effect, tool }],
+    denyOnly && effect === "allow" ? [] : [{ id: `${agent.name}:${tool}`, effect, tool }],
   );
+}
+
+/**
+ * The profile rules an agent's calls are decided by (ADR-0046, decision 2,
+ * as changed on 2026-11-25). An agent the user started has its profile's in
+ * full. A subagent has its boss's in full, and the profile its boss named for
+ * it adds its deny rules alone: a subagent may do without asking what its boss
+ * may, never more, so the model cannot choose a profile to escape an ask. A
+ * rule both profiles give, as when they are one profile, is kept once.
+ */
+export function agentRules(
+  own: Profiled | undefined,
+  boss?: { readonly profile: Profiled | undefined },
+): Rule[] {
+  const inherited = boss?.profile === undefined ? [] : profileRules(boss.profile, false);
+  const named = new Set(inherited.map(({ id }) => id));
+  const mine = own === undefined ? [] : profileRules(own, boss !== undefined);
+  return [...inherited, ...mine.filter(({ id }) => !named.has(id))];
 }
 
 /**

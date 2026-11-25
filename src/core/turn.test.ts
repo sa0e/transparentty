@@ -3376,6 +3376,8 @@ describe("createTurns, with tools", () => {
     };
     /** A profile that always allows its own writing tool (ADR-0046), and that tool, which asks first. */
     const writer: Agent = { ...reader, name: "writer", rules: { write: "allow" } };
+    /** A profile that never lets its tool write. */
+    const careful: Agent = { ...reader, name: "careful", rules: { write: "deny" } };
     const writing: Tool = {
       ...fakeTool("write", async () => ({ text: "wrote", failed: false })),
       readOnly: false,
@@ -3440,9 +3442,11 @@ describe("createTurns, with tools", () => {
             ? reader
             : name === "writer"
               ? writer
-              : name === "broken"
-                ? "unusable_agent"
-                : undefined,
+              : name === "careful"
+                ? careful
+                : name === "broken"
+                  ? "unusable_agent"
+                  : undefined,
         systemPrompt: (prompt) => ({
           prompt: prompt ?? "code",
           parts: [{ kind: "prompt", name: prompt ?? "code", file: "/p.md", text: "Be brief." }],
@@ -3516,7 +3520,38 @@ describe("createTurns, with tools", () => {
       expect(kinds(log, "tool_run_finished")).toMatchObject([{ outcome: { kind: "done" } }]);
     });
 
-    test("gives a subagent started as that profile none of its allow rules, so it still asks you", async () => {
+    test("lets a subagent do without asking what its boss's profile allows, the rule named by the boss's profile", async () => {
+      const { log, turns } = boss([["delegate", task("Task: write")]], Promise.resolve(), [
+        writing,
+      ]);
+      const started = turns.start(undefined, undefined, undefined, "writer");
+      if (!("accepted" in started)) throw new Error("expected the start to be taken");
+
+      await accepted(turns.submit("Do it", "client", started.accepted)).finished;
+
+      expect(kinds(log, "permission_answered")).toMatchObject([
+        { answer: "allow", by: "rule", rule: "writer:write" },
+      ]);
+      expect(kinds(log, "tool_run_finished").at(0)).toMatchObject({ outcome: { kind: "done" } });
+    });
+
+    test("lets the profile a boss names deny what its boss's profile allows", async () => {
+      const { log, turns } = boss(
+        [["delegate", task("Task: write", "careful")]],
+        Promise.resolve(),
+        [writing],
+      );
+      const started = turns.start(undefined, undefined, undefined, "writer");
+      if (!("accepted" in started)) throw new Error("expected the start to be taken");
+
+      await accepted(turns.submit("Do it", "client", started.accepted)).finished;
+
+      expect(kinds(log, "permission_answered")).toMatchObject([
+        { answer: "deny", by: "rule", rule: "careful:write" },
+      ]);
+    });
+
+    test("gives a subagent started as that profile none of its allow rules when its boss has none, so it still asks you", async () => {
       const { log, turns } = boss(
         [["delegate", task("Task: write", "writer")]],
         Promise.resolve(),
