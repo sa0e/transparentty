@@ -31,6 +31,16 @@ The owner's, from two mockups:
    - **Tool calls:** its own, newest first.
 
    The owner's words: "a section 'current turn' that lists the live stats for that turn and context is in a separate section". Each agent and subagent gets its own section of calls.
+
+   _Note, 2026-11-25 (ADR-0056):_ the owner asked for "a small bit of information from the Usage tab", the Monitor being where a little of everything is shown and each panel the place for more. Chosen from mockups:
+   - **An agent's head line ends with what it has cost.** This is everything it has cost, its side work included, the same figure as its row in Usage. A click opens Usage with that agent chosen, as a piece of the bar opens Context. Before its first call there is no figure.
+   - **A line above the sections appears only while something is wrong with the account:** Anthropic has paused it at a spend limit, or a model has less than a tenth of a rate limit left and the limit has not filled again since. Each line opens Usage. While all is well there is nothing, so there is still no total at the top.
+
+   The same day, at the owner's word that the narrow panel was ugly, the panel now reacts to its own width, not the window's:
+   - The name is whole, and the id and model give way first. Below 560px the status takes a line of its own.
+   - Below 640px the six numbers take two rows of three, and below 300px two columns.
+   - The newest calls line up as one table. Below 300px a call's input is left to its hover text.
+   - The sections scroll under the panel's head. Before, a session of several subagents ran off the bottom of the window.
 3. **The parts open on a click of the bar** (recommended), over a single colour key with bars that never open. The rows are ADR-0047's: the parts, the room kept for relief, the free space, what is off the desk, and the rate used. Messages still opens into its piles.
 
    _Note, 2026-11-22 (ADR-0053):_ a piece of the bar now opens the Context panel at that part, and so does each row; the rows open from a ▸ beside the word Context.
@@ -42,6 +52,8 @@ The owner's, from two mockups:
    - **Time** runs until now while the agent works, and until its last reply ended once it is idle.
 
    In is a dash until a provider has counted any of it: an OpenAI-compatible server (LM Studio) counts only at a reply's end.
+
+   _Note, 2026-11-25 (ADR-0056):_ a sixth number follows Out. **Cost** is what the turn's rounds cost at list prices, as far as the provider has counted them. It lags a reply while the reply arrives, and a refused round adds "not counted". Its hover text has the figure exactly, in its parts.
 5. **An agent's 4 newest calls** each show:
    - how long ago it was taken up ("4s", "2m"), which counts on as time passes (the owner's addition);
    - the tool and what it names;

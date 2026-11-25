@@ -127,6 +127,11 @@ Anthropic's figure is the true one but late; the harness's estimate is live but 
 - **Harder:** the price tables need keeping when prices change, and their date shows when they were last kept. The Admin key is a new secret to guard.
 - **Not done:** the credit balance; this key's share of the organization's spend, which would need `api_keys.list` and a match on the key's hint; spend limits, an early-access preview; Anthropic's late figure filled in with the harness's own estimate; Gemini's account; money in the Monitor.
 
+  _Note, 2026-11-25:_ money is now in the Monitor ([ADR-0048](0048-the-monitor-panel-shows-every-agent-live.md), a note on decisions 2 and 4).
+  - Each agent's head line shows its cost, this panel's figure for its row, and a click comes here with that agent chosen.
+  - Each turn has a Cost.
+  - A line at the Monitor's top appears only while the account is paused at a spend limit or a model has less than a tenth of a rate limit left, and it opens this panel.
+
 ## Revisit when
 
 - Anthropic offers the credit balance, or the spend limits, to every Console organization.

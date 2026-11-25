@@ -6,8 +6,10 @@
  */
 
 import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
-import type { TotalsState } from "../../src/core/totals.ts";
+import type { LimitReached, RateLimitState } from "../../src/core/rate-limits.ts";
+import { type CostTotals, costsOfCalls, type TotalsState } from "../../src/core/totals.ts";
 import { type Arriving, heldOf } from "./fill.ts";
+import { type LimitCard, limitCardsOf } from "./usage.ts";
 
 /** A turn: from a prompt to the reply that asks for no more tools. */
 export type Turn = {
@@ -72,6 +74,8 @@ export type TurnCounts = {
   readonly rounds: number;
   /** How long it has taken: until now while the agent works, else until its newest reply ended. */
   readonly took: number;
+  /** What its rounds cost at list prices, as far as they are counted (ADR-0056). */
+  readonly cost: CostTotals;
 };
 
 /** Less than this since a reply's first piece, a speed would be a guess. */
@@ -106,5 +110,31 @@ export function turnCountsOf(
         : arriving.tokens / (elapsed / 1000),
     rounds: turn.calls.length,
     took: Math.max(0, (working ? now : turn.last) - turn.started),
+    cost: costsOfCalls(totals, turn.calls),
   };
+}
+
+/** Below this share of a rate limit left, the Monitor says so. */
+export const LOW_SHARE = 0.1;
+
+/** Something of the account the Monitor shows only while it is true: a pause, or a limit nearly used. */
+export type AccountAlert =
+  | { readonly kind: "paused"; readonly reached: LimitReached }
+  | { readonly kind: "low"; readonly card: LimitCard };
+
+/**
+ * What is wrong with the account, as the Usage panel would show it: a pause
+ * at a spend limit first, then each model with less than `LOW_SHARE` of its
+ * tightest limit left, unless that limit has filled again since. Nothing
+ * while all is well, so the Monitor keeps no figure at its top (ADR-0048).
+ */
+export function accountAlertsOf(limits: RateLimitState, now: number): readonly AccountAlert[] {
+  const paused: AccountAlert[] =
+    limits.reached === undefined ? [] : [{ kind: "paused", reached: limits.reached }];
+  const low = limitCardsOf(limits).flatMap((card): AccountAlert[] => {
+    if (card.tightest === undefined || card.free >= LOW_SHARE) return [];
+    const full = Date.parse(card.tightest.limit.reset);
+    return full <= now ? [] : [{ kind: "low", card }];
+  });
+  return [...paused, ...low];
 }

@@ -1102,6 +1102,12 @@ On 2026-11-20 the owner asked for the Context panel to be redone from scratch, a
 - **The same day it became Monitor** ([ADR-0048](adr/0048-the-monitor-panel-shows-every-agent-live.md)): a section for every agent of the session, a subagent under its boss. Each section has its context bar, which opens into the parts; its current turn's In, Out, Speed, Rounds and Time, moving while a reply arrives; and its 4 newest tool calls, with how long ago each was taken up.
 - **The old panel** is kept as "Context-old", and its pieces move over as the owner chooses.
 - **On 2026-11-22, a new Context panel** ([ADR-0053](adr/0053-the-context-panel-shows-each-parts-text-opened-from-the-monitors-chart.md)): a click on a piece of the Monitor's bar, or on one of its rows, opens it at that part. It shows the bar, the parts as a list, and the chosen part's text as the harness hands it over: the system prompt's parts with their lines numbered, each tool's JSON as the agent's newest request sent it, and the messages in the order sent, turn by turn, with a chip for each kind. The desk now counts the summaries sent in place of turns, and leaves out a tool a subagent is not offered.
+- **On 2026-11-25, money from the Usage panel** ([ADR-0056](adr/0056-the-usage-panel-shows-money-each-agents-cost-and-the-accounts-month.md), a note on ADR-0048):
+  - each agent's head line ends with what it has cost, a link to its row in Usage;
+  - each turn has a sixth number, Cost;
+  - a line above the sections appears only while the account is paused at a spend limit or a model is nearly out of a rate limit.
+
+  The same day the panel learned to scroll, and to react to its own width: the whole name, the status on its own line when narrow, the numbers in rows of three or two, and the calls as one table.
 
 ## Settings, set from the page
 

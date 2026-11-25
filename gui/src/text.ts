@@ -1944,7 +1944,31 @@ export const TURN_FIELDS = {
   speed: "Speed",
   rounds: "Rounds",
   took: "Time",
+  cost: "Cost",
 } as const;
+
+/** An agent's cost in its Monitor head, on hover: whose it is, the figure exactly, and where a click goes (ADR-0056). */
+export function agentCostTitle(costs: CostTotals): string {
+  return `Everything this agent has cost, its side work included. ${spendTitle(costs)} Opens Usage.`;
+}
+
+/** The link at the end of each line the Monitor draws only while the account has something wrong. */
+export const OPEN_USAGE_TEXT = "Usage →";
+
+/** A pause at a spend limit, as one line: when access returns and which limit. */
+export function pausedAlertText(reached: LimitReached): string {
+  return `${PAUSED_LABEL} ${pausedText(reached)} · ${pausedNoteText(reached)}`;
+}
+
+/** A model nearly out of a rate limit, as one line: its name and the share left. */
+export function lowLimitAlertText(name: string, card: LimitCard): string {
+  return `${rateLimitLabel(name)}: ${freeText(card.free)}`;
+}
+
+/** Such a line on hover: what it rests on, as a sentence, and where a click goes. */
+export function alertTitle(detail: string): string {
+  return `${detail}${/[.!?]$/.test(detail) ? "" : "."} Opens Usage.`;
+}
 
 /** The bar's title: what a click does. */
 export function partsToggleTitle(open: boolean): string {

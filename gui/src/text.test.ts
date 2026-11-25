@@ -7,11 +7,13 @@ import type { RuleRow, RulesView } from "./rules.ts";
 import {
   activityText,
   addressOf,
+  agentCostTitle,
   agentFactsText,
   agentFactsTitle,
   agentNameText,
   agentStatusText,
   agoText,
+  alertTitle,
   alwaysFileText,
   answererText,
   answerText,
@@ -64,6 +66,7 @@ import {
   limitText,
   limitTitle,
   listGapText,
+  lowLimitAlertText,
   markersText,
   marksLine,
   markText,
@@ -84,6 +87,7 @@ import {
   ownLifetimeText,
   partLabelText,
   partTitleText,
+  pausedAlertText,
   pausedNoteText,
   pausedText,
   piecesDetailText,
@@ -1343,6 +1347,12 @@ describe("the Usage panel's cells (ADR-0056)", () => {
     expect(spendTitle(NO_COSTS)).toBe("No call yet.");
   });
 
+  test("say on hover in the Monitor whose cost it is, and that a click opens Usage", () => {
+    expect(agentCostTitle(NO_COSTS)).toBe(
+      "Everything this agent has cost, its side work included. No call yet. Opens Usage.",
+    );
+  });
+
   test("say an agent's last call, and the day the prices were read", () => {
     expect(lastCallText(undefined)).toBe("—");
     expect(lastCallText({ kind: "unpriced" })).toBe("no price");
@@ -1668,6 +1678,22 @@ describe("the Usage panel's account cards (ADR-0056)", () => {
   test("say every limit on hover, and when the response said them", () => {
     expect(limitTitle(card)).toBe(
       "As the newest response for claude-opus-5-5 said at 14:01:00: requests 3,998 of 4,000 left, full by 14:02:31; input 1,995,000 of 2,000,000 left, full by 14:02:31. A limit refills all the time, not at a fixed moment.",
+    );
+  });
+
+  test("say in the Monitor, as one line, a pause and a model nearly out of a limit", () => {
+    const cap = { kind: "spend_cap" as const, at: 0, until: "2026-12-01 00:00 UTC", message: "m" };
+    expect(pausedAlertText(cap)).toBe(
+      "Anthropic paused until 1 Dec · 00:00 UTC · monthly spend cap reached",
+    );
+    expect(lowLimitAlertText("Opus 5.5", { ...card, free: 0.069 })).toBe(
+      "Rate limit · Opus 5.5: 6% free",
+    );
+    expect(alertTitle("input 120K of 2M left · full by 14:02:31")).toBe(
+      "input 120K of 2M left · full by 14:02:31. Opens Usage.",
+    );
+    expect(alertTitle("You have reached your limit.")).toBe(
+      "You have reached your limit. Opens Usage.",
     );
   });
 

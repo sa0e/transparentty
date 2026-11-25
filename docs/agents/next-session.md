@@ -9,6 +9,25 @@ Updated 2026-11-25, after the owner's eight notes from using the window were bui
 
 ## Where things stand
 
+- **Money in the Monitor, and a narrow Monitor that reads well (2026-11-25, one commit on this session's branch `claude/monitor-usage-integration-7fdbf6`, pushed, not merged into `main`).** The owner asked for "a small bit of information from the Usage tab", the Monitor being where a little of everything is shown. They also said the narrow Monitor was ugly, with a screenshot at about 430px. They chose from mockups drawn in the conversation, agent cost and turn cost (recommended), and an account line only when something is wrong (recommended). After the plan's first draft they added that "Dev" was "Developer" cut off, and that the Monitor did not scroll, so several subagents ran off the bottom of the window. What was built ([ADR-0048](../adr/0048-the-monitor-panel-shows-every-agent-live.md) and [ADR-0056](../adr/0056-the-usage-panel-shows-money-each-agents-cost-and-the-accounts-month.md), dated notes):
+  - **An agent's cost** ends its head line. It is `costsOf(totals, row.id)`, the figure of its Usage row, and a click calls `chooseConversation` then `showPanel("usage")`. It is hidden before the agent's first call.
+  - **A turn's Cost** is a sixth number after Out, from `costsOfCalls` (new in `src/core/totals.ts`) over the turn's own calls.
+  - **The alert lines:** `accountAlertsOf` in `gui/src/monitor.ts` gives a pause at a spend limit, then each model with under `LOW_SHARE` (a tenth) of its tightest limit left whose reset has not passed. The lines are drawn above the sections, and each opens Usage.
+  - **The layout:**
+    - `.monitor` scrolls under the head (`flex: 1; min-height: 0; overflow-y: auto`) and is a size container.
+    - The head is a grid in which the id's flex basis is 0, so the name is whole first. Shrink weights alone left the name a pixel short, and its ellipsis ate "ers".
+    - The status takes its own line below 560px.
+    - The numbers are 6 across, 3 below 640px and 2 below 300px.
+    - The calls are one subgrid table, and below 300px the input is left to the row's hover text.
+
+  Tried in the built-in browser against a scratch harness and a throwaway stand-in, every folder in the scratchpad. The stand-in replayed the two-call recording and its reply with the counts scaled up, so the costs read as dollars, sent rate-limit headers, and could be switched to low limits or a spend-limit refusal. What was seen:
+  - at 734, 430 and 270px: the whole "Developer", the status on its own line, the 6/3/2 numbers, the aligned calls, and the input dropped at 270;
+  - five agents scrolled to the last, with the head and the alerts in view;
+  - a cost click bringing Usage forward with that agent's row chosen, and an alert click bringing Usage forward;
+  - both alert lines, and the low one going once its reset passed;
+  - light and dark colours.
+
+  The narrow widths were set by a test-only style on the panel, since dockview keeps its groups' pixel widths and a scripted drag did not move a divider. Not tried: the desktop window. **2,364 tests pass with `bun run check`.** `docs/roadmap.html` has the entry; the published roadmap artifact is republished at the session's end, as "Ending a session" says.
 - **The owner's eight notes from the window (2026-11-24 and 2026-11-25): ten increments, `3285fa6` to `c9759a5`, the merge of `main` (`780f813`) and the Usage panel's mark (`a285b4c`).** The owner sent eight short notes from using the window and asked for them quickly. Two rounds of questions settled what was theirs to decide (item 187); the plan put the four page changes first, and each increment ended with a stop, answered "Yes, go on". The ten were committed one each once all were built, by splitting the working tree's hunks with a script (see "Environment facts"); every commit passes `bun run check`.
   1. **"Not sent"** (`3285fa6`): the Context panel's part list and heading and the Monitor's row say "Not sent" where they said "Off the desk, not sent"; the note under them, "Left out of the next request, each for the reason beside it." Context-old keeps its desk words.
   2. **A waiting box in the prompt box's place** (`1b79bc5`): while questions or a permission ask wait, the prompt box is not drawn, and its draft is kept. Stop stands in the waiting box (`StopButton` in `gui/src/prompt-box.tsx`). A question's own words are a `PromptText` box of several lines: Enter goes on to the next question or sends, Shift+Enter starts a line; an answer of several lines keeps its breaks. ADR-0038 and ADR-0025 have notes.
