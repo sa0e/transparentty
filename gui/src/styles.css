@@ -718,7 +718,7 @@ p {
   color: var(--text-muted);
 }
 
-/* The questions an agent waits on, above its prompt box, set off in the waiting colour (ADR-0038). */
+/* The questions an agent waits on, in its prompt box's place, set off in the waiting colour (ADR-0038). */
 .questions {
   display: flex;
   flex-direction: column;
@@ -772,6 +772,11 @@ p {
   justify-content: flex-end;
 }
 
+/* Stop, at the start of a waiting box's buttons, apart from the answers at their end. */
+.waitstop {
+  margin-right: auto;
+}
+
 /* Each question with its answer under it, in the box before sending and on the call's card after. */
 .qa {
   display: flex;
@@ -784,6 +789,8 @@ p {
 
 .qa .answer {
   color: var(--text-muted);
+  /* Words of one's own may run to several lines, and keep them. */
+  white-space: pre-wrap;
 }
 
 .toolcard .qa {

@@ -72,7 +72,7 @@ import { ShowPanelContext } from "./show-panel.ts";
 import { SubagentLine, SubagentsContext } from "./subagent-view.tsx";
 import { NO_SUBAGENTS, subagentsOf } from "./subagents.ts";
 import {
-  ANSWER_ABOVE_TEXT,
+  ANSWER_BELOW_TEXT,
   agentNameText,
   askedText,
   bossLabelText,
@@ -184,7 +184,7 @@ export function ConversationPanel() {
       message.role === "user" && message.source === "agent" ? [message.id] : [],
     ),
   );
-  // The questions this agent's calls wait on, answered above the prompt box (ADR-0038).
+  // The questions this agent's calls wait on, answered in the prompt box's place (ADR-0038).
   const waitingQuestions =
     shown === undefined ? undefined : waitingQuestionsIn(history, shown, calls);
   // And the ask a call waits on, answered there too, so its buttons are always on screen (ADR-0025).
@@ -263,12 +263,20 @@ export function ConversationPanel() {
       )}
       {gone !== undefined && <p className="problem pad-x">{notSetUpText(gone)}</p>}
       {/* A session's agent is started in its panel; until there is one, there is nothing to send to, but a chat's first prompt starts one. */}
-      {waitingQuestions !== undefined && (
-        <QuestionsBox key={waitingQuestions.id} waiting={waitingQuestions} />
+      {shown !== undefined && waitingQuestions !== undefined && (
+        <QuestionsBox
+          key={waitingQuestions.id}
+          waiting={waitingQuestions}
+          conversation={shown}
+          activity={here}
+        />
       )}
-      {waitingAsk !== undefined && <AskBox key={waitingAsk.id} waiting={waitingAsk} />}
+      {shown !== undefined && waitingAsk !== undefined && (
+        <AskBox key={waitingAsk.id} waiting={waitingAsk} conversation={shown} activity={here} />
+      )}
       <DraftedPromptBox
         shown={shown}
+        waiting={waitingQuestions !== undefined || waitingAsk !== undefined}
         token={token}
         activity={here}
         chat={chat}
@@ -285,17 +293,20 @@ export function ConversationPanel() {
  * text is kept here, apart from the conversation, so a key pressed redraws
  * the box alone and not every turn above it; a round's Use puts a suggestion
  * in through `fill` (ADR-0055). It is drawn always, and draws nothing while no
- * conversation is shown, so what was typed lasts as long as the panel does.
+ * conversation is shown, or while a box that waits on the user stands in its
+ * place (ADR-0038, with a note), so what was typed lasts as long as the panel does.
  */
 function DraftedPromptBox(props: {
   shown: EventId | undefined;
+  /** Whether a box that waits on the user stands in the prompt box's place, which keeps its draft meanwhile. */
+  waiting: boolean;
   token: string;
   activity: ActivityStatus;
   chat: boolean;
   suggestion: string | undefined;
   fill: Ref<(text: string) => void>;
 }) {
-  const { shown, token, activity, chat, suggestion, fill } = props;
+  const { shown, waiting, token, activity, chat, suggestion, fill } = props;
   const [draft, setDraft] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(
@@ -306,7 +317,7 @@ function DraftedPromptBox(props: {
     },
     [],
   );
-  if (shown === undefined) return null;
+  if (shown === undefined || waiting) return null;
   return (
     <PromptBox
       token={token}
@@ -550,8 +561,8 @@ function BlockView(props: {
  * and while the tool runs, a highlight moves through the state's words. No
  * state shows once the input is written and before the call runs, or when it
  * never ran and has no result. A call that waits for the user, on an ask or on
- * questions it put, says where it is answered: in a box above the prompt box,
- * which is always on screen (ADR-0025, ADR-0038). A call a rule decided names
+ * questions it put, says where it is answered: in a box in the prompt box's
+ * place, which is always on screen (ADR-0025, ADR-0038). A call a rule decided names
  * the rule; a run shows its output as it arrives; a result longer than a few
  * lines is folded, and so is a change to a file. A call that put questions
  * shows each with its answer once they are answered. The call chosen in the
@@ -628,7 +639,7 @@ function ToolCard(props: {
           running={tool?.state === "running"}
         />
       )}
-      {waiting && <p className="note">{ANSWER_ABOVE_TEXT}</p>}
+      {waiting && <p className="note">{ANSWER_BELOW_TEXT}</p>}
       {questions?.answers !== undefined && (
         <AnswersList questions={questions.questions} answers={questions.answers} />
       )}

@@ -1,5 +1,5 @@
 /**
- * The ask an agent's call waits on, answered above its prompt box like its
+ * The ask an agent's call waits on, answered in its prompt box's place like its
  * questions (ADR-0025, ADR-0038). Which ask waits is read from the log. Like
  * the other view models it holds no display text.
  */

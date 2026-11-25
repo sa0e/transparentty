@@ -1,6 +1,10 @@
 import { type FormEvent, useState } from "react";
+import type { EventId } from "../../src/core/agent-event.ts";
 import type { Question, QuestionAnswer } from "../../src/core/question.ts";
+import type { ActivityStatus } from "./activity.ts";
 import { sendCommand } from "./connection.ts";
+import { StopButton } from "./prompt-box.tsx";
+import { PromptText } from "./prompt-text.tsx";
 import {
   answersOf,
   draftFor,
@@ -20,14 +24,26 @@ import {
 } from "./text.ts";
 
 /**
- * The questions an agent waits on, above its prompt box (ADR-0038): one at a
- * time, a click picking an option (or toggling it, where several may be
- * picked) and Next moving on; then every answer as it will be sent, and Send
- * answers, one command for all. What is picked stays here until it is sent:
- * the box goes when the log says the questions are answered, or their run
- * ended. It is keyed by the questions' id, so new questions start afresh.
+ * The questions an agent waits on, in the prompt box's place, which is hidden
+ * until they are answered (ADR-0038, with a note): one at a time, a click
+ * picking an option (or toggling it, where several may be picked) and Next
+ * moving on; then every answer as it will be sent, and Send answers, one
+ * command for all. Words of one's own go in a box of several lines, where
+ * Enter moves on as Next does and Shift+Enter starts a line. Stop stands in
+ * the box, as it stood in the prompt box. What is picked stays here until it
+ * is sent: the box goes when the log says the questions are answered, or
+ * their run ended. It is keyed by the questions' id, so new questions start
+ * afresh.
  */
-export function QuestionsBox({ waiting }: { waiting: WaitingQuestions }) {
+export function QuestionsBox({
+  waiting,
+  conversation,
+  activity,
+}: {
+  waiting: WaitingQuestions;
+  conversation: EventId;
+  activity: ActivityStatus;
+}) {
   const { id, questions } = waiting;
   const { token } = useSession();
   const [draft, setDraft] = useState(() => draftFor(questions));
@@ -85,15 +101,24 @@ export function QuestionsBox({ waiting }: { waiting: WaitingQuestions }) {
           </div>
         </>
       )}
-      <div className="row questionsrow">
-        {question !== undefined && (
-          <input
-            aria-label={OWN_WORDS_TEXT}
+      {question !== undefined && (
+        <div className="row">
+          <PromptText
+            label={OWN_WORDS_TEXT}
             placeholder={OWN_WORDS_TEXT}
             value={draft.words[at] ?? ""}
-            onChange={(event) => setDraft(withWords(draft, question, event.target.value))}
+            onChange={(text) => setDraft(withWords(draft, question, text))}
           />
-        )}
+        </div>
+      )}
+      <div className="row questionsrow">
+        <StopButton
+          token={token}
+          conversation={conversation}
+          activity={activity}
+          className="waitstop"
+          onProblem={setProblem}
+        />
         {at > 0 && (
           <button type="button" onClick={() => setDraft({ ...draft, at: at - 1 })}>
             Back

@@ -47,11 +47,6 @@ export function PromptBox({
     setProblem(result.ok ? undefined : result.problem);
   }
 
-  async function stop(): Promise<void> {
-    const result = await sendCommand(token, { kind: "cancel", conversation });
-    setProblem(result.ok ? undefined : result.problem);
-  }
-
   return (
     <form className="prompt" onSubmit={submit}>
       {problem !== undefined && <p className="problem">{problem}</p>}
@@ -66,11 +61,49 @@ export function PromptBox({
         {activity === "idle" ? (
           <button type="submit">Send</button>
         ) : (
-          <button type="button" onClick={stop} disabled={activity === "stopping"}>
-            {activity === "stopping" ? "Stopping…" : "Stop"}
-          </button>
+          <StopButton
+            token={token}
+            conversation={conversation}
+            activity={activity}
+            onProblem={setProblem}
+          />
         )}
       </div>
     </form>
+  );
+}
+
+/**
+ * Stops what a conversation is doing: its reply, its tools, and a wait on the
+ * user. It is the prompt box's Stop, and the one a box that waits on the user
+ * holds while the prompt box is hidden. What it says follows the log
+ * (`activity`); a refusal goes to `onProblem`, and a stop taken clears it.
+ */
+export function StopButton({
+  token,
+  conversation,
+  activity,
+  className,
+  onProblem,
+}: {
+  token: string;
+  conversation: EventId;
+  activity: ActivityStatus;
+  className?: string;
+  onProblem: (problem: string | undefined) => void;
+}) {
+  async function stop(): Promise<void> {
+    const result = await sendCommand(token, { kind: "cancel", conversation });
+    onProblem(result.ok ? undefined : result.problem);
+  }
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={() => void stop()}
+      disabled={activity === "stopping"}
+    >
+      {activity === "stopping" ? "Stopping…" : "Stop"}
+    </button>
   );
 }

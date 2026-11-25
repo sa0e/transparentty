@@ -1,8 +1,11 @@
 import { useState } from "react";
+import type { EventId } from "../../src/core/agent-event.ts";
 import { argumentFromAsk } from "../../src/core/rules.ts";
+import type { ActivityStatus } from "./activity.ts";
 import type { WaitingAsk } from "./asks.ts";
 import { sendCommand } from "./connection.ts";
 import { DiffView } from "./diff-view.tsx";
+import { StopButton } from "./prompt-box.tsx";
 import { useSession } from "./session.ts";
 import {
   ALWAYS_WORDS_HINT,
@@ -13,8 +16,10 @@ import {
 } from "./text.ts";
 
 /**
- * The ask an agent's call waits on, above its prompt box, so its answers are
- * on screen however far the transcript is scrolled (ADR-0025, with a note).
+ * The ask an agent's call waits on, in the prompt box's place, which is
+ * hidden until it is answered, so its answers are on screen however far the
+ * transcript is scrolled (ADR-0025 and ADR-0038, with notes); Stop stands in
+ * it, as it stood in the prompt box.
  * It shows what the call would do, with Allow once; Always allow, which makes
  * a rule for the rest of the run; or Deny with the words in the field. For a
  * file, a line says what the rule would cover, worked out as the agent works
@@ -23,7 +28,15 @@ import {
  * reader's own edit. The box goes when the log says the ask is answered. It
  * is keyed by the ask's id, so words typed for one ask do not stay for the next.
  */
-export function AskBox({ waiting }: { waiting: WaitingAsk }) {
+export function AskBox({
+  waiting,
+  conversation,
+  activity,
+}: {
+  waiting: WaitingAsk;
+  conversation: EventId;
+  activity: ActivityStatus;
+}) {
   const { id, name, input, preview, argument } = waiting;
   const { token } = useSession();
   const [words, setWords] = useState("");
@@ -58,6 +71,12 @@ export function AskBox({ waiting }: { waiting: WaitingAsk }) {
       {preview !== undefined && <p className="asksummary">{preview.summary}</p>}
       {preview?.change !== undefined && <DiffView diff={preview.change.diff} />}
       <div className="askrow">
+        <StopButton
+          token={token}
+          conversation={conversation}
+          activity={activity}
+          onProblem={setProblem}
+        />
         <input
           className="askwords"
           type="text"

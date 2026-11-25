@@ -6,16 +6,19 @@ import { sendsPrompt, takesSuggestion } from "./prompt-keys.ts";
  * up to about eight lines, then scrolls. Enter sends it by submitting the
  * form it sits in, as the Send button does; Shift+Enter starts a new line.
  * A next prompt the model suggested (ADR-0055) is its placeholder, and Tab
- * in the empty box puts it in, to be edited or sent.
+ * in the empty box puts it in, to be edited or sent. Its `label` names it for
+ * a screen reader: "Prompt", unless it holds something else, such as an answer.
  */
 export function PromptText({
   value,
+  label = "Prompt",
   placeholder,
   suggestion,
   onChange,
   ref,
 }: {
   value: string;
+  label?: string;
   placeholder: string;
   suggestion?: string | undefined;
   onChange: (text: string) => void;
@@ -25,7 +28,7 @@ export function PromptText({
     <textarea
       ref={ref}
       className="prompttext"
-      aria-label="Prompt"
+      aria-label={label}
       rows={1}
       placeholder={suggestion ?? placeholder}
       value={value}

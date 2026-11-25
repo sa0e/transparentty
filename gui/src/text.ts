@@ -818,7 +818,7 @@ export function bossLabelText(boss: number): string {
 }
 
 /** On a card whose questions wait: where they are answered. */
-export const ANSWER_ABOVE_TEXT = "Answer above the prompt box.";
+export const ANSWER_BELOW_TEXT = "Answer in the box below the conversation.";
 
 /** Above the prompt box, which question is shown. */
 export function questionCountText(at: number, count: number): string {
