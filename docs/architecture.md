@@ -200,21 +200,33 @@ Not decided: the theme format.
 
 ## Core types
 
-### Built
+These exist in `src/core/`; the code is the source of truth and this is a summary of the types the rest is built on. The sketches leave out `readonly` and most comments. Where a union has grown long, its members are listed by name, and the file holds the rest.
 
-These exist in `src/core/`; the code is the source of truth and this is a summary. The reply and its stream (`reply.ts`, `stream-event.ts`, `usage.ts`):
+### The reply and its stream
+
+`reply.ts`, `stream-event.ts`, `usage.ts`:
 
 ```ts
 type AssistantBlock =
   | { type: "text"; text: string }
   | { type: "thinking"; text: string; providerMetadata?: unknown }
+  | {
+      type: "tool_call"; // ADR-0023
+      callId: string; // the provider's id for the call, which its result names
+      name: string;
+      input: string; // the JSON text as it arrived
+      parsed?: ParsedInput; // what it holds, once the block has ended
+      providerMetadata?: unknown;
+    }
   | { type: "unrecognized"; providerType: string; raw: unknown };
+
+type ParsedInput = { ok: true; value: unknown } | { ok: false; problem: string };
 
 type AssistantReply = {
   id: string;
   model: string;
   blocks: AssistantBlock[];
-  stop: StopKind; // "end" | "length" | "refused" | "other": no provider's own word (ADR-0022)
+  stop: StopKind; // "end" | "length" | "refused" | "tool" | "window" | "other": no provider's own word (ADR-0022)
   stopReason: string; // the provider's own word, kept beside it
   usage: Usage; // a count the provider did not report is undefined, never 0
 };
@@ -224,6 +236,7 @@ type StreamEvent =
   | { type: "block_start"; index: number; block: AssistantBlock }
   | { type: "text_delta"; index: number; text: string }
   | { type: "thinking_delta"; index: number; text: string }
+  | { type: "tool_input_delta"; index: number; text: string } // a piece of a call's input, split anywhere
   | { type: "block_metadata"; index: number; providerMetadata: unknown }
   | { type: "block_stop"; index: number }
   | { type: "message_delta"; stop?: StopKind; stopReason?: string; usage: UsageUpdate }
@@ -231,14 +244,23 @@ type StreamEvent =
   | { type: "unrecognized"; providerType: string; raw: unknown };
 ```
 
-Blocks are addressed by `index`. Usage arrives in pieces as running totals and is merged in core. The adapter maps each wire record on its own and keeps no memory between records; anything that needs combining is combined by the accumulator (`applyStreamEvent`, then `completeReply`).
+Blocks are addressed by `index`. Usage arrives in pieces as running totals and is merged in core. Anthropic's and Gemini's adapters map each wire record on its own and keep no memory between records. The OpenAI-compatible stream marks no block's start or end, so its adapter keeps a small, explicit state between chunks, in a pure step function ([ADR-0022](adr/0022-a-second-provider-chosen-per-conversation.md)). Anything else that needs combining is combined by the accumulator (`applyStreamEvent`, then `completeReply`). A call's input that is not JSON is the model's mistake, not a broken stream: `parsed` says so, and the call is answered with an error result rather than run.
 
-The event log (`agent-event.ts`, `event-log.ts`, `wire-recorder.ts`; [ADR-0008](adr/0008-agent-event-envelope-and-event-log.md)):
+### The event log
+
+`agent-event.ts`, `event-log.ts`, `wire-recorder.ts` ([ADR-0008](adr/0008-agent-event-envelope-and-event-log.md)):
 
 ```ts
-type AgentEvent = EventBody & { id: number; time: number; parent?: number };
+type AgentEvent = EventBody & { id: EventId; time: number; parent?: EventId }; // EventId is a number
+
+interface EventLog {
+  append(body: EventBody, parent?: EventId): AgentEvent;
+  since(after?: EventId, limit?: number): readonly AgentEvent[];
+  subscribe(listener: EventListener): () => void;
+}
 
 type EventBody =
+  // Two of its kinds, for their shape:
   | {
       kind: "model_call_started";
       provider: string; // the provider asked, as its adapter names itself
@@ -246,94 +268,121 @@ type EventBody =
       maxTokens: number;
       settings: Record<string, string>; // the adapter's own, such as Anthropic's thinking display
       reasoning: "while_unchanged" | "always" | "never"; // the provider's rule for reasoning that is sent back
+      effort?: Effort; // ADR-0037
+      fittedFrom?: number; // the output limit before it was fitted to the room the window had left (ADR-0044)
     }
-  | { kind: "wire_request_sent"; request: WireRequest }
-  | { kind: "context_sent"; settings: ContextSetting[]; items: ContextItem[]; unread?: string }
-  | { kind: "wire_response_started"; status: number; headers: WireHeaders }
-  | { kind: "wire_response_chunk"; text: string }
-  | { kind: "wire_response_ended" }
-  | { kind: "wire_request_failed"; error: ErrorDescription }
-  | { kind: "reply"; event: StreamEvent }
-  | {
-      kind: "reply_completed";
-      stop: StopKind;
-      stopReason: string;
-      model: string;
-      usage: UsageReport;
-    }
-  | { kind: "reply_failed"; error: ErrorDescription }
-  | {
-      kind: "retry_scheduled";
-      attempt: number;
-      maxAttempts: number;
-      waitMs: number;
-      waitFrom: "provider" | "backoff";
-      error: ErrorDescription;
-      after?: EventId; // the request of the attempt that failed
-    }
-  | { kind: "cancel_requested"; source: "client" | "interrupt" }
-  | { kind: "reply_cancelled"; by: EventId }
-  | { kind: "prompt_submitted"; text: string; source: "command_line" | "client" }
-  | {
-      kind: "context_selected";
-      sent: EventId[];
-      omitted: { id: EventId; reason: OmissionReason }[];
-    }
-  | { kind: "context_item_removed"; item: EventId }
-  | { kind: "context_item_restored"; item: EventId }
-  | { kind: "server_started"; host: string; port: number }
-  | {
-      kind: "server_request_refused";
-      reason: "host" | "origin" | "token";
-      method: string;
-      path: string;
-      origin?: string;
-      last?: true;
-    };
-
-interface EventLog {
-  append(body: EventBody, parent?: number): AgentEvent;
-  since(after?: number): readonly AgentEvent[];
-  subscribe(listener: (event: AgentEvent) => void): () => void;
-}
+  | { kind: "reply_completed"; stop: StopKind; stopReason: string; model: string; usage: UsageReport }
+  | ...; // 89 kinds in all
 ```
+
+Each kind holds the facts of what happened and no display text. By what they record:
+
+- **The run:** `providers_available`, `tools_available`, `rules_available`, `server_started`, `server_request_refused`, `prompt_file_written`, `profiles_moved`, `prompt_moved`.
+- **Sessions:** `session_started`, `session_closed`, `session_archived`, `session_unarchived`, `session_deleted`, `session_folder_set`, `session_folder_gone`, `session_write_failed`, `chat_opened`.
+- **The providers' lists of models:** `models_asked`, `models_listed`, `models_unlisted`.
+- **What the page asked the harness to do:** `file_show_asked`, `file_shown`, `file_not_shown`, `link_open_asked`, `link_opened`, `link_not_opened`, `folder_open_asked`, `folder_opened`, `folder_not_opened`.
+- **A conversation and its settings:** `conversation_started`, `system_prompt_set`, `agent_set`, `cache_lifetime_set`, `effort_set`, `rationing_set`.
+- **A prompt and its model calls:** `prompt_submitted`, `harness_message_sent`, `prompt_suggested`, `context_selected`, `model_call_started`, `context_sent`, `reply`, `reply_completed`, `reply_failed`, `reply_cancelled`, `retry_scheduled`, `cancel_requested`, `round_limit_reached`.
+- **The wire:** `wire_request_sent`, `wire_response_started`, `wire_response_chunk`, `wire_response_ended`, `wire_request_failed`.
+- **A tool call:** `call_target`, `permission_asked`, `permission_answered`, `rule_added`, `tool_run_started`, `tool_run_output`, `tool_run_finished`, `tool_run_skipped`, `question_asked`, `question_answered`, `subagent_waiting`.
+- **The context, edited:** `context_item_removed`, `context_item_restored`, `context_item_edited`, `context_item_reverted`, `item_pinned`, `item_unpinned`, `ration_started`, `ration_finished`, `ration_failed`, `summary_started`, `summary_proposed`, `summary_failed`, `summary_accepted`, `summary_undone`, `relief_started`, `relief_applied`, `relief_failed`, `relief_edited`, `relief_undone`.
+- **What the user keeps:** `agent_saved`, `agent_deleted`, `memory_saved`, `prompt_saved`, `prompt_deleted`, `settings_saved`.
 
 Ids are sequence numbers from 1, and order comes from them. The log is a tree ([ADR-0014](adr/0014-a-model-call-is-an-event-and-the-log-is-a-tree-under-it.md)): a `model_call_started` event names its prompt as its parent, and everything about the call names the call, which is the choice of context, each request, each step of the reply and its outcome. `createWireRecorder` is the `WireObserver` that appends wire reports, each under its request; one is made per model call, so each request is recorded under its call. A call that failed for a passing reason before its reply started is sent again after a wait, recorded as `retry_scheduled` under the call ([ADR-0016](adr/0016-a-call-is-tried-again-only-before-its-reply-starts.md)). An attempt that receives nothing for too long is ended by the harness and fails with a `SilenceError`, in `wire_request_failed` and then in `retry_scheduled` or `reply_failed` ([ADR-0017](adr/0017-a-call-that-goes-silent-is-ended-as-a-failure.md)). A request to stop a turn, `cancel_requested`, names the prompt ([ADR-0015](adr/0015-a-turn-owns-its-stop-and-a-cancelled-reply-is-its-own-outcome.md)). A reply ends with exactly one of `reply_completed`, `reply_failed` or `reply_cancelled`; a `UsageReport` leaves out the counts the provider did not report.
 
-Commands (`command.ts`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) are what an interface may ask for. They come from another process, so `parseCommand` checks one before anything acts on it:
+### Commands
+
+Commands (`command.ts`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) are what an interface may ask for. They come from another process, so `parseCommand` checks one before anything acts on it. There are 39 kinds:
+
+- **A conversation:** `start`, `prompt`, `cancel`, `fork`, `set_effort`, `set_cache`, `set_rationing`.
+- **Its context:** `remove`, `restore`, `edit`, `revert`, `pin`, `unpin`, `summarize`, `accept_summary`, `undo_summary`, `edit_relief`, `undo_relief`.
+- **A tool call waiting on the user:** `allow`, `always_allow`, `deny`, `answer`.
+- **Sessions:** `new_session`, `new_chat`, `open_session`, `close_session`, `reopen_session`, `delete_session`, `choose_folder`.
+- **What the user keeps:** `save_agent`, `delete_agent`, `save_memory`, `save_prompt`, `delete_prompt`, `save_settings`.
+- **The providers and the system:** `list_models`, `open_folder`, `open_link`, `show_in_file_manager`.
 
 ```ts
 type Command =
-  | { kind: "prompt"; text: string }
-  | { kind: "cancel" }
-  | { kind: "remove"; item: EventId }
-  | { kind: "restore"; item: EventId };
+  | { kind: "prompt"; text: string; conversation?: EventId } // the page's must name one (ADR-0034)
+  | { kind: "cancel"; conversation?: EventId } // without one, every reply being awaited
+  | { kind: "remove"; item: EventId; conversation?: EventId }
+  | ...;
 
-// accepted: the event that recorded it. busy: a prompt is being answered. idle: no reply to stop.
-type CommandOutcome =
-  | { accepted: number }
-  | { refused: "busy" | "idle" | "stopping" | "unknown_item" | "no_change" };
+// accepted: the event or events that recorded it. refused: why, in a word, such as
+// "busy", "idle" or "unknown_item", sometimes with a detail.
+type CommandOutcome = { accepted: EventId | EventId[] } | { refused: Refusal; detail?: string };
 ```
+
+### The history
 
 The history (`core/history.ts`, Milestone 3, [ADR-0013](adr/0013-history-is-worked-out-from-the-event-log.md)) is worked out from the event log by a fold, `applyHistoryEvent`. Two rules were decided with it:
 
 - **A reply that failed or was cut off stays in the history as far as it arrived, marked as failed.** One that was cancelled stays the same way, marked as cancelled. The history is the record of what was said. What is sent to a model is decided in a step of its own.
-- **A message and a block are named by the id of the event that started them:** a prompt's `prompt_submitted` event, a reply block's `block_start` event. The ids never change, and they are what a later change to the context will name.
+- **A message and a block are named by the id of the event that started them:** a prompt's `prompt_submitted` event, a reply block's `block_start` event. A tool result, which has no such event, is named by the event that ended or skipped its run. The ids never change, and they are what a later change to the context will name.
 
-The `Provider` port (`core/provider.ts`) takes a request in the harness's own terms and, with each call, the signal that can end it and the observer of its traffic. One turn of a conversation is `core/turn.ts`: it records the prompt, records the model call under it, chooses what of the history to send (`selectContext` in `core/selection.ts`) and records that choice as `context_selected`, asks the provider, records the reply's events and its outcome, and refuses a second prompt while one is being answered. Two events now describe every request from two sides: `context_selected` says what was meant, before sending, and `context_sent` says what went out, read back from the bytes. A failed call resolves the turn; it does not throw.
+```ts
+type HistoryBlock = (AssistantBlock | ToolResultBlock) & { id: EventId };
+
+type ReplyOutcome =
+  | { status: "arriving" }
+  | { status: "completed"; stop: StopKind; stopReason: string; usage: UsageReport }
+  | { status: "failed"; error: ErrorDescription }
+  | { status: "cancelled"; by: EventId };
+
+type Message =
+  | {
+      role: "user"; // a prompt, or a message the harness added (ADR-0043)
+      id: EventId;
+      blocks: HistoryBlock[];
+      source: PromptSource | "harness";
+      prompt?: string; // for a message the harness added, the prompt file its text is from
+      conversation?: EventId;
+    }
+  | {
+      role: "assistant";
+      id: EventId;
+      call?: EventId; // the model call it came from
+      conversation?: EventId;
+      blocks: HistoryBlock[];
+      outcome: ReplyOutcome;
+    }
+  | {
+      role: "tool"; // one round's results, in the order of the calls they answer (ADR-0025)
+      id: EventId;
+      call: EventId; // the model call whose reply asked for the tools
+      conversation?: EventId;
+      blocks: HistoryBlock[];
+    };
+
+type PromptSource = "command_line" | "client" | "agent"; // "agent": a boss gave it (ADR-0039)
+```
+
+A prompt names the conversation it belongs to, and a fork starts one ([ADR-0021](adr/0021-a-prompt-names-its-conversation-and-a-fork-starts-one.md)); `lineOf` reads the history for one conversation.
+
+### The provider port and the turn
+
+The `Provider` port (`core/provider.ts`) takes a request in the harness's own terms and, with each call, the signal that can end it and the observer of its traffic. One turn of a conversation is `core/turn.ts`: it records the prompt, records each model call under it, chooses what of the history to send (`selectContext` in `core/selection.ts`) and records that choice as `context_selected`, asks the provider, records the reply's events and its outcome, runs the tools the reply asks for and goes round again, and refuses a second prompt in a conversation while one is being answered there. Two events describe each model call's request from two sides: `context_selected`, once for the call, says what was meant, before sending, and `context_sent`, once for each attempt, says what went out, read back from the bytes. A failed call ends the turn, except a request refused as longer than the window, which brings relief once and goes again ([ADR-0044](adr/0044-when-the-context-nears-the-window-the-harness-summarizes-the-turn-so-far.md)); the turn's end resolves, and nothing is thrown.
 
 ```ts
 type ModelBlock =
   | { type: "text"; text: string }
-  | { type: "thinking"; text: string; providerMetadata?: unknown };
+  | { type: "thinking"; text: string; providerMetadata?: unknown }
+  | { type: "tool_call"; callId: string; name: string; input: string; providerMetadata?: unknown }
+  | { type: "tool_result"; callId: string; text: string; failed: boolean };
 
-type ModelMessage = { role: "user" | "assistant"; blocks: ModelBlock[] };
+type ModelMessage = { role: "user" | "assistant" | "tool"; blocks: ModelBlock[] }; // "tool": one round's results
+
+type ToolOffer = { name: string; description: string; inputSchema: { [keyword: string]: unknown } };
 
 type ModelRequest = {
   model: string;
   maxTokens: number;
-  system?: string;
+  system?: string[]; // part by part, in the order sent (ADR-0030)
+  tools?: ToolOffer[];
   messages: ModelMessage[]; // a provider's own settings live in its adapter (ADR-0022)
+  noReasoning?: true; // the provider's list says the model takes no reasoning setting (ADR-0029)
+  cache?: CacheLifetime; // "5m" | "1h": the two cache markers' lifetime (ADR-0031)
+  effort?: Effort; // ADR-0037
 };
 
 type CallOptions = { signal?: AbortSignal; observer?: WireObserver };
@@ -346,77 +395,113 @@ interface Provider {
   name: string;
   settings: Record<string, string>;
   reasoning: ReasoningPolicy;
+  cacheMarkers?: true; // it takes cache markers (ADR-0031)
+  windowsChange?: true; // its listed window can change between requests (ADR-0044)
   stream(request: ModelRequest, options?: CallOptions): AsyncIterable<StreamEvent>;
+  listModels?(options?: CallOptions): Promise<ListedModel[]>; // ADR-0029
 }
 
 // What of the history goes into a request (core/selection.ts), and what was left out and why.
 type OmissionReason =
   | "failed"
   | "cancelled"
-  | "arriving" // the reply was not obtained whole
+  | "arriving" // the reply's events are still coming in
   | "removed" // the user took it out
   | "unmodelled"
+  | "unanswered" // a call whose result is not sent
+  | "unasked" // a result whose call is not sent
   | "unsigned"
   | "unbound" // it cannot go back as it is
   | "not_sent_back" // this provider never takes reasoning back
-  | "other_model" // another provider or model wrote it
+  | "other_model" // reasoning another provider or model wrote
+  | "tools_changed" // reasoning written when other tools were offered
+  | "system_changed" // reasoning written under another system prompt
+  | "summarized" // a summary is sent in its place (ADR-0032, ADR-0044)
   | "empty";
 
 // What the log holds, beside the history, that decides what is sent.
-type ContextEdits = { removed: Set<EventId>; sentByCall: Map<EventId, EventId[]> };
-// selectContext(history, { ...edits, reasoning: provider.reasoning })
+type ContextEdits = {
+  removed: Set<EventId>;
+  sentByCall: Map<EventId, EventId[]>;
+  edited?: Map<EventId, Version>; // each edited item's version in force (ADR-0024)
+  versionsByCall?: Map<EventId, Map<EventId, EventId>>;
+};
+// selectContext(history, { ...edits, reasoning: provider.reasoning, ... })
 type Selection = {
   messages: ModelMessage[];
   sent: EventId[];
+  edited: EditedItem[];
   omitted: { id: EventId; reason: OmissionReason }[];
 };
 
-type Submission = { refused: "busy" } | { accepted: EventId; finished: Promise<TurnEnd> };
-type Cancellation = { accepted: EventId } | { refused: "idle" | "stopping" };
+type Submission =
+  | {
+      refused:
+        | "busy"
+        | "unknown_conversation"
+        | "provider_not_set_up"
+        | "unknown_prompt"
+        | "no_provider";
+    }
+  | { accepted: EventId; finished: Promise<TurnEnd> };
+type Cancellation =
+  | { accepted: EventId[] }
+  | { refused: "idle" | "stopping" | "unknown_conversation" };
 type TurnEnd =
   | { completed: true }
   | { completed: false; cancelled: EventId } // the cancel_requested event
   | { completed: false; error: unknown };
 
-interface Turns {
-  submit(text: string, source: PromptSource): Submission;
-  cancel(source: "client" | "interrupt"): Cancellation;
-}
+type CancelSource = "client" | "interrupt" | "session_opened" | "boss";
+
+type Turns = {
+  submit(
+    text: string,
+    source: PromptSource,
+    conversation?: EventId,
+    beforeRecord?: () => void,
+  ): Submission;
+  cancel(source: CancelSource, conversation?: EventId): Cancellation;
+  start(
+    provider?: string,
+    model?: string,
+    prompt?: string,
+    agent?: string,
+    effort?: Effort,
+    beforeRecord?: () => void,
+  ): Start;
+  fork(after: EventId, conversation?: EventId /* , and the same choices as start */): Fork;
+  // And one method for each other command a conversation takes: remove, restore, edit, revert,
+  // pin (which also unpins), setCache, setEffort, setRationing, summarize, acceptSummary, undoSummary, editRelief,
+  // undoRelief, allow, alwaysAllow, deny and answer; busy() says whether any is answering.
+};
 ```
 
-```ts
-type HistoryBlock = AssistantBlock & { id: EventId };
+### Tools
 
-type ReplyOutcome =
-  | { status: "arriving" }
-  | { status: "completed"; stop: StopKind; stopReason: string; usage: UsageReport }
-  | { status: "failed"; error: ErrorDescription }
-  | { status: "cancelled"; by: EventId };
-
-type Message =
-  | { role: "user"; id: EventId; blocks: HistoryBlock[]; source: PromptSource }
-  | { role: "assistant"; id: EventId; blocks: HistoryBlock[]; outcome: ReplyOutcome };
-```
-
-### Still provisional
-
-Messages with roles and the `Provider` port are built (above). Tool calls arrive in Milestone 5, designed in [ADR-0023](adr/0023-tools-run-in-a-loop-with-a-limit-checked-by-our-own-schema-builder.md). A call becomes a block type with a delta for its input, in the same index-addressed scheme, rather than the separate `tool_call_*` events sketched earlier. The sketch below is older than that ADR: core's port will take a plain JSON Schema object and a check function, which a schema builder of our own makes from one definition. The builder is built, as `src/tools/schema.ts` (Milestone 5 increment 3), and so is the port, as `Tool` in `src/core/tool.ts` (increment 4): its input is `unknown` to core, its run gives a text and a `failed` flag, and `defineTool` in `src/tools/define.ts` gives the tool's own code its typed input. Calls and results are blocks of `ModelBlock` since increment 5, `tool_call` and `tool_result`, and a message of results has the role `tool`; the `ContentBlock` sketch below is older than that and differs in its names.
-
-Since the first increment of C2 the history is read for one conversation, with `lineOf` in `src/core/history.ts`, and a prompt names the conversation it belongs to ([ADR-0021](adr/0021-a-prompt-names-its-conversation-and-a-fork-starts-one.md)).
+`core/tool.ts` ([ADR-0023](adr/0023-tools-run-in-a-loop-with-a-limit-checked-by-our-own-schema-builder.md)). Core's port takes a plain JSON Schema object and a check function, which a schema builder of our own, `src/tools/schema.ts`, makes from one definition; `defineTool` in `src/tools/define.ts` gives the tool's own code its typed input. A failure the tool expects is a result marked `failed`; anything it throws is caught by the runner and goes back to the model as a failed result too, unless the turn was stopped meanwhile, when the run ends as cancelled.
 
 ```ts
-type ContentBlock =
-  | AssistantBlock
-  | { type: "tool_use"; id: string; name: string; input: unknown }
-  | { type: "tool_result"; toolUseId: string; content: string; isError: boolean };
-
-interface Tool<Input> {
-  name: string;
-  description: string;
-  inputSchema: Schema<Input>; // one definition: TS type, runtime validator, JSON Schema
+type Tool = ToolOffer & {
+  check(input: unknown): { ok: true; value: unknown } | { ok: false; problems: string[] };
   readOnly: boolean;
-  execute(input: Input, ctx: ToolContext): Promise<ToolResult>;
-}
+  // The signal is the turn's stop.
+  run(input: unknown, signal: AbortSignal, context: RunContext): Promise<ToolResult>;
+  // For a tool that does not only read: what a run would do, worked out by only reading.
+  preview?(input: unknown, signal: AbortSignal, context: RunContext): Promise<PreviewResult>;
+  target?(input: unknown): Promise<Target | undefined>; // the main argument the rules match (ADR-0026)
+  argument?: Argument; // what that argument is: a path or a command
+  memory?: true; // an agent's memory tool: it writes that memory alone, without asking (ADR-0030)
+  delegates?: true; // it starts subagents, so only an agent that is not one is offered it (ADR-0039)
+};
+
+type ToolResult = { text: string; failed: boolean; seen?: Seen; change?: FileChange };
+
+// How a run ended, for its tool_run_finished event.
+type ToolOutcome =
+  | { kind: "done"; text: string }
+  | { kind: "failed"; reason: ToolFailure; text: string } // "no_such_tool", "not_json", "input_refused", ...
+  | { kind: "cancelled" };
 ```
 
 ## Invariants
