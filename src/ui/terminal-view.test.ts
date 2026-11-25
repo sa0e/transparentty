@@ -69,6 +69,42 @@ describe("createTerminalView without the wire", () => {
     expect(read("notes")).toBe("[tokens] 3 in · 5 out\n");
   });
 
+  test("ends a conversation's totals with what its calls cost at list prices", () => {
+    const { log, read } = setup(false);
+    const prices = {
+      asOf: "2026-11-24",
+      source: "a page",
+      unlisted: "unknown",
+      models: [{ model: "m", rates: { input: 4, output: 20, cacheRead: 0.2 } }],
+    } as const;
+    log.append({
+      kind: "providers_available",
+      providers: [{ name: "p", model: "m", reasoning: "while_unchanged", prices }],
+    });
+    const conversation = log.append({ kind: "conversation_started" }).id;
+    const prompt = log.append(
+      { kind: "prompt_submitted", text: "p", source: "client" },
+      conversation,
+    ).id;
+    for (const _round of [1, 2]) {
+      const call = log.append(
+        {
+          kind: "model_call_started",
+          provider: "p",
+          model: "m",
+          maxTokens: 1,
+          settings: {},
+          reasoning: "while_unchanged",
+        },
+        prompt,
+      ).id;
+      log.append(COMPLETED, call);
+    }
+
+    // Two calls of 3 in and 5 out at $4 and $20 a million: $0.000224.
+    expect(read("notes")).toContain("10 generated · about $0.0002 at list prices]\n");
+  });
+
   test("writes out control characters in the reply, keeping line breaks and tabs", () => {
     const { log, read } = setup(false);
 

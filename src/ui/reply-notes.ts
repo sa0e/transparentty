@@ -2,7 +2,7 @@ import type { AgentEvent, ErrorDescription, EventId, UsageReport } from "../core
 import type { Question } from "../core/question.ts";
 import type { Rule } from "../core/rules.ts";
 import type { ToolOutcome } from "../core/tool.ts";
-import type { TokenTotals } from "../core/totals.ts";
+import { type CostTotals, NO_COSTS, type TokenTotals } from "../core/totals.ts";
 import { MAX_CONTINUATIONS } from "../core/turn.ts";
 import { indent } from "./text.ts";
 
@@ -34,13 +34,36 @@ export function formatUsage(usage: UsageReport): string {
 
 /**
  * One line with a conversation's totals so far (ADR-0031): its requests, and
- * its input sent at the full price, read from the cache and written to it.
+ * its input sent at the full price, read from the cache and written to it;
+ * then what they cost at list prices, when a price is known (ADR-0056).
  */
-export function formatTotals(conversation: EventId, totals: TokenTotals): string {
+export function formatTotals(
+  conversation: EventId,
+  totals: TokenTotals,
+  costs: CostTotals = NO_COSTS,
+): string {
   const requests = `${totals.requests} request${totals.requests === 1 ? "" : "s"}`;
   const hour = totals.writtenHour === 0 ? "" : ` (${totals.writtenHour} for an hour)`;
   const uncounted = totals.uncounted === 0 ? "" : ` · ${totals.uncounted} not counted`;
-  return `[conversation ${conversation} so far: ${requests} · ${totals.sent} sent at full price · ${totals.read} read from the cache · ${totals.written} written to it${hour} · ${totals.generated} generated${uncounted}]\n`;
+  return `[conversation ${conversation} so far: ${requests} · ${totals.sent} sent at full price · ${totals.read} read from the cache · ${totals.written} written to it${hour} · ${totals.generated} generated${uncounted}${costText(costs)}]\n`;
+}
+
+/**
+ * What the calls cost, as the line's last part: an estimate when some were
+ * priced, saying how many had no price; "free" when all were free; nothing
+ * when no price is known, as for a provider with no table.
+ */
+function costText({ priced, free, unpriced, total }: CostTotals): string {
+  if (priced > 0) {
+    const unknown = unpriced === 0 ? "" : `, ${unpriced} with no price`;
+    return ` · about ${dollarsText(total)} at list prices${unknown}`;
+  }
+  return free > 0 && unpriced === 0 ? " · free" : "";
+}
+
+/** Dollars to the cent, or to a hundredth of a cent under a dollar, where most calls are. */
+export function dollarsText(dollars: number): string {
+  return `$${dollars.toFixed(dollars < 1 ? 4 : 2)}`;
 }
 
 /** One line for a tool the model asks for, once its call has ended: the tool's name and its input as it arrived. */

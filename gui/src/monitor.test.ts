@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent, EventBody, EventId } from "../../src/core/agent-event.ts";
-import type { TotalsState } from "../../src/core/totals.ts";
+import { EMPTY_TOTALS_STATE, type TotalsState } from "../../src/core/totals.ts";
 import { RECKONED } from "./fill.ts";
 import { applyTurnEvent, NO_TURNS, type Turn, type Turns, turnCountsOf } from "./monitor.ts";
 
@@ -60,12 +60,7 @@ describe("applyTurnEvent", () => {
 });
 
 function totals(counts: [EventId, { inputTokens?: number; outputTokens?: number }][]) {
-  const state: TotalsState = {
-    counts: new Map(counts),
-    kinds: new Map(),
-    callIn: new Map(),
-    promptIn: new Map(),
-  };
+  const state: TotalsState = { ...EMPTY_TOTALS_STATE, counts: new Map(counts) };
   return state;
 }
 

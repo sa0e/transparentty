@@ -74,6 +74,8 @@ describe("costOf", () => {
     expect(cost?.cacheWrite).toBeCloseTo(20_000 * 5e-6 + 10_000 * 8e-6, 9);
     expect(cost?.output).toBeCloseTo(0.04, 9);
     expect(cost?.total).toBeCloseTo(0.004 + 0.02 + 0.18 + 0.04, 9);
+    // Reads would have cost $0.40 at the full price and cost $0.02; the writes cost $0.06 above it.
+    expect(cost?.cacheSaved).toBeCloseTo(0.4 - 0.02 - (0.18 - 0.12), 9);
   });
 
   test("charges a long prompt's rates for the whole call once its whole input is over the line", () => {

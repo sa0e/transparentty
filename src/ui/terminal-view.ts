@@ -5,6 +5,7 @@ import type { StreamEvent } from "../core/stream-event.ts";
 import {
   applyTotalsEvent,
   conversationOfCall,
+  costsOf,
   EMPTY_TOTALS_STATE,
   totalsOf,
 } from "../core/totals.ts";
@@ -324,7 +325,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
             const so = conversation === undefined ? undefined : totalsOf(totals, conversation);
             // A conversation's first request is its own tokens line; from the second, the sum says more.
             if (conversation !== undefined && so !== undefined && so.requests > 1)
-              notes(formatTotals(conversation, so));
+              notes(formatTotals(conversation, so, costsOf(totals, conversation)));
           }
           return;
         case "tool_run_started":

@@ -1,7 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import type { EventBody, EventId } from "./agent-event.ts";
 import { createEventLog } from "./event-log.ts";
-import { applyTotalsEvent, contextOf, EMPTY_TOTALS_STATE, NO_TOTALS, totalsOf } from "./totals.ts";
+import {
+  applyTotalsEvent,
+  contextOf,
+  costsOf,
+  EMPTY_TOTALS_STATE,
+  lastCostOf,
+  NO_COSTS,
+  NO_TOTALS,
+  pricingOf,
+  totalsOf,
+} from "./totals.ts";
 
 const CALL: EventBody = {
   kind: "model_call_started",
@@ -183,6 +193,127 @@ describe("contextOf, and totalsOf by kind", () => {
       requests: 1,
       read: 4800,
       generated: 300,
+    });
+  });
+});
+
+describe("costsOf", () => {
+  const TABLE = {
+    asOf: "2026-11-24",
+    source: "a page",
+    unlisted: "unknown",
+    models: [
+      {
+        model: "m",
+        rates: { input: 1, output: 2, cacheRead: 0.1, cacheWrite5m: 1.25, cacheWrite1h: 2 },
+      },
+    ],
+  } as const;
+  const FREE = { asOf: "2026-11-24", source: "own server", unlisted: "free", models: [] } as const;
+  const MILLION = 1_000_000;
+  const callOn = (provider: string, model: string): EventBody => ({
+    kind: "model_call_started",
+    provider,
+    model,
+    maxTokens: 1,
+    settings: {},
+    reasoning: "while_unchanged",
+  });
+
+  /** A session on three providers: one priced, one free, one with no table; and a call not yet counted. */
+  function session() {
+    const log = createEventLog(() => 0);
+    const add = (body: EventBody, parent?: EventId) => log.append(body, parent).id;
+    add({
+      kind: "providers_available",
+      providers: [
+        { name: "p", model: "m", reasoning: "while_unchanged", prices: TABLE },
+        { name: "local", model: "q", reasoning: "never", prices: FREE },
+        { name: "bare", model: "x", reasoning: "always" },
+      ],
+    });
+    const one = add({ kind: "conversation_started" });
+    const two = add({ kind: "conversation_started" });
+    const prompt = (conversation: EventId) =>
+      add({ kind: "prompt_submitted", text: "p", source: "client" }, conversation);
+    const answered = (call: EventId, model: string, usage: object) =>
+      add({ kind: "reply_completed", stop: "end", stopReason: "end_turn", model, usage }, call);
+
+    // Asked for an alias the table lacks, answered by the model it prices: the answer is what is billed.
+    const asked = prompt(one);
+    answered(add(callOn("p", "m-latest"), asked), "m", {
+      inputTokens: MILLION,
+      cacheReadTokens: MILLION,
+      outputTokens: MILLION / 2,
+    });
+    const ration = add({ kind: "ration_started", item: asked, provider: "p", model: "m" }, asked);
+    add(
+      {
+        kind: "ration_finished",
+        item: asked,
+        text: "t",
+        usage: { inputTokens: MILLION },
+        applied: true,
+      },
+      ration,
+    );
+    add(callOn("p", "m"), prompt(one));
+
+    answered(add(callOn("local", "q"), prompt(two)), "q", {
+      outputTokens: 9,
+    });
+    answered(add(callOn("bare", "x"), prompt(two)), "x", { outputTokens: 9 });
+    return { state: log.since().reduce(applyTotalsEvent, EMPTY_TOTALS_STATE), one, two };
+  }
+
+  test("prices a conversation's calls by the model that answered, side work included or apart", () => {
+    const { state, one } = session();
+
+    expect(costsOf(state, one)).toMatchObject({
+      input: 2,
+      cacheRead: 0.1,
+      output: 1,
+      total: 3.1,
+      cacheSaved: 0.9,
+      priced: 2,
+      uncounted: 1,
+    });
+    expect(costsOf(state, one, ["turn"]).total).toBeCloseTo(2.1, 9);
+    expect(costsOf(state, one, ["ration"]).total).toBe(1);
+  });
+
+  test("counts the session's free calls, those with no price known, and those not counted", () => {
+    const { state } = session();
+
+    expect(costsOf(state)).toMatchObject({ priced: 2, free: 1, unpriced: 1, uncounted: 1 });
+    expect(costsOf(EMPTY_TOTALS_STATE)).toEqual(NO_COSTS);
+  });
+
+  test("gives a conversation's newest counted call of its own", () => {
+    const { state, one, two } = session();
+
+    const last = lastCostOf(state, one);
+    expect(last?.kind === "priced" ? last.cost.total : undefined).toBeCloseTo(2.1, 9);
+    expect(lastCostOf(state, two)).toEqual({ kind: "unpriced" });
+    expect(lastCostOf(state, 999)).toBeUndefined();
+  });
+
+  test("knows no price for a call logged before the providers carried their tables", () => {
+    const log = createEventLog(() => 0);
+    const call = log.append(CALL).id;
+    log.append(
+      {
+        kind: "reply_completed",
+        stop: "end",
+        stopReason: "end_turn",
+        model: "m",
+        usage: { outputTokens: 5 },
+      },
+      call,
+    );
+
+    expect(pricingOf(log.since().reduce(applyTotalsEvent, EMPTY_TOTALS_STATE), call)).toEqual({
+      kind: "unpriced",
     });
   });
 });

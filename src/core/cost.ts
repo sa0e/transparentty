@@ -6,7 +6,7 @@
  * at list prices: the provider's own figure is the one it bills.
  */
 
-import type { UsageReport } from "./agent-event.ts";
+import type { UsageUpdate } from "./usage.ts";
 
 /** Dollars per million tokens, as the providers' pages print them. */
 export type Rates = {
@@ -51,6 +51,12 @@ export type CallCost = {
   readonly cacheRead: number;
   readonly output: number;
   readonly total: number;
+  /**
+   * What the cache saved: its reads at the full input price, less what they
+   * cost, less what its writes cost above the full price. Below nought when
+   * writes cost more than reads saved.
+   */
+  readonly cacheSaved: number;
 };
 
 /** A dated id's suffix, as Anthropic's list names some models: `claude-haiku-4-5-20251001`. */
@@ -79,7 +85,7 @@ export function priceOf(table: PriceTable, model: string, at: number): PriceAt {
  * provider counted nothing. A count left out is none. A request whose whole
  * input is over a long-prompt threshold pays the long prompt's rates for all of it.
  */
-export function costOf(usage: UsageReport, price: ModelPrice): CallCost | undefined {
+export function costOf(usage: UsageUpdate, price: ModelPrice): CallCost | undefined {
   const { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, cacheWrite1hTokens } =
     usage;
   if (inputTokens === undefined && outputTokens === undefined) return undefined;
@@ -99,7 +105,10 @@ export function costOf(usage: UsageReport, price: ModelPrice): CallCost | undefi
     dollars(hour, rates.cacheWrite1h ?? rates.input);
   const cacheRead = dollars(read, rates.cacheRead);
   const output = dollars(outputTokens ?? 0, rates.output);
-  return { input, cacheWrite, cacheRead, output, total: input + cacheWrite + cacheRead + output };
+  const cacheSaved =
+    dollars(read, rates.input) - cacheRead - (cacheWrite - dollars(written, rates.input));
+  const total = input + cacheWrite + cacheRead + output;
+  return { input, cacheWrite, cacheRead, output, total, cacheSaved };
 }
 
 /** When an entry starts; one with no date started before any dated one. */

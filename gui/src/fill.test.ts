@@ -153,12 +153,7 @@ describe("fillOf", () => {
 });
 
 function totals(counts: [EventId, UsageUpdate][], kinds: [EventId, CallKind][]): TotalsState {
-  return {
-    counts: new Map(counts),
-    kinds: new Map(kinds),
-    callIn: new Map(),
-    promptIn: new Map(),
-  };
+  return { ...EMPTY_TOTALS_STATE, counts: new Map(counts), kinds: new Map(kinds) };
 }
 
 function contexts(...sent: [call: EventId, characters: number][]): Contexts {
