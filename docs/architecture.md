@@ -19,12 +19,12 @@ What must be inspectable:
 - **The exact request sent to the model**: system prompt, every message, tool definitions and parameters.
 - **The response as received**: stream events, stop reason, token usage.
 - **Every tool call**: the validated input, the permission decision and what produced it (a rule or a prompt), and the full result returned to the model.
-- **Everything the harness does on its own initiative**: retries, injected context such as project instructions, compaction, and later hook runs, MCP traffic and subagent conversations.
+- **Everything the harness does on its own initiative**: retries, injected context such as project instructions, the summaries and shortened results that stand in for what was said (compaction), the conversations of the subagents a boss starts, and later hook runs and MCP traffic.
 
 How the design supports it:
 
 - The UI learns everything through the `AgentEvent` stream, so anything worth seeing is an event. How much is shown is a rendering choice, not a separate code path.
-- The provider adapters are our own code down to the bytes ([ADR-0003](adr/0003-raw-http-before-sdk.md)), so the raw wire traffic can be surfaced by an observer rather than pried out of a dependency.
+- Each provider's request body is our own code ([ADR-0003](adr/0003-raw-http-before-sdk.md)). The OpenAI-compatible and Gemini adapters make their own HTTP calls; Anthropic's are made by the official SDK ([ADR-0041](adr/0041-anthropic-is-reached-through-the-official-sdk-alone.md)), through a `fetch` of ours. Either way the raw wire traffic is reported to an observer rather than pried out of a dependency.
 - The append-only session log is a complete record of a conversation, not a summary of it.
 
 Limits:
@@ -32,7 +32,7 @@ Limits:
 - **Credentials are redacted.** API keys and auth headers never appear in any view or log.
 - **We can only show what the provider returns.** Some models return their reasoning summarized or not at all. The harness asks for reasoning summaries by default, reports thinking token counts with every reply, and says so when reasoning was withheld rather than hiding the gap.
 
-The mechanism is built up incrementally. Its first piece, reporting raw HTTP traffic to a `WireObserver` and printing it behind `--wire`, is recorded in [ADR-0005](adr/0005-wire-observer.md); how a response is reported while it streams is in [ADR-0006](adr/0006-wire-observer-streaming.md). The harness sets every header a request goes out with, those the runtime's `fetch` would add beneath included, so the headers reported are the headers sent ([ADR-0042](adr/0042-the-harness-sets-every-request-header-so-the-log-shows-them-all.md)). Verbosity levels, persistent traces and inspection commands are not designed yet.
+The mechanism is built up incrementally. Its first piece, reporting raw HTTP traffic to a `WireObserver` and printing it behind `--wire`, is recorded in [ADR-0005](adr/0005-wire-observer.md); how a response is reported while it streams is in [ADR-0006](adr/0006-wire-observer-streaming.md). The harness sets every header a request goes out with, those the runtime's `fetch` would add beneath included, so the headers reported are the headers sent ([ADR-0042](adr/0042-the-harness-sets-every-request-header-so-the-log-shows-them-all.md)). Every event of a session that has begun, the wire traffic included, is kept in its file ([ADR-0027](adr/0027-a-session-is-the-event-log-on-disk-resumed-by-appending.md)) and inspected in the page's panels. The terminal has one switch of detail, `--wire`; levels beyond it are not designed.
 
 ## Requirements
 
@@ -42,14 +42,19 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
 - An agent loop: the model requests tool calls, the harness executes them and feeds results back until the model is done.
 - Core tools: read a file, list files by a glob, search by a regular expression, write, edit, run a shell command (`read_file`, `list_files`, `search`, `write_file`, `edit_file`, `run_command`).
 - A permission gate between the model's request and the tool's execution.
-- Later: sessions, project instruction files, caching and cost reporting, compaction, slash commands and skills, hooks, an MCP client, subagents.
+- Sessions: the event log kept on disk and resumed by appending ([ADR-0027](adr/0027-a-session-is-the-event-log-on-disk-resumed-by-appending.md)).
+- A project's instructions, `AGENTS.md` at its folder's root, sent in the system prompt after the chosen prompt file ([ADR-0030](adr/0030-the-system-prompt-is-a-chosen-prompt-file-and-an-agent-names-one.md)).
+- Prompt caching, with usage counted in tokens, not money ([ADR-0031](adr/0031-the-harness-places-two-cache-markers-and-counts-in-tokens.md)).
+- Compaction: the turn so far summarized when the context nears a model's known window ([ADR-0044](adr/0044-when-the-context-nears-the-window-the-harness-summarizes-the-turn-so-far.md)), and, when the user asks, tool results shortened and old turns summarized ([ADR-0032](adr/0032-tool-results-are-rationed-as-edits-and-old-turns-summarized.md)).
+- Subagents, which a boss starts with a tool call ([ADR-0039](adr/0039-a-boss-starts-a-subagent-with-a-tool-call-and-reads-its-last-reply.md)).
+- Later: slash commands and skills, hooks, an MCP client.
 
 **Non-functional**
 
 - Transparent: every action the harness takes is observable on demand (see the guiding principle above).
 - Pleasant to use: an elegant, smooth, customizable graphical interface is a goal in its own right, with theming as a late layer (see User interface below).
 - Understandable: each layer small enough to read in one sitting, and testable without a network.
-- Safe by default: nothing writes or executes without passing the permission policy.
+- Safe by default: nothing writes to the project or runs a command without passing the rules, and with no rule to decide, a write or a command asks first, and is denied when nobody can answer ([ADR-0025](adr/0025-writes-and-commands-ask-first-and-an-edit-checks-what-was-read.md), [ADR-0026](adr/0026-rules-decide-a-call-by-its-tool-and-main-argument-and-name-themselves.md)).
 - Cancellable: a cancel command (Ctrl-C in the terminal) stops the model stream and any running tool promptly.
 - Few dependencies: each one justified in writing.
 
@@ -172,7 +177,7 @@ The wire reports reach the event log through a recorder (`core/wire-recorder.ts`
 
 There are two interfaces, and they are deliberately unequal ([ADR-0007](adr/0007-graphical-interface-in-web-technology.md)).
 
-**The graphical interface** is the main one. It is a workspace of panels that the user opens, closes, resizes and arranges: a conversation, an inspector for whatever is selected (the wire, the exact request, the events), the context and its token budget, tool calls with their permission decisions, and a history of everything the harness did. It is where the transparency principle becomes usable, since requests, tool calls and decisions need somewhere to be inspected side by side with the reply. It is built in web technology, runs as its own process, and is meant to end up as a desktop window.
+**The graphical interface** is the main one. It is a workspace of panels that the user opens, closes, resizes and arranges, read in the levels listed under [Components](#components): among them a conversation, the exact requests and responses, every event, the context and its token budget, tool calls with their permission decisions, the usage, and every agent live. It is where the transparency principle becomes usable, since requests, tool calls and decisions need somewhere to be inspected side by side with the reply. It is built in web technology, served by the harness, and shown in a desktop window of its own.
 
 **The terminal interface** stays plain: one stream of lines, each harness action a line, the answer alone on stdout. It exists for piping, scripts, tests and machines without a display, and as a second consumer that keeps the event design honest.
 
@@ -185,7 +190,13 @@ What holds for both:
 - **Styling goes through semantic tokens** (`muted`, `error`, `toolName`), resolved in one place per interface. A theme is a different set of values.
 - **User-facing choices go through configuration** (layout, verbosity, key bindings) rather than constants, as each one comes up.
 
-Decided in [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md): the GUI is built in React and the agent serves its pages. Each panel has a view model, a pure fold over the event log that is tested without a browser, and a component that only draws it. Not decided: the docking layout, how model output is rendered as markdown without becoming script, how the GUI is packaged as a desktop window, and the theme format. Each gets its own design discussion and ADR. The docking layout is ADR-0011. The desktop window is [ADR-0033](adr/0033-the-desktop-window-is-electron-around-the-agent-and-the-agent-shows-files.md), planned on 2026-11-16: an Electron shell starts the agent as it is and opens a window on its address, and the page draws its own menus while the agent makes the system's calls. Markdown is [ADR-0045](adr/0045-a-reply-is-drawn-as-markdown-by-elements-of-ours-and-never-becomes-markup.md), decided on 2026-11-20: a reply never becomes markup. A parser's tokens are read into a tree of ours, and each part is drawn by a React element with its words as text.
+Decided in [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md): the GUI is built in React and the harness serves its pages. Each panel has a view model, a pure fold over the event log that is tested without a browser, and a component that only draws it. The rest was decided one ADR at a time:
+
+- **The docking layout** is dockview ([ADR-0011](adr/0011-panel-workspace-with-dockview.md)).
+- **The desktop window** is an Electron shell that starts the harness as it is and opens a window on its address. The page draws its own menus, and the harness, not the shell, shows files and opens links, so the log sees them; the shell opens only the folder dialog and works the window's buttons ([ADR-0033](adr/0033-the-desktop-window-is-electron-around-the-agent-and-the-agent-shows-files.md)).
+- **A reply is drawn as markdown and never becomes markup** ([ADR-0045](adr/0045-a-reply-is-drawn-as-markdown-by-elements-of-ours-and-never-becomes-markup.md)). A parser's tokens are read into a tree of ours, and each part is drawn by a React element with its words as text.
+
+Not decided: the theme format.
 
 ## Core types
 
@@ -1060,10 +1071,10 @@ Its increments, each with a brief of its own:
 
 ## Known weak spots to revisit
 
-- The canonical model is Anthropic-shaped; a third provider with a different structure (for example a stateful responses-style API) would test it hard.
+- The canonical model is Anthropic-shaped. The third provider, Google's Interactions API, could keep the conversation on its side, but it is used with nothing stored and the whole conversation sent each time ([ADR-0052](adr/0052-gemini-is-a-third-provider-reached-through-the-interactions-api-with-nothing-stored.md)), so a provider that holds the conversation itself has still not tested it.
 - Shell commands are opaque strings to the permission layer; rule matching on them is inherently approximate ([ADR-0004](adr/0004-permission-model.md)).
 - Two interfaces mean every new kind of event is presented twice. The terminal one is kept plain to hold that cost down; if it grows, the cost returns.
-- The local protocol server will be able to cause shell commands to run once tools exist. Loopback and a token are not enough on their own (see the design rules above, and the three checks in [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)), and it needs a deliberate review before tools or approval settings are exposed through it. It was reviewed on 2026-11-14, before Milestone 6's tools ([`research/2026-11-14-local-server-review.md`](research/2026-11-14-local-server-review.md)): a slow client is now bounded and the socket part is tested over loopback.
-- A long conversation or event log must render only the rows on screen, or the GUI will stutter.
-- Hand-editing the context can make the model refer to something it can no longer see, and most users of other harnesses are never asked to curate context at all. Full control is aimed at a user who wants it; the automatic path (compaction) still has to work for a session nobody curates.
-- Transparency so far covers HTTP traffic only, printed on demand. Full wire traces are large, so what is kept, where, and for how long needs a deliberate design.
+- The local protocol server can cause shell commands to run: a prompt it accepts starts a turn whose tools run them, and the approvals, the rules a run or a profile keeps, and the settings with their keys are set through it. Loopback and a token are not enough on their own (see the design rules above, and the three checks in [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)). It was reviewed on 2026-11-14, before Milestone 6's tools ([`research/2026-11-14-local-server-review.md`](research/2026-11-14-local-server-review.md)): a slow client is now bounded and the socket part is tested over loopback.
+- A long event log is drawn as its newest rows in the Events, Inspector and Calls panels ([ADR-0051](adr/0051-a-list-panel-draws-its-newest-rows-and-can-stop-recording.md)), but the Agent panel draws a long conversation whole. Every row a panel draws is built, even where the browser skips painting the rows off screen.
+- Hand-editing the context can make the model refer to something it can no longer see, and most users of other harnesses are never asked to curate context at all. Full control is aimed at a user who wants it. For a session nobody curates, the harness summarizes the turn so far when the context nears a model's known window ([ADR-0044](adr/0044-when-the-context-nears-the-window-the-harness-summarizes-the-turn-so-far.md)), with no switch: only emptying its two prompt files stops it; shortening tool results and summarizing old turns ([ADR-0032](adr/0032-tool-results-are-rationed-as-edits-and-old-turns-summarized.md)) wait for the user to ask.
+- Every event of a session that has begun, the wire traffic included, is kept in its file until the user deletes the session ([ADR-0027](adr/0027-a-session-is-the-event-log-on-disk-resumed-by-appending.md)). Nothing bounds how large that file grows.
