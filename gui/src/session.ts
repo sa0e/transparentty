@@ -4,6 +4,7 @@ import type { ContentsPart } from "./contents.ts";
 import type { DesktopBridge } from "./desktop.ts";
 import type { EventStore } from "./event-store.ts";
 import type { Preferences } from "./layout.ts";
+import type { Places } from "./places.ts";
 
 /** What every panel needs from the session it is shown in. */
 export type Session = {
@@ -46,6 +47,8 @@ export type Session = {
   readonly desktop: DesktopBridge | undefined;
   /** The window's storage, for what the reader chose that outlasts a session, such as the last model picked. */
   readonly preferences: Preferences;
+  /** Where the reader was in each session, which a session opened again comes back to (places.ts). */
+  readonly places: Places;
 };
 
 /**

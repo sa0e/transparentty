@@ -7,6 +7,7 @@ import { count, EMPTY_TALLY } from "./conversation.ts";
 import type { DesktopBridge } from "./desktop.ts";
 import { createEventStore } from "./event-store.ts";
 import type { Preferences } from "./layout.ts";
+import { applySessionNameEvent, createPlaces, keepAgent, type Places } from "./places.ts";
 import {
   choosingCall,
   choosingConversation,
@@ -36,6 +37,8 @@ export function App({
   const [problem, setProblem] = useState<string>();
   const [run, setRun] = useState(0);
   const startOver = useCallback(() => setRun((count) => count + 1), []);
+  // Where the reader was in each session: the window's, so it outlasts the page starting over.
+  const [places] = useState(createPlaces);
 
   const onRefused = useCallback(() => {
     forgetToken(page);
@@ -73,6 +76,7 @@ export function App({
       token={token}
       preferences={preferences}
       desktop={desktop}
+      places={places}
       onRefused={onRefused}
       onNewSession={startOver}
     />
@@ -90,12 +94,13 @@ type SessionProps = {
   token: string;
   preferences: Preferences;
   desktop: DesktopBridge | undefined;
+  places: Places;
   onRefused: () => void;
   onNewSession: () => void;
 };
 
 /** One connection to one run of the agent, and the workspace whose panels show its log. */
-function Session({ token, preferences, desktop, onRefused, onNewSession }: SessionProps) {
+function Session({ token, preferences, desktop, places, onRefused, onNewSession }: SessionProps) {
   const [store] = useState(createEventStore);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   // Why the switch's last click was refused, shown under the strip as a tab's refusal is (ADR-0054).
@@ -122,6 +127,17 @@ function Session({ token, preferences, desktop, onRefused, onNewSession }: Sessi
       setChoices((now) => choosingPart(now, part, conversation)),
     [],
   );
+  // The agent shown when this session was last open here comes back with it, and the one chosen now is kept.
+  const sessionName = useFold(store, applySessionNameEvent, undefined);
+  useEffect(() => {
+    const kept = sessionName === undefined ? undefined : places.get(sessionName)?.conversation;
+    if (kept !== undefined) chooseConversation(kept);
+  }, [sessionName, places, chooseConversation]);
+  useEffect(() => {
+    if (sessionName !== undefined && choices.conversation !== undefined) {
+      keepAgent(places, sessionName, choices.conversation);
+    }
+  }, [sessionName, places, choices.conversation]);
   // The same object until the reader chooses something, so panels are not drawn again for nothing.
   const session = useMemo(
     () => ({
@@ -137,6 +153,7 @@ function Session({ token, preferences, desktop, onRefused, onNewSession }: Sessi
       choosePart,
       desktop,
       preferences,
+      places,
     }),
     [
       store,
@@ -148,6 +165,7 @@ function Session({ token, preferences, desktop, onRefused, onNewSession }: Sessi
       choosePart,
       desktop,
       preferences,
+      places,
     ],
   );
 

@@ -111,6 +111,26 @@ describe("followEvents", () => {
     expect(statuses).toEqual(["connecting", "connected", "reconnecting", "connected"]);
   });
 
+  test("asks again at once, still connected, when the stream ends after its session's last event", async () => {
+    const closed: AgentEvent = {
+      id: 3,
+      time: 0,
+      kind: "session_closed",
+      session: "s1",
+      next: "s2",
+    };
+
+    const { requests, statuses, waits, newSessions } = await follow([
+      stream(record(chunk(1), "s1"), record(chunk(2), "s1"), record(closed, "s1")),
+      stream(record(chunk(1), "s2")),
+    ]);
+
+    expect(requests[1]?.["last-event-id"]).toBe("s1/3");
+    expect(waits).toEqual([]);
+    expect(statuses).toEqual(["connecting", "connected", "connected"]);
+    expect(newSessions).toBe(1);
+  });
+
   test("starts after the events the page already holds", async () => {
     const { requests } = await follow([stream()], 41);
 

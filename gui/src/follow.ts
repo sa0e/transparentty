@@ -36,30 +36,54 @@ export function scrollTopToShow(view: Span, scrollTop: number, target: Span): nu
 export type Reveal = { readonly choice: object; readonly selector: string };
 
 /**
+ * Where to put a scrolling element back to, as it was before the page started
+ * over: its top, once what it showed then is in it again (`ready`).
+ */
+export type Resume = { readonly top: number; readonly ready: boolean };
+
+/**
  * Keeps a scrolling element at its end while content is added to it, and
  * stops as soon as the reader scrolls away from the end. Scrolling back to the
  * end starts it again. A reveal stops it too, and brings its element into view.
+ * A place to resume, given when the element first appears, holds it still
+ * until that place is ready, then puts it there; one taken away before then
+ * is given up, and the element follows the end.
  *
  * `content` is whatever changes when there is more to show.
  */
 export function useFollow<Element extends HTMLElement>(
   content: unknown,
   reveal?: Reveal,
+  resume?: Resume,
 ): { ref: RefObject<Element | null>; onScroll(): void } {
   const ref = useRef<Element>(null);
   const following = useRef(true);
   // What a reveal asked for and has not yet been shown.
   const pending = useRef<string>(undefined);
+  // Whether a place to resume is still awaited, and the newest word on it.
+  const resuming = useRef(resume !== undefined);
+  const resumeNow = useRef(resume);
+  resumeNow.current = resume;
 
   const onScroll = useCallback(() => {
-    if (ref.current !== null) following.current = isAtEnd(ref.current);
+    if (ref.current !== null && !resuming.current) following.current = isAtEnd(ref.current);
   }, []);
 
-  // A panel behind another tab is not in the page and has no size, and
-  // scrolling it there does nothing: it waits until it is shown.
+  // A panel that has no size, such as one not yet laid out, cannot be
+  // scrolled: it waits until it has one.
   const settle = useCallback(() => {
     const element = ref.current;
     if (element === null || element.clientHeight === 0) return;
+    if (resuming.current) {
+      const place = resumeNow.current;
+      if (place !== undefined && !place.ready) return;
+      resuming.current = false;
+      if (place !== undefined) {
+        following.current = false;
+        element.scrollTop = place.top;
+        return;
+      }
+    }
     const wanted = pending.current === undefined ? null : element.querySelector(pending.current);
     pending.current = undefined;
     if (wanted !== null) {
@@ -76,6 +100,7 @@ export function useFollow<Element extends HTMLElement>(
   const selector = reveal?.selector;
   useLayoutEffect(() => {
     if (choice === undefined || selector === undefined) return;
+    resuming.current = false;
     following.current = false;
     pending.current = selector;
     settle();

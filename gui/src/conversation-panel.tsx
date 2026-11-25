@@ -62,6 +62,7 @@ import { DiffView } from "./diff-view.tsx";
 import { useFollow } from "./follow.ts";
 import { applyLinkEvent, NO_LINKS_NOT_OPENED } from "./links.ts";
 import { LinksNotOpenedContext, ModelText } from "./model-text.tsx";
+import { applySessionNameEvent, keepScroll, resumeOf } from "./places.ts";
 import { finished, type PlanCall, plansOf, stripPlan } from "./plan.ts";
 import { PromptBox } from "./prompt-box.tsx";
 import { waitingQuestionsIn } from "./questions.ts";
@@ -121,7 +122,7 @@ const TakeSuggestionContext = createContext<(text: string) => void>(() => {});
  * else, and the box that adds to it.
  */
 export function ConversationPanel() {
-  const { store, token, chosenConversation, chosenCall, chooseConversation } = useSession();
+  const { store, token, chosenConversation, chosenCall, chooseConversation, places } = useSession();
   const showPanel = useContext(ShowPanelContext);
   const conversation = useFold(store, applyAgentEvent, EMPTY_CONVERSATION);
   const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
@@ -189,18 +190,31 @@ export function ConversationPanel() {
     shown === undefined ? undefined : waitingQuestionsIn(history, shown, calls);
   // And the ask a call waits on, answered there too, so its buttons are always on screen (ADR-0025).
   const waitingAsk = shown === undefined ? undefined : waitingAskIn(history, shown, calls);
+  // Where this panel was when its session was last open here, read once (places.ts).
+  const sessionName = useFold(store, applySessionNameEvent, undefined);
+  const [kept] = useState(() =>
+    sessionName === undefined ? undefined : places.get(sessionName)?.scroll,
+  );
   // Keeps the newest text in view until the reader scrolls up to read something
-  // earlier, or chooses a call in the Calls panel, whose card it then shows.
+  // earlier, or chooses a call in the Calls panel, whose card it then shows;
+  // after the page started over, it goes back to where the reader was first.
   const { ref, onScroll } = useFollow<HTMLDivElement>(
     turns,
     chosenCall === undefined
       ? undefined
       : { choice: chosenCall, selector: `[data-item="${chosenCall.item}"]` },
+    resumeOf(kept, shown, store.lastId()),
   );
+  const scrolled = (): void => {
+    onScroll();
+    if (ref.current !== null && sessionName !== undefined && shown !== undefined) {
+      keepScroll(places, sessionName, shown, ref.current, store.lastId());
+    }
+  };
 
   return (
     <section className="panel" aria-label="Agent">
-      <div className="conversation" ref={ref} onScroll={onScroll}>
+      <div className="conversation" ref={ref} onScroll={scrolled}>
         {shown === undefined && (
           <div className="no-conversation">
             <p className="heading">{chat ? CHAT_START_HEADING : NO_CONVERSATION_TEXT}</p>

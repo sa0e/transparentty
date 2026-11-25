@@ -45,7 +45,9 @@ const RETRY_DELAYS_MS = [500, 1000, 2000, 5000];
  * Reads `GET /events` until `signal` is aborted, the token is refused, or the
  * agent turns out to run another session. When the stream breaks it connects
  * again and sends `Last-Event-ID`, which names the session, so the agent
- * resumes after the last event this page received, or starts it over.
+ * resumes after the last event this page received, or starts it over. A
+ * stream the agent ended after its session's last event, as it does when
+ * another session opens, is no failure: it asks again at once, still connected.
  */
 export async function followEvents(options: FollowOptions): Promise<void> {
   const { token, onEvent, onStatus, onNewSession, signal } = options;
@@ -55,9 +57,12 @@ export async function followEvents(options: FollowOptions): Promise<void> {
   /** The session the events so far belong to, from their ids on the stream. */
   let session: string | undefined;
   let failures = 0;
+  // The last event held closed its session: the next session's stream follows at once.
+  let switching = false;
 
   while (!signal.aborted) {
-    onStatus(failures === 0 ? "connecting" : "reconnecting");
+    if (!switching) onStatus(failures === 0 ? "connecting" : "reconnecting");
+    switching = false;
     try {
       const response = await fetcher("/events", {
         headers: {
@@ -93,10 +98,13 @@ export async function followEvents(options: FollowOptions): Promise<void> {
           if (event.id <= lastId) continue; // already held
           lastId = event.id;
           onEvent(event);
+          switching = event.kind === "session_closed";
         }
       }
+      if (switching) continue;
     } catch {
       // A broken stream, a refused connection, an abort: all end this attempt.
+      switching = false;
     }
     if (signal.aborted) return;
     failures += 1;

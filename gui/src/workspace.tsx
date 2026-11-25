@@ -214,6 +214,9 @@ export function Workspace(props: {
                 watermarkComponent={NothingOpen}
                 onReady={onReady}
                 disableFloatingGroups
+                // A panel behind another tab stays in the page, hidden, so it keeps where it was
+                // scrolled to; it still pauses while hidden (ADR-0051), as `InView` reads whether it is shown.
+                defaultRenderer="always"
               />
             )}
           </div>
