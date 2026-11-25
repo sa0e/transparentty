@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import type { EventBody, EventId } from "../../src/core/agent-event.ts";
 import { createEventLog } from "../../src/core/event-log.ts";
 import { historyOf } from "../../src/core/history.ts";
+import { NO_RATE_LIMITS } from "../../src/core/rate-limits.ts";
 import { applyTotalsEvent, EMPTY_TOTALS_STATE, NO_COSTS } from "../../src/core/totals.ts";
 import { rowsOf } from "./conversations.ts";
-import { agentSpendsOf, anyCalls, sessionSpendOf, sharesOf } from "./usage.ts";
+import { agentSpendsOf, anyCalls, limitCardsOf, sessionSpendOf, sharesOf } from "./usage.ts";
 
 const MILLION = 1_000_000;
 const TABLE = {
@@ -109,5 +110,38 @@ describe("sharesOf", () => {
     ]);
     expect(sharesOf(NO_COSTS)).toEqual([]);
     expect(anyCalls(NO_COSTS)).toBe(false);
+  });
+});
+
+describe("limitCardsOf", () => {
+  test("gives each model a card for its tightest limit, the newest response first", () => {
+    const limit = (remaining: number, of: number) => ({
+      limit: of,
+      remaining,
+      reset: "2026-11-25T00:32:26Z",
+    });
+    const state = {
+      ...NO_RATE_LIMITS,
+      newest: new Map([
+        [
+          "anthropic claude-opus-5-5",
+          {
+            provider: "anthropic",
+            model: "claude-opus-5-5",
+            at: 20,
+            limits: { requests: limit(3998, 4000), "input-tokens": limit(1_900_000, 2_000_000) },
+          },
+        ],
+        [
+          "anthropic claude-haiku-5-5",
+          { provider: "anthropic", model: "claude-haiku-5-5", at: 10, limits: {} },
+        ],
+      ]),
+    };
+
+    const [opus, haiku] = limitCardsOf(state);
+    expect(opus?.tightest?.kind).toBe("input-tokens");
+    expect(opus?.free).toBeCloseTo(0.95, 9);
+    expect(haiku).toMatchObject({ tightest: undefined, free: 1 });
   });
 });

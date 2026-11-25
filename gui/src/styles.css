@@ -2519,6 +2519,17 @@ details.section:not([open]) > .sectionname {
   background: var(--surface-raised);
 }
 
+/* A refusal at a spend limit: the account is paused until the provider lets it back. */
+.usage .card.paused {
+  border-color: var(--waiting-text);
+  background: var(--waiting-surface);
+  color: var(--waiting-text);
+}
+
+.usage .card.paused :is(.card-label, .note) {
+  color: inherit;
+}
+
 .usage .card-label {
   color: var(--text-muted);
 }

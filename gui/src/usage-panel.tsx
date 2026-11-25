@@ -1,9 +1,12 @@
 import type { CSSProperties } from "react";
 import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
+import { applyModelsEvent, listedModel, NO_MODEL_LISTS } from "../../src/core/models.ts";
+import { applyRateLimitEvent, NO_RATE_LIMITS } from "../../src/core/rate-limits.ts";
 import { applyTotalsEvent, EMPTY_TOTALS_STATE } from "../../src/core/totals.ts";
 import { rowsOf, shownConversation } from "./conversations.ts";
 import { useSession } from "./session.ts";
 import {
+  ACCOUNT_HEADING,
   agentIdText,
   agentNameText,
   CACHE_SAVED_LABEL,
@@ -11,12 +14,19 @@ import {
   estimateText,
   estimateTitle,
   exactMoneyText,
+  freeText,
   LAST_CALL_PREFIX,
   lastCallText,
+  limitNoteText,
+  limitTitle,
   moneyText,
   OWN_WORK_LABEL,
   OWN_WORK_NOTE,
   PART_TEXT,
+  PAUSED_LABEL,
+  pausedNoteText,
+  pausedText,
+  rateLimitLabel,
   SESSION_HEADING,
   SESSION_ROW_TEXT,
   SPEND_COLUMNS,
@@ -30,6 +40,7 @@ import {
   type AgentSpend,
   agentSpendsOf,
   anyCalls,
+  limitCardsOf,
   PARTS,
   type Part,
   sessionSpendOf,
@@ -46,16 +57,22 @@ const PART_CLASS: Readonly<Record<Part, string>> = {
 };
 
 /**
- * The Usage panel (ADR-0056), its session half: what the session cost, what
- * the cache saved and what the harness's own work cost, then a row for each
- * agent in the Session panel's order, the session's sum last. Every figure is
- * an estimate at list prices. A click on a row chooses that agent. The panel
- * reacts to its own width: narrow, a row takes two lines, then one.
+ * The Usage panel (ADR-0056). On top, once a response has said anything of
+ * the account: each model's rate limits as the newest response gave them,
+ * and a refusal at a spend limit. Then the session: what it cost, what the
+ * cache saved and what the harness's own work cost, and a row for each agent
+ * in the Session panel's order, the session's sum last. Every figure of the
+ * session is an estimate at list prices. A click on a row chooses that agent.
+ * The panel reacts to its own width: narrow, a row takes two lines, then one.
  */
 export function UsagePanel() {
   const { store, chosenConversation, chooseConversation } = useSession();
   const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
   const totals = useFold(store, applyTotalsEvent, EMPTY_TOTALS_STATE);
+  const limits = useFold(store, applyRateLimitEvent, NO_RATE_LIMITS);
+  const lists = useFold(store, applyModelsEvent, NO_MODEL_LISTS);
+  const cards = limitCardsOf(limits);
+  const { reached } = limits;
   const session = sessionSpendOf(totals);
   const agents = agentSpendsOf(rowsOf(history), totals);
   const chosen = shownConversation(history, chosenConversation);
@@ -64,6 +81,37 @@ export function UsagePanel() {
   return (
     <section className="panel" aria-label={USAGE_LABEL}>
       <div className="feed usage">
+        {cards.length === 0 && reached === undefined ? null : (
+          <>
+            <div className="usage-head">
+              <h3>{ACCOUNT_HEADING}</h3>
+            </div>
+            <div className="cards">
+              {reached === undefined ? null : (
+                <Card
+                  className="paused"
+                  label={PAUSED_LABEL}
+                  value={pausedText(reached)}
+                  note={pausedNoteText(reached)}
+                  title={reached.message}
+                />
+              )}
+              {cards.map((card) => {
+                const { provider, model } = card.limits;
+                const name = listedModel(lists, provider, model)?.name ?? model;
+                return (
+                  <Card
+                    key={`${provider} ${model}`}
+                    label={rateLimitLabel(name)}
+                    value={freeText(card.free)}
+                    note={limitNoteText(card)}
+                    title={limitTitle(card)}
+                  />
+                );
+              })}
+            </div>
+          </>
+        )}
         <div className="usage-head">
           <h3>{SESSION_HEADING}</h3>
           <span className="note" title={estimateTitle(session.asOf)}>
@@ -132,14 +180,16 @@ function Card({
   value,
   title,
   note,
+  className,
 }: {
   label: string;
   value: string;
   title: string;
   note?: string;
+  className?: string;
 }) {
   return (
-    <div className="card" title={title}>
+    <div className={className === undefined ? "card" : `card ${className}`} title={title}>
       <div className="card-label">{label}</div>
       <div className="card-value">{value}</div>
       {note === undefined ? null : <div className="note">{note}</div>}

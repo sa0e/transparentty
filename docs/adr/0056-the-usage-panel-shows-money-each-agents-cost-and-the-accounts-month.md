@@ -78,6 +78,8 @@ _Increment 2, 2026-11-24: `src/core/cost.ts` holds the types, `priceOf` (an id, 
 
 _Increment 4, 2026-11-24: the session half of the panel, drawn as the mockup, and the old panel's code, text, tests and gauge taken out. Tried in the built-in browser against the stand-in at 787, 599, 399, 249 and 199 pixels, dark and light. One change to decision 7: the two-line rows start below 520 pixels, not 360, since at about 500 the full table left an agent's name a few characters; one line stays below 260._
 
+_Increment 5, 2026-11-24: `src/core/rate-limits.ts` folds each model's newest `anthropic-ratelimit-*` headers from `wire_response_started`, named by the model call the request was sent for, and reads a 400 or 429 body from its chunks for a spend limit: the tier's cap by `error_code`, the user's own by its message, with the date access returns. An answered request clears it. The panel's account block, shown once there is something to show, has a card per model ("96% free", the tightest limit, when it is full again) and a card in the waiting colour while paused. Tried in the built-in browser against a scratch stand-in that sent the headers, then four spend-cap refusals, then answered again. Seen there: the harness tries a spend-cap 429 again, as any 429, though it cannot pass until the month turns._
+
 ## Options considered
 
 Where Anthropic's month comes from:

@@ -19,6 +19,7 @@ import type { ContextItem } from "../../src/core/context.ts";
 import type { Message, ToolResultBlock } from "../../src/core/history.ts";
 import type { PlanItem, PlanState } from "../../src/core/plan.ts";
 import type { Question, QuestionAnswer } from "../../src/core/question.ts";
+import { LIMIT_KINDS, type LimitKind, type LimitReached } from "../../src/core/rate-limits.ts";
 import { CHARS_PER_TOKEN } from "../../src/core/relief.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { Rule } from "../../src/core/rules.ts";
@@ -68,7 +69,7 @@ import { folderName } from "./session-folder.ts";
 import type { SessionTab } from "./session-tabs.ts";
 import type { SubagentView, WorkLine } from "./subagents.ts";
 import type { InputField, ToolUse } from "./tools.ts";
-import { PARTS as SPEND_PARTS, type Part as SpendPart } from "./usage.ts";
+import { type LimitCard, PARTS as SPEND_PARTS, type Part as SpendPart } from "./usage.ts";
 
 /** A request as it went out: request line, headers, a blank line, the body. */
 export function requestText(request: WireRequest): string {
@@ -1096,6 +1097,78 @@ export function spendRowTitle(
   const exact = last?.kind === "priced" ? exactMoneyText(last.cost.total) : lastCallText(last);
   const lastCall = last === undefined ? "" : ` Last call: ${exact}.`;
   return `${name}${by}. ${spendTitle(costs)}${lastCall}`;
+}
+
+/** The Usage panel's account block (ADR-0056): what the provider's own responses said. */
+export const ACCOUNT_HEADING = "Anthropic account";
+
+/** Each limit as a card's line says it. */
+const LIMIT_TEXT: Readonly<Record<LimitKind, string>> = {
+  requests: "requests",
+  tokens: "tokens",
+  "input-tokens": "input",
+  "output-tokens": "output",
+};
+
+/** A rate-limit card's label: the model it is for. */
+export function rateLimitLabel(model: string): string {
+  return `Rate limit · ${model}`;
+}
+
+/** The share of the tightest limit left, rounded down, so it never says more than there is. */
+export function freeText(free: number): string {
+  return `${Math.floor(free * 100)}% free`;
+}
+
+/** A count rounded down to three figures: 1.99M, 400K, 3,998. */
+export function shortCountText(count: number): string {
+  if (count >= 1_000_000) return `${Math.floor(count / 10_000) / 100}M`;
+  if (count >= 10_000) return `${Math.floor(count / 100) / 10}K`;
+  return numberText(count);
+}
+
+/** A moment as the clock on the wall shows it, in the user's own time: 14:02:31. */
+export function timeOfDayText(moment: number): string {
+  const time = new Date(moment);
+  const two = (value: number): string => String(value).padStart(2, "0");
+  return `${two(time.getHours())}:${two(time.getMinutes())}:${two(time.getSeconds())}`;
+}
+
+/** The card's line: the tightest limit, what is left of it, and when it is full again. */
+export function limitNoteText(card: LimitCard): string {
+  if (card.tightest === undefined) return "";
+  const { kind, limit } = card.tightest;
+  return `${LIMIT_TEXT[kind]} ${shortCountText(limit.remaining)} of ${shortCountText(limit.limit)} left · full by ${timeOfDayText(Date.parse(limit.reset))}`;
+}
+
+/** What the card says when the pointer rests on it: every limit, and when the response said them. */
+export function limitTitle(card: LimitCard): string {
+  const { limits, model, at } = card.limits;
+  const each = LIMIT_KINDS.flatMap((kind) => {
+    const limit = limits[kind];
+    return limit === undefined
+      ? []
+      : [
+          `${LIMIT_TEXT[kind]} ${numberText(limit.remaining)} of ${numberText(limit.limit)} left, full by ${timeOfDayText(Date.parse(limit.reset))}`,
+        ];
+  });
+  return `As the newest response for ${model} said at ${timeOfDayText(at)}: ${each.join("; ")}. A limit refills all the time, not at a fixed moment.`;
+}
+
+export const PAUSED_LABEL = "Anthropic paused";
+
+/** When a paused account returns, short: "until 1 Dec"; as the refusal said it when it is not a date. */
+export function pausedText({ until }: LimitReached): string {
+  const date = until === undefined ? null : /^(\d{4})-(\d{2})-(\d{2})/.exec(until);
+  if (date === null) return until === undefined ? "until access returns" : `until ${until}`;
+  return `until ${Number(date[3])} ${MONTHS[Number(date[2]) - 1]}`;
+}
+
+/** Which limit paused it, and the time of day access returns. */
+export function pausedNoteText({ kind, until }: LimitReached): string {
+  const which = kind === "spend_cap" ? "monthly spend cap reached" : "your own spend limit reached";
+  const time = until === undefined ? null : / (\d{2}:\d{2} UTC)$/.exec(until);
+  return time === null ? which : `${time[1]} · ${which}`;
 }
 
 /** Which agent made a call: its conversation, and the profile it was started as. */

@@ -47,6 +47,7 @@ import {
   fateText,
   fieldKindText,
   firstLine,
+  freeText,
   gapText,
   groupHeadingText,
   headerOf,
@@ -57,7 +58,9 @@ import {
   labelOf,
   lastCallText,
   lifetimeText,
+  limitNoteText,
   limitText,
+  limitTitle,
   listGapText,
   markersText,
   marksLine,
@@ -73,6 +76,8 @@ import {
   offText,
   olderRowsText,
   ownLifetimeText,
+  pausedNoteText,
+  pausedText,
   piecesDetailText,
   piecesText,
   pileText,
@@ -101,6 +106,7 @@ import {
   SETTING_GROUPS,
   SETTING_LABELS,
   settingValueText,
+  shortCountText,
   showAllText,
   showShortfallText,
   sizeText,
@@ -1590,5 +1596,49 @@ describe("the Usage panel's row title (ADR-0056)", () => {
       "Say hello · claude-opus-5-5. About $0.0011 at list prices, for 2 calls:",
     );
     expect(title).toEndWith(" Last call: $0.0006.");
+  });
+});
+
+describe("the Usage panel's account cards (ADR-0056)", () => {
+  const reset = "2026-11-25T14:02:31";
+  const card = {
+    limits: {
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+      at: new Date(2026, 10, 25, 14, 1, 0).getTime(),
+      limits: {
+        requests: { limit: 4000, remaining: 3998, reset },
+        "input-tokens": { limit: 2_000_000, remaining: 1_995_000, reset },
+      },
+    },
+    tightest: {
+      kind: "input-tokens" as const,
+      limit: { limit: 2_000_000, remaining: 1_995_000, reset },
+    },
+    free: 0.9975,
+  };
+
+  test("say the share left rounded down, and the tightest limit short", () => {
+    expect(freeText(0.9975)).toBe("99% free");
+    expect(shortCountText(1_995_000)).toBe("1.99M");
+    expect(shortCountText(400_000)).toBe("400K");
+    expect(shortCountText(3998)).toBe("3,998");
+    expect(limitNoteText(card)).toBe("input 1.99M of 2M left · full by 14:02:31");
+  });
+
+  test("say every limit on hover, and when the response said them", () => {
+    expect(limitTitle(card)).toBe(
+      "As the newest response for claude-opus-5-5 said at 14:01:00: requests 3,998 of 4,000 left, full by 14:02:31; input 1,995,000 of 2,000,000 left, full by 14:02:31. A limit refills all the time, not at a fixed moment.",
+    );
+  });
+
+  test("say until when a spend limit pauses the account, and which limit", () => {
+    const cap = { kind: "spend_cap" as const, at: 0, until: "2026-12-01 00:00 UTC", message: "m" };
+    expect(pausedText(cap)).toBe("until 1 Dec");
+    expect(pausedNoteText(cap)).toBe("00:00 UTC · monthly spend cap reached");
+    expect(pausedText({ kind: "own_limit", at: 0, message: "m" })).toBe("until access returns");
+    expect(pausedNoteText({ kind: "own_limit", at: 0, message: "m" })).toBe(
+      "your own spend limit reached",
+    );
   });
 });

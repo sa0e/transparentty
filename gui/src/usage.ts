@@ -5,6 +5,14 @@
  */
 
 import {
+  LIMIT_KINDS,
+  type Limit,
+  type LimitKind,
+  type RateLimitState,
+  type RateLimits,
+  rateLimitsOf,
+} from "../../src/core/rate-limits.ts";
+import {
   type CallKind,
   type CallPricing,
   type CostTotals,
@@ -68,4 +76,30 @@ export function sharesOf(costs: CostTotals): ReadonlyArray<readonly [Part, numbe
 /** Whether any call of these was made: priced, free, or not. */
 export function anyCalls({ priced, free, unpriced, uncounted }: CostTotals): boolean {
   return priced + free + unpriced + uncounted > 0;
+}
+
+/** A model's rate-limit card: its newest limits, the tightest of them, and the share of that one left. */
+export type LimitCard = {
+  readonly limits: RateLimits;
+  readonly tightest: { readonly kind: LimitKind; readonly limit: Limit } | undefined;
+  /** Of the tightest limit, the share left, from 0 to 1. */
+  readonly free: number;
+};
+
+/** A card for each model the responses gave limits for, the newest first. */
+export function limitCardsOf(state: RateLimitState): readonly LimitCard[] {
+  return rateLimitsOf(state).map((limits) => {
+    let tightest: LimitCard["tightest"];
+    let free = 1;
+    for (const kind of LIMIT_KINDS) {
+      const limit = limits.limits[kind];
+      if (limit === undefined || limit.limit <= 0) continue;
+      const share = Math.max(0, Math.min(1, limit.remaining / limit.limit));
+      if (tightest === undefined || share < free) {
+        tightest = { kind, limit };
+        free = share;
+      }
+    }
+    return { limits, tightest, free };
+  });
 }
