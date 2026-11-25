@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type MouseEvent, useState } from "react";
 import type { Answerer, EventId } from "../../src/core/agent-event.ts";
 import { type CacheLifetime, DEFAULT_LIFETIME } from "../../src/core/cache.ts";
 import type { Command } from "../../src/core/command.ts";
@@ -21,12 +21,14 @@ import { canStartAs, useAgents } from "./agents.ts";
 import { callRowsOf } from "./call-feed.ts";
 import { applyCallsEvent, NO_CALLS } from "./calls.ts";
 import { sendCommand } from "./connection.ts";
+import { type MenuItem, menuOrigin } from "./context-menu.ts";
+import { ContextMenu, type OpenMenu } from "./context-menu.tsx";
 import {
   applyNoProviderEvent,
   applyProvidersEvent,
   type ConversationRow,
   NO_PROVIDERS,
-  rowsOf,
+  openRowsOf,
   shownConversation,
 } from "./conversations.ts";
 import type { DesktopBridge } from "./desktop.ts";
@@ -37,6 +39,7 @@ import { LifetimePicker } from "./lifetime-picker.tsx";
 import { MenuButton } from "./menu-button.tsx";
 import { keyOf, levelsOf, savedPick, savePick, startingChoice } from "./model-choice.ts";
 import { ModelPicker, useModelGroups } from "./model-picker.tsx";
+import { NameBox } from "./name-box.tsx";
 import { ProfilePicker } from "./profile-picker.tsx";
 import { PromptPicker } from "./prompt-picker.tsx";
 import { useSession } from "./session.ts";
@@ -49,6 +52,9 @@ import {
 } from "./session-folder.ts";
 import { applyOpenSessionEvent, NO_SESSION } from "./session-tabs.ts";
 import {
+  AGENT_MENU_LABEL,
+  AGENT_NAME_LABEL,
+  ALL_AGENTS_CLOSED_TEXT,
   agentFactsText,
   agentFactsTitle,
   agentIdText,
@@ -58,8 +64,10 @@ import {
   asAgentText,
   CHANGE_FOLDER_TEXT,
   CHAT_PROMPT_TEXT,
+  CLOSE_AGENT_TEXT,
   CLOSE_SESSION_MENU_TEXT,
   CONVERSATIONS_HEADING,
+  closeAgentConfirmText,
   DEFAULT_PROMPT_TEXT,
   EFFORT_FIELD,
   FOLDER_GONE_TEXT,
@@ -73,6 +81,7 @@ import {
   openFolderTitle,
   PROMPT_LABEL,
   preferenceText,
+  RENAME_AGENT_TEXT,
   SHOW_IN_FILE_MANAGER_TEXT,
   START_AGENT_TEXT,
   THIS_SESSION_MENU_TEXT,
@@ -98,7 +107,7 @@ export function ConversationsPanel() {
   const side = useFold(store, applySideCallsEvent, NO_SIDE_CALLS);
   const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
   const none = useFold(store, applyNoProviderEvent, false);
-  const rows = rowsOf(history);
+  const rows = openRowsOf(history);
   // What each agent is doing, worked out from its calls as the Calls panel lists them.
   const callRows = callRowsOf(history, calls);
   const statusOf = (conversation: EventId): AgentStatus =>
@@ -106,13 +115,33 @@ export function ConversationsPanel() {
   // What each conversation was counted for, in tokens (ADR-0031).
   const totals = useFold(store, applyTotalsEvent, EMPTY_TOTALS_STATE);
   const shown = shownConversation(history, chosenConversation);
+  const [menu, setMenu] = useState<OpenMenu>();
+  const [problem, setProblem] = useState<string>();
+
+  /** Opens an agent's menu where the right-click or the menu key came from; its first button gets the focus back. */
+  function openMenu(event: MouseEvent<HTMLElement>, items: readonly MenuItem[]): void {
+    event.preventDefault();
+    const where = event.currentTarget;
+    const at = menuOrigin({ x: event.clientX, y: event.clientY }, where.getBoundingClientRect());
+    const opener = where.querySelector("button") ?? where;
+    setMenu({ at, label: AGENT_MENU_LABEL, items, opener });
+  }
+
+  async function send(command: Command): Promise<void> {
+    const result = await sendCommand(token, command);
+    setProblem(result.ok ? undefined : result.problem);
+  }
 
   return (
     <section className="panel" aria-label={where.chat ? "Chat" : "Session"}>
       <FolderView where={where} desktop={desktop} token={token} store={store} />
       <Section name={CONVERSATIONS_HEADING}>
         {rows.length === 0 ? (
-          <p className="empty">No agent has started yet.</p>
+          <p className="empty">
+            {history.conversations.size === 0
+              ? "No agent has started yet."
+              : ALL_AGENTS_CLOSED_TEXT}
+          </p>
         ) : (
           <ul className="conversations">
             {rows.map((row) => (
@@ -123,11 +152,22 @@ export function ConversationsPanel() {
                 choose={() => chooseConversation(row.id)}
                 status={statusOf(row.id)}
                 totals={totalsOf(totals, row.id)}
+                subagents={rows.filter(({ boss }) => boss === row.id).length}
+                onMenu={openMenu}
+                send={send}
               />
             ))}
           </ul>
         )}
+        {problem !== undefined && <p className="problem pad">{problem}</p>}
       </Section>
+      {menu !== undefined && (
+        <ContextMenu
+          key={`${menu.at.x},${menu.at.y},${menu.items.length}`}
+          menu={menu}
+          onClose={() => setMenu((current) => (current === menu ? undefined : current))}
+        />
+      )}
       {providers.length > 0 && <NewConversation chat={where.chat} />}
       {none && <p className="note pad">{NO_PROVIDER_TEXT}</p>}
       {opened.session !== undefined && <SessionActions session={opened.session} token={token} />}
@@ -352,26 +392,82 @@ function NewConversation({ chat }: { chat: boolean }) {
   );
 }
 
+/**
+ * An agent's row, which a click chooses. Its right-click menu renames an
+ * agent in place (not a subagent, which its boss names by its number) and
+ * closes either, once the reader says so here, since nothing brings it back.
+ */
 function Row({
   row,
   chosen,
   choose,
   status,
   totals,
+  subagents,
+  onMenu,
+  send,
 }: {
   row: ConversationRow;
   chosen: boolean;
   choose: () => void;
   status: AgentStatus;
   totals: TokenTotals;
+  /** How many of its subagents are open, which close with it. */
+  subagents: number;
+  onMenu: (event: MouseEvent<HTMLElement>, items: readonly MenuItem[]) => void;
+  send: (command: Command) => Promise<void>;
 }) {
+  const [doing, setDoing] = useState<"rename" | "close">();
+  const name = agentNameText(row);
   const line = agentStatusText(status);
   const facts = agentFactsText(row);
+  // The depth is a number of steps, so it is set as a property the stylesheet multiplies.
+  const depth = { "--depth": row.depth } as CSSProperties;
+  const conversation = row.id;
+  if (doing === "rename") {
+    return (
+      <li style={depth}>
+        <NameBox
+          current={row.title}
+          shown={name}
+          label={AGENT_NAME_LABEL}
+          done={(renamed) => {
+            setDoing(undefined);
+            if (renamed !== undefined)
+              void send({ kind: "rename_agent", conversation, name: renamed });
+          }}
+        />
+      </li>
+    );
+  }
+  if (doing === "close") {
+    return (
+      <li style={depth}>
+        <span className="confirm">
+          {closeAgentConfirmText(name, conversation, subagents)}
+          <button type="button" onClick={() => void send({ kind: "close_agent", conversation })}>
+            {CLOSE_AGENT_TEXT}
+          </button>
+          {/* biome-ignore lint/a11y/noAutofocus: the choice was asked for from the menu, and keeping the agent is the safe answer. */}
+          <button type="button" autoFocus onClick={() => setDoing(undefined)}>
+            Keep it
+          </button>
+        </span>
+      </li>
+    );
+  }
+  const close: MenuItem = { label: CLOSE_AGENT_TEXT, choose: () => setDoing("close") };
+  const items: readonly MenuItem[] =
+    row.boss === undefined
+      ? [
+          { label: RENAME_AGENT_TEXT, choose: () => setDoing("rename") },
+          { ...close, divided: true },
+        ]
+      : [close];
   return (
-    // The depth is a number of steps, so it is set as a property the stylesheet multiplies.
-    <li style={{ "--depth": row.depth } as CSSProperties}>
+    <li style={depth} onContextMenu={(event) => onMenu(event, items)}>
       <button type="button" aria-pressed={chosen} onClick={choose}>
-        <span className="label">{agentNameText(row)}</span>
+        <span className="label">{name}</span>
         <span className="id">{agentIdText(row.id)}</span>
         <span className={`agentstatus ${toneOf(status)}`} title={line}>
           {line}

@@ -35,7 +35,36 @@ export type ConversationRow = {
   readonly prompt?: string;
   /** The agent that started it, for a subagent (ADR-0039). */
   readonly boss?: EventId;
+  /** The name the user gave it, which names it before anything else. */
+  readonly title?: string;
+  /** Set once the user closed it for good. */
+  readonly closed?: true;
 };
+
+/**
+ * What names an agent, for `agentNameText`: the name the user gave it, its
+ * profile, its first prompt. The user's is its `title`, as a call's row has
+ * a `name` of its own, its tool's.
+ */
+export type Naming = {
+  readonly title?: string;
+  readonly agent?: string;
+  readonly prompt?: string;
+};
+
+/** What names a conversation, given each one's first prompt as `firstPromptsOf` gives them. */
+export function namingOf(
+  history: History,
+  firstPrompts: ReadonlyMap<EventId, string>,
+  conversation: EventId,
+): Naming {
+  const title = history.names.get(conversation);
+  return {
+    ...(title === undefined ? {} : { title }),
+    ...agentOf(history.agents.get(conversation)),
+    ...promptOf(firstPrompts.get(conversation)),
+  };
+}
 
 /** Each conversation's first prompt said in it, by the conversation's id: one pass over the history. */
 export function firstPromptsOf(history: History): ReadonlyMap<EventId, string> {
@@ -60,13 +89,27 @@ function agentOf(agent: { readonly name: string } | undefined): { readonly agent
 
 /**
  * The conversations as a tree laid out in rows: each one, then the splits of
- * it and the subagents it started under it (ADR-0039), oldest first.
+ * it and the subagents it started under it (ADR-0039), oldest first. Closed
+ * ones are there, marked; `openRowsOf` leaves them out.
  */
 export function rowsOf(history: History): readonly ConversationRow[] {
-  const { conversations, messages, answeredBy, agents, bosses } = history;
+  return layOut(history, () => true);
+}
+
+/**
+ * The rows of the conversations not closed: a split of a closed one stands
+ * at the top, as it does when its origin is not in the log.
+ */
+export function openRowsOf(history: History): readonly ConversationRow[] {
+  return layOut(history, (id) => !history.closed.has(id));
+}
+
+function layOut(history: History, listed: (id: EventId) => boolean): readonly ConversationRow[] {
+  const { conversations, messages, answeredBy, bosses, closed } = history;
   const firstPrompts = firstPromptsOf(history);
   const rows: ConversationRow[] = [];
   const add = (id: EventId, from: ConversationOrigin | undefined, depth: number): void => {
+    if (!listed(id)) return;
     const prompts = messages.filter(
       (message) => message.role === "user" && message.conversation === id,
     );
@@ -77,33 +120,34 @@ export function rowsOf(history: History): readonly ConversationRow[] {
       depth,
       prompts: prompts.length,
       answerer: answeredBy.get(id),
-      ...agentOf(agents.get(id)),
-      ...promptOf(firstPrompts.get(id)),
+      ...namingOf(history, firstPrompts, id),
       ...(boss === undefined ? {} : { boss }),
+      ...(closed.has(id) ? { closed: true } : {}),
     });
     for (const [under, origin] of conversations) {
       const of = origin?.conversation ?? bosses.get(under);
       if (of === id && under > id) add(under, origin, depth + 1);
     }
   };
-  // An origin or a boss the log does not hold, or a later one, leaves a conversation at the top.
+  // An origin or a boss the log does not hold, or a later or unlisted one, leaves a conversation at the top.
   for (const [id, from] of conversations) {
     const of = from?.conversation ?? bosses.get(id);
-    const held = of !== undefined && conversations.has(of) && of < id;
+    const held = of !== undefined && conversations.has(of) && of < id && listed(of);
     if (!held) add(id, from, 0);
   }
   return rows;
 }
 
 /**
- * The conversation the page shows: the one chosen, while the log holds it, or
- * else the first, which is where a prompt that names none goes.
+ * The conversation the page shows: the one chosen, while the log holds it
+ * and it is not closed, or else the first open, which is where a prompt that
+ * names none goes.
  */
 export function shownConversation(
   history: History,
   chosen: EventId | undefined,
 ): EventId | undefined {
-  return chosen !== undefined && history.conversations.has(chosen)
+  return chosen !== undefined && history.conversations.has(chosen) && !history.closed.has(chosen)
     ? chosen
     : firstConversation(history);
 }

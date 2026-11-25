@@ -366,7 +366,8 @@ export type ShownTurn = {
  * The turns of one conversation's line: those taken over from where it was
  * split, then those said in it. `line` is core's history read for that
  * conversation (`lineOf`). With no conversation, as in a log made before
- * conversations existed, every turn is shown.
+ * conversations existed, every turn is shown; but none when the log holds
+ * conversations and every one is closed.
  */
 export function turnsIn(
   conversation: Conversation,
@@ -374,6 +375,7 @@ export function turnsIn(
   shown: EventId | undefined,
 ): readonly ShownTurn[] {
   if (shown === undefined) {
+    if (line.conversations.size > 0) return [];
     return conversation.turns.map((turn) => ({ turn, reply: true, takenOver: false }));
   }
   const prompts = new Map(

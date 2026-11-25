@@ -1,0 +1,67 @@
+# ADR-0057: An agent can be named, and closed for good
+
+**Status:** Accepted
+**Date:** 2026-11-25
+**Deciders:** Project owner
+
+## Context
+
+On 2026-11-24 the owner sent eight notes from using the window. Three of them asked for the Session panel's agents to have a right-click menu: "how to remove agent? — right click -> rename or close", and "remove subagent? — right click -> close". A fourth asked the same of a session's tab, "rename session tab — right click -> rename or close", which increments 9 and 10 build on this one.
+
+What the code held:
+
+- **An agent was named only by what started it:** its profile, else its first prompt's opening line ([ADR-0030](0030-the-system-prompt-is-a-chosen-prompt-file-and-an-agent-names-one.md)), and by its number, the id of its `conversation_started` event.
+- **An agent, once started, stayed** in the Session panel, the Monitor and Usage for as long as its session's log held it. A split of one stood under it ([ADR-0021](0021-a-prompt-names-its-conversation-and-a-fork-starts-one.md)), and a subagent under its boss ([ADR-0039](0039-a-boss-starts-a-subagent-with-a-tool-call-and-reads-its-last-reply.md)).
+- **History is append-only:** nothing that happened may be taken out of the log.
+
+## Decision
+
+Decided by the owner, in the plan of 2026-11-24:
+
+1. **Closing an agent hides it for good,** against my recommendation of hiding it with a way to reopen it. It takes no more prompts, and nothing on the page brings it back. What it did stays in the log, for Calls, Events and the Inspector.
+2. **Closing a boss closes its subagents with it,** and a turn any of them is answering is stopped.
+3. **A subagent can be closed, not renamed.** Its boss names it by its number, so a name of the user's would tell the two apart.
+
+Mine, in the plan:
+
+4. **Each is an event under the conversation:** `agent_renamed {name?}`, with no `name` when the name is taken away; and `agent_closed {by?}`, where `by` is the boss's `agent_closed` for a subagent closed with it. The commands are `rename_agent {conversation, name}` and `close_agent {conversation}`. Neither falls back to the first agent, as `set_effort` does: each names the one it acts on.
+5. **A name is cleaned up as one rule, `nameOf` in core:** each run of white space made one space, the ends trimmed, at most 80 characters, and no control character, since a name is shown in the terminal too. The empty name takes the name away. Session names (increments 9 and 10) take the same rule.
+6. **A name is never sent to the model.** A rename is taken while the agent answers, since nothing it sends changes. A split does not take its origin's name: it is another agent.
+7. **What a closed agent refuses, as `closed`:** a prompt, a split, a rename and a second close. A boss's `message_subagent` to a closed subagent ends as `closed`, and so does a `delegate` or message call waiting on one the user closed. The boss reads "The user closed subagent 41 for good". The list of the boss's own subagents leaves closed ones out. Effort, cache and context edits stay allowed: they change nothing ever sent.
+8. **A stop for a close is recorded as `cancel_requested {source: "closed"}`,** after every `agent_closed` event, and each request before any switch is thrown, as a stop always was.
+9. **The first agent is the first open one:** `firstConversation` passes over closed agents. A command or prompt that names none goes there, and every panel that falls back to the first does too. An agent chosen and then closed gives way to it.
+10. **On the page,** the Session panel and the Monitor leave closed agents out. A split of a closed agent stands at the top, named by its origin's number. A closed subagent shows "Closed" on its boss's `delegate` card, in Open's place. Calls, Events and the Inspector are unchanged, since they show what happened.
+11. **The Session panel's right-click menu** offers Rename… and Close agent for an agent, and Close agent alone for a subagent. Rename… edits the name in the row's place: Enter or leaving the box keeps it, Escape gives it up, and the empty name takes it away. Close agent asks once, in the row's place, since nothing brings it back. It says how many subagents close with it, and the focus starts on Keep it.
+12. **The page names an agent by the user's name first,** then its profile, then its first prompt. In the view models the user's name is the row's `title`, since a call's row already has a `name`, its tool's.
+
+## Options considered
+
+What closing does:
+
+| Option                            | For                                               | Against                                                          |
+| --------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
+| **Hidden for good (chosen)**      | The list stays short; one meaning, no second list | A slip has no way back on the page, so it asks first             |
+| Hidden, with Reopen (recommended) | A slip costs nothing                              | A list of closed agents to keep, and a reopen event              |
+| Taken out of the log              | Nothing is left                                   | Breaks append-only history; the log would no longer say what ran |
+
+Where a name is kept:
+
+| Option                           | For                                                    | Against                                        |
+| -------------------------------- | ------------------------------------------------------ | ---------------------------------------------- |
+| **An event in the log (chosen)** | Seen in Events and the terminal; replayed with the log | A new kind of event                            |
+| The window's own storage         | No harness change                                      | Lost in another window, unseen by the terminal |
+
+## Trade-off analysis
+
+Closing for good keeps one meaning for "closed" and nothing more to list, at the cost of a slip. The confirm in the row is the price of that. Keeping both acts as events keeps the log the whole record: a session opened again shows the same names and the same closed agents, and the terminal says each as it happens.
+
+## Consequences
+
+- A session's log now says which agents the user closed and what each was called. A page that predates this shows every agent with its old name, as before.
+- The Usage panel still lists closed agents, unmarked. `main` has rewritten that panel since this branch began, so marking them there waits until the two meet.
+- A `no_change` refusal of a rename reads "The item is already in that state", as for effort and cache. The page sends no rename that changes nothing.
+
+## Not covered
+
+- Reopening a closed agent.
+- Renaming a session, which increments 9 and 10 add, with a note here.

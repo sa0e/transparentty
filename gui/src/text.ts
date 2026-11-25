@@ -445,16 +445,20 @@ export function startedText(time: number, now: number): string {
 }
 
 /**
- * An agent's name in the Session panel and in Calls: the profile it started
- * from, or else its first prompt's opening line, or that it has had none.
+ * An agent's name in the Session panel and in Calls: the name the user gave
+ * it, or else the profile it started from, or else its first prompt's
+ * opening line, or that it has had none.
  */
 export function agentNameText({
+  title,
   agent,
   prompt,
 }: {
+  readonly title?: string | undefined;
   readonly agent?: string | undefined;
   readonly prompt?: string | undefined;
 }): string {
+  if (title !== undefined) return title;
   if (agent !== undefined) return agent;
   const line = prompt === undefined ? "" : firstLine(prompt);
   return line === "" ? "New agent" : line;
@@ -790,6 +794,9 @@ export function subagentFactsText({ profile, model, status }: SubagentView): str
 }
 
 export const OPEN_TEXT = "Open";
+
+/** In Open's place on a `delegate` card, for a subagent the user closed. */
+export const CLOSED_TEXT = "Closed";
 
 /** The fold on a `delegate` card that holds the subagent's work. */
 export const WORK_TEXT = "Its work";
@@ -1505,6 +1512,9 @@ export function refusedText(count: number): string {
 
 /** The Conversation panel before the session has a conversation (G3, increment 2). */
 export const NO_CONVERSATION_TEXT = "No agent yet";
+
+/** The Agent panel's heading once every agent of the session is closed. */
+export const ALL_CLOSED_HEADING = "Every agent is closed";
 export const START_ONE_TEXT = "Start one in the Session panel; then it answers here.";
 export const SHOW_CONVERSATIONS_TEXT = "Show the Session panel";
 
@@ -1564,6 +1574,22 @@ export const SHOW_IN_FILE_MANAGER_TEXT = "Show in file manager";
 export const CLOSE_SESSION_MENU_TEXT = "Close session";
 export const DELETE_SESSION_MENU_TEXT = "Delete\u2026";
 export const NOT_SAVED_YET_TEXT = "Not saved until it starts";
+
+/** The words of an agent's right-click menu in the Session panel. */
+export const AGENT_MENU_LABEL = "Agent";
+export const RENAME_AGENT_TEXT = "Rename\u2026";
+export const CLOSE_AGENT_TEXT = "Close agent";
+export const AGENT_NAME_LABEL = "Agent's name";
+export const ALL_AGENTS_CLOSED_TEXT = "Every agent of this session is closed.";
+
+/** Asks once before an agent is closed, since nothing on the page brings it back. */
+export function closeAgentConfirmText(name: string, id: number, subagents: number): string {
+  const with_ =
+    subagents === 0
+      ? ""
+      : ` Its ${subagents === 1 ? "subagent closes" : `${subagents} subagents close`} with it.`;
+  return `Close ${name} (${agentIdText(id)}) for good? It takes no more prompts; what it did stays in the log.${with_}`;
+}
 
 /**
  * What the page says when showing a file fell short: only its folder opened,

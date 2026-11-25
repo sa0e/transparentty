@@ -7,6 +7,7 @@ import {
   applyProvidersEvent,
   inConversation,
   NO_PROVIDERS,
+  openRowsOf,
   rowsOf,
   shownConversation,
 } from "./conversations.ts";
@@ -102,6 +103,28 @@ describe("rowsOf", () => {
     expect(rows.map(splitText)).toEqual(["split after item 2 of Agent 9"]);
   });
 
+  test("leaves the closed out of the open rows, a split of one at the top, and marks them in the rest", () => {
+    const history = historyOf([
+      ...TREE,
+      { id: 9, time: 0, kind: "agent_closed", parent: 3 },
+      { id: 10, time: 0, kind: "agent_renamed", name: "Notes", parent: 6 },
+    ]);
+
+    const open = openRowsOf(history);
+    expect(open.map(({ id, depth, title }) => [id, depth, title])).toEqual([
+      [1, 0, undefined],
+      [6, 1, "Notes"],
+      [5, 0, undefined],
+    ]);
+    expect(open.map(splitText).at(-1)).toBe("split after item 4 of Agent 3");
+    expect(rowsOf(history).map(({ id, closed }) => [id, closed])).toEqual([
+      [1, undefined],
+      [3, true],
+      [5, undefined],
+      [6, undefined],
+    ]);
+  });
+
   test("says where each split began, and nothing for one that began from nothing", () => {
     expect(rowsOf(historyOf(TREE)).map(splitText)).toEqual([
       undefined,
@@ -120,6 +143,18 @@ describe("shownConversation", () => {
     expect(shownConversation(history, undefined)).toBe(1);
     expect(shownConversation(history, 42)).toBe(1);
     expect(shownConversation(historyOf([]), 3)).toBeUndefined();
+  });
+
+  test("passes over a closed one, chosen or first, for the first open", () => {
+    const history = historyOf([
+      ...TREE,
+      { id: 9, time: 0, kind: "agent_closed", parent: 1 },
+      { id: 10, time: 0, kind: "agent_closed", parent: 3 },
+    ]);
+
+    expect(shownConversation(history, 3)).toBe(5);
+    expect(shownConversation(history, undefined)).toBe(5);
+    expect(shownConversation(history, 6)).toBe(6);
   });
 });
 

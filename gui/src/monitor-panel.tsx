@@ -10,7 +10,7 @@ import {
   applyNoProviderEvent,
   type ConversationRow,
   inConversation,
-  rowsOf,
+  openRowsOf,
 } from "./conversations.ts";
 import { agentContextOf, type Fill, type Part, type Rate } from "./fill.ts";
 import { applyTurnEvent, NO_TURNS, type TurnCounts, turnCountsOf } from "./monitor.ts";
@@ -102,7 +102,7 @@ export function MonitorPanel() {
   );
 
   const { history } = view;
-  const rows = rowsOf(history);
+  const rows = openRowsOf(history);
   if (rows.length === 0) {
     return (
       <section className="panel" aria-label={MONITOR_LABEL}>

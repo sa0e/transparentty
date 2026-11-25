@@ -4,6 +4,7 @@ import { useFollow } from "./follow.ts";
 import { useSession } from "./session.ts";
 import { NO_SUBAGENTS, type SubagentView } from "./subagents.ts";
 import {
+  CLOSED_TEXT,
   NO_WORK_TEXT,
   OPEN_TEXT,
   subagentFactsText,
@@ -46,13 +47,17 @@ export function SubagentLine(props: {
         <span className="subagentfacts" title={facts}>
           {facts}
         </span>
-        <button
-          type="button"
-          className="subagentopen"
-          onClick={() => chooseConversation(subagent.id)}
-        >
-          {OPEN_TEXT}
-        </button>
+        {subagent.closed === true ? (
+          <span className="subagentopen note">{CLOSED_TEXT}</span>
+        ) : (
+          <button
+            type="button"
+            className="subagentopen"
+            onClick={() => chooseConversation(subagent.id)}
+          >
+            {OPEN_TEXT}
+          </button>
+        )}
       </p>
       <details
         className="change"

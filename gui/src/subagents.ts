@@ -37,6 +37,8 @@ export type SubagentView = {
   readonly model?: string;
   readonly status: AgentStatus;
   readonly lines: readonly WorkLine[];
+  /** Set once the user closed it for good, so it can no longer be opened. */
+  readonly closed?: true;
 };
 
 export const NO_SUBAGENTS: ReadonlyMap<EventId, SubagentView> = new Map();
@@ -97,6 +99,7 @@ export function subagentsOf(
       status: statusOf(id),
       prompts,
       lines,
+      ...(history.closed.has(id) ? { closed: true } : {}),
     });
   }
   return views;

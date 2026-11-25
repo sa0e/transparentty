@@ -142,4 +142,15 @@ describe("a boss's subagents on the page (ADR-0039)", () => {
     );
     expect(subagentsOf(history, calls, 14, statusOf).size).toBe(0);
   });
+
+  test("marks a subagent the user closed, so its card offers no Open", () => {
+    const events = numbered(bodies);
+    const closed: AgentEvent = { id: 99, time: 0, kind: "agent_closed", parent: 14 };
+    const { history, calls, statusOf } = viewOf([...events, closed]);
+
+    expect(subagentsOf(history, calls, 1, statusOf).get(14)?.closed).toBe(true);
+    expect(subagentsOf(viewOf(events).history, calls, 1, statusOf).get(14)).not.toHaveProperty(
+      "closed",
+    );
+  });
 });

@@ -26,6 +26,7 @@ import {
   changeCountText,
   clock,
   clockText,
+  closeAgentConfirmText,
   closedSessionsText,
   contextTitle,
   costText,
@@ -1265,10 +1266,19 @@ describe("an agent's row in the Session panel", () => {
     answerer: { provider: "anthropic", model: "claude-opus-5-5" },
   };
 
-  test("is named by its profile, or its first prompt's opening line, or as new", () => {
+  test("is named by the name you gave it, its profile, or its first prompt's opening line, or as new", () => {
+    expect(agentNameText({ title: "Reviews", agent: "test1", prompt: "Howdy" })).toBe("Reviews");
     expect(agentNameText({ agent: "test1", prompt: "Howdy" })).toBe("test1");
     expect(agentNameText({ prompt: "\nRename the field\nthen test" })).toBe("Rename the field");
     expect(agentNameText({})).toBe("New agent");
+  });
+
+  test("asks once before it is closed, saying what goes with it", () => {
+    expect(closeAgentConfirmText("test1", 14, 0)).toBe(
+      "Close test1 (Agent 14) for good? It takes no more prompts; what it did stays in the log.",
+    );
+    expect(closeAgentConfirmText("test1", 14, 1)).toEndWith(" Its subagent closes with it.");
+    expect(closeAgentConfirmText("test1", 14, 3)).toEndWith(" Its 3 subagents close with it.");
   });
 
   test("says only its model in one line, and its prompts and tokens when the pointer rests on it", () => {

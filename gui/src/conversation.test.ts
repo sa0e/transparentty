@@ -322,7 +322,9 @@ describe("applyAgentEvent, with replies of two calls arriving at once", () => {
       [4, true, false],
     ]);
     expect(turnsIn(conversation, lineOf(history, 1), 1).map(({ turn }) => turn.id)).toEqual([2]);
-    expect(turnsIn(conversation, lineOf(history, undefined), undefined)).toHaveLength(2);
+    // A log made before conversations shows every turn; one whose agents are all closed, none.
+    expect(turnsIn(conversation, lineOf(historyOf([]), undefined), undefined)).toHaveLength(2);
+    expect(turnsIn(conversation, lineOf(history, undefined), undefined)).toHaveLength(0);
   });
 
   test("keeps a turn waiting while a call that is not its own sends a request", () => {

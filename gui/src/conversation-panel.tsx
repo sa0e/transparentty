@@ -56,6 +56,7 @@ import {
   firstPromptsOf,
   inConversation,
   NO_PROVIDERS,
+  namingOf,
   shownConversation,
 } from "./conversations.ts";
 import { DiffView } from "./diff-view.tsx";
@@ -73,6 +74,7 @@ import { ShowPanelContext } from "./show-panel.ts";
 import { SubagentLine, SubagentsContext } from "./subagent-view.tsx";
 import { NO_SUBAGENTS, subagentsOf } from "./subagents.ts";
 import {
+  ALL_CLOSED_HEADING,
   ANSWER_BELOW_TEXT,
   agentNameText,
   askedText,
@@ -176,10 +178,7 @@ export function ConversationPanel() {
   const bossName =
     boss === undefined
       ? undefined
-      : agentNameText({
-          agent: history.agents.get(boss)?.name,
-          prompt: firstPromptsOf(history).get(boss),
-        });
+      : agentNameText(namingOf(history, firstPromptsOf(history), boss));
   const fromBoss = new Set(
     history.messages.flatMap((message) =>
       message.role === "user" && message.source === "agent" ? [message.id] : [],
@@ -217,7 +216,13 @@ export function ConversationPanel() {
       <div className="conversation" ref={ref} onScroll={scrolled}>
         {shown === undefined && (
           <div className="no-conversation">
-            <p className="heading">{chat ? CHAT_START_HEADING : NO_CONVERSATION_TEXT}</p>
+            <p className="heading">
+              {chat
+                ? CHAT_START_HEADING
+                : history.conversations.size > 0
+                  ? ALL_CLOSED_HEADING
+                  : NO_CONVERSATION_TEXT}
+            </p>
             {none ? (
               <p>{NO_PROVIDER_TEXT}</p>
             ) : chat ? (

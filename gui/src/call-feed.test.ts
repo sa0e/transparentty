@@ -4,6 +4,7 @@ import { historyOf } from "../../src/core/history.ts";
 import { toolRound, toolRoundBodies } from "../../test/fixtures/tool-round.ts";
 import { callRowsOf } from "./call-feed.ts";
 import { applyCallsEvent, NO_CALLS } from "./calls.ts";
+import { calledByText } from "./text.ts";
 
 type Linked = EventBody & { readonly parent?: number };
 
@@ -43,6 +44,16 @@ describe("callRowsOf", () => {
       at: 1130,
       took: 10,
     });
+  });
+
+  test("names its agent by the name you gave it, kept apart from the tool's", () => {
+    const [, row] = rowsOf(
+      timed(toolRound([{ kind: "agent_renamed", name: "Clocks", parent: 1 }])),
+    );
+    if (row === undefined) throw new Error("expected the clock's call");
+
+    expect(row).toMatchObject({ title: "Clocks", name: "clock" });
+    expect(calledByText(row)).toBe("Clocks (Agent 1)");
   });
 
   test("names a call by its target, says who decided it, and marks one that waits for an answer", () => {

@@ -1638,6 +1638,12 @@ button:disabled {
   background: var(--chosen-surface);
 }
 
+/* An agent's name being edited, in its row's place. */
+.conversations .namebox {
+  width: calc(100% - 24px);
+  margin: 2px 12px;
+}
+
 .conversations .label {
   flex: 1;
   min-width: 0;
@@ -2240,6 +2246,23 @@ details.section:not([open]) > .sectionname {
 }
 
 .closed-sessions .confirm button {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+/* Asked once before an agent is closed, in its row's place. */
+.conversations .confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.conversations .confirm button {
+  width: auto;
   padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
