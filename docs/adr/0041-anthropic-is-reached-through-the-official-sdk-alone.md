@@ -1,6 +1,6 @@
 # ADR-0041: Anthropic is reached through the official SDK alone
 
-**Status:** Accepted; decision 5 done by [ADR-0042](0042-the-harness-sets-every-request-header-so-the-log-shows-them-all.md) (the harness sets every request header, so the log shows them all)
+**Status:** Accepted; decision 5 done by [ADR-0042](0042-the-harness-sets-every-request-header-so-the-log-shows-them-all.md) (the harness sets every request header, so the log shows them all); the SDK may be imported by any file under `src/providers/anthropic/`, by [ADR-0056](0056-the-usage-panel-shows-money-each-agents-cost-and-the-accounts-month.md), decision 14
 **Date:** 2026-11-19
 **Deciders:** Project owner
 

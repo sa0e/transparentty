@@ -1154,6 +1154,28 @@ Its increments, each with a brief of its own:
    - A harder prompt, to see whether thought summaries come.
    - The notes go in `docs/research/`.
 
+## The Usage panel, redone as money
+
+On 2026-11-24 the owner asked for the Usage panel to be redone around billing, since the Monitor and the Context panel now show its tokens: what the account has spent, when its limit resets, and what each agent cost. Decided the same day in [ADR-0056](adr/0056-the-usage-panel-shows-money-each-agents-cost-and-the-accounts-month.md).
+
+- **The account block, on top:** Anthropic's own figure for the month, read with an Admin key from its cost endpoint, hours behind and before credits; when the spend cap resets; the rate-limit headers already logged; a link to the Console's Billing page. No credit balance, which no API gives.
+- **The session's spend, below:** each agent's cost, a subagent under its boss, from its calls' counts and a dated price table per provider, which the log records at start; what the cache saved; what the harness's own work cost.
+- **Every figure says where it came from:** Anthropic's with the time its data is complete to, the harness's as an estimate at the table's date.
+- **It reads well narrow:** the cards wrap, and below about 360px and about 260px an agent's row sheds what fits in its hover text.
+
+Its increments, each with a brief of its own:
+
+1. **The probe,** read-only and not billed, once the owner has an Admin key: the month's cost whole, by model and by cost and token type; whether the account is an organization; the rate-limit headers of a recorded response. A note and a recording with the amounts replaced.
+2. **Prices in core:** the type, the `prices_known` event, Anthropic's and Gemini's tables read from their pricing pages that day, the endpoint's empty one, and `costOf` in `src/core/cost.ts`.
+3. **Cost in the totals,** per conversation, per kind of call and per kind of token, with the cache's saving; the terminal's line for a conversation adds the estimate.
+4. **The page, the session half,** with the narrow layouts. The old columns go; what the Monitor still uses stays.
+5. **Rate limits from the log,** and a spend-cap refusal, with their card.
+6. **The account read in the harness.**
+   - 6a: the `ANTHROPIC_ADMIN_KEY` setting, its place in Settings, withheld from a command's environment and masked in results.
+   - 6b: the `AccountReader` port, its SDK adapter, its events, the `read_account` command, and the read when a session opens.
+7. **The page, the account half:** the month's card, the reset, the Billing link, Refresh, and the states with no key, an error and no data yet.
+8. **A live check in the desktop window,** approved first.
+
 ## Known weak spots to revisit
 
 - The canonical model is Anthropic-shaped. The third provider, Google's Interactions API, could keep the conversation on its side, but it is used with nothing stored and the whole conversation sent each time ([ADR-0052](adr/0052-gemini-is-a-third-provider-reached-through-the-interactions-api-with-nothing-stored.md)), so a provider that holds the conversation itself has still not tested it.

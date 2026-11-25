@@ -1,6 +1,6 @@
 # ADR-0036: The Usage panel sums the log per agent, and measures the context against the model's listed limit
 
-**Status:** Accepted
+**Status:** Accepted; the panel, and decisions 3 and 9, replaced by [ADR-0056](0056-the-usage-panel-shows-money-each-agents-cost-and-the-accounts-month.md) (the panel shows money); its limit in core stays
 **Date:** 2026-11-17
 **Deciders:** Project owner
 
@@ -23,7 +23,7 @@ The owner's, from the brief:
 
 1. **A Usage panel at the session level,** beside Calls and Events: a row per agent, and the session's sum in a last row, "This session". A click on an agent's row chooses that agent, as a click on a Calls row does (the recommended option).
 2. **An agent's context is its newest request's input as the provider counted it,** sent at the full price, read from the cache and written to it together, set against the limit the model's list gives (the recommended option). It is exact, and one reply behind; the desk's estimate stays in the Context panel.
-3. **Its columns,** beside the agent, its context, its requests and its tokens in and out: what the cache read and wrote, and what was rationed and summarized, with what those calls cost. Not tool calls, which Calls lists, and not retries and failures.
+3. **Its columns,** beside the agent, its context, its requests and its tokens in and out: what the cache read and wrote, and what was rationed and summarized, with what those calls cost. Not tool calls, which Calls lists, and not retries and failures. _Replaced on 2026-11-24 by [ADR-0056](0056-the-usage-panel-shows-money-each-agents-cost-and-the-accounts-month.md): the Monitor and the Context panel show these counts, and the panel shows money._
 4. **A gauge for the chosen agent beside the prompt box, later,** once the panel is built (the recommended option).
 
 Mine, shown in the brief or since:
@@ -32,7 +32,7 @@ Mine, shown in the brief or since:
 6. **Nothing new is sent or recorded as its own event.** The limit travels in `models_listed`, which the log already holds; the panel is a fold of the log, like Calls. A session file written before keeps no limit, and its agents read as having none until the lists are asked for again.
 7. **An agent's limit is its model's in its provider's newest list** (`listedModel`). When the model is not listed, or the list gives no limit, the panel shows the count with no gauge, and says why; for the local server it also says that its counts leave out what its cache holds.
 8. **Only the agent's own turns count for its context:** a rationing or summary call holds a result or old turns, not the conversation, so its input is not the agent's context. Its tokens do count in the agent's totals, as they did.
-9. **No money:** the panel counts in tokens, as ADR-0031 decided.
+9. **No money:** the panel counts in tokens, as ADR-0031 decided. _Superseded on 2026-11-24 by [ADR-0056](0056-the-usage-panel-shows-money-each-agents-cost-and-the-accounts-month.md)._
 
 The increments:
 
