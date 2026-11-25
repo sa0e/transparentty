@@ -80,8 +80,8 @@ export function anyCalls({ priced, free, unpriced, uncounted }: CostTotals): boo
 
 /**
  * The Console's Billing page, where the credit balance is, which no API
- * gives (ADR-0056). A guess: Anthropic's documentation links the Console's
- * other pages at this host but not this one; the live check confirms it.
+ * gives (ADR-0056). Anthropic's documentation does not link it; the owner
+ * confirmed it in the live check, 2026-11-25.
  */
 export const BILLING_ADDRESS = "https://platform.claude.com/settings/billing";
 
