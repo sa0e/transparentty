@@ -4,6 +4,13 @@
  * and the project's `AGENTS.md`. The program writes the user's `code.md`
  * here unasked, from the stock template, when it is missing, and its other
  * stock prompts when one is first needed.
+ *
+ * A project's files pass a fence before they are read, as a path from the
+ * model does before a file tool opens it (the owner's answer to the nightly
+ * review of 2026-11-23): every link is followed, and it must end inside the
+ * project, off the deny list, at a regular file. So a cloned project's
+ * `AGENTS.md` cannot bring the settings file, keys and all, into a request.
+ * The user's own prompts are theirs, and pass no fence.
  */
 
 import {
@@ -11,12 +18,13 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   statSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
 import {
   CHAT_PROMPT,
   CHAT_TEMPLATE,
@@ -44,6 +52,25 @@ export const AGENTS_FILE = "AGENTS.md";
 
 /** A file read for the system prompt: where it is, and its text as written. */
 export type PromptFile = { readonly file: string; readonly text: string };
+
+/** What a project's files are checked against before they are read. */
+export type ProjectFence = {
+  /** Whether no tool may read a path relative to the project: the file tools' deny list. */
+  readonly denied: (path: string) => boolean;
+  /** Told of each project file that is there but is not read. */
+  readonly refused?: (refusal: RefusedFile) => void;
+};
+
+/**
+ * A project file that is there but is not read, and why: every link on it
+ * leads `outside` the project, to a path that is `denied`, or to something
+ * `not_a_file`; or it is `unreadable`, `code` saying why, such as `EACCES`.
+ */
+export type RefusedFile = {
+  readonly file: string;
+  readonly why: "outside" | "denied" | "not_a_file" | "unreadable";
+  readonly code?: string;
+};
 
 /**
  * Writes the user's `code.md` from the stock template when it is missing,
@@ -122,44 +149,52 @@ function ensurePrompt(userRoot: string, name: string, template: string): string 
 }
 
 /**
- * A prompt by name: the project's, else the user's; `undefined` when neither
- * folder holds one that can be read. A chat has no project (ADR-0054).
+ * A prompt by name: the project's, if it passes the fence, else the user's;
+ * `undefined` when neither folder holds one that can be read. A chat has no
+ * project (ADR-0054).
  */
 export function readPrompt(
   userRoot: string,
   projectRoot: string | undefined,
   name: string,
+  fence: ProjectFence,
 ): PromptFile | undefined {
   if (!PROMPT_NAME.test(name)) return undefined;
-  const folders = projectRoot === undefined ? [] : [join(projectRoot, PROJECT_PROMPTS)];
-  for (const folder of [...folders, userRoot]) {
-    const file = join(folder, `${name}.md`);
-    const text = readText(file);
+  if (projectRoot !== undefined) {
+    const file = join(projectRoot, PROJECT_PROMPTS, `${name}.md`);
+    const text = readProjectText(projectRoot, file, fence);
     if (text !== undefined) return { file, text };
   }
-  return undefined;
-}
-
-/** The project's `AGENTS.md` at its root, when it has one that can be read. */
-export function readAgentsFile(projectRoot: string): PromptFile | undefined {
-  const file = join(projectRoot, AGENTS_FILE);
+  const file = join(userRoot, `${name}.md`);
   const text = readText(file);
   return text === undefined ? undefined : { file, text };
 }
 
+/** The project's `AGENTS.md` at its root, when it has one that passes the fence. */
+export function readAgentsFile(projectRoot: string, fence: ProjectFence): PromptFile | undefined {
+  const file = join(projectRoot, AGENTS_FILE);
+  const text = readProjectText(projectRoot, file, fence);
+  return text === undefined ? undefined : { file, text };
+}
+
 /**
- * Every prompt the page can offer: the project's, then the user's, each in
- * the order of their names; one of the user's that a project's prompt of the
- * same name hides is listed, marked.
+ * Every prompt the page can offer: the project's that pass the fence, then
+ * the user's, each in the order of their names; one of the user's that a
+ * project's prompt of the same name hides is listed, marked.
  */
 export function listPrompts(
   userRoot: string,
   projectRoot: string | undefined,
+  fence: ProjectFence,
 ): readonly ListedPrompt[] {
   const project =
-    projectRoot === undefined ? [] : promptsIn(join(projectRoot, PROJECT_PROMPTS), "project");
+    projectRoot === undefined
+      ? []
+      : promptsIn(join(projectRoot, PROJECT_PROMPTS), "project", (file) =>
+          readProjectText(projectRoot, file, fence),
+        );
   const shadowing = new Set(project.map(({ name }) => name));
-  const yours = promptsIn(userRoot, "yours").map((prompt) =>
+  const yours = promptsIn(userRoot, "yours", readText).map((prompt) =>
     shadowing.has(prompt.name) ? { ...prompt, hidden: true as const } : prompt,
   );
   return [...project, ...yours];
@@ -202,8 +237,12 @@ function userFile(userRoot: string, name: string): string {
   return join(userRoot, `${name}.md`);
 }
 
-/** The prompts of one folder that can be read, in the order of their names. */
-function promptsIn(folder: string, from: ListedPrompt["from"]): ListedPrompt[] {
+/** The prompts of one folder that `read` gives, in the order of their names. */
+function promptsIn(
+  folder: string,
+  from: ListedPrompt["from"],
+  read: (file: string) => string | undefined,
+): ListedPrompt[] {
   let names: string[];
   try {
     names = readdirSync(folder);
@@ -215,12 +254,49 @@ function promptsIn(folder: string, from: ListedPrompt["from"]): ListedPrompt[] {
     .sort()
     .flatMap((entry) => {
       const file = join(folder, entry);
-      const text = readText(file);
+      const text = read(file);
       return text === undefined ? [] : [{ name: entry.slice(0, -3), from, file, text }];
     });
 }
 
-/** A file's text, or `undefined` when it cannot be read: missing, a folder, not ours to read, or not a regular file. */
+/** A project file's text, if it passes the fence; the fence is told of one that is there and does not. */
+function readProjectText(root: string, file: string, fence: ProjectFence): string | undefined {
+  const read = fencedText(root, file, fence.denied);
+  if (typeof read === "string") return read;
+  if (read !== undefined) fence.refused?.(read);
+  return undefined;
+}
+
+/** A project file's text, why it is not read, or `undefined` when nothing is there. */
+function fencedText(
+  root: string,
+  file: string,
+  denied: (path: string) => boolean,
+): string | RefusedFile | undefined {
+  let real: string;
+  let inside: string;
+  try {
+    real = realpathSync(file);
+    inside = relative(realpathSync(root), real);
+  } catch (error) {
+    const code = codeOf(error);
+    if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+    return { file, why: "unreadable", code: code ?? "an unknown error" };
+  }
+  if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
+    return { file, why: "outside" };
+  }
+  if (denied(inside)) return { file, why: "denied" };
+  try {
+    // A named pipe would hold the read, and with it the whole program, for good.
+    if (!statSync(real).isFile()) return { file, why: "not_a_file" };
+    return readFileSync(real, "utf8");
+  } catch (error) {
+    return { file, why: "unreadable", code: codeOf(error) ?? "an unknown error" };
+  }
+}
+
+/** One of the user's files' text, or `undefined` when it cannot be read: missing, a folder, not ours to read, or not a regular file. */
 function readText(file: string): string | undefined {
   try {
     // A named pipe would hold the read, and with it the whole program, for good.

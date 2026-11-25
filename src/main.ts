@@ -95,6 +95,7 @@ import {
   ensureSummaryPrompt,
   listPrompts,
   moveOldDefaultPrompt,
+  type ProjectFence,
   readAgentsFile,
   readPrompt,
   savePrompt,
@@ -136,7 +137,7 @@ import {
 } from "./session/sessions.ts";
 import { openAddress } from "./system/browser.ts";
 import { runAttempt, showFile, showFolder } from "./system/file-manager.ts";
-import { type Folder, openFolder } from "./tools/folder.ts";
+import { type Folder, isDenied, openFolder } from "./tools/folder.ts";
 import { createTools } from "./tools/tools.ts";
 import { formatOpenAddress } from "./ui/server-notes.ts";
 import { createTerminalView } from "./ui/terminal-view.ts";
@@ -376,6 +377,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
     );
   }
   const promptsRoot: string = config.promptsRoot;
+  // A project's prompt files and AGENTS.md are fenced as a file tool's path is: inside it, off the deny list.
+  const fence: ProjectFence = { denied: isDenied };
   // The user's `system-prompt.md`, under the default's old name, is moved when the harness starts (ADR-0054, decision 18).
   const movedPrompt = moveOldDefaultPrompt(promptsRoot);
   if (movedPrompt !== undefined) moves.push({ kind: "prompt_moved", ...movedPrompt });
@@ -399,16 +402,16 @@ async function main(argv: string[], env: Environment): Promise<number> {
       } catch {
         // A folder that cannot be written leaves the prompt to be found, or refused, as it is.
       }
-      const byName = readPrompt(promptsRoot, folder, asked);
+      const byName = readPrompt(promptsRoot, folder, asked, fence);
       const name = byName === undefined ? (renamedPrompt(asked) ?? asked) : asked;
-      const found = name === asked ? byName : readPrompt(promptsRoot, folder, name);
+      const found = name === asked ? byName : readPrompt(promptsRoot, folder, name, fence);
       if (found === undefined) return undefined;
       const values = {
         folder,
         date: dateText(Date.now()),
         platform: process.platform,
       };
-      const agents = folder === undefined ? undefined : readAgentsFile(folder);
+      const agents = folder === undefined ? undefined : readAgentsFile(folder, fence);
       // An agent's memory comes last, as written (ADR-0030, decision 13); without a folder for memories it has none.
       const memory =
         agent === undefined || config.memoryRoot === undefined
@@ -452,7 +455,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
         // A folder that cannot be written leaves the prompt to be found, or not, as it is.
       }
       if (workspace === undefined && !chat) return undefined;
-      return readPrompt(promptsRoot, workspace?.folder.root, name)?.text;
+      return readPrompt(promptsRoot, workspace?.folder.root, name, fence)?.text;
     };
 
   /**
@@ -1013,7 +1016,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       session: () => open.session,
       sessions: () => listEverySession(root, open.file === undefined ? undefined : open.session),
       closedSessions: () => listEveryClosedSession(root),
-      prompts: () => listPrompts(promptsRoot, open.folder),
+      prompts: () => listPrompts(promptsRoot, open.folder, fence),
       settings: settingsNow,
       agents: () =>
         listAgents(
