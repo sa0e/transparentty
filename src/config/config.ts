@@ -78,6 +78,13 @@ export type Config = {
    * one can be set up from the page (ADR-0049, decision 10).
    */
   providers: readonly ProviderConfig[];
+  /**
+   * `ANTHROPIC_ADMIN_KEY`: an Admin key, for reading what the organization
+   * has spent this month and nothing else (ADR-0056, decision 12). Apart
+   * from Anthropic's provider: the Admin API needs no API key, and an API
+   * key reads no cost.
+   */
+  anthropicAdminKey?: string;
   maxTokens: number;
   /**
    * The token a client of the local protocol server must present. When it is
@@ -190,6 +197,7 @@ export function loadConfig(env: Environment): Config {
   const providers = [readAnthropic(env), readOpenAiCompatible(env), readGemini(env)].filter(
     (provider) => provider !== undefined,
   );
+  const anthropicAdminKey = read(env, "ANTHROPIC_ADMIN_KEY");
   const serverToken = readServerToken(env);
   const serverPort = readServerPort(env);
   const maxRounds = readMaxRounds(env);
@@ -206,6 +214,7 @@ export function loadConfig(env: Environment): Config {
   const memoryRoot = readDataFolder(env, "TRANSPARENTTY_MEMORY_DIR", "memory");
   return {
     providers,
+    ...(anthropicAdminKey === undefined ? {} : { anthropicAdminKey }),
     maxTokens: DEFAULT_MAX_TOKENS,
     resultChars: readResultChars(env),
     searchSeconds: readSearchSeconds(env),

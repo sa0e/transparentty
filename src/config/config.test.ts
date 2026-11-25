@@ -121,6 +121,16 @@ describe("loadConfig", () => {
     });
   });
 
+  test("reads the Admin key apart from Anthropic's provider, which it sets up nothing of", () => {
+    const alone = loadConfig({ ANTHROPIC_ADMIN_KEY: " sk-ant-admin01-made-up " });
+    expect(alone.anthropicAdminKey).toBe("sk-ant-admin01-made-up");
+    expect(alone.providers).toEqual([]);
+
+    const both = loadConfig({ ANTHROPIC_API_KEY: "k", ANTHROPIC_ADMIN_KEY: "a" });
+    expect(both.providers[0]).not.toHaveProperty("anthropicAdminKey");
+    expect(loadConfig({ ANTHROPIC_ADMIN_KEY: " " })).not.toHaveProperty("anthropicAdminKey");
+  });
+
   test("sets up Gemini from its key alone, its model left to its list and its address Google's", () => {
     const config = loadConfig({ GEMINI_API_KEY: "google-key", GEMINI_BASE_URL: " " });
 

@@ -1441,6 +1441,15 @@ describe("the Settings sheet", () => {
     expect(settingValueText({ name: "TRANSPARENTTY_MAX_ROUNDS", source: "default" })).toBe(
       "no limit",
     );
+    expect(settingValueText({ name: "ANTHROPIC_ADMIN_KEY", source: "default", secret: true })).toBe(
+      "not set: no month's spend in Usage",
+    );
+  });
+
+  test("says, where the Admin key is asked for, that only an organization can make one", () => {
+    const anthropic = SETTING_GROUPS.find(({ names }) => names.includes("ANTHROPIC_ADMIN_KEY"));
+    expect(anthropic?.heading).toBe("Anthropic");
+    expect(anthropic?.about).toContain("an individual account must be made an organization first");
   });
 });
 

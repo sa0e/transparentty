@@ -46,7 +46,7 @@ Mine, shown in the brief:
 9. **A key never goes back to the page or into the log.**
    - The page gets each setting's name, its value, and where it comes from (the file, the environment, or the default). A key comes only as "set · ends …a1b2", or "not set".
    - A change is recorded as a `settings_saved` event that names the file and each setting changed: a value as it is, a key as "set" or "cleared".
-   - A key saved joins the secrets that are masked in what a tool returns, as the environment's keys are today.
+   - A key saved joins the secrets that are masked in what a tool returns, as the environment's keys are today. _Corrected 2026-11-24, during ADR-0056's increment 6a: only the keys in effect were masked, so a key in the file that the environment stood over, or one in the environment that no provider used, came back whole from a command that read the file or a `.env`. Every key in the environment and in the file is masked now, in effect or not._
    - The command that carries a key from the page is recorded without it.
 10. **The agent starts without a provider.** It offers none, refuses a prompt with a message that points to Settings, and the page says so where a prompt is typed.
 11. **A value from the environment can be copied into the file** with "Keep in Settings", so the owner's own `.env` can be moved over a value at a time and then deleted. The window goes on passing `--env-file=<repository>/.env`, which a missing file makes harmless.

@@ -61,11 +61,11 @@ import { closeUnfinished, summaryOf } from "./core/session.ts";
 import {
   listSettings,
   NEXT_START_SETTINGS,
-  SECRET_SETTINGS,
   SETTING_NAMES,
   type SettingChange,
   type SettingName,
   type SettingsListing,
+  secretsIn,
   settingChanges,
 } from "./core/settings.ts";
 import {
@@ -275,8 +275,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
   const { kept, withheld } = commandEnvironment(env);
   // A token made here exists only in this process and on the user's terminal. No token is ever appended to the log.
   const token = config.serverToken ?? randomBytes(32).toString("base64url");
-  // No result may carry the program's own keys or token: an allowed command can read them.
-  const secrets = maskable(secretsOf(config, token));
+  // No result may carry the program's own keys or token: an allowed command can read them, in effect or not.
+  const secrets = maskable([
+    ...secretsIn(env, settings),
+    { name: "TRANSPARENTTY_SERVER_TOKEN", value: token },
+  ]);
 
   /**
    * What the harness works with in one folder (ADR-0034): the file tools,
@@ -895,10 +898,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       return { refused: "unwritable_settings" };
     }
     filed = after;
-    for (const name of SECRET_SETTINGS) {
-      const value = after[name];
-      if (value !== undefined) savedKeys.push({ name, value });
-    }
+    savedKeys.push(...secretsIn(after));
     const saved = open.log.append({ kind: "settings_saved", file: settingsFile, changed }).id;
     applySaved(next, changed);
     return { accepted: saved };
@@ -1403,18 +1403,4 @@ function commandEnvironment(env: Environment): {
     else kept[name] = value;
   }
   return { kept, withheld: withheld.sort() };
-}
-
-/** Each key the configuration holds, and the server's token, by the name of the setting it comes from. */
-function secretsOf(config: Config, token: string): Secret[] {
-  // Here rather than beside the function: `main` runs before the module's later constants exist.
-  const KEY_OF: Readonly<Record<ProviderConfig["kind"], SettingName>> = {
-    anthropic: "ANTHROPIC_API_KEY",
-    "openai-compatible": "OPENAI_API_KEY",
-    gemini: "GEMINI_API_KEY",
-  };
-  const keys = config.providers.flatMap(({ kind, apiKey }): Secret[] =>
-    apiKey === undefined ? [] : [{ name: KEY_OF[kind], value: apiKey }],
-  );
-  return [...keys, { name: "TRANSPARENTTY_SERVER_TOKEN", value: token }];
 }

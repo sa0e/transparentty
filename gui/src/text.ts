@@ -2093,7 +2093,10 @@ export const SETTING_GROUPS: readonly {
 }[] = [
   {
     heading: "Anthropic",
-    names: ["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_THINKING"],
+    // The Admin API answers an organization only (ADR-0056, the probe's note).
+    about:
+      "The admin key lets Usage read what the organization spent this month. Only an organization can make one: an individual account must be made an organization first, in the Console.",
+    names: ["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_THINKING", "ANTHROPIC_ADMIN_KEY"],
   },
   {
     heading: "OpenAI-compatible endpoint",
@@ -2132,6 +2135,7 @@ export const SETTING_LABELS: Readonly<Record<SettingName, string>> = {
   ANTHROPIC_API_KEY: "API key",
   ANTHROPIC_BASE_URL: "Address",
   ANTHROPIC_THINKING: "Reasoning",
+  ANTHROPIC_ADMIN_KEY: "Admin key",
   OPENAI_BASE_URL: "Address",
   OPENAI_API_KEY: "API key",
   GEMINI_API_KEY: "API key",
@@ -2151,6 +2155,7 @@ export const SETTING_LABELS: Readonly<Record<SettingName, string>> = {
 const UNSET_TEXT: Readonly<Partial<Record<SettingName, string>>> = {
   ANTHROPIC_API_KEY: "not set: Anthropic is off",
   ANTHROPIC_BASE_URL: "Anthropic's own",
+  ANTHROPIC_ADMIN_KEY: "not set: no month's spend in Usage",
   OPENAI_BASE_URL: "not set: the endpoint is off",
   OPENAI_API_KEY: "not set: none is sent",
   GEMINI_API_KEY: "not set: Gemini is off",

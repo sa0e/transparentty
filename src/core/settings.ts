@@ -4,6 +4,8 @@
  * names what they may hold and decides what of it the page may see.
  */
 
+import type { Secret } from "./mask.ts";
+
 /**
  * Every setting the settings file may hold, by the environment's names, in
  * the page's groups: providers, limits and folders. The profiles folder's old
@@ -17,6 +19,7 @@ export const SETTING_NAMES = [
   "ANTHROPIC_API_KEY",
   "ANTHROPIC_BASE_URL",
   "ANTHROPIC_THINKING",
+  "ANTHROPIC_ADMIN_KEY",
   "OPENAI_BASE_URL",
   "OPENAI_API_KEY",
   "GEMINI_API_KEY",
@@ -37,9 +40,27 @@ export type SettingName = (typeof SETTING_NAMES)[number];
 /** The settings whose value is a secret: never sent to the page, never in the log (ADR-0049, decision 9). */
 export const SECRET_SETTINGS: ReadonlySet<SettingName> = new Set([
   "ANTHROPIC_API_KEY",
+  "ANTHROPIC_ADMIN_KEY",
   "OPENAI_API_KEY",
   "GEMINI_API_KEY",
 ]);
+
+/**
+ * Every secret setting's value in each of these, the environment and the
+ * settings file, under its name: masked in every result whether it is in
+ * effect or not, since a command may read the file, or a `.env`, whose key
+ * the environment stands over (ADR-0049, decision 9).
+ */
+export function secretsIn(
+  ...layers: readonly Readonly<Record<string, string | undefined>>[]
+): Secret[] {
+  return layers.flatMap((values) =>
+    [...SECRET_SETTINGS].flatMap((name) => {
+      const value = values[name]?.trim();
+      return value === undefined || value === "" ? [] : [{ name, value }];
+    }),
+  );
+}
 
 /**
  * The settings a save does not put into effect at once (ADR-0049, decision
