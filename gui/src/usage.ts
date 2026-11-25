@@ -1,123 +1,71 @@
 /**
- * The Usage panel's rows (ADR-0036): for each agent, what its calls were
- * counted for, what its newest request held against its model's limit, and
- * what rationing and summaries did for it; and the session's sums. Pure: the
- * counts come from core's folds, the drawing is the panel's.
+ * The Usage panel's session half (ADR-0056): what the session and each of
+ * its agents cost at list prices, as estimates. Pure: the counts and the
+ * prices come from core's totals fold, the drawing is the panel's.
  */
 
-import type { AgentEvent, EventId } from "../../src/core/agent-event.ts";
-import { listedModel, type ModelLists } from "../../src/core/models.ts";
-import { contextOf, type TokenTotals, type TotalsState, totalsOf } from "../../src/core/totals.ts";
+import {
+  type CallKind,
+  type CallPricing,
+  type CostTotals,
+  costsOf,
+  lastCostOf,
+  type TotalsState,
+} from "../../src/core/totals.ts";
 import type { ConversationRow } from "./conversations.ts";
 
-/** How many tool results were rationed, and summaries accepted, in each conversation, by its id. */
-export type SideWork = {
-  readonly rationed: ReadonlyMap<EventId, number>;
-  readonly summarized: ReadonlyMap<EventId, number>;
-  /** Each conversation's summaries put in place by relief (ADR-0044). */
-  readonly relieved: ReadonlyMap<EventId, number>;
-  /** Each relief asked for, by its `relief_started` id: the conversation it is for. */
-  readonly relieving: ReadonlyMap<EventId, EventId>;
+/** The calls the harness makes of its own accord: rationing, summaries and relief. */
+const OWN_WORK: readonly CallKind[] = ["ration", "summary", "relief"];
+
+/** The parts a cost is drawn in, in the bar's order. */
+export const PARTS = ["input", "cacheWrite", "cacheRead", "output"] as const;
+export type Part = (typeof PARTS)[number];
+
+export type SessionSpend = {
+  /** Every call of the session. */
+  readonly spent: CostTotals;
+  /** Of them, the harness's own work. */
+  readonly ownWork: CostTotals;
+  /** The days the prices in use were read, each once, oldest first. */
+  readonly asOf: readonly string[];
 };
 
-export const NO_SIDE_WORK: SideWork = {
-  rationed: new Map(),
-  summarized: new Map(),
-  relieved: new Map(),
-  relieving: new Map(),
-};
-
-/** A rationed result is an edit a rationing call wrote; a summary counts once accepted. Both hang under their conversation. */
-export function applySideWorkEvent(work: SideWork, event: AgentEvent): SideWork {
-  const { parent } = event;
-  if (parent === undefined) return work;
-  // Relief hangs under a turn's prompt and names its conversation; its summary counts once in place.
-  if (event.kind === "relief_started") {
-    return { ...work, relieving: new Map(work.relieving).set(event.id, event.conversation) };
-  }
-  if (event.kind === "relief_applied") {
-    const conversation = work.relieving.get(parent);
-    return conversation === undefined
-      ? work
-      : { ...work, relieved: bumped(work.relieved, conversation) };
-  }
-  if (event.kind === "context_item_edited" && event.ration !== undefined) {
-    return { ...work, rationed: bumped(work.rationed, parent) };
-  }
-  if (event.kind === "summary_accepted") {
-    return { ...work, summarized: bumped(work.summarized, parent) };
-  }
-  return work;
-}
-
-/** The counts of an agent, or of the session. */
-export type UsageCounts = {
-  /** Every call made for it. */
-  readonly totals: TokenTotals;
-  /** The part of `totals` spent on rationing and summarizing calls. */
-  readonly side: TokenTotals;
-  readonly rationed: number;
-  readonly summarized: number;
-  readonly relieved: number;
-};
-
-export type UsageRow = UsageCounts & {
+export type AgentSpend = {
   readonly agent: ConversationRow;
-  /** What its newest counted request held, in tokens; `undefined` before one. */
-  readonly held: number | undefined;
-  /** Its model's input limit, when its provider's newest list gives one. */
-  readonly limit: number | undefined;
-  /** The most its model itself takes, when a server loaded it with less (ADR-0044). */
-  readonly native: number | undefined;
+  /** Every call made for it, its side work included. */
+  readonly costs: CostTotals;
+  /** Its newest counted call of its own; `undefined` before one. */
+  readonly last: CallPricing | undefined;
 };
 
-/** Past this share of its limit a context is drawn in the waiting colour. */
-export const NEAR_FULL = 0.8;
-
-/** A row for each agent, in the order given (the Session panel's). */
-export function usageRowsOf(
-  agents: readonly ConversationRow[],
-  totals: TotalsState,
-  lists: ModelLists,
-  work: SideWork,
-): readonly UsageRow[] {
-  return agents.map((agent) => {
-    const { answerer } = agent;
-    const listed =
-      answerer === undefined ? undefined : listedModel(lists, answerer.provider, answerer.model);
-    return {
-      agent,
-      ...countsOf(totals, work, agent.id),
-      held: contextOf(totals, agent.id),
-      limit: listed?.inputLimit,
-      native: listed?.nativeLimit,
-    };
-  });
-}
-
-/** The session's sums, for the last row. */
-export function sessionUsageOf(totals: TotalsState, work: SideWork): UsageCounts {
-  return countsOf(totals, work, undefined);
-}
-
-function countsOf(
-  totals: TotalsState,
-  work: SideWork,
-  conversation: EventId | undefined,
-): UsageCounts {
-  const countIn = (counts: ReadonlyMap<EventId, number>): number =>
-    conversation === undefined
-      ? [...counts.values()].reduce((sum, count) => sum + count, 0)
-      : (counts.get(conversation) ?? 0);
+export function sessionSpendOf(totals: TotalsState): SessionSpend {
+  const days = new Set([...totals.tables.values()].map(({ asOf }) => asOf));
   return {
-    totals: totalsOf(totals, conversation),
-    side: totalsOf(totals, conversation, ["ration", "summary", "relief"]),
-    rationed: countIn(work.rationed),
-    summarized: countIn(work.summarized),
-    relieved: countIn(work.relieved),
+    spent: costsOf(totals),
+    ownWork: costsOf(totals, undefined, OWN_WORK),
+    asOf: [...days].sort(),
   };
 }
 
-function bumped(counts: ReadonlyMap<EventId, number>, key: EventId): ReadonlyMap<EventId, number> {
-  return new Map(counts).set(key, (counts.get(key) ?? 0) + 1);
+/** A row for each agent, in the order given (the Session panel's). */
+export function agentSpendsOf(
+  agents: readonly ConversationRow[],
+  totals: TotalsState,
+): readonly AgentSpend[] {
+  return agents.map((agent) => ({
+    agent,
+    costs: costsOf(totals, agent.id),
+    last: lastCostOf(totals, agent.id),
+  }));
+}
+
+/** Each part's share of what was priced, for the bar; none when nothing was. */
+export function sharesOf(costs: CostTotals): ReadonlyArray<readonly [Part, number]> {
+  if (costs.priced === 0 || costs.total <= 0) return [];
+  return PARTS.map((part) => [part, costs[part] / costs.total] as const);
+}
+
+/** Whether any call of these was made: priced, free, or not. */
+export function anyCalls({ priced, free, unpriced, uncounted }: CostTotals): boolean {
+  return priced + free + unpriced + uncounted > 0;
 }

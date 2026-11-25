@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { SETTING_NAMES } from "../../src/core/settings.ts";
+import { NO_COSTS } from "../../src/core/totals.ts";
 import type { CallRow } from "./call-feed.ts";
 import type { Exchange } from "./exchanges.ts";
 import type { RuleRow, RulesView } from "./rules.ts";
@@ -27,7 +28,6 @@ import {
   clock,
   clockText,
   closedSessionsText,
-  contextTitle,
   costText,
   countOf,
   decidedText,
@@ -41,7 +41,9 @@ import {
   endedText,
   entryLabelText,
   entryMarkText,
+  estimateText,
   eventsHeadText,
+  exactMoneyText,
   fateText,
   fieldKindText,
   firstLine,
@@ -53,6 +55,7 @@ import {
   itemsText,
   kindChipText,
   labelOf,
+  lastCallText,
   lifetimeText,
   limitText,
   listGapText,
@@ -61,6 +64,7 @@ import {
   markText,
   messageLine,
   meterPieceTitle,
+  moneyText,
   monitorOffText,
   moreText,
   newSessionNote,
@@ -97,13 +101,13 @@ import {
   SETTING_GROUPS,
   SETTING_LABELS,
   settingValueText,
-  shareText,
   showAllText,
   showShortfallText,
-  sideTokensText,
-  sideWorkTitle,
   sizeText,
   speedText,
+  spendRowTitle,
+  spendText,
+  spendTitle,
   startedText,
   subagentFactsText,
   subagentOfText,
@@ -119,7 +123,6 @@ import {
   toolsSummaryText,
   toolUseText,
   totalsText,
-  unlimitedText,
   whoText,
   windowLineText,
   workLineText,
@@ -1285,43 +1288,43 @@ describe("an agent's row in the Session panel", () => {
   });
 });
 
-describe("the Usage panel's cells", () => {
-  const side = {
-    requests: 2,
-    uncounted: 0,
-    sent: 3200,
-    read: 0,
-    written: 0,
-    writtenHour: 0,
-    generated: 85,
-  };
+describe("the Usage panel's cells (ADR-0056)", () => {
+  const priced = { ...NO_COSTS, input: 0.5, output: 0.62, total: 1.12, priced: 3 };
 
-  test("say a context's share in whole percent, a little above nought as under one", () => {
-    expect(shareText(38_412, 1_000_000)).toBe("4%");
-    expect(shareText(1200, 1_000_000)).toBe("<1%");
-    expect(shareText(0, 1_000_000)).toBe("0%");
-    expect(contextTitle(38_412, 1_000_000)).toBe(
-      "Its newest request held 38,412 tokens of the 1,000,000 its model takes (4%).",
-    );
-    expect(unlimitedText(21_300)).toBe("21,300 · no limit listed");
-    // A server that loaded the model with less than it takes says both (ADR-0044).
-    expect(contextTitle(5240, 8448, 262_144)).toBe(
-      "Its newest request held 5,240 tokens of the 8,448 its model takes (62%). The server loaded it with 8,448; the model itself takes up to 262,144.",
-    );
-    expect(contextTitle(5240, 8448, 8448)).toBe(
-      "Its newest request held 5,240 tokens of the 8,448 its model takes (62%).",
-    );
+  test("say dollars to the cent, a little above nought as under a cent, and below nought with a minus", () => {
+    expect(moneyText(1.124)).toBe("$1.12");
+    expect(moneyText(0.004)).toBe("<$0.01");
+    expect(moneyText(0)).toBe("$0.00");
+    expect(moneyText(-0.12)).toBe("−$0.12");
+    expect(exactMoneyText(0.00421)).toBe("$0.0042");
   });
 
-  test("say what rationing and summaries did, and what their calls cost", () => {
-    expect(sideTokensText(side)).toBe("3,285");
-    expect(sideTokensText({ ...side, requests: 0 })).toBe("—");
-    expect(sideWorkTitle(1, 2, side)).toBe(
-      "1 tool result rationed, 2 summaries accepted. Their calls: 2 requests · 0 read from the cache · 0 written to it · 3,200 at full price · 85 out. Counted in In and Out too.",
+  test("say a cost, or why there is none", () => {
+    expect(spendText(priced)).toBe("$1.12");
+    expect(spendText({ ...NO_COSTS, free: 2 })).toBe("free");
+    expect(spendText({ ...NO_COSTS, unpriced: 1, free: 1 })).toBe("no price");
+    expect(spendText({ ...NO_COSTS, uncounted: 1 })).toBe("not counted");
+    expect(spendText(NO_COSTS)).toBe("—");
+  });
+
+  test("say on hover the figure exactly, its parts, and the calls left out", () => {
+    expect(spendTitle({ ...priced, unpriced: 1 })).toBe(
+      "About $1.1200 at list prices, for 3 calls: input $0.5000, cache write $0.0000, cache read $0.0000, output and thinking $0.6200. 1 call with no price known for its model.",
     );
-    expect(sideWorkTitle(0, 1, { ...side, requests: 0 })).toBe(
-      "0 tool results rationed, 1 summary accepted.",
-    );
+    expect(spendTitle(NO_COSTS)).toBe("No call yet.");
+  });
+
+  test("say an agent's last call, and the day the prices were read", () => {
+    expect(lastCallText(undefined)).toBe("—");
+    expect(lastCallText({ kind: "unpriced" })).toBe("no price");
+    expect(
+      lastCallText({
+        kind: "priced",
+        cost: { ...priced, cacheWrite: 0, cacheRead: 0, cacheSaved: 0 },
+      }),
+    ).toBe("$1.12");
+    expect(estimateText(["2026-11-24"])).toBe("estimate at list prices of 2026-11-24");
+    expect(estimateText([])).toBe("no prices known");
   });
 });
 
@@ -1573,5 +1576,19 @@ describe("the Context panel's words (ADR-0053)", () => {
     expect(roomText("free", 128_200, 200_000)).toMatch(
       /^128,200 tokens, 64\.1% of the window\. .*No text is in it\.$/,
     );
+  });
+});
+
+describe("the Usage panel's row title (ADR-0056)", () => {
+  test("holds what a narrow row drops, the last call to a hundredth of a cent", () => {
+    const costs = { ...NO_COSTS, output: 0.0011, total: 0.0011, priced: 2 };
+    const title = spendRowTitle("Say hello", "claude-opus-5-5", costs, {
+      kind: "priced",
+      cost: { ...costs, input: 0, cacheWrite: 0, cacheRead: 0, cacheSaved: 0, total: 0.0006 },
+    });
+    expect(title).toStartWith(
+      "Say hello · claude-opus-5-5. About $0.0011 at list prices, for 2 calls:",
+    );
+    expect(title).toEndWith(" Last call: $0.0006.");
   });
 });

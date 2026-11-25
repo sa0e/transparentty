@@ -49,7 +49,7 @@ Mine, shown in the plan:
    - **Every figure computed here says it is an estimate,** at list prices of the table's date. A model the table does not price reads "no price"; a call with no counts, "not counted".
 7. **The narrow layouts.** The panel reacts to its own width by a container query, as `.form-grid` already does, since a docked panel narrows while the window does not.
    - The cards sit in a grid that fits as many as there is room for.
-   - Below about 360px, an agent's row takes two lines: its name and cost, then its model, the bar and "last $0.04". The table's head goes.
+   - Below about 520px (360px as first decided; see increment 4), an agent's row takes two lines: its name and cost, then its model, the bar and "last $0.04". The table's head goes.
    - Below about 260px, the bar and the last call go.
    - A long name ends in an ellipsis. Numbers never wrap. The session's sum stays the last line.
    - What leaves the line is in the row's hover text.
@@ -75,6 +75,8 @@ The increments, each with its own brief:
 _Increment 1, 2026-11-24, the probe ([the note](../research/2026-11-24-account-probe.md)), three runs, none billed. On the owner's individual Console account a personal key (`sk-ant-usr…`) was taken by `organizations/me`, but the cost reads answered 404 and the older reports and the key list 403: the Admin API is not for individual accounts, as its documentation says. The owner turned the account into an organization in the Console and made an Admin key. With it, every read answered 200 and every check held. The data was about an hour behind, rows by model name dated ids as well as aliases, and rows by type split token cost into the same five kinds the harness counts. So decision 12's setting must say, where the key is asked for, that an individual account must become an organization first; and the price table of increment 2 takes dated ids._
 
 _Increment 2, 2026-11-24: `src/core/cost.ts` holds the types, `priceOf` (an id, else the id without its date; the entry in force at the call's time) and `costOf` (four parts, a long prompt's rates for the whole call over its line, the input price for a cache write a table gives no rate for). The tables, read that day: Anthropic's 15 models, from the 4.5s up, without Claude Mythos; Gemini's 10, without `gemini-3-pro-preview`, whose price could not be read, and with the two rises Google's page announces, Gemini 4 Carbon and Argon on 2026-12-01 and 3.8 and 3.6 Flash on 2027-01-01, from 00:00 UTC, my guess; the endpoint's, free. Gemini's are the paid tier's: a key on the free tier pays nothing, which the harness cannot tell._
+
+_Increment 4, 2026-11-24: the session half of the panel, drawn as the mockup, and the old panel's code, text, tests and gauge taken out. Tried in the built-in browser against the stand-in at 787, 599, 399, 249 and 199 pixels, dark and light. One change to decision 7: the two-line rows start below 520 pixels, not 360, since at about 500 the full table left an agent's name a few characters; one line stays below 260._
 
 ## Options considered
 

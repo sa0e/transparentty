@@ -1,61 +1,93 @@
 import type { CSSProperties } from "react";
 import { applyHistoryEvent, EMPTY_HISTORY } from "../../src/core/history.ts";
-import { applyModelsEvent, NO_MODEL_LISTS } from "../../src/core/models.ts";
 import { applyTotalsEvent, EMPTY_TOTALS_STATE } from "../../src/core/totals.ts";
 import { rowsOf, shownConversation } from "./conversations.ts";
 import { useSession } from "./session.ts";
 import {
   agentIdText,
   agentNameText,
+  CACHE_SAVED_LABEL,
   CHOOSE_AGENT_TEXT,
-  cacheCellText,
-  contextTitle,
-  inText,
-  NO_REQUEST_TEXT,
-  numberText,
+  estimateText,
+  estimateTitle,
+  exactMoneyText,
+  LAST_CALL_PREFIX,
+  lastCallText,
+  moneyText,
+  OWN_WORK_LABEL,
+  OWN_WORK_NOTE,
+  PART_TEXT,
+  SESSION_HEADING,
   SESSION_ROW_TEXT,
-  shareText,
-  sideTokensText,
-  sideWorkTitle,
-  totalsText,
-  USAGE_COLUMNS,
+  SPEND_COLUMNS,
+  SPENT_LABEL,
+  spendRowTitle,
+  spendText,
+  spendTitle,
   USAGE_LABEL,
-  unlimitedText,
-  unlimitedTitle,
 } from "./text.ts";
 import {
-  applySideWorkEvent,
-  NEAR_FULL,
-  NO_SIDE_WORK,
-  sessionUsageOf,
-  type UsageCounts,
-  type UsageRow,
-  usageRowsOf,
+  type AgentSpend,
+  agentSpendsOf,
+  anyCalls,
+  PARTS,
+  type Part,
+  sessionSpendOf,
+  sharesOf,
 } from "./usage.ts";
 import { useFold } from "./use-fold.ts";
 
+/** Each part's class, which the stylesheet colours by a token of its own. */
+const PART_CLASS: Readonly<Record<Part, string>> = {
+  input: "input",
+  cacheWrite: "cache-write",
+  cacheRead: "cache-read",
+  output: "output",
+};
+
 /**
- * The Usage panel (ADR-0036): a row for each agent of the session, in the
- * Session panel's order, and the session's sums last. An agent's context is
- * what its newest counted request held, as a bar and a share of its model's
- * limit. A click on a row chooses that agent, as the Session panel does.
+ * The Usage panel (ADR-0056), its session half: what the session cost, what
+ * the cache saved and what the harness's own work cost, then a row for each
+ * agent in the Session panel's order, the session's sum last. Every figure is
+ * an estimate at list prices. A click on a row chooses that agent. The panel
+ * reacts to its own width: narrow, a row takes two lines, then one.
  */
 export function UsagePanel() {
   const { store, chosenConversation, chooseConversation } = useSession();
   const history = useFold(store, applyHistoryEvent, EMPTY_HISTORY);
   const totals = useFold(store, applyTotalsEvent, EMPTY_TOTALS_STATE);
-  const lists = useFold(store, applyModelsEvent, NO_MODEL_LISTS);
-  const work = useFold(store, applySideWorkEvent, NO_SIDE_WORK);
-  const rows = usageRowsOf(rowsOf(history), totals, lists, work);
+  const session = sessionSpendOf(totals);
+  const agents = agentSpendsOf(rowsOf(history), totals);
   const chosen = shownConversation(history, chosenConversation);
+  const { spent, ownWork } = session;
 
   return (
     <section className="panel" aria-label={USAGE_LABEL}>
       <div className="feed usage">
-        <table>
+        <div className="usage-head">
+          <h3>{SESSION_HEADING}</h3>
+          <span className="note" title={estimateTitle(session.asOf)}>
+            {estimateText(session.asOf)}
+          </span>
+        </div>
+        <div className="cards">
+          <Card label={SPENT_LABEL} value={spendText(spent)} title={spendTitle(spent)} />
+          <Card
+            label={CACHE_SAVED_LABEL}
+            value={spent.priced === 0 ? "—" : moneyText(spent.cacheSaved)}
+            title={exactMoneyText(spent.cacheSaved)}
+          />
+          <Card
+            label={OWN_WORK_LABEL}
+            value={anyCalls(ownWork) ? spendText(ownWork) : "—"}
+            title={spendTitle(ownWork)}
+            note={OWN_WORK_NOTE}
+          />
+        </div>
+        <table className="spend">
           <thead>
             <tr>
-              {USAGE_COLUMNS.map((column) => (
+              {SPEND_COLUMNS.map((column) => (
                 <th key={column} scope="col">
                   {column}
                 </th>
@@ -63,84 +95,97 @@ export function UsagePanel() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
-              const { id } = row.agent;
-              const mine = id === chosen;
-              return (
-                // The button in the Agent cell is the keyboard's way in; its click reaches the row's.
-                <tr
-                  key={id}
-                  className={mine ? "mine" : undefined}
-                  onClick={() => chooseConversation(id)}
-                >
-                  <td>
-                    <button
-                      type="button"
-                      className="go"
-                      aria-pressed={mine}
-                      title={CHOOSE_AGENT_TEXT}
-                    >
-                      <span className="agent">
-                        <span className="name">{agentNameText(row.agent)}</span>
-                        <span className="id">({agentIdText(id)})</span>
-                      </span>
-                    </button>
-                  </td>
-                  <ContextCell row={row} />
-                  <Counts counts={row} />
-                </tr>
-              );
-            })}
+            {agents.map((row) => (
+              <AgentRow
+                key={row.agent.id}
+                row={row}
+                mine={row.agent.id === chosen}
+                choose={() => chooseConversation(row.agent.id)}
+              />
+            ))}
           </tbody>
           <tfoot>
-            <tr className="total">
-              <td>{SESSION_ROW_TEXT}</td>
-              <td />
-              <Counts counts={sessionUsageOf(totals, work)} />
+            <tr className="total" title={spendTitle(spent)}>
+              <td className="who">{SESSION_ROW_TEXT}</td>
+              <td className="model" />
+              <td className="cost">{spendText(spent)}</td>
+              <td className="where" />
+              <td className="last" />
             </tr>
           </tfoot>
         </table>
+        <ul className="legend">
+          {PARTS.map((part) => (
+            <li key={part}>
+              <span className={`spend-swatch ${PART_CLASS[part]}`} />
+              {PART_TEXT[part]}
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
 }
 
-/** A bar and the share of the limit; the counts when the pointer rests on it. */
-function ContextCell({ row }: { row: UsageRow }) {
-  const { held, limit, native } = row;
-  if (held === undefined) return <td className="note">{NO_REQUEST_TEXT}</td>;
-  if (limit === undefined) {
-    return (
-      <td className="note" title={unlimitedTitle(held, row.agent.answerer?.model)}>
-        {unlimitedText(held)}
-      </td>
-    );
-  }
-  const share = Math.min(held / limit, 1);
+function Card({
+  label,
+  value,
+  title,
+  note,
+}: {
+  label: string;
+  value: string;
+  title: string;
+  note?: string;
+}) {
   return (
-    <td title={contextTitle(held, limit, native)}>
-      <span className={share > NEAR_FULL ? "gauge near" : "gauge"}>
-        {/* The share is a number, so it is set as a property the stylesheet uses for the width. */}
-        <span className="share" style={{ "--share": share } as CSSProperties} />
-      </span>
-      {shareText(held, limit)}
-    </td>
+    <div className="card" title={title}>
+      <div className="card-label">{label}</div>
+      <div className="card-value">{value}</div>
+      {note === undefined ? null : <div className="note">{note}</div>}
+    </div>
   );
 }
 
-/** The cells every row has: requests, tokens in and out, the cache, and what rationing and summaries did. */
-function Counts({ counts }: { counts: UsageCounts }) {
-  const { totals, side, rationed, summarized, relieved } = counts;
+/** An agent's row: its name under its boss, its model, its cost, where the money went, its last call. */
+function AgentRow({ row, mine, choose }: { row: AgentSpend; mine: boolean; choose: () => void }) {
+  const { agent, costs, last } = row;
+  const name = agentNameText(agent);
+  const model = agent.answerer?.model;
   return (
-    <>
-      <td>{numberText(totals.requests)}</td>
-      <td title={totalsText(totals)}>{inText(totals)}</td>
-      <td>{numberText(totals.generated)}</td>
-      <td>{cacheCellText(totals)}</td>
-      <td title={sideWorkTitle(rationed, summarized, side, relieved)}>
-        {rationed} · {summarized + relieved}
+    // The button in the Agent cell is the keyboard's way in; its click reaches the row's.
+    <tr
+      className={mine ? "mine" : undefined}
+      onClick={choose}
+      title={spendRowTitle(name, model, costs, last)}
+    >
+      <td className="who">
+        <button type="button" className="go" aria-pressed={mine} title={CHOOSE_AGENT_TEXT}>
+          {/* The depth is a number, set as a property the stylesheet indents by. */}
+          <span className="agent" style={{ "--depth": agent.depth } as CSSProperties}>
+            {agent.depth > 0 ? <span className="nest">└</span> : null}
+            <span className="name">{name}</span>
+            <span className="id">({agentIdText(agent.id)})</span>
+          </span>
+        </button>
       </td>
-      <td>{sideTokensText(side)}</td>
-    </>
+      <td className="model">{model ?? "—"}</td>
+      <td className="cost">{spendText(costs)}</td>
+      <td className="where">
+        <span className="spend-bar">
+          {sharesOf(costs).map(([part, share]) => (
+            <span
+              key={part}
+              className={`segment ${PART_CLASS[part]}`}
+              style={{ "--share": share } as CSSProperties}
+            />
+          ))}
+        </span>
+      </td>
+      <td className="last">
+        <span className="prefix">{LAST_CALL_PREFIX}</span>
+        {lastCallText(last)}
+      </td>
+    </tr>
   );
 }

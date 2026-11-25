@@ -38,6 +38,11 @@
   --part-tool-use: #5dcaa5;
   --part-summary: #ba7517;
   --part-other: #888780;
+  /* Where the Usage panel's money went (ADR-0056). */
+  --spend-input: #185fa5;
+  --spend-cache-write: #378add;
+  --spend-cache-read: #85b7eb;
+  --spend-output: #1d9e75;
   --font: system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Menlo, monospace;
 }
@@ -72,6 +77,10 @@
     --part-tool-use: #0f6e56;
     --part-summary: #fac775;
     --part-other: #888780;
+    --spend-input: #378add;
+    --spend-cache-write: #85b7eb;
+    --spend-cache-read: #b5d4f4;
+    --spend-output: #5dcaa5;
   }
 }
 
@@ -2465,42 +2474,224 @@ details.section:not([open]) > .sectionname {
   text-decoration: underline;
 }
 
-/* The Usage panel (ADR-0036): columns as wide as what they hold, the counts to the right, the session's sums last. */
-.feed.usage table {
-  min-width: 0;
-  table-layout: auto;
+/*
+ * The Usage panel (ADR-0056): a heading, three cards, a row for each agent,
+ * the session's sum last. It reacts to its own width, not the window's, since
+ * a docked panel narrows on its own: below 520px, where the full table leaves
+ * an agent's name too little room, a row takes two lines; below 260px, one.
+ * What a line drops is in the row's hover text.
+ */
+.feed.usage {
+  container-type: inline-size;
+  font: 12px / 1.5 var(--font);
 }
 
-.feed.usage :is(th, td):nth-child(n + 3) {
+.usage-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1ch;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 8px 8px 0;
+}
+
+.usage-head h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.usage .note {
+  color: var(--text-muted);
+}
+
+.usage .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 8px;
+  padding: 8px;
+}
+
+.usage .card {
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-raised);
+}
+
+.usage .card-label {
+  color: var(--text-muted);
+}
+
+.usage .card-value {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.feed.usage table {
+  min-width: 0;
+  font: 12px / 1.5 var(--font-mono);
+}
+
+/* Agent takes the rest; the others as wide as what they hold. */
+.feed.usage .spend th:nth-child(1) {
+  width: auto;
+}
+
+.feed.usage .spend th:nth-child(2) {
+  width: calc(16ch + 16px);
+}
+
+.feed.usage .spend th:nth-child(3),
+.feed.usage .spend th:nth-child(5) {
+  width: calc(9ch + 16px);
+}
+
+.feed.usage .spend th:nth-child(4) {
+  width: 20%;
+}
+
+.usage .spend :is(.cost, .last),
+.usage .spend th:is(:nth-child(3), :nth-child(5)) {
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
-.feed.usage tr.total td {
-  color: var(--text-muted);
+.usage .spend tr.total td {
   border-bottom: 0;
+  color: var(--text-muted);
 }
 
-/* How full an agent's context is: a bar the width of its share, in the waiting colour past 80%. */
-.gauge {
-  display: inline-block;
-  width: 6ch;
-  height: 6px;
-  margin-right: 1ch;
+/* A subagent or a split sits under its boss: indented by its depth, after a corner. */
+.usage .agent {
+  padding-left: calc(max(var(--depth, 0) - 1, 0) * 2ch);
+}
+
+.usage .agent .nest {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.usage .prefix {
+  display: none;
+  color: var(--text-muted);
+}
+
+/* Where an agent's money went: its parts side by side, each as wide as its share. */
+.spend-bar {
+  display: flex;
+  height: 8px;
   overflow: hidden;
-  border-radius: 3px;
-  background: var(--border);
+  border-radius: 2px;
   vertical-align: middle;
 }
 
-.gauge .share {
-  display: block;
+.spend-bar > .segment {
   width: calc(var(--share) * 100%);
-  height: 100%;
-  background: var(--focus);
 }
 
-.gauge.near .share {
-  background: var(--waiting-text);
+:is(.spend-bar, .legend) .input {
+  background: var(--spend-input);
+}
+
+:is(.spend-bar, .legend) .cache-write {
+  background: var(--spend-cache-write);
+}
+
+:is(.spend-bar, .legend) .cache-read {
+  background: var(--spend-cache-read);
+}
+
+:is(.spend-bar, .legend) .output {
+  background: var(--spend-output);
+}
+
+.usage .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 6px 8px 8px;
+  color: var(--text-muted);
+  list-style: none;
+}
+
+.usage .spend-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 2px;
+}
+
+@container (max-width: 520px) {
+  .usage .spend thead {
+    display: none;
+  }
+
+  .usage .spend tr {
+    display: grid;
+    grid-template-areas:
+      "who who cost"
+      "model where last";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 1ch;
+    align-items: center;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .usage .spend tr.total {
+    grid-template-areas: "who who cost";
+    border-bottom: 0;
+  }
+
+  .usage .spend td {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .usage .spend .who {
+    grid-area: who;
+  }
+
+  .usage .spend .cost {
+    grid-area: cost;
+  }
+
+  .usage .spend .model {
+    grid-area: model;
+    color: var(--text-muted);
+  }
+
+  .usage .spend .where {
+    grid-area: where;
+  }
+
+  .usage .spend .last {
+    grid-area: last;
+  }
+
+  .usage .spend tr.total :is(.model, .where, .last) {
+    display: none;
+  }
+
+  .usage .prefix {
+    display: inline;
+  }
+}
+
+@container (max-width: 260px) {
+  .usage .spend tr,
+  .usage .spend tr.total {
+    grid-template-areas: "who cost";
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .usage .spend :is(.model, .where, .last) {
+    display: none;
+  }
 }
 
 .feed tr.waiting {
