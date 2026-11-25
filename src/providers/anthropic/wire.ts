@@ -294,6 +294,8 @@ export type ErrorEnvelope = {
   errorType: string | undefined;
   message: string | undefined;
   requestId: string | undefined;
+  /** `error.details.error_code`, which says which kind of a type it is, as a spend limit's refusal does. */
+  code: string | undefined;
 };
 
 /**
@@ -307,18 +309,30 @@ export function refusedForWindow({ errorType, message }: ErrorEnvelope): boolean
 }
 
 /**
+ * Whether a refusal is the tier's monthly spend cap (ADR-0056): a 429 like a
+ * rate limit, but with `error_code` `enforced_spend_limit_reached` and no
+ * `retry-after`. It does not pass until the month turns, so it is not tried
+ * again, as Anthropic's documentation says retries fail until access resumes.
+ */
+export function refusedAtSpendCap({ code }: ErrorEnvelope): boolean {
+  return code === "enforced_spend_limit_reached";
+}
+
+/**
  * Reads the API's error envelope from already-decoded JSON. The documented
  * shape is `{"type":"error","error":{"type","message"},"request_id"}`, but a
  * proxy or gateway in between can answer with anything, so every field is optional.
  */
 export function readErrorEnvelope(parsed: unknown): ErrorEnvelope {
   const { error, request_id: requestId } = isRecord(parsed) ? parsed : {};
-  const { type, message } = isRecord(error) ? error : {};
+  const { type, message, details } = isRecord(error) ? error : {};
+  const { error_code: code } = isRecord(details) ? details : {};
 
   return {
     errorType: optionalString(type),
     message: optionalString(message),
     requestId: optionalString(requestId),
+    code: optionalString(code),
   };
 }
 

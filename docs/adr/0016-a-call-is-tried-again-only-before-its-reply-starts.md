@@ -25,7 +25,7 @@ Shown in the brief and not objected to:
 
 5. **One event, `retry_scheduled`,** recorded under the model call before the wait begins. It carries the number of the attempt to come, the most attempts, the wait, who chose the wait, why the attempt before failed, and in `after` the `wire_request_sent` event of that attempt. `after` is the relation ADR-0008 asked for.
 6. **Three parts decide three things.** The adapter says whether an error is worth another try and how long the provider asked to wait (`retryable` and `retryAfterMs` on `ApiError`). Core holds the policy (`retry.ts`, a pure function) and the loop (`turn.ts`). `main.ts` hands in the wait, a timer the turn's signal ends, because core does not read the clock.
-7. **What is tried again:** a failure of the network; 429 and every status from 500 up. Not tried again: any other 4xx, a malformed response, a bug, and a reply the user stopped.
+7. **What is tried again:** a failure of the network; 429 and every status from 500 up. Not tried again: any other 4xx, a malformed response, a bug, and a reply the user stopped. _Since 2026-11-24 ([ADR-0056](0056-the-usage-panel-shows-money-each-agents-cost-and-the-accounts-month.md)), not a 429 that Anthropic marks as the monthly spend cap (`error_code` `enforced_spend_limit_reached`): it fails until the month turns, so trying it again only delays the failure._
 8. **A request to stop ends a wait at once,** and the reply ends as cancelled.
 9. **The same request is sent again:** the context is chosen once per call, so `context_selected` is recorded once however many attempts follow.
 

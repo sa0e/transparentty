@@ -286,6 +286,25 @@ describe("toCoreError", () => {
     expect(error).toMatchObject({ status: 400, window: false });
   });
 
+  // The refusal Anthropic's documentation gives for the tier's monthly spend cap (ADR-0056).
+  const spendCap = {
+    type: "error",
+    error: {
+      type: "rate_limit_error",
+      message:
+        "You have reached your API usage limits: your organization has crossed its monthly API usage threshold, set based on your organization's API tier. You will regain access on 2026-09-01 at 00:00 UTC.",
+      details: { error_code: "enforced_spend_limit_reached" },
+    },
+  };
+  const busy = { type: "error", error: { type: "rate_limit_error", message: "Too many requests" } };
+
+  test("does not try again a refusal at the spend cap, which passes only when the month turns", () => {
+    const capped = toCoreError(new APIError(429, spendCap, undefined, new Headers()), undefined);
+    expect(capped).toMatchObject({ status: 429, errorType: "rate_limit_error", retryable: false });
+    const limited = toCoreError(new APIError(429, busy, undefined, new Headers()), undefined);
+    expect(limited).toMatchObject({ status: 429, retryable: true });
+  });
+
   test("passes any other error as it is", () => {
     const mine = new Error("our own mapping's");
     expect(toCoreError(mine, undefined)).toBe(mine);

@@ -32,6 +32,7 @@ import {
   MalformedResponseError,
   readErrorEnvelope,
   readModels,
+  refusedAtSpendCap,
   refusedForWindow,
   toMessagesRequest,
 } from "./wire.ts";
@@ -172,7 +173,8 @@ export function toCoreError(error: unknown, signal: AbortSignal | undefined): un
     errorType: envelope.errorType,
     requestId: envelope.requestId ?? error.requestID ?? undefined,
     body,
-    retryable: isPassingStatus(error.status),
+    // A refusal at the spend cap is a 429 that does not pass until the month turns (ADR-0056).
+    retryable: isPassingStatus(error.status) && !refusedAtSpendCap(envelope),
     retryAfterMs: readRetryAfter(error.headers?.get("retry-after") ?? null),
     window: refusedForWindow(envelope),
   });
