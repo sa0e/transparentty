@@ -62,6 +62,7 @@ import {
   formatSessionClosed,
   formatSessionFolderGone,
   formatSessionFolderSet,
+  formatSessionRenamed,
   formatSessionStarted,
   formatSessionWriteFailed,
   formatSettingsSaved,
@@ -555,6 +556,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "agent_closed":
           notes(formatAgentClosed(event.parent, event.by !== undefined));
+          return;
+        case "session_renamed":
+          notes(formatSessionRenamed(event.session, event.name, event.file));
           return;
         case "agent_saved":
           notes(formatAgentSaved(event.agent.name, event.agent.file));

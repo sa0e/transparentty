@@ -1,7 +1,9 @@
 /**
  * A project's saved sessions (ADR-0028): listed for the page, one loaded back
  * into a log, and a lock that keeps a second run off a session. Each session
- * is its file, `<session>.jsonl`, in the project's folder of sessions.
+ * is its file, `<session>.jsonl`, in the project's folder of sessions; the
+ * name the user gave it, if any, is a small file beside it, `<session>.name`
+ * (ADR-0057), which goes where the session goes.
  */
 
 import { Buffer } from "node:buffer";
@@ -18,12 +20,14 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { AgentEvent } from "../core/agent-event.ts";
+import { nameOf } from "../core/command.ts";
 import type { Rule } from "../core/rules.ts";
 import { type SessionSummary, summaryOf } from "../core/session.ts";
 import { type TriedSessions, tryRules } from "../core/try-rules.ts";
 import { codeOf } from "./session-file.ts";
 
 const SUFFIX = ".jsonl";
+const NAMED = ".name";
 
 /**
  * The folder, inside the project's folder of sessions, that closed sessions
@@ -97,22 +101,91 @@ export function listClosedSessions(place: string): SessionSummary[] {
  */
 export function archiveSession(place: string, session: string): string | undefined {
   mkdirSync(join(place, ARCHIVED), { recursive: true, mode: 0o700 });
-  return moved(join(place, `${session}${SUFFIX}`), join(place, ARCHIVED, `${session}${SUFFIX}`));
+  return movedWithName(place, join(place, ARCHIVED), session);
 }
 
 /** Reopens a closed session: its file moves back. Returns where it now is; `undefined` when none is closed by that name. */
 export function unarchiveSession(place: string, session: string): string | undefined {
-  return moved(join(place, ARCHIVED, `${session}${SUFFIX}`), join(place, `${session}${SUFFIX}`));
+  return movedWithName(join(place, ARCHIVED), place, session);
 }
 
-/** Deletes a closed session's file for good. Returns the file it was; `undefined` when none is closed by that name. */
+/** Deletes a closed session's file for good, and its name. Returns the file it was; `undefined` when none is closed by that name. */
 export function deleteClosedSession(place: string, session: string): string | undefined {
   const file = join(place, ARCHIVED, `${session}${SUFFIX}`);
   try {
     unlinkSync(file);
-    return file;
   } catch {
     return undefined;
+  }
+  quietly(() => unlinkSync(join(place, ARCHIVED, `${session}${NAMED}`)));
+  return file;
+}
+
+/** A session's file moved from one folder to another, and its name with it; `undefined` when it did not move. */
+function movedWithName(from: string, to: string, session: string): string | undefined {
+  const file = moved(join(from, `${session}${SUFFIX}`), join(to, `${session}${SUFFIX}`));
+  if (file !== undefined) {
+    quietly(() => renameSync(join(from, `${session}${NAMED}`), join(to, `${session}${NAMED}`)));
+  }
+  return file;
+}
+
+/** What naming a session came to: the file its name is kept in, or why it was not named. */
+export type Naming =
+  | { readonly file: string }
+  | "unknown_session"
+  | "no_change"
+  | { readonly unwritable: string };
+
+/**
+ * Gives a session the name, as `nameOf` gives it, or takes its name away with
+ * the empty one: written whole to a file beside it, then put in place, so a
+ * run that stops halfway leaves the old name or the new.
+ */
+export function nameSession(place: string, session: string, name: string): Naming {
+  const file = sessionFileOf(place, session);
+  if (file === undefined) return "unknown_session";
+  const named = `${file.slice(0, -SUFFIX.length)}${NAMED}`;
+  if ((nameIn(named) ?? "") === name) return "no_change";
+  const written = `${named}.new`;
+  try {
+    if (name === "") unlinkSync(named);
+    else {
+      // One left by a run that stopped is cleared first, whatever it is, as a write to a named pipe would wait for good.
+      quietly(() => unlinkSync(written));
+      writeFileSync(written, `${name}\n`, { flag: "wx", mode: 0o600 });
+      renameSync(written, named);
+    }
+  } catch (error) {
+    return { unwritable: `${named} cannot be written (${codeOf(error)})` };
+  }
+  return { file: named };
+}
+
+/** The name the user gave a session, wherever it is; `undefined` when it has none. */
+export function sessionNameOf(place: string, session: string): string | undefined {
+  const file = sessionFileOf(place, session);
+  return file === undefined ? undefined : nameIn(`${file.slice(0, -SUFFIX.length)}${NAMED}`);
+}
+
+/** The name kept in a file, read as a name sent in a command is; nothing when it is missing, large or no name. */
+function nameIn(file: string): string | undefined {
+  try {
+    const found = statSync(file);
+    if (!found.isFile() || found.size > 1024) return undefined;
+    const name = nameOf(readFileSync(file, "utf8"));
+    return name === "" ? undefined : name;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Does something to a file that may not be there; nothing is lost when it fails. */
+function quietly(change: () => void): void {
+  try {
+    change();
+  } catch {
+    // Nothing there to change.
   }
 }
 
@@ -164,7 +237,13 @@ function listIn(folder: string, open: string | undefined): SessionSummary[] {
       const found = sizeAndTime(join(folder, name));
       // A name gone since the folder was read, moved or deleted by another run, is no session.
       if (found === undefined) return [];
-      const common = { session, bytes: found.bytes, open: session === open };
+      const given = nameIn(join(folder, `${session}${NAMED}`));
+      const common = {
+        session,
+        bytes: found.bytes,
+        open: session === open,
+        ...(given === undefined ? {} : { name: given }),
+      };
       // A file that cannot be read back is listed as such, not hidden.
       if (typeof loaded === "string") {
         const { at } = found;

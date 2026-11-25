@@ -483,6 +483,23 @@ describe("parseCommand", () => {
     }
   });
 
+  test("accepts a name for a saved session, cleaned as an agent's is, and refuses a session that is no file's name", () => {
+    expect(
+      parseCommand({ kind: "rename_session", session: "s1", name: " Release  notes " }),
+    ).toStrictEqual({
+      ok: true,
+      command: { kind: "rename_session", session: "s1", name: "Release notes" },
+    });
+    expect(parseCommand({ kind: "rename_session", session: "s1", name: "" })).toMatchObject({
+      ok: true,
+      command: { name: "" },
+    });
+    expect(parseCommand({ kind: "rename_session", session: "../s1", name: "x" })).toMatchObject({
+      ok: false,
+    });
+    expect(parseCommand({ kind: "rename_session", session: "s1" })).toMatchObject({ ok: false });
+  });
+
   test("accepts closing the conversation named, and refuses one that names none", () => {
     expect(parseCommand({ kind: "close_agent", conversation: 4 })).toStrictEqual({
       ok: true,

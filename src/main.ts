@@ -130,8 +130,10 @@ import {
   loadSession,
   lockedElsewhere,
   lockSession,
+  nameSession,
   placeOfSession,
   sessionFileOf,
+  sessionNameOf,
   trySessions,
   unarchiveSession,
 } from "./session/sessions.ts";
@@ -606,12 +608,14 @@ async function main(argv: string[], env: Environment): Promise<number> {
       log.append({ kind: "session_folder_gone", session, folder: opensAt, problem });
     else recordWorkspace(log, workspace);
     recordMoves(log);
+    const name = sessionNameOf(place, session);
     const opened = log.append({
       kind: "session_started",
       session,
       file: file.file,
       resumedAfter: loaded.events.length,
       ...(loaded.lostLine ? { lostLine: true as const } : {}),
+      ...(name === undefined ? {} : { name }),
     });
     closeUnfinished(log);
     askModels(log, "start");
@@ -725,6 +729,22 @@ async function main(argv: string[], env: Environment): Promise<number> {
     const file = archiveSession(place, session);
     if (file === undefined) return { refused: "unknown_session" };
     return { accepted: open.log.append({ kind: "session_archived", session, file }).id };
+  }
+
+  /**
+   * Names a saved session, open or not, or takes its name away (ADR-0057):
+   * kept in a file beside its own. One another run has open is refused.
+   */
+  function renameSession(session: string, name: string): CommandOutcome {
+    const place = placeOfSession(root, session);
+    if (place === undefined) return { refused: "unknown_session" };
+    if (lockedElsewhere(place, session, process.pid, isRunning)) return { refused: "in_use" };
+    const named = nameSession(place, session, name);
+    if (typeof named === "string") return { refused: named };
+    if ("unwritable" in named) return { refused: "unwritable_name", detail: named.unwritable };
+    const given = name === "" ? {} : { name };
+    const { file } = named;
+    return { accepted: open.log.append({ kind: "session_renamed", session, ...given, file }).id };
   }
 
   /**
@@ -1156,6 +1176,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
             return newChat();
           case "close_session":
             return closeSession(command.session);
+          case "rename_session":
+            return renameSession(command.session, command.name);
           case "choose_folder":
             return chooseFolder(command.folder);
           case "show_in_file_manager":

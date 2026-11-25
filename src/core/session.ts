@@ -33,6 +33,8 @@ export type SessionSummary = {
   readonly folder?: string;
   /** It is a chat, with no folder (ADR-0054). */
   readonly chat?: true;
+  /** The name the user gave it (ADR-0057), apart from `session`, the name of its file. */
+  readonly name?: string;
 };
 
 /** The longest title a session is given; its first prompt is cut there. */

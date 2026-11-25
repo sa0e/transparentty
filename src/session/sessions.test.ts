@@ -27,8 +27,10 @@ import {
   loadSession,
   lockedElsewhere,
   lockSession,
+  nameSession,
   placeOfSession,
   sessionFileOf,
+  sessionNameOf,
   trySessions,
   unarchiveSession,
 } from "./sessions.ts";
@@ -375,6 +377,61 @@ describe("sessions of every folder (ADR-0034)", () => {
 
   test("lists nothing when there is no sessions folder yet", () => {
     expect(listEverySession(join(base, "none"), undefined)).toEqual([]);
+  });
+});
+
+describe("naming a session (ADR-0057)", () => {
+  test("keeps a name beside its session, the user's alone, lists it, and takes it away", async () => {
+    save("s1", [conversation(1), prompt(2, "first")]);
+    const named = join(at(), "s1.name");
+
+    expect(nameSession(at(), "s1", "Release notes")).toEqual({ file: named });
+    expect(await readFile(named, "utf8")).toBe("Release notes\n");
+    expect((await stat(named)).mode & 0o777).toBe(0o600);
+    expect(sessionNameOf(at(), "s1")).toBe("Release notes");
+    expect(listSessions(at(), undefined)).toMatchObject([{ session: "s1", name: "Release notes" }]);
+    expect(nameSession(at(), "s1", "Release notes")).toBe("no_change");
+    expect(nameSession(at(), "s9", "Other")).toBe("unknown_session");
+
+    expect(nameSession(at(), "s1", "")).toEqual({ file: named });
+    expect(sessionNameOf(at(), "s1")).toBeUndefined();
+    expect(listSessions(at(), undefined)[0]).not.toHaveProperty("name");
+    expect(nameSession(at(), "s1", "")).toBe("no_change");
+  });
+
+  test("moves the name with its session when it is closed and reopened, and deletes it with it", async () => {
+    save("s1", [conversation(1)]);
+    nameSession(at(), "s1", "Notes");
+
+    archiveSession(at(), "s1");
+    expect(listClosedSessions(at())).toMatchObject([{ session: "s1", name: "Notes" }]);
+    expect(nameSession(at(), "s1", "Old notes")).toEqual({
+      file: join(at(), "archived", "s1.name"),
+    });
+    unarchiveSession(at(), "s1");
+    expect(listSessions(at(), undefined)).toMatchObject([{ session: "s1", name: "Old notes" }]);
+
+    archiveSession(at(), "s1");
+    deleteClosedSession(at(), "s1");
+    await expect(stat(join(at(), "archived", "s1.name"))).rejects.toThrow();
+  });
+
+  test("reads no name from a pipe, a large file or a broken one, writes over them, and says why it cannot", async () => {
+    save("s1", [conversation(1)]);
+    save("s2", [conversation(1)]);
+    save("s3", [conversation(1)]);
+    execFileSync("mkfifo", [join(at(), "s1.name")]);
+    execFileSync("mkfifo", [join(at(), "s1.name.new")]);
+    await writeFile(join(at(), "s2.name"), "x".repeat(2000));
+    await mkdir(join(at(), "s3.name"));
+
+    expect(sessionNameOf(at(), "s1")).toBeUndefined();
+    expect(sessionNameOf(at(), "s2")).toBeUndefined();
+    expect(nameSession(at(), "s1", "Piped")).toEqual({ file: join(at(), "s1.name") });
+    expect(sessionNameOf(at(), "s1")).toBe("Piped");
+    expect(nameSession(at(), "s3", "Folder")).toEqual({
+      unwritable: `${join(at(), "s3.name")} cannot be written (EISDIR)`,
+    });
   });
 });
 

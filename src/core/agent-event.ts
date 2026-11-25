@@ -123,7 +123,7 @@ export type EventBody =
    * events before this one included. A new session begins with its first
    * conversation. A saved session opened again has `resumedAfter`, its last
    * event as loaded, and `lostLine` when a half-written last line was left
-   * out of what was loaded.
+   * out of what was loaded, and `name`, the name the user gave it (ADR-0057).
    */
   | {
       readonly kind: "session_started";
@@ -131,6 +131,7 @@ export type EventBody =
       readonly file: string;
       readonly resumedAfter?: EventId;
       readonly lostLine?: true;
+      readonly name?: string;
     }
   /**
    * The session ends here, in this run, because another is being opened
@@ -144,6 +145,17 @@ export type EventBody =
   | { readonly kind: "session_unarchived"; readonly session: string; readonly file: string }
   /** A closed session's file was deleted for good. */
   | { readonly kind: "session_deleted"; readonly session: string; readonly file: string }
+  /**
+   * A saved session, open or not, was given a name by the user, kept in
+   * `file` beside it (ADR-0057); without `name`, its name was taken away, and
+   * `file` is where it was.
+   */
+  | {
+      readonly kind: "session_renamed";
+      readonly session: string;
+      readonly name?: string;
+      readonly file: string;
+    }
   /**
    * A folder of profiles was moved from its old name, `agents`, to its new
    * one, `profiles` (ADR-0034, G3 increment 4): the user's when the harness

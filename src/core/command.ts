@@ -200,6 +200,8 @@ export type Command =
    * on the strip or closed. A command names what to show, never a path.
    */
   | { readonly kind: "show_in_file_manager"; readonly session: string }
+  /** Name a saved session, on the strip or closed, as `nameOf` gives the name; the empty name takes its name away (ADR-0057). */
+  | { readonly kind: "rename_session"; readonly session: string; readonly name: string }
   /**
    * Open a link from a reply in the system's browser (ADR-0045, increment 2):
    * a web address only, which the agent opens as it shows a file (ADR-0033).
@@ -285,6 +287,7 @@ export type CommandOutcome =
  * - `no_conversation_named`: a prompt from a client names no conversation; one is started first, in the panel (ADR-0034, decision 4).
  * - `in_chat`: the open session is a chat, which has no folder to choose or open and starts from no profile (ADR-0054).
  * - `closed`: that conversation is closed for good, so it takes no prompt, split or name.
+ * - `unwritable_name`: the file that keeps a session's name cannot be written; the detail says why.
  */
 export type Refusal =
   | "busy"
@@ -323,6 +326,7 @@ export type Refusal =
   | "no_conversation_named"
   | "in_chat"
   | "closed"
+  | "unwritable_name"
   | NoRule
   | AnswerProblem;
 
@@ -524,7 +528,8 @@ export function parseCommand(value: unknown): ParsedCommand {
     kind === "close_session" ||
     kind === "reopen_session" ||
     kind === "delete_session" ||
-    kind === "show_in_file_manager"
+    kind === "show_in_file_manager" ||
+    kind === "rename_session"
   ) {
     // A session's name is a file's name in the sessions folder, so nothing that could lead elsewhere is taken.
     if (typeof session !== "string" || !/^[0-9A-Za-z][0-9A-Za-z._-]{0,99}$/.test(session)) {
@@ -533,7 +538,15 @@ export function parseCommand(value: unknown): ParsedCommand {
         problem: `A ${kind} command needs a "session": the name of a saved session`,
       };
     }
-    return { ok: true, command: { kind, session } };
+    if (kind !== "rename_session") return { ok: true, command: { kind, session } };
+    const name = nameOf((value as { readonly name?: unknown }).name);
+    if (name === undefined) {
+      return {
+        ok: false,
+        problem: `A rename_session command needs a "name" of at most ${MAX_NAME} characters, empty to take its name away`,
+      };
+    }
+    return { ok: true, command: { kind, session, name } };
   }
   if (kind === "open_link") {
     const { address } = value as { readonly address?: unknown };

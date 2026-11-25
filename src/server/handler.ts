@@ -391,6 +391,7 @@ const REFUSALS: Record<Refusal, string> = {
   no_conversation_named: "Start an agent first, then send it the prompt",
   in_chat: "This is a chat: it has no folder, and it starts from no profile",
   closed: "That agent is closed for good: it takes no more prompts",
+  unwritable_name: "The session's name cannot be written",
 };
 
 /** The request's body as text, or `undefined` once it is longer than `limit` characters. */

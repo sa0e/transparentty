@@ -15,6 +15,7 @@ import {
   formatServerStarted,
   formatSessionFolderGone,
   formatSessionFolderSet,
+  formatSessionRenamed,
   formatSettingsSaved,
   formatSplit,
   formatStarted,
@@ -39,6 +40,17 @@ describe("formatSettingsSaved", () => {
     ];
     expect(formatSettingsSaved("/c/settings.json", changed)).toBe(
       "[saved in /c/settings.json: OPENAI_BASE_URL, TRANSPARENTTY_MAX_ROUNDS in effect now; TRANSPARENTTY_SESSIONS_DIR from the next start]\n",
+    );
+  });
+});
+
+describe("formatSessionRenamed", () => {
+  test("says the name a session was given and where it is kept, or that it was taken away", () => {
+    expect(formatSessionRenamed("s1", "Release notes", "/s/s1.name")).toBe(
+      '[session s1: named "Release notes", in /s/s1.name]\n',
+    );
+    expect(formatSessionRenamed("s1", undefined, "/s/s1.name")).toBe(
+      "[session s1: its name taken away, from /s/s1.name]\n",
     );
   });
 });

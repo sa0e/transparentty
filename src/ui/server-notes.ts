@@ -95,6 +95,16 @@ export function formatAgentRenamed(
   return `[conversation ${conversation ?? "?"}: ${what}]\n`;
 }
 
+/** Says the name the user gave a session, kept in `file`, or that they took it away (ADR-0057). */
+export function formatSessionRenamed(
+  session: string,
+  name: string | undefined,
+  file: string,
+): string {
+  if (name === undefined) return `[session ${session}: its name taken away, from ${file}]\n`;
+  return `[session ${session}: named ${JSON.stringify(name)}, in ${file}]\n`;
+}
+
 /** Says that a conversation was closed for good, by the user or with its boss. */
 export function formatAgentClosed(conversation: number | undefined, withBoss: boolean): string {
   const how = withBoss ? "closed with its boss" : "closed for good";
