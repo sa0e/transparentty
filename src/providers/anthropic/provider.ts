@@ -6,7 +6,8 @@
  * (`toMessagesRequest`), the mapping of events (`toStreamEvents`) and of the
  * model list (`readModels`). What is the SDK's own is HTTP, the parsing
  * of the stream, and its errors, which are mapped to the core's here. This
- * file is the only place that imports it.
+ * file is the only place that imports it; the account's reader asks it for a
+ * client (ADR-0056).
  */
 
 import Anthropic, {
@@ -25,12 +26,14 @@ import type { StreamEvent } from "../../core/stream-event.ts";
 import { silentWireObserver, type WireObserver } from "../../core/wire-observer.ts";
 import { observedFetch } from "../observed-fetch.ts";
 import { type FetchLike, isPassingStatus, readRetryAfter } from "../sse-stream.ts";
+import { ANTHROPIC_PRICES } from "./prices.ts";
 import { streamErrorOf, toStreamEvents } from "./stream.ts";
 import {
   type AnthropicSettings,
   MalformedResponseError,
   readErrorEnvelope,
   readModels,
+  refusedAtSpendCap,
   refusedForWindow,
   toMessagesRequest,
 } from "./wire.ts";
@@ -55,6 +58,7 @@ export type AnthropicSdkOptions = {
 
 export class AnthropicSdkProvider implements Provider {
   readonly name = "anthropic";
+  readonly prices = ANTHROPIC_PRICES;
   /** Anthropic's rule for its signed reasoning. */
   readonly reasoning = "while_unchanged";
   readonly cacheMarkers = true;
@@ -66,24 +70,8 @@ export class AnthropicSdkProvider implements Provider {
     this.settings = settings;
   }
 
-  /**
-   * A client for one call: its traffic reported to that call's observer, and
-   * nothing done that the log would not show (ADR-0040, decisions 5 to 8):
-   * no retries of its own, no timeout of its own, no tracing, no logging, no
-   * setting read from the environment.
-   */
   #client(observer: WireObserver | undefined): Anthropic {
-    return new Anthropic({
-      apiKey: this.#options.apiKey,
-      baseURL: this.#options.baseUrl ?? DEFAULT_BASE_URL,
-      fetch: observedFetch(this.#options.fetch ?? fetch, observer ?? silentWireObserver),
-      maxRetries: 0,
-      timeout: NO_TIMEOUT,
-      openTelemetry: false,
-      logLevel: "off",
-      // Given, so that ANTHROPIC_WEBHOOK_SIGNING_KEY is not read; no webhook is ever checked here.
-      webhookKey: null,
-    });
+    return clientOf(this.#options, observer);
   }
 
   /**
@@ -144,6 +132,30 @@ export class AnthropicSdkProvider implements Provider {
 }
 
 /**
+ * A client for one call: its traffic reported to that call's observer, and
+ * nothing done that the log would not show (ADR-0040, decisions 5 to 8):
+ * no retries of its own, no timeout of its own, no tracing, no logging, no
+ * setting read from the environment. The account's reader (ADR-0056) is
+ * given one here too, so the SDK is made in one place.
+ */
+export function clientOf(
+  options: AnthropicSdkOptions,
+  observer: WireObserver | undefined,
+): Anthropic {
+  return new Anthropic({
+    apiKey: options.apiKey,
+    baseURL: options.baseUrl ?? DEFAULT_BASE_URL,
+    fetch: observedFetch(options.fetch ?? fetch, observer ?? silentWireObserver),
+    maxRetries: 0,
+    timeout: NO_TIMEOUT,
+    openTelemetry: false,
+    logLevel: "off",
+    // Given, so that ANTHROPIC_WEBHOOK_SIGNING_KEY is not read; no webhook is ever checked here.
+    webhookKey: null,
+  });
+}
+
+/**
  * The core's error for one the SDK threw (ADR-0040, decision 9), so the
  * harness's rules for trying again hold as they are: an abort stays the
  * runtime's; a failed connection is a `NetworkError`; an error status is an
@@ -170,7 +182,8 @@ export function toCoreError(error: unknown, signal: AbortSignal | undefined): un
     errorType: envelope.errorType,
     requestId: envelope.requestId ?? error.requestID ?? undefined,
     body,
-    retryable: isPassingStatus(error.status),
+    // A refusal at the spend cap is a 429 that does not pass until the month turns (ADR-0056).
+    retryable: isPassingStatus(error.status) && !refusedAtSpendCap(envelope),
     retryAfterMs: readRetryAfter(error.headers?.get("retry-after") ?? null),
     window: refusedForWindow(envelope),
   });
@@ -183,9 +196,14 @@ export function toCoreError(error: unknown, signal: AbortSignal | undefined): un
  * as a `MalformedResponseError` that says `notJson`; and anything else, a
  * body that broke off, as a `NetworkError`, as `sse-stream.ts` wraps it.
  */
-function toReadError(error: unknown, signal: AbortSignal | undefined, notJson: string): unknown {
+export function toReadError(
+  error: unknown,
+  signal: AbortSignal | undefined,
+  notJson: string,
+  api?: string,
+): unknown {
   if (error instanceof AnthropicError) return toCoreError(error, signal);
   if (error instanceof Error && error.name === "AbortError") return signal?.reason ?? error;
-  if (error instanceof SyntaxError) return new MalformedResponseError(notJson, error.message);
+  if (error instanceof SyntaxError) return new MalformedResponseError(notJson, error.message, api);
   return new NetworkError(FAILED, error);
 }

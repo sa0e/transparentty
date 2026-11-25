@@ -7,8 +7,10 @@
  * `JSON.stringify` unchanged: no class instances, no `undefined` values.
  */
 
+import type { MonthSpend } from "./account.ts";
 import type { CacheLifetime, CacheMarker } from "./cache.ts";
 import type { RequestOutline } from "./context.ts";
+import type { PriceTable } from "./cost.ts";
 import type { Effort } from "./effort.ts";
 import { ApiError } from "./errors.ts";
 import type { ListedModel, ToolOffer } from "./provider.ts";
@@ -240,6 +242,25 @@ export type EventBody =
    */
   | {
       readonly kind: "models_unlisted";
+      readonly provider: string;
+      readonly error: ErrorDescription;
+    }
+  /**
+   * The program asks a provider's account what has been spent this month
+   * (ADR-0056): `open` when a session opens with a page, `refresh` when a
+   * client asks again, `settings` when the account's key is saved. The
+   * exchange is recorded under it, then what came of it.
+   */
+  | {
+      readonly kind: "account_read_asked";
+      readonly provider: string;
+      readonly why: "open" | "refresh" | "settings";
+    }
+  /** What the account said, under its asking. */
+  | ({ readonly kind: "account_read"; readonly provider: string } & MonthSpend)
+  /** The account said nothing, under its asking: it refused the key, failed, or did not answer in time. */
+  | {
+      readonly kind: "account_not_read";
       readonly provider: string;
       readonly error: ErrorDescription;
     }
@@ -872,6 +893,8 @@ export type ProviderOffer = {
   readonly name: string;
   readonly model: string;
   readonly reasoning: ReasoningPolicy;
+  /** Its list prices, when its adapter has a table (ADR-0056), so a session read later is priced as it was then. */
+  readonly prices?: PriceTable;
 };
 
 /** Where a prompt came from: the command line, a client, or a boss that gave a subagent its task (ADR-0039). */

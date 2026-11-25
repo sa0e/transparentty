@@ -264,6 +264,11 @@ describe("parseCommand", () => {
       ok: true,
       command: { kind: "list_models" },
     });
+    // The Usage panel's Refresh (ADR-0056): it carries nothing, as list_models carries nothing.
+    expect(parseCommand({ kind: "read_account", provider: "anthropic" })).toStrictEqual({
+      ok: true,
+      command: { kind: "read_account" },
+    });
     expect(parseCommand({ kind: "start", model: "" })).toMatchObject({ ok: false });
     expect(parseCommand({ kind: "fork", after: 3, model: 7 })).toMatchObject({
       ok: false,

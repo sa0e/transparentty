@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { UsageReport } from "../core/agent-event.ts";
+import { type CostTotals, NO_COSTS } from "../core/totals.ts";
 import {
   formatFailure,
   formatPromptSuggested,
@@ -221,6 +222,27 @@ describe("formatTotals", () => {
     expect(formatTotals(2, { ...totals, requests: 1, uncounted: 0, writtenHour: 0 })).toBe(
       "[conversation 2 so far: 1 request · 12 sent at full price · 4696 read from the cache · 2382 written to it · 30 generated]\n",
     );
+  });
+
+  test("ends with the estimate at list prices, free, or nothing when no price is known", () => {
+    const totals = {
+      requests: 2,
+      uncounted: 0,
+      sent: 1,
+      read: 0,
+      written: 0,
+      writtenHour: 0,
+      generated: 2,
+    };
+    const ending = (costs: Partial<CostTotals>) =>
+      formatTotals(1, totals, { ...NO_COSTS, ...costs }).split("generated")[1];
+
+    expect(ending({ priced: 2, total: 0.04213 })).toBe(" · about $0.0421 at list prices]\n");
+    expect(ending({ priced: 1, unpriced: 1, total: 12.345 })).toBe(
+      " · about $12.35 at list prices, 1 with no price]\n",
+    );
+    expect(ending({ free: 2 })).toBe(" · free]\n");
+    expect(ending({ unpriced: 2 })).toBe("]\n");
   });
 });
 

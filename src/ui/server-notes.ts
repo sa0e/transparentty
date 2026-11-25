@@ -201,6 +201,22 @@ export function formatModelsUnlisted(provider: string, reason: string): string {
   return `[${provider} gave no list of models: ${reason}]\n`;
 }
 
+/** Says what a provider's account has spent this month, to the cent, as it said it, and how fresh that is (ADR-0056). */
+export function formatAccountRead(
+  provider: string,
+  month: string,
+  spent: number,
+  refreshedAt: string | undefined,
+): string {
+  const fresh = refreshedAt === undefined ? "" : `, complete to ${refreshedAt}`;
+  return `[${provider}'s account has spent $${spent.toFixed(2)} in ${month}${fresh}]\n`;
+}
+
+/** Says that a provider's account was not read, and why. */
+export function formatAccountNotRead(provider: string, reason: string): string {
+  return `[${provider}'s account was not read: ${reason}]\n`;
+}
+
 /** Says that the session is no longer saved, from which event on, and that the run goes on. */
 export function formatSessionWriteFailed(code: string, after: number): string {
   return `[the session is no longer saved (${code}): nothing after event ${after} is on disk; this run goes on in memory]\n`;

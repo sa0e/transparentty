@@ -1349,6 +1349,18 @@ describe("createTurns, with more than one provider", () => {
     });
   });
 
+  test("puts a provider's prices on record with it, when its adapter has a table", () => {
+    const { providers } = twoProviders();
+    const [first] = providers;
+    if (first === undefined) throw new Error("no provider");
+    const prices = { asOf: "2026-11-24", source: "a page", unlisted: "free", models: [] } as const;
+    const priced = { ...first, provider: { ...first.provider, prices } };
+
+    expect(providersAvailable([priced]).providers).toStrictEqual([
+      { name: "first", model: "m1", reasoning: "while_unchanged", prices },
+    ]);
+  });
+
   test("answers the first conversation with the first provider and its model, and records who answers it", async () => {
     const { log, turns, first, observed } = twoProviders();
 

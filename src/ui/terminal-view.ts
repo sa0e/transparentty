@@ -5,6 +5,7 @@ import type { StreamEvent } from "../core/stream-event.ts";
 import {
   applyTotalsEvent,
   conversationOfCall,
+  costsOf,
   EMPTY_TOTALS_STATE,
   totalsOf,
 } from "../core/totals.ts";
@@ -33,6 +34,8 @@ import {
   formatWindowReached,
 } from "./reply-notes.ts";
 import {
+  formatAccountNotRead,
+  formatAccountRead,
   formatAgentClosed,
   formatAgentDeleted,
   formatAgentRenamed,
@@ -327,7 +330,7 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
             const so = conversation === undefined ? undefined : totalsOf(totals, conversation);
             // A conversation's first request is its own tokens line; from the second, the sum says more.
             if (conversation !== undefined && so !== undefined && so.requests > 1)
-              notes(formatTotals(conversation, so));
+              notes(formatTotals(conversation, so, costsOf(totals, conversation)));
           }
           return;
         case "tool_run_started":
@@ -603,6 +606,15 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "models_unlisted":
           notes(formatModelsUnlisted(event.provider, event.error.message));
+          return;
+        case "account_read_asked":
+          // What came of it is the line; the request itself shows with `--wire`.
+          return;
+        case "account_read":
+          notes(formatAccountRead(event.provider, event.month, event.spent, event.refreshedAt));
+          return;
+        case "account_not_read":
+          notes(formatAccountNotRead(event.provider, event.error.message));
           return;
         case "server_request_refused":
           notes(formatRefusal(event));

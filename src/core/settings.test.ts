@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { listSettings, SETTING_NAMES, type SettingName, settingChanges } from "./settings.ts";
+import {
+  listSettings,
+  SETTING_NAMES,
+  type SettingName,
+  secretsIn,
+  settingChanges,
+} from "./settings.ts";
 
 /** The listing of one setting, out of a listing of all of them. */
 function listed(name: SettingName, given: Parameters<typeof listSettings>[0]) {
@@ -71,6 +77,25 @@ describe("listSettings", () => {
       secret: true,
     });
   });
+
+  test("keeps the Admin key as secret as the provider keys, in the log as well", () => {
+    const admin = "sk-ant-admin01-0123456789-abcd";
+    const given = {
+      values: { ANTHROPIC_ADMIN_KEY: admin },
+      sources: new Map([["ANTHROPIC_ADMIN_KEY", "file"]] as const),
+      defaults: {},
+    };
+    expect(JSON.stringify(listSettings(given))).not.toContain("sk-ant");
+    expect(listed("ANTHROPIC_ADMIN_KEY", given)).toEqual({
+      name: "ANTHROPIC_ADMIN_KEY",
+      source: "file",
+      secret: true,
+      ends: "abcd",
+    });
+    expect(settingChanges({}, { ANTHROPIC_ADMIN_KEY: admin })).toEqual([
+      { name: "ANTHROPIC_ADMIN_KEY", secret: "set" },
+    ]);
+  });
 });
 
 describe("listSettings, after a save", () => {
@@ -111,5 +136,18 @@ describe("settingChanges", () => {
     expect(settingChanges({ ANTHROPIC_API_KEY: "k" }, {})).toEqual([
       { name: "ANTHROPIC_API_KEY", secret: "cleared" },
     ]);
+  });
+});
+
+describe("secretsIn", () => {
+  test("gives every key of the environment and of the file, the one in effect or not", () => {
+    const environment = { ANTHROPIC_API_KEY: "env-key", OPENAI_API_KEY: " ", HOME: "/h" };
+    const file = { ANTHROPIC_API_KEY: " file-key ", ANTHROPIC_ADMIN_KEY: "admin-key" };
+    expect(secretsIn(environment, file)).toEqual([
+      { name: "ANTHROPIC_API_KEY", value: "env-key" },
+      { name: "ANTHROPIC_API_KEY", value: "file-key" },
+      { name: "ANTHROPIC_ADMIN_KEY", value: "admin-key" },
+    ]);
+    expect(secretsIn({ ANTHROPIC_BASE_URL: "http://a" })).toEqual([]);
   });
 });

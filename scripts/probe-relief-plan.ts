@@ -321,6 +321,7 @@ export function checksOf(readings: Partial<Record<RequestName, Reading>>): Check
               errorType: refused.error?.type,
               message: refused.error?.message,
               requestId: undefined,
+              code: undefined,
             }),
     },
   ];

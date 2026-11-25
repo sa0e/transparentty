@@ -5,6 +5,7 @@
  * view models, which hold facts only.
  */
 
+import type { AccountState } from "../../src/core/account.ts";
 import type {
   AgentEvent,
   Answerer,
@@ -19,12 +20,13 @@ import type { ContextItem } from "../../src/core/context.ts";
 import type { Message, ToolResultBlock } from "../../src/core/history.ts";
 import type { PlanItem, PlanState } from "../../src/core/plan.ts";
 import type { Question, QuestionAnswer } from "../../src/core/question.ts";
+import { LIMIT_KINDS, type LimitKind, type LimitReached } from "../../src/core/rate-limits.ts";
 import { CHARS_PER_TOKEN } from "../../src/core/relief.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { Rule } from "../../src/core/rules.ts";
 import type { OmissionReason } from "../../src/core/selection.ts";
 import type { ListedSetting, SettingName, SettingSource } from "../../src/core/settings.ts";
-import type { TokenTotals } from "../../src/core/totals.ts";
+import type { CallPricing, CostTotals, TokenTotals } from "../../src/core/totals.ts";
 import type {
   Happened,
   TriedCall,
@@ -68,6 +70,7 @@ import { folderName } from "./session-folder.ts";
 import type { SessionTab } from "./session-tabs.ts";
 import type { SubagentView, WorkLine } from "./subagents.ts";
 import type { InputField, ToolUse } from "./tools.ts";
+import { type LimitCard, PARTS as SPEND_PARTS, type Part as SpendPart } from "./usage.ts";
 
 /** A request as it went out: request line, headers, a blank line, the body. */
 export function requestText(request: WireRequest): string {
@@ -1002,81 +1005,255 @@ export const NO_CALLS_TEXT = "No agent in this session has called a tool yet.";
 export const CALL_COLUMNS = ["When", "Agent", "Tool", "What", "Decided by", "Ended"] as const;
 export const SHOW_CALL_TEXT = "Show this call in the Agent panel";
 
-/** The Usage panel (ADR-0036): its columns, and what its cells say. */
+/** The Usage panel (ADR-0056): what the session and each agent cost, at list prices. */
 export const USAGE_LABEL = "Usage";
-export const USAGE_COLUMNS = [
-  "Agent",
-  "Context",
-  "Requests",
-  "In",
-  "Out",
-  "Cache read · written",
-  "Rationed · summaries",
-  "Their tokens",
-] as const;
+export const SESSION_HEADING = "This session";
+export const SPEND_COLUMNS = ["Agent", "Model", "Cost", "Where it went", "Last call"] as const;
 export const SESSION_ROW_TEXT = "This session";
-export const NO_REQUEST_TEXT = "no request yet";
 export const CHOOSE_AGENT_TEXT = "Choose this agent";
+export const SPENT_LABEL = "Spent";
+export const CACHE_SAVED_LABEL = "The cache saved";
+export const OWN_WORK_LABEL = "Harness's own work";
+export const OWN_WORK_NOTE = "rationing, summaries, relief";
+/** What each part of the bar is, as the legend says it. */
+export const PART_TEXT: Readonly<Record<SpendPart, string>> = {
+  input: "input",
+  cacheWrite: "cache write",
+  cacheRead: "cache read",
+  output: "output and thinking",
+};
+/** Before a narrow row's last call, where the table's head is not shown. */
+export const LAST_CALL_PREFIX = "last ";
 
-/** A context's share of its model's limit, in whole percent; "<1%" for a little above nought. */
-export function shareText(held: number, limit: number): string {
-  const percent = Math.round((held / limit) * 100);
-  return percent === 0 && held > 0 ? "<1%" : `${percent}%`;
+/** The line beside the session's heading: the day the prices were read. */
+export function estimateText(asOf: readonly string[]): string {
+  return asOf.length === 0 ? "no prices known" : `estimate at list prices of ${asOf.join(" and ")}`;
 }
 
-/**
- * What a context's cell says when the pointer rests on it: the counts behind
- * its share, and the most the model itself takes when a server loaded it with less (ADR-0044).
- */
-export function contextTitle(held: number, limit: number, native?: number): string {
-  const counts = `Its newest request held ${tokenCountText(held)} of the ${numberText(limit)} its model takes (${shareText(held, limit)}).`;
-  if (native === undefined || native <= limit) return counts;
-  return `${counts} The server loaded it with ${numberText(limit)}; the model itself takes up to ${numberText(native)}.`;
+/** What that line says when the pointer rests on it. */
+export function estimateTitle(asOf: readonly string[]): string {
+  const how =
+    "Worked out by the harness from each call's token counts and its provider's list prices, for the model that answered.";
+  const read =
+    asOf.length === 0
+      ? ""
+      : ` The prices were read from each provider's page on ${asOf.join(" and ")}.`;
+  return `${how}${read} Gemini's are the paid tier's: a key on the free tier pays nothing. The local endpoint is free. What Anthropic bills is its own figure.`;
 }
 
-/** A context whose model has no limit in its provider's list. */
-export function unlimitedText(held: number): string {
-  return `${numberText(held)} · no limit listed`;
+/** Dollars to the cent; under a cent but above nought, "<$0.01"; below nought, with a minus sign. */
+export function moneyText(dollars: number): string {
+  const cents = Math.round(Math.abs(dollars) * 100);
+  if (cents === 0 && dollars > 0) return "<$0.01";
+  const sign = dollars < 0 && cents > 0 ? "−" : "";
+  return `${sign}$${(cents / 100).toFixed(2)}`;
 }
 
-export function unlimitedTitle(held: number, model: string | undefined): string {
-  return `Its newest request held ${tokenCountText(held)}. Its provider's list gives no limit for ${model ?? "its model"}. A server that loads its models gives one only for a model it has loaded, which a request does. A provider that keeps its own cache may count only what it did not already hold, so this can be less than what the agent was given.`;
+/** Dollars to a hundredth of a cent, for a figure's hover text. */
+export function exactMoneyText(dollars: number): string {
+  return `${dollars < 0 ? "−" : ""}$${Math.abs(dollars).toFixed(4)}`;
 }
 
-/** A count of tokens with its thousands set apart, as in "38,412 tokens" and "1 token". */
-function tokenCountText(count: number): string {
-  return `${numberText(count)} ${count === 1 ? "token" : "tokens"}`;
+/** A cost's cell: dollars when something was priced, else why there are none; a dash before any call. */
+export function spendText(costs: CostTotals): string {
+  const { priced, free, unpriced, uncounted, total } = costs;
+  if (priced > 0) return moneyText(total);
+  if (unpriced > 0) return "no price";
+  if (free > 0) return "free";
+  return uncounted > 0 ? "not counted" : "—";
 }
 
-/** Tokens in: sent at the full price, read from the cache and written to it. */
-export function inText({ sent, read, written }: TokenTotals): string {
-  return numberText(sent + read + written);
+/** What a cost's cell says when the pointer rests on it: the figure exactly, in its parts, and what was left out. */
+export function spendTitle(costs: CostTotals): string {
+  const { priced, free, unpriced, uncounted, total } = costs;
+  const parts = SPEND_PARTS.map((part) => `${PART_TEXT[part]} ${exactMoneyText(costs[part])}`);
+  const figure =
+    priced === 0
+      ? ""
+      : `About ${exactMoneyText(total)} at list prices, for ${countOf(priced, "call")}: ${parts.join(", ")}.`;
+  const others = [
+    free === 0 ? "" : `${countOf(free, "call")} free`,
+    unpriced === 0 ? "" : `${countOf(unpriced, "call")} with no price known for its model`,
+    uncounted === 0 ? "" : `${countOf(uncounted, "call")} the provider counted nothing of`,
+  ].filter((text) => text !== "");
+  const rest = others.length === 0 ? "" : `${others.join("; ")}.`;
+  return [figure, rest].filter((text) => text !== "").join(" ") || "No call yet.";
 }
 
-/** What the cache read, then what it wrote. */
-export function cacheCellText({ read, written }: TokenTotals): string {
-  return `${numberText(read)} · ${numberText(written)}`;
+/** What an agent's newest call of its own cost; a dash before one. */
+export function lastCallText(last: CallPricing | undefined): string {
+  if (last === undefined) return "—";
+  switch (last.kind) {
+    case "priced":
+      return moneyText(last.cost.total);
+    case "free":
+      return "free";
+    case "unpriced":
+      return "no price";
+    case "uncounted":
+      return "not counted";
+  }
 }
 
-/** What rationing and summarizing calls were counted for, in and out together; a dash when none was made. */
-export function sideTokensText(side: TokenTotals): string {
-  return side.requests === 0
-    ? "—"
-    : numberText(side.sent + side.read + side.written + side.generated);
-}
-
-/** The results rationed and the summaries accepted, and their calls' whole count. */
-export function sideWorkTitle(
-  rationed: number,
-  summarized: number,
-  side: TokenTotals,
-  relieved = 0,
+/** A row's hover text: everything its cells hold, for a narrow panel that shows only some. */
+export function spendRowTitle(
+  name: string,
+  model: string | undefined,
+  costs: CostTotals,
+  last: CallPricing | undefined,
 ): string {
-  const by = relieved === 0 ? "" : `, ${relieved} put in place by relief`;
-  const done = `${countOf(rationed, "tool result")} rationed, ${summarized} ${summarized === 1 ? "summary" : "summaries"} accepted${by}.`;
-  return side.requests === 0
-    ? done
-    : `${done} Their calls: ${totalsText(side)}. Counted in In and Out too.`;
+  const by = model === undefined ? "" : ` · ${model}`;
+  const exact = last?.kind === "priced" ? exactMoneyText(last.cost.total) : lastCallText(last);
+  const lastCall = last === undefined ? "" : ` Last call: ${exact}.`;
+  return `${name}${by}. ${spendTitle(costs)}${lastCall}`;
+}
+
+/** The Usage panel's account block (ADR-0056): what the provider's own responses said. */
+export const ACCOUNT_HEADING = "Anthropic account";
+
+/** The reset card: when the tier's monthly spend cap starts again. */
+export const CAP_RESET_LABEL = "Spend cap resets";
+export const CAP_RESET_NOTE = "00:00 UTC";
+
+/** The day it resets, as UTC counts it: "1 Dec". */
+export function capResetText(at: number): string {
+  const day = new Date(at);
+  return `${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`;
+}
+
+export function capResetTitle(at: number): string {
+  return `Anthropic's monthly spend cap, set by the organization's tier, starts again at 00:00 UTC on the first of each month: ${new Date(at).toLocaleString()} where you are. A request past the cap is refused until then.`;
+}
+
+/** The link to the Console's Billing page, which the agent opens in the browser (ADR-0045). */
+export const BILLING_LABEL = "Billing ↗";
+export const BILLING_TITLE =
+  "Open the Console's Billing page in your browser: the credit balance is there, as no API gives it.";
+
+/** Why the panel shows no account for a provider set up besides Anthropic. */
+const NO_ACCOUNT_TEXT: Readonly<Record<string, string>> = {
+  gemini: "Gemini: its API key gives no account data",
+  "openai-compatible": "The endpoint: counted as free",
+};
+
+/** One line for the providers set up besides Anthropic. */
+export function otherAccountsText(providers: readonly string[]): string {
+  return providers.map((name) => NO_ACCOUNT_TEXT[name] ?? `${name}: no account data`).join(" · ");
+}
+
+/** The month's card: Anthropic's own figure, read with the Admin key. */
+export const MONTH_SPENT_LABEL = "Spent this month";
+export const READ_ACCOUNT_LABEL = "Read the month again";
+const NO_ACCOUNT_KEY_NOTE = "set an Admin key in Settings";
+const NO_ACCOUNT_KEY_TITLE =
+  "An Admin key, in Settings under Anthropic, lets this panel read what the organization has spent this month from Anthropic's Admin API. Only an organization can make one: an individual account must be made an organization first, in the Console.";
+
+/** The card's value: Anthropic's figure to the cent, that it is being read, or a dash. */
+export function monthSpentText({ keyed, asking, read, failed }: AccountState): string {
+  if (read !== undefined) return moneyText(read.spent);
+  return keyed && asking !== undefined && failed === undefined ? "reading…" : "—";
+}
+
+/** The line under it: that no key is set, that the newest read failed, or how fresh the figure is. */
+export function monthNoteText({ keyed, read, failed }: AccountState, now: number): string {
+  if (!keyed) return NO_ACCOUNT_KEY_NOTE;
+  if (failed !== undefined) return `not read: ${failed.message}`;
+  if (read?.refreshedAt === undefined) return "";
+  return `complete to ${startedText(Date.parse(read.refreshedAt), now)}`;
+}
+
+/** What the card says on hover: whose figure, for which month, each model, how fresh, and when it was read. */
+export function monthTitle(
+  { keyed, read, failed }: AccountState,
+  nameOf: (model: string) => string,
+): string {
+  if (!keyed) return NO_ACCOUNT_KEY_TITLE;
+  const lines: string[] = [];
+  if (read !== undefined) {
+    const [year, month] = read.month.split("-");
+    lines.push(
+      `Anthropic's own figure for ${MONTHS[Number(month) - 1]} ${year}, after discounts and before credits, read at ${timeOfDayText(read.at)}:`,
+      ...read.byModel.map(
+        ({ model, spent }) => `${model === null ? "no model" : nameOf(model)}: ${moneyText(spent)}`,
+      ),
+      read.refreshedAt === undefined
+        ? "Anthropic did not say how far its data is complete."
+        : `Its data is complete to ${new Date(read.refreshedAt).toLocaleString()}: it runs an hour or more behind.`,
+    );
+  }
+  if (failed !== undefined) {
+    lines.push(`The newest read, at ${timeOfDayText(failed.at)}, failed: ${failed.message}`);
+  }
+  return lines.length === 0 ? "Reading the month from Anthropic's Admin API." : lines.join("\n");
+}
+
+/** Each limit as a card's line says it. */
+const LIMIT_TEXT: Readonly<Record<LimitKind, string>> = {
+  requests: "requests",
+  tokens: "tokens",
+  "input-tokens": "input",
+  "output-tokens": "output",
+};
+
+/** A rate-limit card's label: the model it is for. */
+export function rateLimitLabel(model: string): string {
+  return `Rate limit · ${model}`;
+}
+
+/** The share of the tightest limit left, rounded down, so it never says more than there is. */
+export function freeText(free: number): string {
+  return `${Math.floor(free * 100)}% free`;
+}
+
+/** A count rounded down to three figures: 1.99M, 400K, 3,998. */
+export function shortCountText(count: number): string {
+  if (count >= 1_000_000) return `${Math.floor(count / 10_000) / 100}M`;
+  if (count >= 10_000) return `${Math.floor(count / 100) / 10}K`;
+  return numberText(count);
+}
+
+/** A moment as the clock on the wall shows it, in the user's own time: 14:02:31. */
+export function timeOfDayText(moment: number): string {
+  const time = new Date(moment);
+  const two = (value: number): string => String(value).padStart(2, "0");
+  return `${two(time.getHours())}:${two(time.getMinutes())}:${two(time.getSeconds())}`;
+}
+
+/** The card's line: the tightest limit, what is left of it, and when it is full again. */
+export function limitNoteText(card: LimitCard): string {
+  if (card.tightest === undefined) return "";
+  const { kind, limit } = card.tightest;
+  return `${LIMIT_TEXT[kind]} ${shortCountText(limit.remaining)} of ${shortCountText(limit.limit)} left · full by ${timeOfDayText(Date.parse(limit.reset))}`;
+}
+
+/** What the card says when the pointer rests on it: every limit, and when the response said them. */
+export function limitTitle(card: LimitCard): string {
+  const { limits, model, at } = card.limits;
+  const each = LIMIT_KINDS.flatMap((kind) => {
+    const limit = limits[kind];
+    return limit === undefined
+      ? []
+      : [
+          `${LIMIT_TEXT[kind]} ${numberText(limit.remaining)} of ${numberText(limit.limit)} left, full by ${timeOfDayText(Date.parse(limit.reset))}`,
+        ];
+  });
+  return `As the newest response for ${model} said at ${timeOfDayText(at)}: ${each.join("; ")}. A limit refills all the time, not at a fixed moment.`;
+}
+
+export const PAUSED_LABEL = "Anthropic paused";
+
+/** When a paused account returns, short: "until 1 Dec"; as the refusal said it when it is not a date. */
+export function pausedText({ until }: LimitReached): string {
+  const date = until === undefined ? null : /^(\d{4})-(\d{2})-(\d{2})/.exec(until);
+  if (date === null) return until === undefined ? "until access returns" : `until ${until}`;
+  return `until ${Number(date[3])} ${MONTHS[Number(date[2]) - 1]}`;
+}
+
+/** Which limit paused it, and the time of day access returns. */
+export function pausedNoteText({ kind, until }: LimitReached): string {
+  const which = kind === "spend_cap" ? "monthly spend cap reached" : "your own spend limit reached";
+  const time = until === undefined ? null : / (\d{2}:\d{2} UTC)$/.exec(until);
+  return time === null ? which : `${time[1]} · ${which}`;
 }
 
 /** Which agent made a call: its conversation, and the profile it was started as. */
@@ -2022,7 +2199,10 @@ export const SETTING_GROUPS: readonly {
 }[] = [
   {
     heading: "Anthropic",
-    names: ["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_THINKING"],
+    // The Admin API answers an organization only (ADR-0056, the probe's note).
+    about:
+      "The admin key lets Usage read what the organization spent this month. Only an organization can make one: an individual account must be made an organization first, in the Console.",
+    names: ["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_THINKING", "ANTHROPIC_ADMIN_KEY"],
   },
   {
     heading: "OpenAI-compatible endpoint",
@@ -2061,6 +2241,7 @@ export const SETTING_LABELS: Readonly<Record<SettingName, string>> = {
   ANTHROPIC_API_KEY: "API key",
   ANTHROPIC_BASE_URL: "Address",
   ANTHROPIC_THINKING: "Reasoning",
+  ANTHROPIC_ADMIN_KEY: "Admin key",
   OPENAI_BASE_URL: "Address",
   OPENAI_API_KEY: "API key",
   GEMINI_API_KEY: "API key",
@@ -2080,6 +2261,7 @@ export const SETTING_LABELS: Readonly<Record<SettingName, string>> = {
 const UNSET_TEXT: Readonly<Partial<Record<SettingName, string>>> = {
   ANTHROPIC_API_KEY: "not set: Anthropic is off",
   ANTHROPIC_BASE_URL: "Anthropic's own",
+  ANTHROPIC_ADMIN_KEY: "not set: no month's spend in Usage",
   OPENAI_BASE_URL: "not set: the endpoint is off",
   OPENAI_API_KEY: "not set: none is sent",
   GEMINI_API_KEY: "not set: Gemini is off",

@@ -149,7 +149,7 @@ The mechanism is built up incrementally. Its first piece, reporting raw HTTP tra
 The graphical interface (`gui/`, built with `bun run gui:build`; [ADR-0010](adr/0010-gui-in-react-served-by-the-agent.md)) runs in the desktop window, which starts the harness with `--serve` ([ADR-0033](adr/0033-the-desktop-window-is-electron-around-the-agent-and-the-agent-shows-files.md), [ADR-0034](adr/0034-each-session-has-its-own-folder-and-its-agents-start-from-the-session-panel.md)); a browser tab is unsupported. It is a workspace of panels the user arranges ([ADR-0011](adr/0011-panel-workspace-with-dockview.md)), read in three levels ([ADR-0035](adr/0035-the-page-is-read-in-levels-and-shared-panels-sit-on-a-rail-outside-the-session.md)):
 
 - **What every session of a folder shares,** in sheets opened from a rail at the window's left edge: Profiles; Prompts; Rules; and Tools, the tools the run offers, each with its input and its use in the session in front. Settings sits at the rail's foot ([ADR-0049](adr/0049-settings-are-a-file-of-ours-set-from-the-page-with-the-environment-over-them.md)). A chat, a session with no folder, has no Rules or Tools ([ADR-0054](adr/0054-a-chat-is-a-session-with-no-folder-no-tools-and-its-own-prompt.md)).
-- **The session:** the Session panel (Chat in a chat), with the session's folder and its agents as a tree, a split under the agent it was split from and a subagent under its boss, where an agent is chosen and a new one started; Calls, every tool call of the session; Events, the event log itself; Usage, what each agent and the session were counted for ([ADR-0036](adr/0036-the-usage-panel-sums-the-log-per-agent-against-the-models-listed-limit.md)); and the Monitor, every agent at once ([ADR-0048](adr/0048-the-monitor-panel-shows-every-agent-live.md)).
+- **The session:** the Session panel (Chat in a chat), with the session's folder and its agents as a tree, a split under the agent it was split from and a subagent under its boss, where an agent is chosen and a new one started; Calls, every tool call of the session; Events, the event log itself; Usage, what the session and each agent cost at list prices ([ADR-0056](adr/0056-the-usage-panel-shows-money-each-agents-cost-and-the-accounts-month.md)); and the Monitor, every agent at once ([ADR-0048](adr/0048-the-monitor-panel-shows-every-agent-live.md)).
 - **The agent chosen in the Session panel:** Agent, its conversation, which streams, with a box to send a prompt and, while a reply is awaited, a button to stop it; History, everything that was said, with what one request did with each item: sent it, left it out and why, or was built before it existed; Context, each part of its next request with its whole text, opened from a piece of the Monitor's bar ([ADR-0053](adr/0053-the-context-panel-shows-each-parts-text-opened-from-the-monitors-chart.md)); Context-old, the desk, what the next request will hold, drawn as tiles sized by their text ([ADR-0020](adr/0020-the-context-is-drawn-as-a-desk.md)), and behind it each request that was sent, its settings and the items the model was given, with their sizes ([ADR-0012](adr/0012-context-panel-reads-an-outline-the-agent-records.md)); and the Inspector, which shows each of its HTTP exchanges as sent and as it arrived.
 
 Each panel and sheet is a fold over the same log: each event in turn updates what it shows. The Profiles, Prompts and Settings sheets also read lists the server serves, as do the pickers that offer a profile or a prompt. A panel behind another tab takes in nothing until it is shown; the Events, Inspector and Calls lists draw only their newest rows, Events folding each run of a reply's pieces into one row, and those three and the Monitor have a switch that stops them recording, while the log goes on ([ADR-0051](adr/0051-a-list-panel-draws-its-newest-rows-and-can-stop-recording.md)). The History panel folds with core's own `applyHistoryEvent`, the function the harness builds its requests from. Context, Context-old and the Monitor read an outline of each request that the harness records as an event (`context_sent`); the provider adapter makes it from the bytes that were sent, so the page knows no provider's format.
@@ -280,6 +280,7 @@ Each kind holds the facts of what happened and no display text. By what they rec
 - **The run:** `providers_available`, `tools_available`, `rules_available`, `server_started`, `server_request_refused`, `prompt_file_written`, `profiles_moved`, `prompt_moved`.
 - **Sessions:** `session_started`, `session_closed`, `session_archived`, `session_unarchived`, `session_deleted`, `session_folder_set`, `session_folder_gone`, `session_write_failed`, `chat_opened`.
 - **The providers' lists of models:** `models_asked`, `models_listed`, `models_unlisted`.
+- **Anthropic's account, read with the Admin key (ADR-0056):** `account_read_asked`, `account_read`, `account_not_read`.
 - **What the page asked the harness to do:** `file_show_asked`, `file_shown`, `file_not_shown`, `link_open_asked`, `link_opened`, `link_not_opened`, `folder_open_asked`, `folder_opened`, `folder_not_opened`.
 - **A conversation and its settings:** `conversation_started`, `system_prompt_set`, `agent_set`, `cache_lifetime_set`, `effort_set`, `rationing_set`.
 - **A prompt and its model calls:** `prompt_submitted`, `harness_message_sent`, `prompt_suggested`, `context_selected`, `model_call_started`, `context_sent`, `reply`, `reply_completed`, `reply_failed`, `reply_cancelled`, `retry_scheduled`, `cancel_requested`, `round_limit_reached`.
@@ -299,7 +300,7 @@ Commands (`command.ts`; [ADR-0009](adr/0009-local-protocol-and-its-security-boun
 - **A tool call waiting on the user:** `allow`, `always_allow`, `deny`, `answer`.
 - **Sessions:** `new_session`, `new_chat`, `open_session`, `close_session`, `reopen_session`, `delete_session`, `choose_folder`.
 - **What the user keeps:** `save_agent`, `delete_agent`, `save_memory`, `save_prompt`, `delete_prompt`, `save_settings`.
-- **The providers and the system:** `list_models`, `open_folder`, `open_link`, `show_in_file_manager`.
+- **The providers and the system:** `list_models`, `read_account`, `open_folder`, `open_link`, `show_in_file_manager`.
 
 ```ts
 type Command =
@@ -1153,6 +1154,31 @@ Its increments, each with a brief of its own:
    - The whole program against a stand-in, then against Google with the owner's key: a prompt, a tool round and a second turn, in the window.
    - A harder prompt, to see whether thought summaries come.
    - The notes go in `docs/research/`.
+
+## The Usage panel, redone as money
+
+On 2026-11-24 the owner asked for the Usage panel to be redone around billing, since the Monitor and the Context panel now show its tokens: what the account has spent, when its limit resets, and what each agent cost. Decided the same day in [ADR-0056](adr/0056-the-usage-panel-shows-money-each-agents-cost-and-the-accounts-month.md).
+
+- **The account block, on top:** Anthropic's own figure for the month, read with an Admin key from its cost endpoint, hours behind and before credits; when the spend cap resets; the rate-limit headers already logged; a link to the Console's Billing page. No credit balance, which no API gives.
+- **The session's spend, below:** each agent's cost, a subagent under its boss, from its calls' counts and a dated price table per provider, which the log records at start; what the cache saved; what the harness's own work cost.
+- **Every figure says where it came from:** Anthropic's with the time its data is complete to, the harness's as an estimate at the table's date.
+- **It reads well narrow:** the cards wrap, and below about 520px and about 260px an agent's row sheds what fits in its hover text.
+
+Its increments, each with a brief of its own:
+
+1. **The probe,** read-only and not billed, once the owner has an Admin key: the month's cost whole, by model and by cost and token type; whether the account is an organization; the rate-limit headers of a recorded response. A note and a recording with the amounts replaced.
+2. **Prices in core:** the type, each provider's table carried in `providers_available`, Anthropic's and Gemini's tables read from their pricing pages that day, the endpoint's empty one, and `costOf` in `src/core/cost.ts`.
+3. **Cost in the totals,** per conversation, per kind of call and per kind of token, with the cache's saving; the terminal's line for a conversation adds the estimate.
+4. **The page, the session half,** with the narrow layouts. The old columns go; what the Monitor still uses stays.
+5. **Rate limits from the log,** and a spend-cap refusal, with their card.
+6. **The account read in the harness.**
+   - 6a: the `ANTHROPIC_ADMIN_KEY` setting, its place in Settings, withheld from a command's environment and masked in results.
+   - 6b: the `AccountReader` port, its SDK adapter and its events.
+   - 6c: the `read_account` command, and the read when a session opens or the key is saved.
+7. **The page, the account half.**
+   - 7a: the month's card, Refresh, and the states with no key, an error and no data yet.
+   - 7b: the reset, the Billing link, and the line for the other providers.
+8. **A live check in the desktop window,** approved first.
 
 ## Known weak spots to revisit
 

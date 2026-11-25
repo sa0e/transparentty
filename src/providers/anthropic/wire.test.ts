@@ -401,11 +401,17 @@ describe("readErrorEnvelope", () => {
       errorType: "overloaded_error",
       message: "Overloaded",
       requestId: "req_1",
+      code: undefined,
     });
   });
 
   test("reports every field as undefined for anything else", () => {
-    const nothing = { errorType: undefined, message: undefined, requestId: undefined };
+    const nothing = {
+      errorType: undefined,
+      message: undefined,
+      requestId: undefined,
+      code: undefined,
+    };
 
     expect(readErrorEnvelope(undefined)).toEqual(nothing);
     expect(readErrorEnvelope({ error: "boom" })).toEqual(nothing);

@@ -2287,7 +2287,8 @@ function answererOf({ provider, model }: ProviderChoice): Answerer {
 
 /**
  * What a run can ask, as the log records it before its first conversation:
- * each provider's name, model and rule for reasoning, never a key.
+ * each provider's name, model and rule for reasoning, and its prices where
+ * its adapter has a table (ADR-0056); never a key.
  */
 export function providersAvailable(
   providers: readonly ProviderChoice[],
@@ -2297,6 +2298,7 @@ export function providersAvailable(
       name: provider.name,
       model,
       reasoning: provider.reasoning,
+      ...(provider.prices === undefined ? {} : { prices: provider.prices }),
     }),
   );
   return { kind: "providers_available", providers: offers };

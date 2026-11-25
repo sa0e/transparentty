@@ -1,6 +1,7 @@
 import type { CallOptions, ListedModel, ModelRequest, Provider } from "../../core/provider.ts";
 import type { StreamEvent } from "../../core/stream-event.ts";
 import type { OpenAiCompatibleClient } from "./client.ts";
+import { ENDPOINT_PRICES } from "./prices.ts";
 import { toChatRequest } from "./wire.ts";
 
 /**
@@ -9,6 +10,7 @@ import { toChatRequest } from "./wire.ts";
  */
 export class OpenAiCompatibleProvider implements Provider {
   readonly name = "openai-compatible";
+  readonly prices = ENDPOINT_PRICES;
   /**
    * Its earlier reasoning is never sent back: the server drops it before the
    * model sees it, measured on 2026-11-13.

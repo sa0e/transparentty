@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { SETTING_NAMES } from "../../src/core/settings.ts";
+import { NO_COSTS } from "../../src/core/totals.ts";
 import type { CallRow } from "./call-feed.ts";
 import type { Exchange } from "./exchanges.ts";
 import type { RuleRow, RulesView } from "./rules.ts";
@@ -22,13 +23,13 @@ import {
   cacheText,
   calledByText,
   callWhatText,
+  capResetText,
   chainHeading,
   changeCountText,
   clock,
   clockText,
   closeAgentConfirmText,
   closedSessionsText,
-  contextTitle,
   costText,
   countOf,
   decidedText,
@@ -42,10 +43,13 @@ import {
   endedText,
   entryLabelText,
   entryMarkText,
+  estimateText,
   eventsHeadText,
+  exactMoneyText,
   fateText,
   fieldKindText,
   firstLine,
+  freeText,
   gapText,
   groupHeadingText,
   headerOf,
@@ -54,24 +58,34 @@ import {
   itemsText,
   kindChipText,
   labelOf,
+  lastCallText,
   lifetimeText,
+  limitNoteText,
   limitText,
+  limitTitle,
   listGapText,
   markersText,
   marksLine,
   markText,
   messageLine,
   meterPieceTitle,
+  moneyText,
   monitorOffText,
+  monthNoteText,
+  monthSpentText,
+  monthTitle,
   moreText,
   newSessionNote,
   nodeText,
   offeredText,
   offText,
   olderRowsText,
+  otherAccountsText,
   ownLifetimeText,
   partLabelText,
   partTitleText,
+  pausedNoteText,
+  pausedText,
   piecesDetailText,
   piecesText,
   pileText,
@@ -100,13 +114,14 @@ import {
   SETTING_GROUPS,
   SETTING_LABELS,
   settingValueText,
-  shareText,
+  shortCountText,
   showAllText,
   showShortfallText,
-  sideTokensText,
-  sideWorkTitle,
   sizeText,
   speedText,
+  spendRowTitle,
+  spendText,
+  spendTitle,
   startedText,
   subagentFactsText,
   subagentOfText,
@@ -122,7 +137,6 @@ import {
   toolsSummaryText,
   toolUseText,
   totalsText,
-  unlimitedText,
   whoText,
   windowLineText,
   workLineText,
@@ -1297,43 +1311,43 @@ describe("an agent's row in the Session panel", () => {
   });
 });
 
-describe("the Usage panel's cells", () => {
-  const side = {
-    requests: 2,
-    uncounted: 0,
-    sent: 3200,
-    read: 0,
-    written: 0,
-    writtenHour: 0,
-    generated: 85,
-  };
+describe("the Usage panel's cells (ADR-0056)", () => {
+  const priced = { ...NO_COSTS, input: 0.5, output: 0.62, total: 1.12, priced: 3 };
 
-  test("say a context's share in whole percent, a little above nought as under one", () => {
-    expect(shareText(38_412, 1_000_000)).toBe("4%");
-    expect(shareText(1200, 1_000_000)).toBe("<1%");
-    expect(shareText(0, 1_000_000)).toBe("0%");
-    expect(contextTitle(38_412, 1_000_000)).toBe(
-      "Its newest request held 38,412 tokens of the 1,000,000 its model takes (4%).",
-    );
-    expect(unlimitedText(21_300)).toBe("21,300 · no limit listed");
-    // A server that loaded the model with less than it takes says both (ADR-0044).
-    expect(contextTitle(5240, 8448, 262_144)).toBe(
-      "Its newest request held 5,240 tokens of the 8,448 its model takes (62%). The server loaded it with 8,448; the model itself takes up to 262,144.",
-    );
-    expect(contextTitle(5240, 8448, 8448)).toBe(
-      "Its newest request held 5,240 tokens of the 8,448 its model takes (62%).",
-    );
+  test("say dollars to the cent, a little above nought as under a cent, and below nought with a minus", () => {
+    expect(moneyText(1.124)).toBe("$1.12");
+    expect(moneyText(0.004)).toBe("<$0.01");
+    expect(moneyText(0)).toBe("$0.00");
+    expect(moneyText(-0.12)).toBe("−$0.12");
+    expect(exactMoneyText(0.00421)).toBe("$0.0042");
   });
 
-  test("say what rationing and summaries did, and what their calls cost", () => {
-    expect(sideTokensText(side)).toBe("3,285");
-    expect(sideTokensText({ ...side, requests: 0 })).toBe("—");
-    expect(sideWorkTitle(1, 2, side)).toBe(
-      "1 tool result rationed, 2 summaries accepted. Their calls: 2 requests · 0 read from the cache · 0 written to it · 3,200 at full price · 85 out. Counted in In and Out too.",
+  test("say a cost, or why there is none", () => {
+    expect(spendText(priced)).toBe("$1.12");
+    expect(spendText({ ...NO_COSTS, free: 2 })).toBe("free");
+    expect(spendText({ ...NO_COSTS, unpriced: 1, free: 1 })).toBe("no price");
+    expect(spendText({ ...NO_COSTS, uncounted: 1 })).toBe("not counted");
+    expect(spendText(NO_COSTS)).toBe("—");
+  });
+
+  test("say on hover the figure exactly, its parts, and the calls left out", () => {
+    expect(spendTitle({ ...priced, unpriced: 1 })).toBe(
+      "About $1.1200 at list prices, for 3 calls: input $0.5000, cache write $0.0000, cache read $0.0000, output and thinking $0.6200. 1 call with no price known for its model.",
     );
-    expect(sideWorkTitle(0, 1, { ...side, requests: 0 })).toBe(
-      "0 tool results rationed, 1 summary accepted.",
-    );
+    expect(spendTitle(NO_COSTS)).toBe("No call yet.");
+  });
+
+  test("say an agent's last call, and the day the prices were read", () => {
+    expect(lastCallText(undefined)).toBe("—");
+    expect(lastCallText({ kind: "unpriced" })).toBe("no price");
+    expect(
+      lastCallText({
+        kind: "priced",
+        cost: { ...priced, cacheWrite: 0, cacheRead: 0, cacheSaved: 0 },
+      }),
+    ).toBe("$1.12");
+    expect(estimateText(["2026-11-24"])).toBe("estimate at list prices of 2026-11-24");
+    expect(estimateText([])).toBe("no prices known");
   });
 });
 
@@ -1444,6 +1458,15 @@ describe("the Settings sheet", () => {
     expect(settingValueText({ name: "TRANSPARENTTY_MAX_ROUNDS", source: "default" })).toBe(
       "no limit",
     );
+    expect(settingValueText({ name: "ANTHROPIC_ADMIN_KEY", source: "default", secret: true })).toBe(
+      "not set: no month's spend in Usage",
+    );
+  });
+
+  test("says, where the Admin key is asked for, that only an organization can make one", () => {
+    const anthropic = SETTING_GROUPS.find(({ names }) => names.includes("ANTHROPIC_ADMIN_KEY"));
+    expect(anthropic?.heading).toBe("Anthropic");
+    expect(anthropic?.about).toContain("an individual account must be made an organization first");
   });
 });
 
@@ -1591,6 +1614,117 @@ describe("the Context panel's words (ADR-0053)", () => {
   test("say the room holds no text", () => {
     expect(roomText("free", 128_200, 200_000)).toMatch(
       /^128,200 tokens, 64\.1% of the window\. .*No text is in it\.$/,
+    );
+  });
+});
+
+describe("the Usage panel's row title (ADR-0056)", () => {
+  test("holds what a narrow row drops, the last call to a hundredth of a cent", () => {
+    const costs = { ...NO_COSTS, output: 0.0011, total: 0.0011, priced: 2 };
+    const title = spendRowTitle("Say hello", "claude-opus-5-5", costs, {
+      kind: "priced",
+      cost: { ...costs, input: 0, cacheWrite: 0, cacheRead: 0, cacheSaved: 0, total: 0.0006 },
+    });
+    expect(title).toStartWith(
+      "Say hello · claude-opus-5-5. About $0.0011 at list prices, for 2 calls:",
+    );
+    expect(title).toEndWith(" Last call: $0.0006.");
+  });
+});
+
+describe("the Usage panel's account cards (ADR-0056)", () => {
+  const reset = "2026-11-25T14:02:31";
+  const card = {
+    limits: {
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+      at: new Date(2026, 10, 25, 14, 1, 0).getTime(),
+      limits: {
+        requests: { limit: 4000, remaining: 3998, reset },
+        "input-tokens": { limit: 2_000_000, remaining: 1_995_000, reset },
+      },
+    },
+    tightest: {
+      kind: "input-tokens" as const,
+      limit: { limit: 2_000_000, remaining: 1_995_000, reset },
+    },
+    free: 0.9975,
+  };
+
+  test("say the share left rounded down, and the tightest limit short", () => {
+    expect(freeText(0.9975)).toBe("99% free");
+    expect(shortCountText(1_995_000)).toBe("1.99M");
+    expect(shortCountText(400_000)).toBe("400K");
+    expect(shortCountText(3998)).toBe("3,998");
+    expect(limitNoteText(card)).toBe("input 1.99M of 2M left · full by 14:02:31");
+  });
+
+  test("say every limit on hover, and when the response said them", () => {
+    expect(limitTitle(card)).toBe(
+      "As the newest response for claude-opus-5-5 said at 14:01:00: requests 3,998 of 4,000 left, full by 14:02:31; input 1,995,000 of 2,000,000 left, full by 14:02:31. A limit refills all the time, not at a fixed moment.",
+    );
+  });
+
+  test("say until when a spend limit pauses the account, and which limit", () => {
+    const cap = { kind: "spend_cap" as const, at: 0, until: "2026-12-01 00:00 UTC", message: "m" };
+    expect(pausedText(cap)).toBe("until 1 Dec");
+    expect(pausedNoteText(cap)).toBe("00:00 UTC · monthly spend cap reached");
+    expect(pausedText({ kind: "own_limit", at: 0, message: "m" })).toBe("until access returns");
+    expect(pausedNoteText({ kind: "own_limit", at: 0, message: "m" })).toBe(
+      "your own spend limit reached",
+    );
+  });
+});
+
+describe("the Usage panel's reset and other providers (ADR-0056)", () => {
+  test("say the day the cap resets as UTC counts it, and why the others show no account", () => {
+    expect(capResetText(Date.parse("2026-12-01T00:00:00Z"))).toBe("1 Dec");
+    expect(otherAccountsText(["openai-compatible", "gemini"])).toBe(
+      "The endpoint: counted as free · Gemini: its API key gives no account data",
+    );
+  });
+});
+
+describe("the Usage panel's month card (ADR-0056)", () => {
+  const now = new Date(2026, 10, 25, 9, 30).getTime();
+  const read = {
+    month: "2026-11",
+    spent: 123.456,
+    byModel: [
+      { model: "claude-opus-5-5", spent: 100 },
+      { model: null, spent: 23.456 },
+    ],
+    refreshedAt: new Date(2026, 10, 25, 8, 57).toISOString(),
+    at: new Date(2026, 10, 25, 9, 29, 5).getTime(),
+  };
+  const nameOf = (model: string) => (model === "claude-opus-5-5" ? "Claude Opus 5.5" : model);
+
+  test("says Anthropic's figure to the cent, and how fresh it is", () => {
+    const state = { keyed: true, read };
+    expect(monthSpentText(state)).toBe("$123.46");
+    expect(monthNoteText(state, now)).toBe("complete to today 08:57");
+    expect(monthTitle(state, nameOf)).toStartWith(
+      "Anthropic's own figure for Nov 2026, after discounts and before credits, read at 09:29:05:\nClaude Opus 5.5: $100.00\nno model: $23.46\nIts data is complete to ",
+    );
+  });
+
+  test("says that no key is set, or that it is being read", () => {
+    expect(monthSpentText({ keyed: false })).toBe("—");
+    expect(monthNoteText({ keyed: false }, now)).toBe("set an Admin key in Settings");
+    expect(monthTitle({ keyed: false }, nameOf)).toContain("Only an organization can make one");
+    expect(monthSpentText({ keyed: true, asking: 4 })).toBe("reading…");
+    expect(monthNoteText({ keyed: true, asking: 4 }, now)).toBe("");
+  });
+
+  test("says why the newest read failed, keeping the figure before it", () => {
+    const failed = { message: "Anthropic API error 404: Not found", at: read.at };
+    expect(monthSpentText({ keyed: true, asking: 7, failed })).toBe("—");
+    expect(monthSpentText({ keyed: true, read, failed })).toBe("$123.46");
+    expect(monthNoteText({ keyed: true, read, failed }, now)).toBe(
+      "not read: Anthropic API error 404: Not found",
+    );
+    expect(monthTitle({ keyed: true, read, failed }, nameOf)).toEndWith(
+      "The newest read, at 09:29:05, failed: Anthropic API error 404: Not found",
     );
   });
 });
