@@ -1753,7 +1753,7 @@ const PART_TITLES: Record<string, string> = {
   ...PILES,
   summary: "Summaries",
   arriving: "Arriving now",
-  off: "Off the desk, not sent",
+  off: "Not sent",
   kept: KEPT_TEXT,
   free: FREE_TEXT,
 };
@@ -1844,7 +1844,7 @@ export const TOOLS_MODEL_TEXT =
 export const COPY_ALL_TEXT = "Copy all";
 export const ALL_KINDS_TEXT = "All";
 export const FOLD_TEXT = "Fold";
-export const OFF_NOTE_TEXT = "Not sent with the next request, each for the reason beside it.";
+export const OFF_NOTE_TEXT = "Left out of the next request, each for the reason beside it.";
 export const ARRIVING_NOTE_TEXT =
   "The reply as it arrives. Once it ends it joins the messages, and the next request sends it.";
 export const WITHHELD_TEXT =

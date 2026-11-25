@@ -69,6 +69,8 @@ import {
   offText,
   olderRowsText,
   ownLifetimeText,
+  partLabelText,
+  partTitleText,
   piecesDetailText,
   piecesText,
   pileText,
@@ -1523,6 +1525,13 @@ describe("the Context panel's words (ADR-0053)", () => {
     expect(rateLineText({ perCharacter: 1 / 3 })).toBe(
       "reckoned at 3 characters a token until a request is counted",
     );
+  });
+
+  test("name what the next request leaves out as not sent, with its count", () => {
+    expect(partLabelText({ kind: "off", count: 3, characters: 900, tokens: 260 })).toBe(
+      "Not sent (3)",
+    );
+    expect(partTitleText("off")).toBe("Not sent");
   });
 
   test("give a part's figures, and a piece of the bar's title", () => {
