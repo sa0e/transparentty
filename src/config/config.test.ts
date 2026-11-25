@@ -121,14 +121,20 @@ describe("loadConfig", () => {
     });
   });
 
-  test("reads the Admin key apart from Anthropic's provider, which it sets up nothing of", () => {
+  test("reads the account from the Admin key, apart from Anthropic's provider, at the provider's address", () => {
     const alone = loadConfig({ ANTHROPIC_ADMIN_KEY: " sk-ant-admin01-made-up " });
-    expect(alone.anthropicAdminKey).toBe("sk-ant-admin01-made-up");
+    expect(alone.anthropicAccount).toEqual({ adminKey: "sk-ant-admin01-made-up" });
     expect(alone.providers).toEqual([]);
 
-    const both = loadConfig({ ANTHROPIC_API_KEY: "k", ANTHROPIC_ADMIN_KEY: "a" });
-    expect(both.providers[0]).not.toHaveProperty("anthropicAdminKey");
-    expect(loadConfig({ ANTHROPIC_ADMIN_KEY: " " })).not.toHaveProperty("anthropicAdminKey");
+    const both = loadConfig({
+      ANTHROPIC_API_KEY: "k",
+      ANTHROPIC_ADMIN_KEY: "a",
+      ANTHROPIC_BASE_URL: "http://127.0.0.1:9",
+    });
+    expect(both.anthropicAccount).toEqual({ adminKey: "a", baseUrl: "http://127.0.0.1:9" });
+    expect(both.providers[0]).not.toHaveProperty("adminKey");
+    expect(loadConfig({ ANTHROPIC_ADMIN_KEY: " " })).not.toHaveProperty("anthropicAccount");
+    expect(loadConfig({ ANTHROPIC_BASE_URL: "http://a" })).not.toHaveProperty("anthropicAccount");
   });
 
   test("sets up Gemini from its key alone, its model left to its list and its address Google's", () => {

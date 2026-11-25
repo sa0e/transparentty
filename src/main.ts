@@ -40,6 +40,7 @@ import {
   settingsFileOf,
   writeSettingsFile,
 } from "./config/settings-file.ts";
+import type { AccountReader } from "./core/account.ts";
 import type { Agent, EventBody, RefusedPart } from "./core/agent-event.ts";
 import {
   type AgentEvent,
@@ -100,6 +101,7 @@ import {
   readPrompt,
   savePrompt,
 } from "./prompts/prompts.ts";
+import { AnthropicAccountReader } from "./providers/anthropic/account.ts";
 import { outlineMessagesRequest } from "./providers/anthropic/outline.ts";
 import { AnthropicSdkProvider } from "./providers/anthropic/provider.ts";
 import { MalformedResponseError } from "./providers/anthropic/wire.ts";
@@ -269,6 +271,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
   setUp(config.providers);
   const readerOf = (name: string): RequestReader | undefined =>
     choices.find(({ provider }) => provider.name === name)?.reader;
+  // The account's reader, from the Admin key as it stands: none without one; made again when a save changes it (ADR-0056).
+  let account = accountOf(config);
   // The limits as they stand: a save changes them at once, and the tools are made again with them.
   let limits = limitsOf(config);
   // A command gets the user's environment without the program's own variables (ADR-0025, decision 8).
@@ -542,8 +546,12 @@ async function main(argv: string[], env: Environment): Promise<number> {
   };
   // The folder a new session works in: the last one a session worked in, though a chat came between (ADR-0054).
   let lastFolder: Workspace = started;
-  // Only the page chooses a model, so only a run that serves it asks for the lists (ADR-0029).
-  if (values.serve) askModels(firstLog, "start");
+  // Only the page chooses a model, so only a run that serves it asks for the lists (ADR-0029); and only the page
+  // shows the account (ADR-0056).
+  if (values.serve) {
+    askModels(firstLog, "start");
+    askAccount(firstLog, "open");
+  }
   process.on("exit", () => open.release?.());
   // Asked to end, the program gives its session's lock back on the way out.
   process.on("SIGTERM", () => process.exit(EXIT_TERMINATED));
@@ -618,6 +626,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     });
     closeUnfinished(log);
     askModels(log, "start");
+    askAccount(log, "open");
     if (workspace !== undefined) lastFolder = workspace;
     open = {
       session,
@@ -647,6 +656,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     log.subscribe(terminal());
     recordStart(log, workspace);
     askModels(log, "start");
+    askAccount(log, "open");
     open = {
       session,
       log,
@@ -673,6 +683,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     log.append(providersAvailable(choices));
     log.append({ kind: "chat_opened", session });
     askModels(log, "start");
+    askAccount(log, "open");
     open = { session, log, turns: turnsOf(log, undefined, true), chat: true };
     return { accepted: closed };
   }
@@ -796,6 +807,29 @@ async function main(argv: string[], env: Environment): Promise<number> {
   }
 
   /**
+   * Asks the account what has been spent this month (ADR-0056), in the log
+   * given: the asking recorded, its exchange under it, then what came of it.
+   * Not awaited. Nothing is asked, or recorded, without an Admin key.
+   */
+  function askAccount(log: EventLog, why: "open" | "refresh" | "settings"): EventId | undefined {
+    const reader = account;
+    if (reader === undefined) return undefined;
+    const { provider } = reader;
+    const asked = log.append({ kind: "account_read_asked", provider, why }).id;
+    void reader
+      .readMonth(new Date(), {
+        signal: AbortSignal.timeout(LIST_SECONDS * 1000),
+        observer: createWireRecorder(log, undefined, asked),
+      })
+      .then(
+        (month) => log.append({ kind: "account_read", provider, ...month }, asked),
+        (error: unknown) =>
+          log.append({ kind: "account_not_read", provider, error: describeError(error) }, asked),
+      );
+    return asked;
+  }
+
+  /**
    * A waiting provider whose list came: offered from now on, its first listed
    * model its default, recorded as a new `providers_available` (ADR-0050). A
    * list with no model leaves it waiting.
@@ -916,6 +950,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
       setUp(next.providers);
       open.log.append(providersAvailable(choices));
       askModels(open.log, "settings");
+    }
+    if (names.has("ANTHROPIC_ADMIN_KEY") || names.has("ANTHROPIC_BASE_URL")) {
+      account = accountOf(next);
+      // A key just set is tried at once, so a wrong one is found while Settings is open.
+      if (names.has("ANTHROPIC_ADMIN_KEY")) askAccount(open.log, "settings");
     }
     if (LIMIT_SETTINGS.some((name) => names.has(name))) {
       limits = limitsOf(next);
@@ -1119,6 +1158,10 @@ async function main(argv: string[], env: Environment): Promise<number> {
             );
           case "list_models":
             return { accepted: askModels(open.log, "refresh") };
+          case "read_account": {
+            const asked = askAccount(open.log, "refresh");
+            return asked === undefined ? { refused: "no_account_key" } : { accepted: asked };
+          }
           case "save_agent":
           case "delete_agent":
           case "save_memory":
@@ -1210,6 +1253,16 @@ type Limits = {
   readonly commandSeconds: number;
   readonly maxRounds: number | undefined;
 };
+
+/** The account's reader, with the Admin key as its key; none when no key is set (ADR-0056). */
+function accountOf({ anthropicAccount }: Config): AccountReader | undefined {
+  if (anthropicAccount === undefined) return undefined;
+  const { adminKey, baseUrl } = anthropicAccount;
+  return new AnthropicAccountReader({
+    apiKey: adminKey,
+    ...(baseUrl === undefined ? {} : { baseUrl }),
+  });
+}
 
 function limitsOf(config: Config): Limits {
   const { resultChars, searchSeconds, commandSeconds, maxRounds } = config;

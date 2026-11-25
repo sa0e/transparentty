@@ -119,6 +119,8 @@ export type Command =
   | { readonly kind: "pin" | "unpin"; readonly item: EventId; readonly conversation?: EventId }
   /** Ask every provider again which models it offers (ADR-0029): the page's Refresh. */
   | { readonly kind: "list_models" }
+  /** Ask the account again what has been spent this month (ADR-0056): the Usage panel's Refresh. */
+  | { readonly kind: "read_account" }
   /** Write one of the user's prompts, whole (ADR-0030, decision 14). */
   | { readonly kind: "save_prompt"; readonly name: string; readonly text: string }
   /** Delete one of the user's prompts; `code` or `chat` comes back from its stock template. */
@@ -280,6 +282,7 @@ export type CommandOutcome =
  * - `folder_gone`: the open session's folder could not be opened, so it is there to be read and nothing new runs in it.
  * - `no_conversation_named`: a prompt from a client names no conversation; one is started first, in the panel (ADR-0034, decision 4).
  * - `in_chat`: the open session is a chat, which has no folder to choose or open and starts from no profile (ADR-0054).
+ * - `no_account_key`: no Admin key is set, so there is no account to read (ADR-0056).
  */
 export type Refusal =
   | "busy"
@@ -317,6 +320,7 @@ export type Refusal =
   | "folder_gone"
   | "no_conversation_named"
   | "in_chat"
+  | "no_account_key"
   | NoRule
   | AnswerProblem;
 
@@ -373,6 +377,7 @@ export function parseCommand(value: unknown): ParsedCommand {
     kind === "new_session" ||
     kind === "new_chat" ||
     kind === "list_models" ||
+    kind === "read_account" ||
     kind === "open_folder"
   ) {
     return { ok: true, command: { kind } };
