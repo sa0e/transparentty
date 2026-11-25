@@ -50,11 +50,20 @@ export function Section({ name, children }: { name: ReactNode; children: ReactNo
 
 /**
  * A section whose name folds it away and back on a click, or Enter or Space
- * (WPF: an Expander). It starts open, and the browser keeps whether it is.
+ * (WPF: an Expander), a chevron at its end saying which way. It starts open,
+ * and the browser keeps whether it is. `className` names it for its own styles.
  */
-export function FoldingSection({ name, children }: { name: string; children: ReactNode }) {
+export function FoldingSection({
+  name,
+  className,
+  children,
+}: {
+  name: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <details className="section" open>
+    <details className={className === undefined ? "section" : `section ${className}`} open>
       <summary className="sectionname">{name}</summary>
       {children}
     </details>

@@ -316,7 +316,7 @@ function NewConversation({ chat }: { chat: boolean }) {
     );
 
   return (
-    <FoldingSection name={NEW_AGENT_HEADING}>
+    <FoldingSection name={NEW_AGENT_HEADING} className="newagent">
       <Fields>
         {!chat && (
           <ProfilePicker profiles={agents} value={profile?.name} onChange={chooseProfile} />
@@ -342,8 +342,8 @@ function NewConversation({ chat }: { chat: boolean }) {
           onChange={setCache}
         />
       </Fields>
-      <div className="row end">
-        <button type="button" onClick={() => void start()}>
+      <div className="startrow">
+        <button type="button" className="primary" onClick={() => void start()}>
           {profile === undefined ? START_AGENT_TEXT : agentStartText(profile.name)}
         </button>
       </div>
