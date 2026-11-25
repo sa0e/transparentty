@@ -17,10 +17,10 @@ Build 1 is on GitHub on the branch `claude/app-windows-setup-c04aec`, not on `ma
   - `cd transparentty`
   - `bun install`
 - [x] **Run the checks:** `bun run check`. Your first run, 2026-11-25: typecheck and lint were clean, and 8 of 2,379 tests failed. Each failure was in a test written for Linux alone, and they are fixed.
-- [ ] **Run the checks again**, once the fixes are on GitHub: `git pull`, then `bun run check`.
-  - Expect: 2,385 tests, none failing, about 53 skipped. The skipped ones are of named pipes, of bash on the `PATH`, and the few that make links.
-  - New this time: five tests run on Windows alone, `run_command on Windows itself`. They use your Git Bash and the real `taskkill`: the time limit, Stop, and a command left running. The window's start and stop tests now run with Bun. They try what I could only imitate here, so paste any failure of theirs in full.
-  - A failure that says `EBUSY` while a test's folder is removed means a `sleep` was left running in it.
+- [x] **Run the checks again**, once the fixes are on GitHub: `git pull`, then `bun run check`. Your second run: 2,331 passed, 53 skipped, and 1 failed. At the time limit, `taskkill /T` ended bash but not a `sleep 30 &` it had started. You chose Git Bash's own `kill`, and it is built.
+- [ ] **Run the checks a third time**, once the fix is on GitHub: `git pull`, then `bun run check`.
+  - Expect: 2,390 tests, none failing, about 56 skipped.
+  - The six `run_command on Windows itself` tests now end a command through Git Bash's own `kill` of its process group. The first of them checks that each command's bash leads a group of its own. If it fails, the others will too: paste it in full.
   - Paste me the last lines.
 
 ### The window
@@ -69,9 +69,10 @@ Set up the scratch folder first, then open a session in it:
   - Task Manager shows no `sleep.exe` left over.
 - [ ] **The time limit.** Ask it to run `sleep 30` with a 5-second timeout.
   - Expect: "Ended after its time limit of 5 seconds".
+  - Then the same with `sleep 30 & wait`: Task Manager shows no `sleep.exe` left.
 - [ ] **A command left running in the background.** Ask it to run `sleep 20 & echo started`.
-  - Expect: the call ends within about 2 seconds, with `started`.
-  - A known limit: the `sleep` itself keeps running until it is done.
+  - Expect: the call ends at once, with `started`.
+  - Task Manager shows no `sleep.exe` left: what bash left running is ended with it, as on Linux.
 
 ### Files with Windows line endings
 

@@ -12,10 +12,15 @@
  * group (`setsid`) is beyond this; the ask is where the user sees it.
  *
  * Windows has no process groups and no bash of its own (ADR-0058): there the
- * shell is Git Bash's, and a stop or the limit ends the command's tree with
- * `taskkill`, at once. What a command left running in the background after
- * bash ended has no parent left to find it by, so it outlives the call; its
- * hold on the output is let go of after `GRACE_MS`, so the call still ends.
+ * shell is Git Bash's. Git Bash keeps process groups of its own, which
+ * Windows does not see: a command it starts in the background leaves the
+ * Windows tree of the bash that started it, so `taskkill /T` misses it, but
+ * stays in the bash's group. So each command first names its group, on the
+ * first line of its output, which the result never shows. A stop or the limit
+ * ends that group with Git Bash's own `kill`, then the tree with `taskkill`,
+ * at once; once bash has ended, its group is ended as on Linux. What escapes
+ * both still holds the output, which is let go of after `GRACE_MS`, so the
+ * call still ends.
  */
 
 import { spawn } from "node:child_process";
@@ -54,11 +59,42 @@ export type CommandNeeds = {
   readonly shell?: CommandShell;
   /** Ends a process and everything it started, on Windows; `taskkill` unless a test gives another. */
   readonly endTree?: (pid: number) => void;
+  /** Ends a Git Bash process group, on Windows; Git Bash's own `kill` unless a test gives another. */
+  readonly endGitBashGroup?: (group: number) => void;
+  /** The bash that names the command's group on the output's first line, then runs it; a test gives another. */
+  readonly announcement?: string;
 };
+
+/**
+ * What Git Bash runs before the command, on Windows: its own number and the
+ * group Git Bash keeps it in, read from Git Bash's `/proc`, on one line; then
+ * the command itself, in a fresh bash that keeps the number, as `bash -c`
+ * would run it.
+ */
+export const GROUP_ANNOUNCEMENT =
+  '{ read -r group < "/proc/$$/pgid"; } 2>/dev/null; printf "%s %s\\n" "$$" "$group"; unset group; exec "$BASH" -c "$0"';
+
+/**
+ * The group a command's first line names, when the command's bash leads it:
+ * only then is the group the command's own. A bash in another's group, a line
+ * with no group, or one that is not two numbers gives none.
+ */
+export function groupOf(line: string): number | undefined {
+  const [pid, group, ...rest] = line.trim().split(" ");
+  if (rest.length > 0 || pid === undefined || pid !== group || !/^[1-9]\d*$/.test(pid)) {
+    return undefined;
+  }
+  return Number(pid);
+}
 
 export function createRunCommand(needs: CommandNeeds): Tool {
   const { folder, env, defaultMs, maxSeconds, resultChars } = needs;
-  const { shell = BASH, endTree = taskkill } = needs;
+  const { shell = BASH, endTree = taskkill, announcement = GROUP_ANNOUNCEMENT } = needs;
+  const endGitBashGroup =
+    needs.endGitBashGroup ??
+    ((group: number) => {
+      if (shell.program !== undefined) gitBashKill(shell.program, env, group);
+    });
   const limitOf = (asked: number | undefined): number =>
     asked === undefined ? defaultMs : asked * 1000;
 
@@ -106,7 +142,8 @@ export function createRunCommand(needs: CommandNeeds): Tool {
     const began = Date.now();
     const output = createOutput(resultChars - 300);
     const byGroup = shell.ends === "group";
-    const child = spawn(program, ["-c", command], {
+    // On Windows the command's Git Bash says first which group it leads, and then runs the command.
+    const child = spawn(program, byGroup ? ["-c", command] : ["-c", announcement, command], {
       cwd: folder.root,
       env,
       // A group of its own where there are groups; on Windows that would give it a console window of its own.
@@ -116,6 +153,18 @@ export function createRunCommand(needs: CommandNeeds): Tool {
     });
     let ended: "limit" | "stopped" | undefined;
     let killer: ReturnType<typeof setTimeout> | undefined;
+    // Windows: the group the first line named, until it is ended; the line itself is held back from the output.
+    let group: number | undefined;
+    let groupEnding = false;
+    let groupEnded = false;
+    let firstLine = byGroup ? undefined : "";
+    // Once, and as soon as both are known: that it is to end, and which group it is, since bash's
+    // exit can be reported before the line that names its group has been read.
+    const endItsGroup = (): void => {
+      if (!groupEnding || group === undefined || groupEnded) return;
+      groupEnded = true;
+      endGitBashGroup(group);
+    };
     // Windows: what is left holding the output once the tree is ended, or bash has, is let go of.
     const letGo = (): void => {
       child.stdout.destroy();
@@ -134,6 +183,10 @@ export function createRunCommand(needs: CommandNeeds): Tool {
     const endGroup = (why?: "limit" | "stopped"): void => {
       ended ??= why;
       if (!byGroup) {
+        // Its group first, which holds what bash started in the background: at the limit, at a stop,
+        // or once bash has ended, as on Linux.
+        groupEnding = true;
+        endItsGroup();
         // Once bash has ended there is no tree left to name, and taskkill would only fail.
         const running = child.exitCode === null && child.signalCode === null;
         if (why !== undefined && running && child.pid !== undefined) endTree(child.pid);
@@ -151,13 +204,30 @@ export function createRunCommand(needs: CommandNeeds): Tool {
     child.once("exit", () => endGroup());
     const stop = (): void => endGroup("stopped");
     signal.addEventListener("abort", stop, { once: true });
+    const add = (text: string, stream: "stdout" | "stderr"): void => {
+      if (text === "") return;
+      output.add(text);
+      context.output?.(text, stream);
+    };
     for (const stream of ["stdout", "stderr"] as const) {
       child[stream].setEncoding("utf8");
       child[stream].on("data", (text: string) => {
-        output.add(text);
-        context.output?.(text, stream);
+        if (stream === "stderr" || firstLine === undefined) return add(text, stream);
+        firstLine += text;
+        const end = firstLine.indexOf("\n");
+        if (end === -1) return;
+        group = groupOf(firstLine.slice(0, end));
+        const rest = firstLine.slice(end + 1);
+        firstLine = undefined;
+        endItsGroup();
+        add(rest, stream);
       });
     }
+    // A first line that never ended is output like any other, so nothing the command wrote is lost.
+    const flushFirstLine = (): void => {
+      if (firstLine !== undefined) add(firstLine, "stdout");
+      firstLine = undefined;
+    };
 
     return new Promise((resolve, reject) => {
       const settle = (): void => {
@@ -172,6 +242,7 @@ export function createRunCommand(needs: CommandNeeds): Tool {
       });
       child.once("close", (code, killedBy) => {
         settle();
+        flushFirstLine();
         if (ended === "stopped") {
           reject(signal.reason);
           return;
@@ -194,6 +265,16 @@ export function createRunCommand(needs: CommandNeeds): Tool {
 /** Ends a process and its tree on Windows, at once; a tree already gone is no failure. */
 function taskkill(pid: number): void {
   const child = spawn("taskkill", ["/pid", String(pid), "/T", "/F"], {
+    stdio: "ignore",
+    windowsHide: true,
+  });
+  child.once("error", () => {});
+}
+
+/** Ends a Git Bash process group with Git Bash's own `kill`, at once; a group already gone is no failure. */
+function gitBashKill(program: string, env: Readonly<Record<string, string>>, group: number): void {
+  const child = spawn(program, ["-c", 'kill -KILL -- "-$1"', "bash", String(group)], {
+    env,
     stdio: "ignore",
     windowsHide: true,
   });

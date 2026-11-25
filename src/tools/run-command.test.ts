@@ -13,7 +13,13 @@ import { posixDescribe, windowsDescribe } from "../../test/fixtures/system.ts";
 import { NOTHING_SEEN, type RunContext, type Tool, type ToolResult } from "../core/tool.ts";
 import { commandShell } from "../system/shell.ts";
 import { openFolder } from "./folder.ts";
-import { type CommandShell, createOutput, createRunCommand, GRACE_MS } from "./run-command.ts";
+import {
+  type CommandShell,
+  createOutput,
+  createRunCommand,
+  GRACE_MS,
+  groupOf,
+} from "./run-command.ts";
 
 let base: string;
 const { PATH = "" } = process.env;
@@ -51,6 +57,16 @@ function alive(pid: number): boolean {
   } catch {
     return false;
   }
+}
+
+/** Whether a process is gone within a few seconds, asked every tenth of one. */
+async function gone(pid: number, withinMs = 3000): Promise<boolean> {
+  const until = Date.now() + withinMs;
+  while (alive(pid)) {
+    if (Date.now() > until) return false;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return true;
 }
 
 posixDescribe("run_command", () => {
@@ -173,25 +189,39 @@ posixDescribe("run_command", () => {
 });
 
 /**
- * Windows' way, tried here with real bash: no group of its own, and the tree
- * ended by `endTree`, which on Windows is taskkill and here kills bash alone.
+ * Windows' way, tried here with real bash: no group of its own, the tree
+ * ended by `endTree`, which on Windows is taskkill and here kills bash alone,
+ * and the Git Bash group only noted, since here bash is in the tests' own
+ * group, which a kill would end with them. Linux keeps no `/proc/$$/pgid`, so
+ * here bash names itself as the leader of its group.
  */
 posixDescribe("run_command where the tree is ended, as on Windows", () => {
   const byTree: CommandShell = { program: "bash", name: "Git Bash (bash)", ends: "tree" };
   const ended: number[] = [];
+  const groups: number[] = [];
+  const needs = async (defaultMs = 10_000) => ({
+    folder: await openFolder(base),
+    env: { PATH },
+    defaultMs,
+    maxSeconds: 600,
+    resultChars: 30_000,
+    shell: byTree,
+    endTree: (pid: number) => {
+      ended.push(pid);
+      process.kill(pid, "SIGKILL");
+    },
+    endGitBashGroup: (group: number) => {
+      groups.push(group);
+    },
+    announcement: 'printf "%s %s\\n" "$$" "$$"; exec "$BASH" -c "$0"',
+  });
   const treeTool = async (defaultMs = 10_000): Promise<Tool> =>
-    createRunCommand({
-      folder: await openFolder(base),
-      env: { PATH },
-      defaultMs,
-      maxSeconds: 600,
-      resultChars: 30_000,
-      shell: byTree,
-      endTree: (pid) => {
-        ended.push(pid);
-        process.kill(pid, "SIGKILL");
-      },
-    });
+    createRunCommand(await needs(defaultMs));
+
+  beforeEach(() => {
+    ended.length = 0;
+    groups.length = 0;
+  });
 
   test("names the shell in its description", async () => {
     expect((await treeTool()).description).toStartWith(
@@ -199,16 +229,28 @@ posixDescribe("run_command where the tree is ended, as on Windows", () => {
     );
   });
 
-  test("ends the tree at the time limit", async () => {
-    ended.length = 0;
+  test("holds back the first line, which names the group, and ends the group once bash is done", async () => {
+    const pieces: string[] = [];
+    const context: RunContext = { ...NOTHING_SEEN, output: (text) => pieces.push(text) };
+    const result = await run(await treeTool(), { command: "echo $$; echo two" }, context);
+    const [status, pid, two] = result.text.split("\n");
+
+    expect(status).toMatch(/^Exit code 0 after/);
+    expect(two).toBe("two");
+    expect(pieces.join("")).toBe(`${pid}\ntwo\n`);
+    expect(groups).toEqual([Number(pid)]);
+    expect(ended).toEqual([]);
+  });
+
+  test("ends the group, then the tree, at the time limit, the group once", async () => {
     const result = await run(await treeTool(200), { command: "echo before; exec sleep 30" });
     expect(result.text).toStartWith("Ended after its time limit of 0.2 seconds");
     expect(result.text).toContain("before");
     expect(ended).toHaveLength(1);
+    expect(groups).toEqual(ended);
   });
 
   test("lets go of the output that something left running holds once bash is done, so the call ends", async () => {
-    ended.length = 0;
     const began = Date.now();
     const result = await run(await treeTool(), { command: "sleep 5 & echo $!" });
     const left = Number(result.text.split("\n")[1]);
@@ -217,6 +259,29 @@ posixDescribe("run_command where the tree is ended, as on Windows", () => {
     expect(result.text).toStartWith("Exit code 0");
     expect(Date.now() - began).toBeLessThan(GRACE_MS + 1500);
     expect(ended).toEqual([]);
+    expect(groups).toHaveLength(1);
+  });
+
+  test("ends the group once its line is read, when the limit came before it", async () => {
+    const late = createRunCommand({
+      ...(await needs(100)),
+      announcement: 'sleep 0.5; printf "%s %s\\n" "$$" "$$"; exec "$BASH" -c "$0"',
+      endTree: (pid: number) => {
+        ended.push(pid);
+      },
+    });
+    const result = await run(late, { command: "exit 0" });
+    expect(result.text).toStartWith("Ended after its time limit of 0.1 seconds");
+    expect(ended).toHaveLength(1);
+    expect(groups).toEqual(ended);
+  });
+
+  test("keeps a first line that never ended as output, and ends no group it did not name", async () => {
+    const tool = createRunCommand({ ...(await needs()), announcement: 'printf "no group"' });
+    expect(await run(tool, { command: "echo unseen" })).toMatchObject({
+      text: expect.stringMatching(/^Exit code 0 after [^\n]*\nno group$/),
+    });
+    expect(groups).toEqual([]);
   });
 
   test("says what is missing when the system has no shell, and runs nothing", async () => {
@@ -238,10 +303,22 @@ posixDescribe("run_command where the tree is ended, as on Windows", () => {
   });
 });
 
+describe("groupOf", () => {
+  test("is the group a command's bash leads, and none for another's, a line without one, or anything else", () => {
+    expect(groupOf("4242 4242")).toBe(4242);
+    expect(groupOf("4242 4242\r")).toBe(4242);
+    for (const line of ["4242 17", "4242 ", "4242", "0 0", "-1 -1", "a a", "1 1 1", ""]) {
+      expect(groupOf(line)).toBeUndefined();
+    }
+  });
+});
+
 /**
- * Windows itself, with the Git Bash this system has and the real taskkill:
- * what the tests above imitate. The command keeps the environment the
- * program gives it, everything but the program's own settings.
+ * Windows itself, with the Git Bash this system has, its own `kill` and the
+ * real taskkill: what the tests above imitate. The command keeps the
+ * environment the program gives it, everything but the program's own
+ * settings. Git Bash keeps each program's Windows pid under `/proc`, where a
+ * test can read it.
  */
 windowsDescribe("run_command on Windows itself, with Git Bash and taskkill", () => {
   const shell = commandShell(process.platform, process.env);
@@ -267,29 +344,33 @@ windowsDescribe("run_command on Windows itself, with Git Bash and taskkill", () 
     expect(shell.program?.toLowerCase()).not.toContain("system32");
   });
 
-  test("runs a command in Git Bash, in the folder", async () => {
+  test("runs a command in Git Bash, in the folder, the group's line held back", async () => {
     const result = await run(await windowsTool(), { command: "echo hello; uname -s; pwd -W" });
-    expect(result.text).toMatch(/^Exit code 0 after/);
-    expect(result.text).toContain("\nhello\n");
+    expect(result.text).toMatch(/^Exit code 0 after [^\n]*\nhello\n/);
     expect(result.text).toMatch(/\n(MINGW|MSYS)/);
     expect(result.text.toLowerCase()).toContain(base.replaceAll("\\", "/").toLowerCase());
   });
 
-  test("ends the tree at the time limit, the command it started with it", async () => {
+  test("runs each command in a Git Bash group it leads", async () => {
+    const result = await run(await windowsTool(), { command: 'cat "/proc/$$/pgid"; echo $$' });
+    const [, group, pid] = result.text.split("\n");
+    expect(group).toMatch(/^[1-9]\d*$/);
+    expect(group).toBe(pid);
+  });
+
+  test("ends the group and the tree at the time limit, the command started in the background with them", async () => {
     const began = Date.now();
-    // Git Bash keeps each program's Windows pid under /proc, where the test can read it.
     const result = await run(await windowsTool(500), {
       command: "sleep 30 & cat /proc/$!/winpid > child.pid; echo before; wait",
     });
     const child = Number(await readFile(join(base, "child.pid"), "utf8"));
-    await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(child).toBeGreaterThan(0);
     expect(result.text).toStartWith("Ended after its time limit of 0.5 seconds");
     expect(result.text).toContain("before");
     expect(Date.now() - began).toBeLessThan(GRACE_MS + 2500);
-    expect(alive(child)).toBe(false);
-  });
+    expect(await gone(child)).toBe(true);
+  }, 10_000);
 
   test("a stop ends the tree, and the run is stopped with it", async () => {
     const stop = new AbortController();
@@ -302,14 +383,18 @@ windowsDescribe("run_command on Windows itself, with Git Bash and taskkill", () 
     expect(Date.now() - began).toBeLessThan(GRACE_MS + 2500);
   });
 
-  test("lets go of the output that something left running holds once bash is done", async () => {
+  test("ends what bash left running in the background once bash is done, as on Linux", async () => {
     const began = Date.now();
-    // Started from / so the folder is not held when the test removes it; it keeps the output open.
-    const result = await run(await windowsTool(), { command: "(cd / && sleep 4) & echo started" });
+    const result = await run(await windowsTool(), {
+      command: "sleep 30 & cat /proc/$!/winpid > child.pid; echo started",
+    });
+    const child = Number(await readFile(join(base, "child.pid"), "utf8"));
 
+    expect(child).toBeGreaterThan(0);
     expect(result.text).toMatch(/^Exit code 0 after/);
     expect(result.text).toContain("started");
     expect(Date.now() - began).toBeLessThan(GRACE_MS + 1500);
+    expect(await gone(child)).toBe(true);
   }, 10_000);
 });
 
