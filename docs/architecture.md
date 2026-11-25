@@ -152,7 +152,7 @@ The graphical interface (`gui/`, built with `bun run gui:build`; [ADR-0010](adr/
 - **The session:** the Session panel (Chat in a chat), with the session's folder and its agents as a tree, a split under the agent it was split from and a subagent under its boss, where an agent is chosen and a new one started; Calls, every tool call of the session; Events, the event log itself; Usage, what the session and each agent cost at list prices ([ADR-0056](adr/0056-the-usage-panel-shows-money-each-agents-cost-and-the-accounts-month.md)); and the Monitor, every agent at once ([ADR-0048](adr/0048-the-monitor-panel-shows-every-agent-live.md)).
 - **The agent chosen in the Session panel:** Agent, its conversation, which streams, with a box to send a prompt and, while a reply is awaited, a button to stop it; History, everything that was said, with what one request did with each item: sent it, left it out and why, or was built before it existed; Context, each part of its next request with its whole text, opened from a piece of the Monitor's bar ([ADR-0053](adr/0053-the-context-panel-shows-each-parts-text-opened-from-the-monitors-chart.md)); Context-old, the desk, what the next request will hold, drawn as tiles sized by their text ([ADR-0020](adr/0020-the-context-is-drawn-as-a-desk.md)), and behind it each request that was sent, its settings and the items the model was given, with their sizes ([ADR-0012](adr/0012-context-panel-reads-an-outline-the-agent-records.md)); and the Inspector, which shows each of its HTTP exchanges as sent and as it arrived.
 
-Each panel and sheet is a fold over the same log: each event in turn updates what it shows. The Profiles, Prompts and Settings sheets also read lists the server serves, as do the pickers that offer a profile or a prompt. A panel behind another tab takes in nothing until it is shown; the Events, Inspector and Calls lists draw only their newest rows, Events folding each run of a reply's pieces into one row, and those three and the Monitor have a switch that stops them recording, while the log goes on ([ADR-0051](adr/0051-a-list-panel-draws-its-newest-rows-and-can-stop-recording.md)). The History panel folds with core's own `applyHistoryEvent`, the function the harness builds its requests from. Context, Context-old and the Monitor read an outline of each request that the harness records as an event (`context_sent`); the provider adapter makes it from the bytes that were sent, so the page knows no provider's format.
+Each panel and sheet is a fold over the same log: each event in turn updates what it shows. A panel behind another tab stays in the page, hidden, so its scroll survives a switch of panel tab (ADR-0011, a dated note). A switch of session starts the page over; the window keeps, in memory, the agent each session showed and where its Agent panel was, and puts them back (`gui/src/places.ts`). The Profiles, Prompts and Settings sheets also read lists the server serves, as do the pickers that offer a profile or a prompt. A panel behind another tab takes in nothing until it is shown; the Events, Inspector and Calls lists draw only their newest rows, Events folding each run of a reply's pieces into one row, and those three and the Monitor have a switch that stops them recording, while the log goes on ([ADR-0051](adr/0051-a-list-panel-draws-its-newest-rows-and-can-stop-recording.md)). The History panel folds with core's own `applyHistoryEvent`, the function the harness builds its requests from. Context, Context-old and the Monitor read an outline of each request that the harness records as an event (`context_sent`); the provider adapter makes it from the bytes that were sent, so the page knows no provider's format.
 
 The local protocol server (`src/server/`, started only with `--serve`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) serves that page and sends the event log to it. It also serves the lists of sessions, prompts, profiles and settings, tries proposed rules on the past calls of the open folder's saved sessions, and takes the page's commands (`core/command.ts`): a prompt, a stop, a permission's answer, a save, and the rest. It records the first 100 requests that fail its checks (the host, the origin, the token) as events; a command refused after the checks is only answered. The only web page it accepts requests from is one it served itself. The SSE parser lives in core (`core/sse.ts`), because the page and `providers/sse-stream.ts`, which reads the OpenAI-compatible and Gemini streams, both use it.
 
@@ -278,11 +278,11 @@ type EventBody =
 Each kind holds the facts of what happened and no display text. By what they record:
 
 - **The run:** `providers_available`, `tools_available`, `rules_available`, `server_started`, `server_request_refused`, `prompt_file_written`, `profiles_moved`, `prompt_moved`.
-- **Sessions:** `session_started`, `session_closed`, `session_archived`, `session_unarchived`, `session_deleted`, `session_folder_set`, `session_folder_gone`, `session_write_failed`, `chat_opened`.
+- **Sessions:** `session_started`, `session_closed`, `session_archived`, `session_unarchived`, `session_deleted`, `session_renamed`, `session_folder_set`, `session_folder_gone`, `session_write_failed`, `chat_opened`.
 - **The providers' lists of models:** `models_asked`, `models_listed`, `models_unlisted`.
 - **Anthropic's account, read with the Admin key (ADR-0056):** `account_read_asked`, `account_read`, `account_not_read`.
 - **What the page asked the harness to do:** `file_show_asked`, `file_shown`, `file_not_shown`, `link_open_asked`, `link_opened`, `link_not_opened`, `folder_open_asked`, `folder_opened`, `folder_not_opened`.
-- **A conversation and its settings:** `conversation_started`, `system_prompt_set`, `agent_set`, `cache_lifetime_set`, `effort_set`, `rationing_set`.
+- **A conversation and its settings:** `conversation_started`, `system_prompt_set`, `agent_set`, `agent_renamed`, `agent_closed`, `cache_lifetime_set`, `effort_set`, `rationing_set`.
 - **A prompt and its model calls:** `prompt_submitted`, `harness_message_sent`, `prompt_suggested`, `context_selected`, `model_call_started`, `context_sent`, `reply`, `reply_completed`, `reply_failed`, `reply_cancelled`, `retry_scheduled`, `cancel_requested`, `round_limit_reached`.
 - **The wire:** `wire_request_sent`, `wire_response_started`, `wire_response_chunk`, `wire_response_ended`, `wire_request_failed`.
 - **A tool call:** `call_target`, `permission_asked`, `permission_answered`, `rule_added`, `tool_run_started`, `tool_run_output`, `tool_run_finished`, `tool_run_skipped`, `question_asked`, `question_answered`, `subagent_waiting`.
@@ -293,12 +293,12 @@ Ids are sequence numbers from 1, and order comes from them. The log is a tree ([
 
 ### Commands
 
-Commands (`command.ts`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) are what an interface may ask for. They come from another process, so `parseCommand` checks one before anything acts on it. There are 39 kinds:
+Commands (`command.ts`; [ADR-0009](adr/0009-local-protocol-and-its-security-boundary.md)) are what an interface may ask for. They come from another process, so `parseCommand` checks one before anything acts on it. There are 43 kinds:
 
-- **A conversation:** `start`, `prompt`, `cancel`, `fork`, `set_effort`, `set_cache`, `set_rationing`.
+- **A conversation:** `start`, `prompt`, `cancel`, `fork`, `rename_agent`, `close_agent`, `set_effort`, `set_cache`, `set_rationing`.
 - **Its context:** `remove`, `restore`, `edit`, `revert`, `pin`, `unpin`, `summarize`, `accept_summary`, `undo_summary`, `edit_relief`, `undo_relief`.
 - **A tool call waiting on the user:** `allow`, `always_allow`, `deny`, `answer`.
-- **Sessions:** `new_session`, `new_chat`, `open_session`, `close_session`, `reopen_session`, `delete_session`, `choose_folder`.
+- **Sessions:** `new_session`, `new_chat`, `open_session`, `close_session`, `reopen_session`, `delete_session`, `rename_session`, `choose_folder`.
 - **What the user keeps:** `save_agent`, `delete_agent`, `save_memory`, `save_prompt`, `delete_prompt`, `save_settings`.
 - **The providers and the system:** `list_models`, `read_account`, `open_folder`, `open_link`, `show_in_file_manager`.
 
@@ -904,6 +904,7 @@ Its increments:
 
 - **The owner's:** set from the page, reversing ADR-0026's decision 2 for profiles; allow rules only for an agent the user starts, a subagent keeping only the deny rules; Ask each time, Always allow, Always deny; a rule as wide as its tool.
 - **Mine:** `"rules": {"write_file": "allow"}` in the profile file, checked strictly; the rules recorded on `agent_set`; a decision named by the profile and the tool, such as `coder:write_file`; deny rules first whatever their source, then the file's allow rules, the profile's and the run's.
+- **Since 2026-11-25, at the owner's asking:** a subagent works under its boss's profile rules in full, and the profile its boss names for it adds only its deny rules (`agentRules` in `src/core/rules.ts`; ADR-0046, a dated note). It may do without asking what its boss may, never more.
 
 Its increments:
 
@@ -1179,6 +1180,15 @@ Its increments, each with a brief of its own:
    - 7a: the month's card, Refresh, and the states with no key, an error and no data yet.
    - 7b: the reset, the Billing link, and the line for the other providers.
 8. **A live check in the desktop window,** approved first.
+
+## Agents and sessions, named and closed
+
+On 2026-11-24 the owner sent eight notes from using the window; three asked for a right-click menu that renames or closes an agent, a subagent and a session's tab. Decided in [ADR-0057](adr/0057-an-agent-can-be-named-and-closed-for-good.md):
+
+- **An agent's name is an event under it,** `agent_renamed`, by `rename_agent`. It is never sent, so a rename is taken while the agent answers. Every name the user gives is cleaned by `nameOf` in `src/core/command.ts`.
+- **Closing an agent is for good,** `agent_closed` by `close_agent`: it takes no more prompts, its subagents close with it, and any turn among them stops with the cancel source `closed`. What it did stays in the log. `firstConversation` passes over closed agents.
+- **A session's name is a file beside it,** `<session>.name`, which moves and goes with it, and each rename is `session_renamed` in the open log, by `rename_session`.
+- **On the page,** a row of the Session panel offers Rename… and Close agent (a subagent, Close only), and a tab offers Rename…. The Session panel and the Monitor leave closed agents out; Usage keeps them, greyed and marked.
 
 ## Known weak spots to revisit
 
