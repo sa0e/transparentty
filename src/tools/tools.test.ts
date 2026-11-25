@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { linkTest } from "../../test/fixtures/system.ts";
 import { ASKS_FIRST } from "../core/rules.ts";
 import { STOCK_TEMPLATE } from "../core/system-prompt.ts";
 import { NOTHING_SEEN, runToolCall, type Tool } from "../core/tool.ts";
@@ -208,7 +209,7 @@ describe("createTools", () => {
     });
   });
 
-  test("gives each call's main argument for the rules, as every link leads", async () => {
+  linkTest("gives each call's main argument for the rules, as every link leads", async () => {
     const base = await realpath(await mkdtemp(join(tmpdir(), "transparentty-targets-")));
     try {
       await mkdir(join(base, "src"));

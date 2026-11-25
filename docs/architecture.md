@@ -554,9 +554,10 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | A1    | The agent at work                                         | Working until the task is done                |
 | A2    | Room to keep working                                      | Relief for a context that fills during a turn |
 | G4    | Replies drawn as Markdown                                 | Model text drawn by our elements, not markup  |
+| W1    | Windows, natively                                         | The system's assumptions, made explicit       |
 | 13–16 | Slash commands and skills, hooks, MCP client              | Extension points                              |
 
-Milestones 0 to 12, G1 to G4, C1 to C3, O1, A1 and A2 are complete; only 13 to 16 are not started. Each milestone begins with a short design discussion and may add ADRs.
+Milestones 0 to 12, G1 to G4, C1 to C3, O1, A1 and A2 are complete. W1 is under way: its first build is built and waits for the owner's try on Windows. 13 to 16 are not started. Each milestone begins with a short design discussion and may add ADRs.
 
 The graphical interface has its own milestones, lettered so the numbered ones keep their numbers. G1 comes before Milestone 3 so that prompts and cancellation are built once, as commands from the GUI. Its increments, proposed and to be confirmed in its design discussion:
 
@@ -1189,6 +1190,33 @@ On 2026-11-24 the owner sent eight notes from using the window; three asked for 
 - **Closing an agent is for good,** `agent_closed` by `close_agent`: it takes no more prompts, its subagents close with it, and any turn among them stops with the cancel source `closed`. What it did stays in the log. `firstConversation` passes over closed agents.
 - **A session's name is a file beside it,** `<session>.name`, which moves and goes with it, and each rename is `session_renamed` in the open log, by `rename_session`.
 - **On the page,** a row of the Session panel offers Rename… and Close agent (a subagent, Close only), and a tab offers Rename…. The Session panel and the Monitor leave closed agents out; Usage keeps them, greyed and marked.
+
+## Windows, natively
+
+On 2026-11-25 the owner asked how to run the app on Windows, where it had never run. Decided the same day in [ADR-0058](adr/0058-transparentty-runs-on-windows-itself.md).
+
+- **A native port, not WSL2,** tried on the owner's Windows PC, build by build.
+- **`run_command` runs in Git Bash by default, with PowerShell as a choice in Settings.**
+- **Windows' own folders:** settings in `%APPDATA%\transparentty`, beside the window's `desktop.json`; sessions, prompts, profiles and memories in `%LOCALAPPDATA%\transparentty`.
+- **Builds, not small increments:** each one worth a try on the PC, with the documentation brought up to date in the same change (`CLAUDE.md`'s working agreement, rewritten that day).
+
+Its builds:
+
+1. **It works on Windows, started with `bun run desktop`.** Built on 2026-11-25; not yet tried on Windows.
+   - The paths the model and the rules see use `/` on every system (`withinRoot`, `belowStart`), and on Windows the folder's check ignores case.
+   - The folders fall back to `LOCALAPPDATA` and `APPDATA` on Windows.
+   - `run_command` finds Git Bash (`src/system/shell.ts`), never WSL's `bash.exe`, names it in its description, and ends a command's tree with `taskkill`.
+   - The window finds `bun.exe`, sets the taskbar's application ID, and stops the harness by closing its stdin (`--until-stdin-ends`), on every system.
+   - `edit_file` and `write_file` keep a file's CRLF endings.
+   - The tests skip named pipes and bash on Windows, and links where the system refuses them (`test/fixtures/system.ts`).
+   - `.gitattributes` keeps every text file LF on Windows, so Biome and the recorded streams see what they see here.
+   - Its checks for the owner's PC are in `todo.md`.
+2. **It is an app on Windows.** To be briefed.
+   - A Start-menu shortcut written with Electron's `shell.writeShortcutLink`, with an `.ico`.
+   - `update.ps1`, with `install`, `build`, `menu`, `check` and `open`.
+   - PowerShell as a choice in Settings, with a PowerShell reading of a simple command for the rules.
+   - Names NTFS reads as another (a trailing dot or space, a stream) refused.
+   - What the first try turns up.
 
 ## Known weak spots to revisit
 

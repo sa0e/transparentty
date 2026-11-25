@@ -5,49 +5,70 @@ describe("loadConfig", () => {
   test("keeps sessions where the setting says, else in the XDG data folder, else under the home folder", () => {
     const key = { ANTHROPIC_API_KEY: "test-key" };
     expect(
-      loadConfig({ ...key, HOME: "/h", XDG_DATA_HOME: "/x", TRANSPARENTTY_SESSIONS_DIR: "/s" })
-        .sessionsRoot,
+      loadConfig(
+        { ...key, HOME: "/h", XDG_DATA_HOME: "/x", TRANSPARENTTY_SESSIONS_DIR: "/s" },
+        "linux",
+      ).sessionsRoot,
     ).toBe("/s");
-    expect(loadConfig({ ...key, HOME: "/h", XDG_DATA_HOME: "/x" }).sessionsRoot).toBe(
+    expect(loadConfig({ ...key, HOME: "/h", XDG_DATA_HOME: "/x" }, "linux").sessionsRoot).toBe(
       "/x/transparentty/sessions",
     );
-    expect(loadConfig({ ...key, HOME: "/h" }).sessionsRoot).toBe(
+    expect(loadConfig({ ...key, HOME: "/h" }, "linux").sessionsRoot).toBe(
       "/h/.local/share/transparentty/sessions",
     );
-    expect(loadConfig(key).sessionsRoot).toBeUndefined();
+    expect(loadConfig(key, "linux").sessionsRoot).toBeUndefined();
   });
 
   test("keeps the user's prompts beside the sessions, unless the setting names a folder", () => {
     const key = { ANTHROPIC_API_KEY: "test-key" };
-    expect(loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_PROMPTS_DIR: "/p" }).promptsRoot).toBe(
-      "/p",
-    );
-    expect(loadConfig({ ...key, HOME: "/h", XDG_DATA_HOME: "/x" }).promptsRoot).toBe(
+    expect(
+      loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_PROMPTS_DIR: "/p" }, "linux").promptsRoot,
+    ).toBe("/p");
+    expect(loadConfig({ ...key, HOME: "/h", XDG_DATA_HOME: "/x" }, "linux").promptsRoot).toBe(
       "/x/transparentty/prompts",
     );
-    expect(loadConfig({ ...key, HOME: "/h" }).promptsRoot).toBe(
+    expect(loadConfig({ ...key, HOME: "/h" }, "linux").promptsRoot).toBe(
       "/h/.local/share/transparentty/prompts",
     );
-    expect(loadConfig(key).promptsRoot).toBeUndefined();
-    expect(loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_PROFILES_DIR: "/p" }).agentsRoot).toBe(
-      "/p",
-    );
+    expect(loadConfig(key, "linux").promptsRoot).toBeUndefined();
+    expect(
+      loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_PROFILES_DIR: "/p" }, "linux").agentsRoot,
+    ).toBe("/p");
     // Its old name is still read, and a folder named is never moved.
-    const named = loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_AGENTS_DIR: "/a" });
+    const named = loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_AGENTS_DIR: "/a" }, "linux");
     expect([named.agentsRoot, named.oldAgentsRoot]).toEqual(["/a", undefined]);
-    const unnamed = loadConfig({ ...key, HOME: "/h" });
+    const unnamed = loadConfig({ ...key, HOME: "/h" }, "linux");
     expect([unnamed.agentsRoot, unnamed.oldAgentsRoot]).toEqual([
       "/h/.local/share/transparentty/profiles",
       "/h/.local/share/transparentty/agents",
     ]);
-    expect(loadConfig(key).agentsRoot).toBeUndefined();
-    expect(loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_MEMORY_DIR: "/m" }).memoryRoot).toBe(
-      "/m",
-    );
-    expect(loadConfig({ ...key, HOME: "/h" }).memoryRoot).toBe(
+    expect(loadConfig(key, "linux").agentsRoot).toBeUndefined();
+    expect(
+      loadConfig({ ...key, HOME: "/h", TRANSPARENTTY_MEMORY_DIR: "/m" }, "linux").memoryRoot,
+    ).toBe("/m");
+    expect(loadConfig({ ...key, HOME: "/h" }, "linux").memoryRoot).toBe(
       "/h/.local/share/transparentty/memory",
     );
-    expect(loadConfig(key).memoryRoot).toBeUndefined();
+    expect(loadConfig(key, "linux").memoryRoot).toBeUndefined();
+  });
+
+  test("keeps the user's data under Windows' local application data, which does not roam", () => {
+    const key = { ANTHROPIC_API_KEY: "test-key" };
+    const local = { ...key, LOCALAPPDATA: "C:\\Users\\o\\AppData\\Local", HOME: "C:\\Users\\o" };
+    const config = loadConfig(local, "win32");
+    expect([config.sessionsRoot, config.promptsRoot, config.agentsRoot, config.memoryRoot]).toEqual(
+      [
+        "C:\\Users\\o\\AppData\\Local\\transparentty\\sessions",
+        "C:\\Users\\o\\AppData\\Local\\transparentty\\prompts",
+        "C:\\Users\\o\\AppData\\Local\\transparentty\\profiles",
+        "C:\\Users\\o\\AppData\\Local\\transparentty\\memory",
+      ],
+    );
+    // XDG's folder, set for a stand-in, still comes first; Linux never reads LOCALAPPDATA.
+    expect(loadConfig({ ...local, XDG_DATA_HOME: "D:\\x" }, "win32").sessionsRoot).toBe(
+      "D:\\x\\transparentty\\sessions",
+    );
+    expect(loadConfig({ ...key, LOCALAPPDATA: "/l" }, "linux").sessionsRoot).toBeUndefined();
   });
 
   test("needs only Anthropic's key, and fills in Anthropic's defaults", () => {

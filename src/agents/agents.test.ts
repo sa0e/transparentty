@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { expectMode, posixTest } from "../../test/fixtures/system.ts";
 import {
   checkAgent,
   deleteAgent,
@@ -198,7 +199,7 @@ describe("saveAgent, deleteAgent and saveMemory", () => {
       description: "Takes notes",
       prompt: "notes",
     });
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    await expectMode(file, 0o600);
 
     expect(saveAgent(user, "bad", { description: "", prompt: "notes" })).toMatchObject({
       ok: false,
@@ -243,7 +244,7 @@ describe("saveAgent, deleteAgent and saveMemory", () => {
     });
     saveMemory(file, "A note.\n\n");
 
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    await expectMode(file, 0o600);
     expect(listAgents(user, project, memories)).toMatchObject([
       { name: "notes", memory: { file, text: "A note.\n\n" } },
     ]);
@@ -271,21 +272,24 @@ describe("moveOldProfiles (G3 increment 4)", () => {
 });
 
 describe("a named pipe where a profile or a memory should be", () => {
-  test("is listed as unreadable, and a save over one is refused, as either would wait for good", () => {
-    execFileSync("mkfifo", [join(project, ".transparentty", "profiles", "reviewer.json")]);
-    execFileSync("mkfifo", [join(user, "notes.json")]);
-    const memory = join(base, "memory.md");
-    execFileSync("mkfifo", [memory]);
+  posixTest(
+    "is listed as unreadable, and a save over one is refused, as either would wait for good",
+    () => {
+      execFileSync("mkfifo", [join(project, ".transparentty", "profiles", "reviewer.json")]);
+      execFileSync("mkfifo", [join(user, "notes.json")]);
+      const memory = join(base, "memory.md");
+      execFileSync("mkfifo", [memory]);
 
-    expect(readAgent(user, project, "reviewer")).toBeUndefined();
-    expect(listAgents(user, project)).toMatchObject([
-      { name: "reviewer", problems: ["It cannot be read"] },
-      { name: "notes", problems: ["It cannot be read"] },
-    ]);
-    expect(readMemory(memory)).toBe("");
-    expect(() => saveAgent(user, "notes", { description: "Takes notes", prompt: "notes" })).toThrow(
-      `${join(user, "notes.json")} is not a regular file.`,
-    );
-    expect(() => saveMemory(memory, "A note.")).toThrow(`${memory} is not a regular file.`);
-  });
+      expect(readAgent(user, project, "reviewer")).toBeUndefined();
+      expect(listAgents(user, project)).toMatchObject([
+        { name: "reviewer", problems: ["It cannot be read"] },
+        { name: "notes", problems: ["It cannot be read"] },
+      ]);
+      expect(readMemory(memory)).toBe("");
+      expect(() =>
+        saveAgent(user, "notes", { description: "Takes notes", prompt: "notes" }),
+      ).toThrow(`${join(user, "notes.json")} is not a regular file.`);
+      expect(() => saveMemory(memory, "A note.")).toThrow(`${memory} is not a regular file.`);
+    },
+  );
 });

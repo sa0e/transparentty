@@ -14,6 +14,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { expectMode, linkTest, posixTest } from "../../test/fixtures/system.ts";
 import type { AgentEvent } from "../core/agent-event.ts";
 import { createEventLog } from "../core/event-log.ts";
 import { createSessionFile, sessionsFolderOf } from "./session-file.ts";
@@ -138,18 +139,21 @@ describe("listSessions", () => {
     expect(listSessions(sessionsFolderOf(base, "/no/sessions/yet"), undefined)).toEqual([]);
   });
 
-  test("lists a link whose file is gone as unreadable, with no size, and throws nothing", async () => {
-    save("real", [conversation(1, 100), prompt(2, "Here", 200)]);
-    await symlink(join(base, "gone.jsonl"), join(at(), "dangling.jsonl"));
+  linkTest(
+    "lists a link whose file is gone as unreadable, with no size, and throws nothing",
+    async () => {
+      save("real", [conversation(1, 100), prompt(2, "Here", 200)]);
+      await symlink(join(base, "gone.jsonl"), join(at(), "dangling.jsonl"));
 
-    const listed = listSessions(at(), undefined);
-    expect(listed.map(({ session, unreadable }) => [session, unreadable === true])).toEqual([
-      ["dangling", true],
-      ["real", false],
-    ]);
-    expect(listed[0]?.bytes).toBe(0);
-    expect(listEverySession(base, undefined)).toHaveLength(2);
-  });
+      const listed = listSessions(at(), undefined);
+      expect(listed.map(({ session, unreadable }) => [session, unreadable === true])).toEqual([
+        ["dangling", true],
+        ["real", false],
+      ]);
+      expect(listed[0]?.bytes).toBe(0);
+      expect(listEverySession(base, undefined)).toHaveLength(2);
+    },
+  );
 });
 
 describe("lockSession", () => {
@@ -173,7 +177,7 @@ describe("lockSession", () => {
   test("locks a folder's first session, before its file has made the folder", async () => {
     expect(lockSession(at(), "s1", 100, () => true).kind).toBe("taken");
     expect(await readFile(join(at(), "s1.lock"), "utf8")).toBe("100\n");
-    expect((await stat(at())).mode & 0o777).toBe(0o700);
+    await expectMode(at(), 0o700);
   });
 
   test("takes over a lock left empty, which no process holds", async () => {
@@ -192,15 +196,18 @@ describe("lockSession", () => {
     });
   });
 
-  test("says why, and throws nothing, when a lock no process holds cannot be written over", async () => {
-    await mkdir(at(), { recursive: true });
-    // A link whose target's folder is missing: the lock is there, and a write through it fails.
-    await symlink(join(at(), "gone", "s3.lock"), join(at(), "s3.lock"));
-    expect(lockSession(at(), "s3", 100, () => false)).toEqual({
-      kind: "none",
-      why: `${join(at(), "s3.lock")} cannot be written (ENOENT)`,
-    });
-  });
+  linkTest(
+    "says why, and throws nothing, when a lock no process holds cannot be written over",
+    async () => {
+      await mkdir(at(), { recursive: true });
+      // A link whose target's folder is missing: the lock is there, and a write through it fails.
+      await symlink(join(at(), "gone", "s3.lock"), join(at(), "s3.lock"));
+      expect(lockSession(at(), "s3", 100, () => false)).toEqual({
+        kind: "none",
+        why: `${join(at(), "s3.lock")} cannot be written (ENOENT)`,
+      });
+    },
+  );
 });
 
 describe("trySessions", () => {
@@ -387,7 +394,7 @@ describe("naming a session (ADR-0057)", () => {
 
     expect(nameSession(at(), "s1", "Release notes")).toEqual({ file: named });
     expect(await readFile(named, "utf8")).toBe("Release notes\n");
-    expect((await stat(named)).mode & 0o777).toBe(0o600);
+    await expectMode(named, 0o600);
     expect(sessionNameOf(at(), "s1")).toBe("Release notes");
     expect(listSessions(at(), undefined)).toMatchObject([{ session: "s1", name: "Release notes" }]);
     expect(nameSession(at(), "s1", "Release notes")).toBe("no_change");
@@ -416,37 +423,43 @@ describe("naming a session (ADR-0057)", () => {
     await expect(stat(join(at(), "archived", "s1.name"))).rejects.toThrow();
   });
 
-  test("reads no name from a pipe, a large file or a broken one, writes over them, and says why it cannot", async () => {
-    save("s1", [conversation(1)]);
-    save("s2", [conversation(1)]);
-    save("s3", [conversation(1)]);
-    execFileSync("mkfifo", [join(at(), "s1.name")]);
-    execFileSync("mkfifo", [join(at(), "s1.name.new")]);
-    await writeFile(join(at(), "s2.name"), "x".repeat(2000));
-    await mkdir(join(at(), "s3.name"));
+  posixTest(
+    "reads no name from a pipe, a large file or a broken one, writes over them, and says why it cannot",
+    async () => {
+      save("s1", [conversation(1)]);
+      save("s2", [conversation(1)]);
+      save("s3", [conversation(1)]);
+      execFileSync("mkfifo", [join(at(), "s1.name")]);
+      execFileSync("mkfifo", [join(at(), "s1.name.new")]);
+      await writeFile(join(at(), "s2.name"), "x".repeat(2000));
+      await mkdir(join(at(), "s3.name"));
 
-    expect(sessionNameOf(at(), "s1")).toBeUndefined();
-    expect(sessionNameOf(at(), "s2")).toBeUndefined();
-    expect(nameSession(at(), "s1", "Piped")).toEqual({ file: join(at(), "s1.name") });
-    expect(sessionNameOf(at(), "s1")).toBe("Piped");
-    expect(nameSession(at(), "s3", "Folder")).toEqual({
-      unwritable: `${join(at(), "s3.name")} cannot be written (EISDIR)`,
-    });
-  });
+      expect(sessionNameOf(at(), "s1")).toBeUndefined();
+      expect(sessionNameOf(at(), "s2")).toBeUndefined();
+      expect(nameSession(at(), "s1", "Piped")).toEqual({ file: join(at(), "s1.name") });
+      expect(sessionNameOf(at(), "s1")).toBe("Piped");
+      expect(nameSession(at(), "s3", "Folder")).toEqual({
+        unwritable: `${join(at(), "s3.name")} cannot be written (EISDIR)`,
+      });
+    },
+  );
 });
 
 describe("a named pipe where a session's file or lock should be", () => {
-  test("is listed as unreadable, and a lock that is one is neither read nor taken over", async () => {
-    await mkdir(at(), { recursive: true });
-    execFileSync("mkfifo", [join(at(), "s1.jsonl")]);
-    execFileSync("mkfifo", [join(at(), "s2.lock")]);
+  posixTest(
+    "is listed as unreadable, and a lock that is one is neither read nor taken over",
+    async () => {
+      await mkdir(at(), { recursive: true });
+      execFileSync("mkfifo", [join(at(), "s1.jsonl")]);
+      execFileSync("mkfifo", [join(at(), "s2.lock")]);
 
-    expect(loadSession(at(), "s1")).toBe("unknown_session");
-    expect(listSessions(at(), undefined)).toMatchObject([{ session: "s1", unreadable: true }]);
-    expect(lockedElsewhere(at(), "s2", 100, () => true)).toBe(false);
-    expect(lockSession(at(), "s2", 100, () => false)).toEqual({
-      kind: "none",
-      why: `${join(at(), "s2.lock")} is not a regular file`,
-    });
-  });
+      expect(loadSession(at(), "s1")).toBe("unknown_session");
+      expect(listSessions(at(), undefined)).toMatchObject([{ session: "s1", unreadable: true }]);
+      expect(lockedElsewhere(at(), "s2", 100, () => true)).toBe(false);
+      expect(lockSession(at(), "s2", 100, () => false)).toEqual({
+        kind: "none",
+        why: `${join(at(), "s2.lock")} is not a regular file`,
+      });
+    },
+  );
 });

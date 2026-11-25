@@ -9,9 +9,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { posixDescribe } from "../../test/fixtures/system.ts";
 import { NOTHING_SEEN, type RunContext, type Tool, type ToolResult } from "../core/tool.ts";
 import { openFolder } from "./folder.ts";
-import { createOutput, createRunCommand, GRACE_MS } from "./run-command.ts";
+import { type CommandShell, createOutput, createRunCommand, GRACE_MS } from "./run-command.ts";
 
 let base: string;
 const { PATH = "" } = process.env;
@@ -51,7 +52,7 @@ function alive(pid: number): boolean {
   }
 }
 
-describe("run_command", () => {
+posixDescribe("run_command", () => {
   test("runs in the folder, with the environment it was given and nothing on stdin, and says how it ended", async () => {
     const result = await run(await tool(), {
       // biome-ignore lint/suspicious/noTemplateCurlyInString: bash's own default, not a template.
@@ -167,6 +168,72 @@ describe("run_command", () => {
     expect(await preview({ command: "  " })).toEqual({ ok: false, text: "The command is empty." });
     expect(runner.readOnly).toBe(false);
     expect(runner.check({ command: "x", timeout_seconds: 601 })).toMatchObject({ ok: false });
+  });
+});
+
+/**
+ * Windows' way, tried here with real bash: no group of its own, and the tree
+ * ended by `endTree`, which on Windows is taskkill and here kills bash alone.
+ */
+posixDescribe("run_command where the tree is ended, as on Windows", () => {
+  const byTree: CommandShell = { program: "bash", name: "Git Bash (bash)", ends: "tree" };
+  const ended: number[] = [];
+  const treeTool = async (defaultMs = 10_000): Promise<Tool> =>
+    createRunCommand({
+      folder: await openFolder(base),
+      env: { PATH },
+      defaultMs,
+      maxSeconds: 600,
+      resultChars: 30_000,
+      shell: byTree,
+      endTree: (pid) => {
+        ended.push(pid);
+        process.kill(pid, "SIGKILL");
+      },
+    });
+
+  test("names the shell in its description", async () => {
+    expect((await treeTool()).description).toStartWith(
+      "Runs a shell command with Git Bash (bash) ",
+    );
+  });
+
+  test("ends the tree at the time limit", async () => {
+    ended.length = 0;
+    const result = await run(await treeTool(200), { command: "echo before; exec sleep 30" });
+    expect(result.text).toStartWith("Ended after its time limit of 0.2 seconds");
+    expect(result.text).toContain("before");
+    expect(ended).toHaveLength(1);
+  });
+
+  test("lets go of the output that something left running holds once bash is done, so the call ends", async () => {
+    ended.length = 0;
+    const began = Date.now();
+    const result = await run(await treeTool(), { command: "sleep 5 & echo $!" });
+    const left = Number(result.text.split("\n")[1]);
+    expect(alive(left)).toBe(true);
+    process.kill(left, "SIGKILL");
+    expect(result.text).toStartWith("Exit code 0");
+    expect(Date.now() - began).toBeLessThan(GRACE_MS + 1500);
+    expect(ended).toEqual([]);
+  });
+
+  test("says what is missing when the system has no shell, and runs nothing", async () => {
+    const missing = createRunCommand({
+      folder: await openFolder(base),
+      env: { PATH },
+      defaultMs: 10_000,
+      maxSeconds: 600,
+      resultChars: 30_000,
+      shell: { program: undefined, name: "Git Bash", missing: "Install Git.", ends: "tree" },
+    });
+    expect(await run(missing, { command: "echo hi" })).toEqual({
+      text: "Install Git.",
+      failed: true,
+    });
+    expect(
+      await missing.preview?.({ command: "echo hi" }, new AbortController().signal, NOTHING_SEEN),
+    ).toEqual({ ok: false, text: "Install Git." });
   });
 });
 

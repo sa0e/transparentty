@@ -12,10 +12,10 @@
 
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { SETTING_NAMES, type SettingName } from "../core/settings.ts";
 import { codeOf } from "../tools/folder.ts";
-import { ConfigError, type Environment } from "./config.ts";
+import { ConfigError, type Environment, type Platform, pathsOf } from "./config.ts";
 
 /** What the file holds, by name. */
 export type Settings = Readonly<Partial<Record<SettingName, string>>>;
@@ -43,13 +43,25 @@ const RETIRED: Readonly<Record<string, string>> = {
   TRANSPARENTTY_SERVER_TOKEN: SERVER_SET_BY,
 };
 
-/** `$XDG_CONFIG_HOME/transparentty/settings.json`, else under `~/.config`; `undefined` when neither can be named. */
-export function settingsFileOf(env: Environment): string | undefined {
-  const { XDG_CONFIG_HOME, HOME } = env;
+/**
+ * `$XDG_CONFIG_HOME/transparentty/settings.json`, else on Windows under
+ * `%APPDATA%`, beside the window's own file (ADR-0058), else under
+ * `~/.config`; `undefined` when none can be named.
+ */
+export function settingsFileOf(
+  env: Environment,
+  platform: Platform = process.platform,
+): string | undefined {
+  const { XDG_CONFIG_HOME, APPDATA, HOME } = env;
+  const paths = pathsOf(platform);
   const config = given(XDG_CONFIG_HOME);
-  if (config !== undefined) return join(config, "transparentty", "settings.json");
+  if (config !== undefined) return paths.join(config, "transparentty", "settings.json");
+  const roaming = platform === "win32" ? given(APPDATA) : undefined;
+  if (roaming !== undefined) return paths.join(roaming, "transparentty", "settings.json");
   const home = given(HOME);
-  return home === undefined ? undefined : join(home, ".config", "transparentty", "settings.json");
+  return home === undefined
+    ? undefined
+    : paths.join(home, ".config", "transparentty", "settings.json");
 }
 
 /**

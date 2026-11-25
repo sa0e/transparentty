@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, realpath, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { posixTest } from "../../test/fixtures/system.ts";
 import { NOTHING_SEEN, type Tool } from "../core/tool.ts";
 import { sha256Of } from "./file-check.ts";
 import { openFolder } from "./folder.ts";
@@ -57,7 +58,7 @@ describe("read_file", () => {
     expect(await run(tool, { path: "../x" })).toMatchObject({ failed: true });
   });
 
-  test("refuses a named pipe, whose read would wait for a writer for good", async () => {
+  posixTest("refuses a named pipe, whose read would wait for a writer for good", async () => {
     execFileSync("mkfifo", [join(base, "pipe")]);
 
     expect(await run(await readTool(), { path: "pipe" })).toEqual({

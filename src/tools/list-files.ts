@@ -9,14 +9,13 @@
  */
 
 import { stat } from "node:fs/promises";
-import { relative } from "node:path";
 import { globToRegExp } from "../core/glob.ts";
 import { hiderOf } from "../core/rules.ts";
 import type { Tool, ToolResult } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
 import { type Folder, targetOf } from "./folder.ts";
 import { s } from "./schema.ts";
-import { type Entry, leadsTo, leftOutLines, walk } from "./walk.ts";
+import { belowStart, type Entry, leadsTo, leftOutLines, walk } from "./walk.ts";
 
 /** The most paths one listing gives; the rest are counted. */
 export const MAX_PATHS = 1000;
@@ -59,7 +58,7 @@ export function createListFiles(folder: Folder, resultChars: number): Tool {
       const found: string[] = [];
       const left = new Map<string, number>();
       for await (const entry of walk(folder.root, where.shown, signal)) {
-        const below = where.shown === "." ? entry.path : relative(where.shown, entry.path);
+        const below = belowStart(where.shown, entry.path);
         if (!glob.test(below)) continue;
         const rule = hidden(leadsTo(where.canonical, below));
         if (rule === undefined) found.push(shownAs(entry));

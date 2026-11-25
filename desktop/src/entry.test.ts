@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { posixTest } from "../../test/fixtures/system.ts";
 import { APP_ID, dataHomeOf, entryFiles, entryText, installEntry } from "./entry.ts";
 
 describe("entryText", () => {
@@ -62,30 +63,33 @@ describe("installEntry", () => {
     expect(await readFile(files.icon, "utf8")).toBe(await readFile(iconSource, "utf8"));
   });
 
-  test("writes nothing when a named pipe stands where the icon or the entry goes, or is the icon's source", async () => {
-    const iconSource = join(import.meta.dir, "..", "icon.svg");
-    const where = { repo: "/r", bun: "/usr/bin/bun", iconSource };
-    const files = entryFiles(base);
-    await mkdir(join(files.entry, ".."), { recursive: true });
-    execFileSync("mkfifo", [files.entry]);
-    expect(() => installEntry(base, where)).toThrow(`${files.entry} is not a regular file.`);
-    expect(existsSync(files.icon)).toBe(false);
+  posixTest(
+    "writes nothing when a named pipe stands where the icon or the entry goes, or is the icon's source",
+    async () => {
+      const iconSource = join(import.meta.dir, "..", "icon.svg");
+      const where = { repo: "/r", bun: "/usr/bin/bun", iconSource };
+      const files = entryFiles(base);
+      await mkdir(join(files.entry, ".."), { recursive: true });
+      execFileSync("mkfifo", [files.entry]);
+      expect(() => installEntry(base, where)).toThrow(`${files.entry} is not a regular file.`);
+      expect(existsSync(files.icon)).toBe(false);
 
-    const second = entryFiles(join(base, "second"));
-    await mkdir(join(second.icon, ".."), { recursive: true });
-    execFileSync("mkfifo", [second.icon]);
-    expect(() => installEntry(join(base, "second"), where)).toThrow(
-      `${second.icon} is not a regular file.`,
-    );
-    expect(existsSync(second.entry)).toBe(false);
+      const second = entryFiles(join(base, "second"));
+      await mkdir(join(second.icon, ".."), { recursive: true });
+      execFileSync("mkfifo", [second.icon]);
+      expect(() => installEntry(join(base, "second"), where)).toThrow(
+        `${second.icon} is not a regular file.`,
+      );
+      expect(existsSync(second.entry)).toBe(false);
 
-    const pipe = join(base, "icon.svg");
-    execFileSync("mkfifo", [pipe]);
-    expect(() => installEntry(join(base, "third"), { ...where, iconSource: pipe })).toThrow(
-      `${pipe} is not a regular file.`,
-    );
-    expect(existsSync(join(base, "third"))).toBe(false);
-  });
+      const pipe = join(base, "icon.svg");
+      execFileSync("mkfifo", [pipe]);
+      expect(() => installEntry(join(base, "third"), { ...where, iconSource: pipe })).toThrow(
+        `${pipe} is not a regular file.`,
+      );
+      expect(existsSync(join(base, "third"))).toBe(false);
+    },
+  );
 
   test("copies the icon first, so no entry appears naming an icon that is not there", () => {
     const iconSource = join(base, "missing.svg");

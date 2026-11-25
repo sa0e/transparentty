@@ -4,11 +4,12 @@
  * takes about 250 ms for a line of 60 "a"s and a "b".
  */
 
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { linkDescribe, posixTest } from "../../test/fixtures/system.ts";
 import { NOTHING_SEEN, type RunContext, type ToolResult } from "../core/tool.ts";
 import { openFolder } from "./folder.ts";
 import { createSearch, report } from "./search.ts";
@@ -43,7 +44,7 @@ async function search(
   return createSearch(await openFolder(base), 30_000, limitMs).run(input, signal, context);
 }
 
-describe("search", () => {
+linkDescribe("search", () => {
   test("reads no file a deny rule covers, and counts each by its rule", async () => {
     const going = new AbortController().signal;
     const hiding = { ...NOTHING_SEEN, hiding: [{ rule: "no-src", path: "src/**" }] };
@@ -131,7 +132,7 @@ describe("search", () => {
   });
 });
 
-describe("report", () => {
+linkDescribe("report", () => {
   test("stops the matches under the cap and says so", () => {
     const matches = Array.from({ length: 50 }, (_, n) => ({
       path: "a.txt",
@@ -152,8 +153,8 @@ describe("report", () => {
   });
 });
 
-describe("a named pipe as the path", () => {
-  test("is refused, not walked as a folder that holds nothing", async () => {
+linkDescribe("a named pipe as the path", () => {
+  posixTest("is refused, not walked as a folder that holds nothing", async () => {
     execFileSync("mkfifo", [join(base, "pipe")]);
 
     expect(await search({ pattern: "x", path: "pipe" })).toEqual({

@@ -56,3 +56,13 @@ export function notAsSeen(
     ? undefined
     : `${shown} changed since you last read it. Read it again before changing it.`;
 }
+
+/**
+ * What the model wrote, in a file's own line endings: where the file ends
+ * its lines with `\r\n` and the model wrote `\n` alone, as models do, each
+ * `\n` becomes `\r\n`, so an edit or a write keeps the file's endings.
+ * Git for Windows checks files out so by default (ADR-0058).
+ */
+export function inEndingsOf(file: string, given: string): string {
+  return file.includes("\r\n") && !given.includes("\r") ? given.replaceAll("\n", "\r\n") : given;
+}

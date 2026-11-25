@@ -141,6 +141,7 @@ import {
 } from "./session/sessions.ts";
 import { openAddress } from "./system/browser.ts";
 import { runAttempt, showFile, showFolder } from "./system/file-manager.ts";
+import { commandShell } from "./system/shell.ts";
 import { type Folder, isDenied, openFolder } from "./tools/folder.ts";
 import { createTools } from "./tools/tools.ts";
 import { formatOpenAddress } from "./ui/server-notes.ts";
@@ -154,6 +155,9 @@ const USAGE = `Usage: bun run start [--wire] <prompt>
   --serve  also listen on a loopback port and serve the graphical interface
            there. The address to open is printed to stderr. Runs until
            interrupted
+  --until-stdin-ends
+           end, as SIGTERM would, when stdin is closed: how the desktop
+           window asks, on every system
 
   Ctrl-C stops a reply that is arriving. With no reply to stop, it ends the
   program.
@@ -190,6 +194,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
     options: {
       wire: { type: "boolean", default: false },
       serve: { type: "boolean", default: false },
+      "until-stdin-ends": { type: "boolean", default: false },
     },
     allowPositionals: true,
   });
@@ -230,7 +235,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
   // Sessions are saved; without a folder for them, the program does not start (ADR-0027).
   if (config.sessionsRoot === undefined) {
     throw new ConfigError(
-      "There is no folder for sessions: set TRANSPARENTTY_SESSIONS_DIR, or HOME, or XDG_DATA_HOME.",
+      "There is no folder for sessions: set TRANSPARENTTY_SESSIONS_DIR, or XDG_DATA_HOME, or LOCALAPPDATA on Windows, or HOME.",
     );
   }
   const root: string = config.sessionsRoot;
@@ -279,6 +284,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
   let limits = limitsOf(config);
   // A command gets the user's environment without the program's own variables (ADR-0025, decision 8).
   const { kept, withheld } = commandEnvironment(env);
+  // The shell commands run in: bash, or Git Bash on Windows, named in run_command's description (ADR-0058).
+  const shell = commandShell(process.platform, env);
   // A token made here exists only in this process and on the user's terminal. No token is ever appended to the log.
   const token = config.serverToken ?? randomBytes(32).toString("base64url");
   // No result may carry the program's own keys or token: an allowed command can read them, in effect or not.
@@ -327,7 +334,12 @@ async function main(argv: string[], env: Environment): Promise<number> {
         folder,
         resultChars: given.resultChars,
         searchSeconds: given.searchSeconds,
-        commands: { env: kept, seconds: given.commandSeconds, maxSeconds: MAX_COMMAND_SECONDS },
+        commands: {
+          env: kept,
+          seconds: given.commandSeconds,
+          maxSeconds: MAX_COMMAND_SECONDS,
+          shell,
+        },
         profiles,
       });
     const tools = remake(limits);
@@ -382,7 +394,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
   // The user's prompts, beside the sessions (ADR-0030, decision 3); without a folder for them, the program does not start.
   if (config.promptsRoot === undefined) {
     throw new ConfigError(
-      "There is no folder for prompts: set TRANSPARENTTY_PROMPTS_DIR, or HOME, or XDG_DATA_HOME.",
+      "There is no folder for prompts: set TRANSPARENTTY_PROMPTS_DIR, or XDG_DATA_HOME, or LOCALAPPDATA on Windows, or HOME.",
     );
   }
   const promptsRoot: string = config.promptsRoot;
@@ -557,6 +569,11 @@ async function main(argv: string[], env: Environment): Promise<number> {
   process.on("exit", () => open.release?.());
   // Asked to end, the program gives its session's lock back on the way out.
   process.on("SIGTERM", () => process.exit(EXIT_TERMINATED));
+  // The window asks by closing stdin, since Windows has no SIGTERM to send; a window that crashes closes it too (ADR-0058).
+  if (values["until-stdin-ends"]) {
+    process.stdin.on("data", () => {});
+    process.stdin.once("end", () => process.exit(EXIT_TERMINATED));
+  }
 
   /**
    * Makes the open session's file, if it has none yet: a session begins with

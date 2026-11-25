@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
+import { expectMode, linkTest, posixTest } from "../../test/fixtures/system.ts";
 import {
   CHAT_TEMPLATE,
   OUTPUT_LIMIT_TEMPLATE,
@@ -53,8 +54,8 @@ describe("ensureCodePrompt", () => {
     const file = join(user, "code.md");
     expect(ensureCodePrompt(user)).toBe(file);
     expect(await readFile(file, "utf8")).toBe(STOCK_TEMPLATE);
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
-    expect((await stat(user)).mode & 0o777).toBe(0o700);
+    await expectMode(file, 0o600);
+    await expectMode(user, 0o700);
 
     await writeFile(file, "My own words.");
     expect(ensureCodePrompt(user)).toBeUndefined();
@@ -131,7 +132,7 @@ describe("ensureChatPrompt", () => {
     const file = join(user, "chat.md");
     expect(ensureChatPrompt(user)).toBe(file);
     expect(await readFile(file, "utf8")).toBe(CHAT_TEMPLATE);
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    await expectMode(file, 0o600);
     await writeFile(file, "Answer briefly.");
     expect(ensureChatPrompt(user)).toBeUndefined();
     expect(await readFile(file, "utf8")).toBe("Answer briefly.");
@@ -158,7 +159,7 @@ describe("listPrompts, savePrompt and deletePrompt", () => {
 
     expect(savePrompt(user, "review", "Your review.")).toBe(join(user, "review.md"));
     savePrompt(user, "notes", "");
-    expect((await stat(join(user, "notes.md"))).mode & 0o777).toBe(0o600);
+    await expectMode(join(user, "notes.md"), 0o600);
 
     expect(listPrompts(user, project, fence)).toEqual([
       {
@@ -190,7 +191,7 @@ describe("ensureRationPrompt", () => {
     const file = join(user, "ration.md");
     expect(ensureRationPrompt(user)).toBe(file);
     expect(await readFile(file, "utf8")).toBe(RATION_TEMPLATE);
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    await expectMode(file, 0o600);
     await writeFile(file, "Keep the paths.");
     expect(ensureRationPrompt(user)).toBeUndefined();
     expect(await readFile(file, "utf8")).toBe("Keep the paths.");
@@ -202,7 +203,7 @@ describe("ensureOutputLimitPrompt", () => {
     const file = join(user, "output-limit.md");
     expect(ensureOutputLimitPrompt(user)).toBe(file);
     expect(await readFile(file, "utf8")).toBe(OUTPUT_LIMIT_TEMPLATE);
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    await expectMode(file, 0o600);
     await writeFile(file, "Go on.");
     expect(ensureOutputLimitPrompt(user)).toBeUndefined();
     expect(await readFile(file, "utf8")).toBe("Go on.");
@@ -210,90 +211,105 @@ describe("ensureOutputLimitPrompt", () => {
 });
 
 describe("a named pipe where a prompt file should be", () => {
-  test("is read as no file, and a save over one is refused, as either would wait for good", async () => {
-    await mkdir(join(project, ".transparentty", "prompts"), { recursive: true });
-    await mkdir(user, { recursive: true });
-    execFileSync("mkfifo", [join(project, "AGENTS.md")]);
-    execFileSync("mkfifo", [join(project, ".transparentty", "prompts", "code.md")]);
-    execFileSync("mkfifo", [join(user, "review.md")]);
+  posixTest(
+    "is read as no file, and a save over one is refused, as either would wait for good",
+    async () => {
+      await mkdir(join(project, ".transparentty", "prompts"), { recursive: true });
+      await mkdir(user, { recursive: true });
+      execFileSync("mkfifo", [join(project, "AGENTS.md")]);
+      execFileSync("mkfifo", [join(project, ".transparentty", "prompts", "code.md")]);
+      execFileSync("mkfifo", [join(user, "review.md")]);
 
-    const code = join(project, ".transparentty", "prompts", "code.md");
-    expect(readAgentsFile(project, fence)).toBeUndefined();
-    expect(readPrompt(user, project, "code", fence)).toBeUndefined();
-    expect(listPrompts(user, project, fence)).toEqual([
-      { name: "code", from: "project", file: code, text: "", refused: { why: "not_a_file" } },
-    ]);
-    expect(() => savePrompt(user, "review", "Your review.")).toThrow(
-      `${join(user, "review.md")} is not a regular file.`,
-    );
-    // The project's pipes are said; the user's is not, as the user's files pass no fence.
-    expect(refused).toEqual([
-      { file: join(project, "AGENTS.md"), why: "not_a_file" },
-      { file: code, why: "not_a_file" },
-    ]);
-  });
+      const code = join(project, ".transparentty", "prompts", "code.md");
+      expect(readAgentsFile(project, fence)).toBeUndefined();
+      expect(readPrompt(user, project, "code", fence)).toBeUndefined();
+      expect(listPrompts(user, project, fence)).toEqual([
+        { name: "code", from: "project", file: code, text: "", refused: { why: "not_a_file" } },
+      ]);
+      expect(() => savePrompt(user, "review", "Your review.")).toThrow(
+        `${join(user, "review.md")} is not a regular file.`,
+      );
+      // The project's pipes are said; the user's is not, as the user's files pass no fence.
+      expect(refused).toEqual([
+        { file: join(project, "AGENTS.md"), why: "not_a_file" },
+        { file: code, why: "not_a_file" },
+      ]);
+    },
+  );
 });
 
 describe("the fence on a project's files", () => {
-  test("refuses an AGENTS.md whose link leads outside the project, so the file it leads to is never read", async () => {
-    await mkdir(join(base, "outside"));
-    await writeFile(join(base, "outside", "settings.json"), '{ "ANTHROPIC_API_KEY": "secret" }');
-    await symlink(join(base, "outside", "settings.json"), join(project, "AGENTS.md"));
+  linkTest(
+    "refuses an AGENTS.md whose link leads outside the project, so the file it leads to is never read",
+    async () => {
+      await mkdir(join(base, "outside"));
+      await writeFile(join(base, "outside", "settings.json"), '{ "ANTHROPIC_API_KEY": "secret" }');
+      await symlink(join(base, "outside", "settings.json"), join(project, "AGENTS.md"));
 
-    expect(readAgentsFile(project, fence)).toBeUndefined();
-    expect(refused).toEqual([{ file: join(project, "AGENTS.md"), why: "outside" }]);
-  });
+      expect(readAgentsFile(project, fence)).toBeUndefined();
+      expect(refused).toEqual([{ file: join(project, "AGENTS.md"), why: "outside" }]);
+    },
+  );
 
-  test("reads one whose link stays inside, and refuses one that leads to the deny list", async () => {
-    await mkdir(join(project, "docs"));
-    await writeFile(join(project, "docs", "agents.md"), "Run the tests.");
-    await symlink(join("docs", "agents.md"), join(project, "AGENTS.md"));
-    expect(readAgentsFile(project, fence)).toEqual({
-      file: join(project, "AGENTS.md"),
-      text: "Run the tests.",
-    });
+  linkTest(
+    "reads one whose link stays inside, and refuses one that leads to the deny list",
+    async () => {
+      await mkdir(join(project, "docs"));
+      await writeFile(join(project, "docs", "agents.md"), "Run the tests.");
+      await symlink(join("docs", "agents.md"), join(project, "AGENTS.md"));
+      expect(readAgentsFile(project, fence)).toEqual({
+        file: join(project, "AGENTS.md"),
+        text: "Run the tests.",
+      });
 
-    await rm(join(project, "AGENTS.md"));
-    await writeFile(join(project, ".env"), "ANTHROPIC_API_KEY=secret");
-    await symlink(".env", join(project, "AGENTS.md"));
-    expect(readAgentsFile(project, fence)).toBeUndefined();
-    expect(refused).toEqual([{ file: join(project, "AGENTS.md"), why: "denied" }]);
-  });
+      await rm(join(project, "AGENTS.md"));
+      await writeFile(join(project, ".env"), "ANTHROPIC_API_KEY=secret");
+      await symlink(".env", join(project, "AGENTS.md"));
+      expect(readAgentsFile(project, fence)).toBeUndefined();
+      expect(refused).toEqual([{ file: join(project, "AGENTS.md"), why: "denied" }]);
+    },
+  );
 
-  test("refuses the prompts of a project's prompts folder that leads outside, gives yours instead, and lists theirs as refused", async () => {
-    await mkdir(join(base, "outside"));
-    await writeFile(join(base, "outside", "code.md"), "Theirs.");
-    await mkdir(join(project, ".transparentty"));
-    await symlink(join(base, "outside"), join(project, ".transparentty", "prompts"));
-    savePrompt(user, "code", "Yours.");
+  linkTest(
+    "refuses the prompts of a project's prompts folder that leads outside, gives yours instead, and lists theirs as refused",
+    async () => {
+      await mkdir(join(base, "outside"));
+      await writeFile(join(base, "outside", "code.md"), "Theirs.");
+      await mkdir(join(project, ".transparentty"));
+      await symlink(join(base, "outside"), join(project, ".transparentty", "prompts"));
+      savePrompt(user, "code", "Yours.");
 
-    const yours = { file: join(user, "code.md"), text: "Yours." };
-    const theirs = join(project, ".transparentty", "prompts", "code.md");
-    expect(readPrompt(user, project, "code", fence)).toEqual(yours);
-    // Theirs is listed without its text, and hides none of yours; a list tells the fence nothing.
-    expect(listPrompts(user, project, fence)).toEqual([
-      { name: "code", from: "project", file: theirs, text: "", refused: { why: "outside" } },
-      { name: "code", from: "yours", ...yours },
-    ]);
-    expect(refused).toEqual([{ file: theirs, why: "outside" }]);
-  });
+      const yours = { file: join(user, "code.md"), text: "Yours." };
+      const theirs = join(project, ".transparentty", "prompts", "code.md");
+      expect(readPrompt(user, project, "code", fence)).toEqual(yours);
+      // Theirs is listed without its text, and hides none of yours; a list tells the fence nothing.
+      expect(listPrompts(user, project, fence)).toEqual([
+        { name: "code", from: "project", file: theirs, text: "", refused: { why: "outside" } },
+        { name: "code", from: "yours", ...yours },
+      ]);
+      expect(refused).toEqual([{ file: theirs, why: "outside" }]);
+    },
+  );
 
-  test("says why a folder or a loop of links is not read, and nothing of a file that is not there", async () => {
-    const file = join(project, "AGENTS.md");
-    expect(readAgentsFile(project, fence)).toBeUndefined();
-    await symlink(join(project, "gone.md"), file);
-    expect(readAgentsFile(project, fence)).toBeUndefined();
-    expect(refused).toEqual([]);
+  linkTest(
+    "says why a folder or a loop of links is not read, and nothing of a file that is not there",
+    async () => {
+      const file = join(project, "AGENTS.md");
+      expect(readAgentsFile(project, fence)).toBeUndefined();
+      await symlink(join(project, "gone.md"), file);
+      expect(readAgentsFile(project, fence)).toBeUndefined();
+      expect(refused).toEqual([]);
 
-    await rm(file);
-    await mkdir(file);
-    expect(readAgentsFile(project, fence)).toBeUndefined();
-    await rm(file, { recursive: true });
-    await symlink("AGENTS.md", file);
-    expect(readAgentsFile(project, fence)).toBeUndefined();
-    expect(refused).toEqual([
-      { file, why: "not_a_file" },
-      { file, why: "unreadable", code: "ELOOP" },
-    ]);
-  });
+      await rm(file);
+      await mkdir(file);
+      expect(readAgentsFile(project, fence)).toBeUndefined();
+      await rm(file, { recursive: true });
+      await symlink("AGENTS.md", file);
+      expect(readAgentsFile(project, fence)).toBeUndefined();
+      expect(refused).toEqual([
+        { file, why: "not_a_file" },
+        { file, why: "unreadable", code: "ELOOP" },
+      ]);
+    },
+  );
 });

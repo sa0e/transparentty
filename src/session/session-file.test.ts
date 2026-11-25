@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { closeSync, openSync, writeSync } from "node:fs";
-import { mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { expectMode } from "../../test/fixtures/system.ts";
 import type { AgentEvent } from "../core/agent-event.ts";
 import { createEventLog } from "../core/event-log.ts";
 import {
@@ -72,8 +73,8 @@ describe("createSessionFile", () => {
     const opened = createSessionFile(base, "/p/app", "s1", () => {});
     const folder = join(base, projectFolderName("/p/app"));
 
-    expect((await stat(folder)).mode & 0o777).toBe(0o700);
-    expect((await stat(opened.file)).mode & 0o777).toBe(0o600);
+    await expectMode(folder, 0o700);
+    await expectMode(opened.file, 0o600);
   });
 
   test("never writes into a file that is there already", () => {

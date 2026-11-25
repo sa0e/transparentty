@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { posixDescribe } from "../../test/fixtures/system.ts";
 import type { ShowTry } from "../core/agent-event.ts";
 import {
   type Attempt,
@@ -159,7 +160,7 @@ describe("showFile", () => {
   });
 });
 
-describe("runAttempt", () => {
+posixDescribe("runAttempt", () => {
   const bash = (script: string): Attempt => ({
     program: "bash",
     args: ["-c", script],

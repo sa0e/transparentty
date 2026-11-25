@@ -7,6 +7,7 @@
  * any values. Only the composition root touches the real environment.
  */
 
+import { posix, win32 } from "node:path";
 import type { SettingName } from "../core/settings.ts";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
@@ -182,7 +183,16 @@ const RETIRED: Readonly<Record<string, string>> = {
   ANTHROPIC_SDK: "Anthropic is always reached through the official SDK now (ADR-0041)",
 };
 
-export function loadConfig(env: Environment): Config {
+/** The system the program runs on, as `process.platform` names it. */
+export type Platform = typeof process.platform;
+
+/** The path rules of `platform`, so a test can name Windows' paths on Linux. */
+export function pathsOf(platform: Platform): typeof posix {
+  return platform === "win32" ? win32 : posix;
+}
+
+/** @param platform where the default folders are, Windows' being its own (ADR-0058). */
+export function loadConfig(env: Environment, platform: Platform = process.platform): Config {
   for (const [old, now] of Object.entries(MOVED)) {
     if (read(env, old) !== undefined) {
       throw new ConfigError(
@@ -207,17 +217,18 @@ export function loadConfig(env: Environment): Config {
   const serverToken = readServerToken(env);
   const serverPort = readServerPort(env);
   const maxRounds = readMaxRounds(env);
-  const sessionsRoot = readDataFolder(env, "TRANSPARENTTY_SESSIONS_DIR", "sessions");
-  const promptsRoot = readDataFolder(env, "TRANSPARENTTY_PROMPTS_DIR", "prompts");
+  const sessionsRoot = readDataFolder(env, "TRANSPARENTTY_SESSIONS_DIR", "sessions", platform);
+  const promptsRoot = readDataFolder(env, "TRANSPARENTTY_PROMPTS_DIR", "prompts", platform);
   const namedProfiles =
     read(env, "TRANSPARENTTY_PROFILES_DIR") ?? read(env, "TRANSPARENTTY_AGENTS_DIR");
-  const agentsRoot = namedProfiles ?? readDataFolder(env, "TRANSPARENTTY_PROFILES_DIR", "profiles");
+  const agentsRoot =
+    namedProfiles ?? readDataFolder(env, "TRANSPARENTTY_PROFILES_DIR", "profiles", platform);
   // The default folder under its old name, which the harness moves the first time it starts.
   const oldAgentsRoot =
     namedProfiles === undefined
-      ? readDataFolder(env, "TRANSPARENTTY_PROFILES_DIR", "agents")
+      ? readDataFolder(env, "TRANSPARENTTY_PROFILES_DIR", "agents", platform)
       : undefined;
-  const memoryRoot = readDataFolder(env, "TRANSPARENTTY_MEMORY_DIR", "memory");
+  const memoryRoot = readDataFolder(env, "TRANSPARENTTY_MEMORY_DIR", "memory", platform);
   return {
     providers,
     ...(anthropicAccount === undefined ? {} : { anthropicAccount }),
@@ -258,14 +269,28 @@ export function defaultsIn(config: Config): Partial<Record<SettingName, string>>
   return defaults;
 }
 
-/** A folder of the user's data: the setting named, else under XDG's data folder, else under the home folder. */
-function readDataFolder(env: Environment, setting: string, name: string): string | undefined {
+/**
+ * A folder of the user's data: the setting named, else under XDG's data
+ * folder, else on Windows under its local application data, which does not
+ * roam with the profile (ADR-0058), else under the home folder.
+ */
+function readDataFolder(
+  env: Environment,
+  setting: string,
+  name: string,
+  platform: Platform,
+): string | undefined {
   const set = read(env, setting);
   if (set !== undefined) return set;
+  const paths = pathsOf(platform);
   const data = read(env, "XDG_DATA_HOME");
-  if (data !== undefined) return `${data}/transparentty/${name}`;
+  if (data !== undefined) return paths.join(data, "transparentty", name);
+  const local = platform === "win32" ? read(env, "LOCALAPPDATA") : undefined;
+  if (local !== undefined) return paths.join(local, "transparentty", name);
   const home = read(env, "HOME");
-  return home === undefined ? undefined : `${home}/.local/share/transparentty/${name}`;
+  return home === undefined
+    ? undefined
+    : paths.join(home, ".local", "share", "transparentty", name);
 }
 
 /**

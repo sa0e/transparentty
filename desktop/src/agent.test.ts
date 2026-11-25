@@ -5,6 +5,8 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import { posixDescribe } from "../../test/fixtures/system.ts";
 import { agentSpec, failureOf, findBun, lastLines, startAgent, untilAnswered } from "./agent.ts";
 
 const { PATH = "" } = process.env;
@@ -24,9 +26,14 @@ describe("agentSpec", () => {
     },
   });
 
-  test("runs the repository's main.ts with --serve, reading the repository's .env by name", () => {
+  test("runs the repository's main.ts with --serve, reading the repository's .env by name, until its stdin ends", () => {
     expect(spec.program).toBe("/usr/bin/bun");
-    expect(spec.args).toEqual(["--env-file=/r/.env", "/r/src/main.ts", "--serve"]);
+    expect(spec.args).toEqual([
+      `--env-file=${join("/r", ".env")}`,
+      join("/r", "src", "main.ts"),
+      "--serve",
+      "--until-stdin-ends",
+    ]);
     expect(spec.cwd).toBe("/home/someone/project");
   });
 
@@ -43,11 +50,21 @@ describe("agentSpec", () => {
 describe("findBun", () => {
   test("takes the first on the PATH, else the installer's folder, else none", () => {
     const env = { PATH: "/a:/b", HOME: "/home/x" };
-    expect(findBun(env, (file) => file === "/b/bun" || file === "/home/x/.bun/bin/bun")).toBe(
-      "/b/bun",
+    const on = (file: string) => file === "/b/bun" || file === "/home/x/.bun/bin/bun";
+    expect(findBun(env, on, "linux")).toBe("/b/bun");
+    expect(findBun(env, (file) => file === "/home/x/.bun/bin/bun", "linux")).toBe(
+      "/home/x/.bun/bin/bun",
     );
-    expect(findBun(env, (file) => file === "/home/x/.bun/bin/bun")).toBe("/home/x/.bun/bin/bun");
-    expect(findBun(env, () => false)).toBeUndefined();
+    expect(findBun(env, () => false, "linux")).toBeUndefined();
+  });
+
+  test("takes bun.exe on Windows, from its Path, else under USERPROFILE", () => {
+    const env = { Path: "C:\\a;C:\\b", USERPROFILE: "C:\\Users\\x" };
+    expect(findBun(env, (file) => file === "C:\\b\\bun.exe", "win32")).toBe("C:\\b\\bun.exe");
+    const installed = "C:\\Users\\x\\.bun\\bin\\bun.exe";
+    expect(findBun(env, (file) => file === installed, "win32")).toBe(installed);
+    // npm's shim with no extension would not start there.
+    expect(findBun(env, (file) => file === "C:\\b\\bun", "win32")).toBeUndefined();
   });
 });
 
@@ -112,7 +129,7 @@ describe("untilAnswered", () => {
   });
 });
 
-describe("startAgent", () => {
+posixDescribe("startAgent", () => {
   const bash = (script: string) => ({
     program: "bash",
     args: ["-c", script],
@@ -131,10 +148,11 @@ describe("startAgent", () => {
     expect(agent.lines()).toContain("no provider is set up");
   });
 
-  test("is ready once asked and answering, and stopped with SIGTERM", async () => {
-    const agent = startAgent(bash("sleep 10"), async () => true);
+  test("is ready once asked and answering, and stopped by closing its stdin", async () => {
+    const agent = startAgent(bash("cat > /dev/null; echo stdin ended; exit 143"), async () => true);
     expect(await agent.ready).toBe("ready");
-    expect(await agent.stop()).toEqual({ signal: "SIGTERM" });
+    expect(await agent.stop()).toEqual({ code: 143 });
+    expect(agent.lines()).toContain("stdin ended");
   });
 
   test("is ended with SIGKILL when it does not stop within the grace", async () => {

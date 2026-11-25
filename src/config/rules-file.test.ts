@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { posixTest } from "../../test/fixtures/system.ts";
 import type { Rule, RuledTool } from "../core/rules.ts";
 import { ConfigError } from "./config.ts";
 import { checkRules, RULES_FILE, readRulesFile } from "./rules-file.ts";
@@ -141,7 +142,7 @@ describe("checkRules", () => {
 });
 
 describe("a named pipe where the rules file should be", () => {
-  test("is refused, naming the file, as its read would wait for good", async () => {
+  posixTest("is refused, naming the file, as its read would wait for good", async () => {
     await mkdir(join(base, ".transparentty"), { recursive: true });
     execFileSync("mkfifo", [join(base, RULES_FILE)]);
 

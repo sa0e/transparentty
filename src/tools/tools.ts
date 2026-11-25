@@ -8,7 +8,7 @@ import { createListFiles } from "./list-files.ts";
 import { createMessageSubagent } from "./message-subagent.ts";
 import { createReadFile } from "./read-file.ts";
 import { createRemember } from "./remember.ts";
-import { createRunCommand } from "./run-command.ts";
+import { type CommandShell, createRunCommand } from "./run-command.ts";
 import { createSearch } from "./search.ts";
 import { createTimer } from "./timer.ts";
 import { createUpdatePlan } from "./update-plan.ts";
@@ -30,6 +30,8 @@ export type ToolNeeds = {
     readonly env: Readonly<Record<string, string>>;
     readonly seconds: number;
     readonly maxSeconds: number;
+    /** The system's shell, found when the harness starts; bash when not given (ADR-0058). */
+    readonly shell?: CommandShell;
   };
   /** The profiles a boss may start a subagent as, listed in `delegate`'s description (ADR-0039); none when not given. */
   readonly profiles?: readonly ListedProfile[];
@@ -52,6 +54,7 @@ export function createTools(needs: ToolNeeds): readonly Tool[] {
       defaultMs: commands.seconds * 1000,
       maxSeconds: commands.maxSeconds,
       resultChars,
+      ...(commands.shell === undefined ? {} : { shell: commands.shell }),
     }),
     createRemember(),
     createAskUser(),

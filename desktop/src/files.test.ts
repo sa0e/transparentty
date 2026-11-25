@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { posixTest } from "../../test/fixtures/system.ts";
 import { isRegularFile, mustBeAFile } from "./files.ts";
 
 let base: string;
@@ -25,7 +26,7 @@ describe("isRegularFile and mustBeAFile", () => {
     expect(() => mustBeAFile(join(base, "none.json"))).not.toThrow();
   });
 
-  test("refuse a folder, and a named pipe, which a write would wait on for good", async () => {
+  posixTest("refuse a folder, and a named pipe, which a write would wait on for good", async () => {
     await mkdir(join(base, "folder"));
     execFileSync("mkfifo", [join(base, "pipe")]);
 

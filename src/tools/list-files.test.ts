@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { linkDescribe, posixTest } from "../../test/fixtures/system.ts";
 import { NOTHING_SEEN, type RunContext, type Tool } from "../core/tool.ts";
 import { openFolder } from "./folder.ts";
 import { createListFiles, listing, MAX_PATHS } from "./list-files.ts";
@@ -32,7 +33,7 @@ async function list(
   return tool.run(input, new AbortController().signal, context);
 }
 
-describe("list_files", () => {
+linkDescribe("list_files", () => {
   test("leaves out what a deny rule covers, counted by its rule, also through a link", async () => {
     const hiding = { ...NOTHING_SEEN, hiding: [{ rule: "no-core", path: "src/core" }] };
     expect((await list({ pattern: "**/*.ts" }, hiding)).text).toBe(
@@ -89,7 +90,7 @@ describe("list_files", () => {
   });
 });
 
-describe("listing", () => {
+linkDescribe("listing", () => {
   test(`gives at most ${MAX_PATHS} paths, and counts them all`, () => {
     const found = Array.from({ length: MAX_PATHS + 5 }, (_, n) => `f${n}.txt`);
 
@@ -111,13 +112,16 @@ describe("listing", () => {
   });
 });
 
-describe("a named pipe as the path", () => {
-  test("is refused, and the model is not sent to read_file, which refuses it too", async () => {
-    execFileSync("mkfifo", [join(base, "pipe")]);
+linkDescribe("a named pipe as the path", () => {
+  posixTest(
+    "is refused, and the model is not sent to read_file, which refuses it too",
+    async () => {
+      execFileSync("mkfifo", [join(base, "pipe")]);
 
-    expect(await list({ pattern: "*", path: "pipe" })).toEqual({
-      text: "pipe is not a regular file; list_files lists a folder.",
-      failed: true,
-    });
-  });
+      expect(await list({ pattern: "*", path: "pipe" })).toEqual({
+        text: "pipe is not a regular file; list_files lists a folder.",
+        failed: true,
+      });
+    },
+  );
 });

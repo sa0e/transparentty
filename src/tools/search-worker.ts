@@ -10,12 +10,12 @@
  */
 
 import { readFile, stat } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
 import { globToRegExp } from "../core/glob.ts";
 import { type Hiding, hiderOf } from "../core/rules.ts";
 import { isDenied } from "./folder.ts";
-import { leadsTo, walk } from "./walk.ts";
+import { belowStart, leadsTo, walk } from "./walk.ts";
 
 /** What the tool asks of the worker. */
 export type SearchJob = {
@@ -97,7 +97,7 @@ async function* filesOf(job: SearchJob, glob: RegExp | undefined): AsyncGenerato
   }
   for await (const { path, kind } of walk(job.root, job.start)) {
     if (kind !== "file" || isDenied(path)) continue;
-    const below = job.start === "." ? path : relative(job.start, path);
+    const below = belowStart(job.start, path);
     if ((glob === undefined || glob.test(below)) && allowed(below)) yield path;
   }
 }

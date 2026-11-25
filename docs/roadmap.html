@@ -206,25 +206,26 @@ footer { color: var(--muted); font-size: 0.8rem; }
 <div class="wrap">
 
   <header style="display:flex;flex-direction:column;gap:10px">
-    <p class="eyebrow">transparentty · state on 2026-11-25</p>
+    <p class="eyebrow">transparentty · state on 2026-11-25, after W1's build 1</p>
     <h1>Where the project stands</h1>
-    <p class="lede">Every milestone in the order it is built. Lettered ones (G for the graphical interface, C for the context, O for orchestration, A for the agent at work) sit between the numbered ones.</p>
+    <p class="lede">Every milestone in the order it is built. Lettered ones (G for the graphical interface, C for the context, O for orchestration, A for the agent at work, W for Windows) sit between the numbered ones.</p>
   </header>
 
   <div class="here" role="status">
     <div style="display:flex;flex-direction:column;gap:8px">
       <p class="eyebrow" style="color:var(--now)">You are here</p>
-      <p><strong>Every milestone up to G4 is closed, and nothing is in progress.</strong> Only 13–16, the extensions, has not been started; it begins with a design discussion.</p>
+      <p><strong>W1, Windows natively, is in progress: its first build is built and waits for your try on your Windows PC.</strong> Every milestone up to G4 is closed. 13–16, the extensions, has not been started; it begins with a design discussion.</p>
       <p>You closed the last eight together on 2026-11-20: 9, 10, 11, G2, G3, O1, A1 and A2, the same day as G4.</p>
       <p>Since then, outside the milestones: Monitor, one panel that shows every agent at work; Settings, behind a gear on the rail, so no one has to edit a <code>.env</code>; a row limit and a recording switch on the list panels, so a long session no longer slows the page; Gemini, a third provider; a new Context panel, opened from Monitor's bar, that shows the exact text of each part of an agent's context; Chat beside Code, a switch in the bar for plain questions and answers, with no folder and no tools; a prompt box of several lines; a next prompt the model may suggest, shown under its reply and taken with Tab; the first nightly code review, and your answers to its ten questions, among them a project's prompt files fenced like the tools and the architecture document brought up to date; the Usage panel redone around money; and your eight notes from the window: a right-click that renames or closes an agent and renames a session's tab, a subagent working under its boss's profile, the box that asks you standing where the prompt box was, a New agent section and drop-downs with a finished look, and tab switches that keep their place. All of it is on main.</p>
     </div>
-    <p class="next">next: your look in the window,<br>a few small questions,<br>then 13–16</p>
+    <p class="next">next: your try on Windows,<br>W1's build 2,<br>your look in the window,<br>then 13–16</p>
   </div>
 
   <section aria-labelledby="map">
     <h2 id="map">The whole map</h2>
     <div class="legend">
       <span><span class="pill done">closed</span> built, on main, closed by you</span>
+      <span><span class="pill now">in progress</span> being built, build by build</span>
       <span><span class="pill plan">not started</span> on the roadmap, not designed</span>
     </div>
     <ol class="track">
@@ -251,19 +252,31 @@ footer { color: var(--muted); font-size: 0.8rem; }
       <li class="station done"><span class="id">A1</span><span class="name">The agent at work</span><span class="what">Working until the task is done</span></li>
       <li class="station done"><span class="id">A2</span><span class="name">Room to keep working</span><span class="what">Relief for a full context</span></li>
       <li class="station done"><span class="id">G4</span><span class="name">Replies as Markdown</span><span class="what">Drawn by us, never markup</span></li>
+      <li class="station now"><span class="id">W1</span><span class="name">Windows, natively</span><span class="what">Bun and Electron on Windows itself</span><span class="state">build 1 built</span></li>
       <li class="station"><span class="id">13–16</span><span class="name">Extensions</span><span class="what">Commands, hooks, MCP</span><span class="state plan">not started</span></li>
     </ol>
   </section>
 
+  <section aria-labelledby="current">
+    <h2 id="current">W1, Windows natively: in progress</h2>
+    <p class="lede">Your "how would we run this app on windows?", on 2026-11-25. Your answers: a native port, not WSL2; tried on a Windows PC you use; <code>run_command</code> in Git Bash by default, with PowerShell as a choice in Settings; settings in <code>%APPDATA%\transparentty</code> and everything else in <code>%LOCALAPPDATA%\transparentty</code>. The work comes in builds worth your time to try, with the documentation brought up to date in each, as <code>CLAUDE.md</code> now says (ADR-0058).</p>
+    <ol class="steps">
+      <li class="step next-up"><span class="num">1</span><span class="body"><span class="gets">It works on Windows, started with <code>bun run desktop</code>.</span><span class="how">Paths for the model and the rules always use <code>/</code>, so deny rules hold on Windows. Windows' own folders. <code>run_command</code> finds Git Bash, never WSL's, and ends a command's whole tree. The window finds <code>bun.exe</code> and stops the harness by closing its stdin, on every system. A CRLF file keeps its line endings through <code>edit_file</code> and <code>write_file</code>. The tests skip what Windows lacks. 2,379 tests pass on Linux; none has run on Windows yet.</span></span><span class="meta"><span class="pill built">built</span><span class="ref">on its branch</span></span></li>
+      <li class="step"><span class="num">2</span><span class="body"><span class="gets">It is an app on Windows.</span><span class="how">A Start-menu shortcut with its icon, <code>update.ps1</code>, PowerShell as a choice in Settings with a PowerShell reading of a simple command for the rules, NTFS's tricky names refused, and what your first try turns up.</span></span><span class="meta"><span class="pill plan">to brief</span></span></li>
+    </ol>
+  </section>
+
   <section aria-labelledby="loop">
-    <h2 id="loop">How every step goes</h2>
+    <h2 id="loop">How every build goes</h2>
+    <p class="lede">Since 2026-11-25, at your word, the work comes in builds worth your time to try, not small increments, and the documentation is kept up to date in each.</p>
     <div class="flow">
       <span class="box">brief + questions</span><span>→</span>
-      <span class="box">one diff + tests</span><span>→</span>
+      <span class="box">a build + its tests</span><span>→</span>
       <span class="box">proof: bun run check</span><span>→</span>
-      <span class="box">you look</span><span>→</span>
+      <span class="box">ADRs, map, notes, this page</span><span>→</span>
+      <span class="box">todo.md: what to check</span><span>→</span>
+      <span class="box">you try it</span><span>→</span>
       <span class="box">commit</span><span>→</span>
-      <span class="box">notes</span><span>→</span>
       <span class="box">main</span>
     </div>
   </section>
@@ -617,5 +630,5 @@ footer { color: var(--muted); font-size: 0.8rem; }
     </ul>
   </section>
 
-  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-25, after your eight notes from the window and another session's Usage panel in money reached main; main is at a285b4c, with this page's update on top. Line counts and dates of later milestones are not estimated here.</footer>
+  <footer>Kept in <code>docs/roadmap.html</code> and updated whenever the hand-off notes are. Read from <code>docs/architecture.md</code>, the ADRs, the hand-off notes and the git history; last updated 2026-11-25, after W1's first build, pushed on its branch, claude/app-windows-setup-c04aec; main is at 6d3a91c. Line counts and dates of later milestones are not estimated here.</footer>
 </div>

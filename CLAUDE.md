@@ -6,14 +6,16 @@ Before starting work, read `docs/agents/next-session.md`: it holds the handoff n
 
 ## Working agreement
 
-Work in small increments. For each one:
+Work in builds: each one a batch of changes worth the owner's time to try, not one small diff. For each build:
 
-1. **Concept brief** — explain what the piece is, what is on the wire, the alternatives, and why this design, before writing code.
-2. **One small diff** — roughly 150 lines of source or less, plus its tests.
+1. **Brief** — what the build does, and the decisions it needs from the owner, before writing code.
+2. **Build it**, with its tests.
 3. **Proof** — run `bun run check` and show the real output.
-4. **Stop** — wait for review and questions. Do not start the next increment unprompted.
+4. **Documentation**, in the same change — the ADRs, `docs/architecture.md`, `docs/roadmap.html` (republished to its artifact) and the handoff notes. Keeping them current is the main focus.
+5. **`todo.md`**, at the repository's root, in the same change — what the owner should check in the build, one box each, with the steps to take and what to expect. A build's section goes once its checks are done, and what they taught goes into the handoff notes.
+6. **Stop** — wait for the owner's try and review. Do not start the next build unprompted.
 
-Commit only when asked, one commit per increment. Significant decisions get an ADR in `docs/adr/`.
+Commit only when asked. Significant decisions get an ADR in `docs/adr/`.
 
 The one exception is the nightly code review (`.claude/skills/nightly-code-review/`). When the owner invokes it, it runs unattended within its own fix limits. On its own branch it commits each fix, or a small group of fixes in one place. It may add or remove rows in the Known debts table of the handoff notes and update its `BACKLOG.md`. It pushes its branch and opens a PR. The unattended run never touches `main`: `main` moves only in the morning, by a fast-forward, when the owner says so.
 
@@ -56,4 +58,4 @@ When the owner says they are stopping, rewrite `docs/agents/next-session.md`:
 - Dependencies are added only when first needed, and each one needs a stated reason. `src/` has one run-time dependency, `@anthropic-ai/sdk`, Anthropic's only client, imported only by `src/providers/anthropic/provider.ts` (ADR-0040, ADR-0041); the core has none. The GUI has its own in `gui/package.json` and the desktop shell its own in `desktop/package.json`, each recorded in an ADR. Anthropic's request body and the reading of its events are ours; the OpenAI-compatible endpoint's and Gemini's HTTP and SSE parsing (ADR-0052), the harness's retries, and JSON-RPC are hand-written on purpose.
 - Unit tests sit next to their source as `*.test.ts`; shared fixtures live in `test/fixtures/`.
 - Tests must not hit the network. Live smoke tests are opt-in behind an environment variable. The one exception is the listener's own tests (`src/server/listener.test.ts`), which open a socket on loopback at a port the system picks; no other test opens a socket.
-- Never read, print, or commit `.env` or the settings file, `~/.config/transparentty/settings.json` (ADR-0049): both hold the owner's keys. The program reads the settings file from `$XDG_CONFIG_HOME` or `~/.config`, so run it for a test only with `XDG_CONFIG_HOME` pointed at a stand-in.
+- Never read, print, or commit `.env` or the settings file, `~/.config/transparentty/settings.json` (ADR-0049; on Windows `%APPDATA%\transparentty\settings.json`, ADR-0058): both hold the owner's keys. The program reads the settings file from `$XDG_CONFIG_HOME`, else on Windows `%APPDATA%`, else `~/.config`, so run it for a test only with `XDG_CONFIG_HOME` pointed at a stand-in.

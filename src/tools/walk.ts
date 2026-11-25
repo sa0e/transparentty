@@ -27,6 +27,15 @@ export function leadsTo(start: string, below: string): string {
   return below === "" ? start : `${start}/${below}`;
 }
 
+/**
+ * A path the walk found, relative to the walk's start: the walk joins names
+ * with `/` on every system, so this needs no `node:path`, whose `relative`
+ * would answer with `\` on Windows.
+ */
+export function belowStart(start: string, path: string): string {
+  return start === "." ? path : path.slice(start.length + 1);
+}
+
 /** A line for each deny rule that left something out of a walk, as the model reads it. */
 export function leftOutLines(
   left: ReadonlyMap<string, number>,

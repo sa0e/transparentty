@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Entry, walk } from "./walk.ts";
+import { linkDescribe } from "../../test/fixtures/system.ts";
+import { belowStart, type Entry, walk } from "./walk.ts";
 
 let base: string;
 
@@ -34,7 +35,7 @@ async function all(start = "."): Promise<Entry[]> {
   return entries;
 }
 
-describe("walk", () => {
+linkDescribe("walk", () => {
   test("goes depth first in the order of names, skipping .git and node_modules, and lists a link without entering it", async () => {
     expect((await all()).map(({ path, kind }) => `${path} ${kind}`)).toEqual([
       "a.md file",
@@ -61,5 +62,12 @@ describe("walk", () => {
     const stop = new AbortController();
     stop.abort();
     await expect(walk(base, ".", stop.signal).next()).rejects.toThrow();
+  });
+});
+
+linkDescribe("belowStart", () => {
+  test("names a path the walk found from its start, with / whatever the system", () => {
+    expect(belowStart("src", "src/core/tool.ts")).toBe("core/tool.ts");
+    expect(belowStart(".", "src/main.ts")).toBe("src/main.ts");
   });
 });

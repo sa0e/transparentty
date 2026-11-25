@@ -4,7 +4,7 @@ The program's settings are set in the **Settings** sheet, behind the gear at the
 
 ## Where they are kept
 
-- **The file:** `$XDG_CONFIG_HOME/transparentty/settings.json`, else `~/.config/transparentty/settings.json`. Only the agent writes it, as a file only you can read (mode 600). It holds the names below, each value a string:
+- **The file:** `$XDG_CONFIG_HOME/transparentty/settings.json`, else on Windows `%APPDATA%\transparentty\settings.json` (ADR-0058), else `~/.config/transparentty/settings.json`. Only the agent writes it, as a file only you can read (mode 600). It holds the names below, each value a string:
 
   ```json
   { "OPENAI_BASE_URL": "http://127.0.0.1:1234/v1", "TRANSPARENTTY_MAX_ROUNDS": "50" }
@@ -55,7 +55,7 @@ The settings file refuses all three.
 
 ## The local server
 
-**In the environment only.** The window sets both on every start: the port it used last when that port is free, kept in `~/.config/transparentty/desktop.json`, and a new token. They are for `bun run start --serve` from a terminal, opened in a browser. The settings file refuses both, and the sheet does not show them: in the window, a value saved there would never be used.
+**In the environment only.** The window sets both on every start: the port it used last when that port is free, kept in `~/.config/transparentty/desktop.json` (on Windows `%APPDATA%\transparentty\desktop.json`), and a new token. They are for `bun run start --serve` from a terminal, opened in a browser. The settings file refuses both, and the sheet does not show them: in the window, a value saved there would never be used.
 
 | Name                         | What it does                                                                                           | Without it                                                   |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
@@ -64,7 +64,7 @@ The settings file refuses all three.
 
 ## Folders
 
-These count from the next start. A project's own prompts and profiles are in its `.transparentty/` folder.
+These count from the next start. A project's own prompts and profiles are in its `.transparentty/` folder. On Windows, without `$XDG_DATA_HOME`, each default folder is under `%LOCALAPPDATA%\transparentty` instead of `~/.local/share/transparentty`, as `%LOCALAPPDATA%\transparentty\sessions` (ADR-0058).
 
 | Name                         | What it keeps                                                                                                      | Without it                                                                            |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |

@@ -1,0 +1,4 @@
+# Every text file is checked out with LF line endings, on Windows too (ADR-0058).
+# Git for Windows would check them out with CRLF by default; Biome formats to LF,
+# and the recorded streams in test/fixtures are read as they were recorded.
+* text=auto eol=lf

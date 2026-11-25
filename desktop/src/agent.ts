@@ -7,7 +7,7 @@
 
 import { spawn } from "node:child_process";
 import { accessSync, constants } from "node:fs";
-import { delimiter, join } from "node:path";
+import { join, posix, win32 } from "node:path";
 
 /** A program to run: what, with which arguments, where, and with what environment. */
 export type AgentSpec = {
@@ -21,7 +21,9 @@ export type AgentSpec = {
  * How the agent is started: its own `main.ts` with `--serve`, reading the
  * repository's `.env` by name, so the folder it works in never lends it a
  * `.env` of its own; the shell names that file and never reads it. The token
- * and the port win over anything the file says.
+ * and the port win over anything the file says. `--until-stdin-ends` has it
+ * end when the window closes its stdin, the one way to ask that works on
+ * Windows too, and when the window crashes (ADR-0058).
  */
 export function agentSpec(where: {
   readonly repo: string;
@@ -35,7 +37,12 @@ export function agentSpec(where: {
   for (const [name, value] of Object.entries(where.env)) if (value !== undefined) env[name] = value;
   return {
     program: where.bun,
-    args: [`--env-file=${join(where.repo, ".env")}`, join(where.repo, "src", "main.ts"), "--serve"],
+    args: [
+      `--env-file=${join(where.repo, ".env")}`,
+      join(where.repo, "src", "main.ts"),
+      "--serve",
+      "--until-stdin-ends",
+    ],
     cwd: where.folder,
     env: {
       ...env,
@@ -45,15 +52,24 @@ export function agentSpec(where: {
   };
 }
 
-/** Bun, from the `PATH`, else where its installer puts it; `undefined` when neither has it. */
+/**
+ * Bun, from the `PATH`, else where its installer puts it, under the home
+ * folder; `undefined` when neither has it. On Windows it is `bun.exe`, its
+ * `PATH` may be spelled `Path`, and its home folder is `USERPROFILE`.
+ */
 export function findBun(
   env: Readonly<Record<string, string | undefined>>,
   runnable: (file: string) => boolean = isRunnable,
+  platform: string = process.platform,
 ): string | undefined {
-  const { PATH = "", HOME } = env;
-  const places = PATH.split(delimiter).filter((folder) => folder !== "");
-  if (HOME !== undefined) places.push(join(HOME, ".bun", "bin"));
-  return places.map((folder) => join(folder, "bun")).find(runnable);
+  const windows = platform === "win32";
+  const paths = windows ? win32 : posix;
+  const { PATH, Path, HOME, USERPROFILE } = env;
+  const path = PATH ?? (windows ? Path : undefined) ?? "";
+  const home = HOME ?? (windows ? USERPROFILE : undefined);
+  const places = path.split(paths.delimiter).filter((folder) => folder !== "");
+  if (home !== undefined) places.push(paths.join(home, ".bun", "bin"));
+  return places.map((folder) => paths.join(folder, windows ? "bun.exe" : "bun")).find(runnable);
 }
 
 function isRunnable(file: string): boolean {
@@ -118,7 +134,10 @@ export type RunningAgent = {
   readonly ready: Promise<Readiness>;
   readonly ended: Promise<Ended>;
   lines(): string[];
-  /** Asks it to end with SIGTERM, which gives its session's lock back, and ends it after `graceMs` if it has not. */
+  /**
+   * Asks it to end by closing its stdin, as SIGTERM would, giving its
+   * session's lock back, and kills it after `graceMs` if it has not ended.
+   */
   stop(graceMs?: number): Promise<Ended>;
 };
 
@@ -132,8 +151,10 @@ export function startAgent(
   const child = spawn(spec.program, [...spec.args], {
     cwd: spec.cwd,
     env: spec.env,
-    stdio: ["ignore", "pipe", "pipe"],
+    // Its stdin stays open until the window asks it to end; nothing is written to it.
+    stdio: ["pipe", "pipe", "pipe"],
   });
+  child.stdin.on("error", () => {});
   for (const stream of [child.stdout, child.stderr])
     stream.setEncoding("utf8").on("data", output.add);
   let over: Ended | undefined;
@@ -157,7 +178,7 @@ export function startAgent(
     lines: output.lines,
     stop(graceMs = 3000) {
       if (over !== undefined) return ended;
-      child.kill("SIGTERM");
+      child.stdin.end();
       const killer = setTimeout(() => child.kill("SIGKILL"), graceMs);
       return ended.finally(() => clearTimeout(killer));
     },

@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { posixTest } from "../../test/fixtures/system.ts";
 import { NOTHING_SEEN, type RunContext, type Tool, type ToolResult } from "../core/tool.ts";
 import { createEditFile } from "./edit-file.ts";
 import { sha256Of } from "./file-check.ts";
@@ -111,10 +112,9 @@ describe("edit_file", () => {
     );
   });
 
-  test("says why a text is not found when it carries read_file's line numbers or the file ends lines with \\r\\n", async () => {
-    await writeFile(join(base, "crlf.txt"), "one\r\ntwo\r\n");
+  test("says why a text is not found when it carries read_file's line numbers", async () => {
     const edit = await tool(createEditFile);
-    const context = await seeing("src/a.ts", "crlf.txt");
+    const context = await seeing("src/a.ts");
 
     expect(
       (
@@ -125,9 +125,34 @@ describe("edit_file", () => {
         )
       ).text,
     ).toEndWith("Leave out the line numbers read_file shows.");
-    expect(
-      (await run(edit, { path: "crlf.txt", old_text: "one\ntwo", new_text: "x" }, context)).text,
-    ).toEndWith("The file ends its lines with \\r\\n, and the text to replace does not.");
+  });
+
+  test("edits a file that ends its lines with \\r\\n from text with \\n alone, keeping its endings, and says so", async () => {
+    await writeFile(join(base, "crlf.txt"), "one\r\ntwo\r\nthree\r\n");
+    const edit = await tool(createEditFile);
+
+    const result = await run(
+      edit,
+      { path: "crlf.txt", old_text: "one\ntwo", new_text: "one\nand\ntwo" },
+      await seeing("crlf.txt"),
+    );
+    expect(result.text).toBe(
+      "Edited crlf.txt at line 1: 0 lines removed, 1 added. It keeps the file's \\r\\n line endings.",
+    );
+    expect(await onDisk("crlf.txt")).toBe("one\r\nand\r\ntwo\r\nthree\r\n");
+  });
+
+  test("keeps the endings of a file that has both where the model's text is found as given", async () => {
+    await writeFile(join(base, "both.txt"), "a\r\nb\nc\n");
+    const edit = await tool(createEditFile);
+
+    const result = await run(
+      edit,
+      { path: "both.txt", old_text: "b\nc", new_text: "B\nC" },
+      await seeing("both.txt"),
+    );
+    expect(result.text).toBe("Edited both.txt at line 2: 2 lines removed, 2 added.");
+    expect(await onDisk("both.txt")).toBe("a\r\nB\nC\n");
   });
 
   test("refuses an empty old_text, no change, a missing file, and a path it may not write", async () => {
@@ -148,7 +173,7 @@ describe("edit_file", () => {
     ).toBe(true);
   });
 
-  test("refuses a named pipe, whose text it would wait for good", async () => {
+  posixTest("refuses a named pipe, whose text it would wait for good", async () => {
     execFileSync("mkfifo", [join(base, "pipe")]);
     const edit = await tool(createEditFile);
 
@@ -189,14 +214,32 @@ describe("write_file", () => {
     expect(await onDisk("src/a.ts")).toBe("x\n");
   });
 
-  test("refuses to write over a named pipe, whose old text it would wait for good", async () => {
-    execFileSync("mkfifo", [join(base, "pipe")]);
+  test("writes over a file that ends its lines with \\r\\n in its own endings, and says so", async () => {
+    await writeFile(join(base, "crlf.txt"), "one\r\ntwo\r\n");
     const write = await tool(createWriteFile);
 
-    expect((await run(write, { path: "pipe", text: "x" }, NOTHING_SEEN)).text).toBe(
-      "pipe is not a regular file.",
+    const result = await run(
+      write,
+      { path: "crlf.txt", text: "one\ntwo\nthree\n" },
+      await seeing("crlf.txt"),
     );
+    expect(result.text).toBe(
+      "Wrote crlf.txt: 3 lines, where there were 2 lines. It keeps the file's \\r\\n line endings.",
+    );
+    expect(await onDisk("crlf.txt")).toBe("one\r\ntwo\r\nthree\r\n");
   });
+
+  posixTest(
+    "refuses to write over a named pipe, whose old text it would wait for good",
+    async () => {
+      execFileSync("mkfifo", [join(base, "pipe")]);
+      const write = await tool(createWriteFile);
+
+      expect((await run(write, { path: "pipe", text: "x" }, NOTHING_SEEN)).text).toBe(
+        "pipe is not a regular file.",
+      );
+    },
+  );
 
   test("refuses a folder, a path under .git and .env", async () => {
     const write = await tool(createWriteFile);

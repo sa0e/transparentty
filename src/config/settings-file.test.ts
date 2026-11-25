@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { expectMode, posixTest } from "../../test/fixtures/system.ts";
 import { ConfigError, DEFAULT_MODEL, loadConfig } from "./config.ts";
 import {
   layered,
@@ -34,13 +35,26 @@ async function refusal(text: string): Promise<string> {
 
 describe("settingsFileOf", () => {
   test("is in the XDG config folder, else under the home folder's .config, else nowhere", () => {
-    expect(settingsFileOf({ XDG_CONFIG_HOME: "/x", HOME: "/h" })).toBe(
+    expect(settingsFileOf({ XDG_CONFIG_HOME: "/x", HOME: "/h" }, "linux")).toBe(
       "/x/transparentty/settings.json",
     );
-    expect(settingsFileOf({ XDG_CONFIG_HOME: " ", HOME: "/h" })).toBe(
+    expect(settingsFileOf({ XDG_CONFIG_HOME: " ", HOME: "/h" }, "linux")).toBe(
       "/h/.config/transparentty/settings.json",
     );
-    expect(settingsFileOf({})).toBeUndefined();
+    expect(settingsFileOf({ APPDATA: "/a", HOME: "/h" }, "linux")).toBe(
+      "/h/.config/transparentty/settings.json",
+    );
+    expect(settingsFileOf({}, "linux")).toBeUndefined();
+  });
+
+  test("is in Windows' roaming application data, beside the window's own file", () => {
+    const env = { APPDATA: "C:\\Users\\o\\AppData\\Roaming", HOME: "C:\\Users\\o" };
+    expect(settingsFileOf(env, "win32")).toBe(
+      "C:\\Users\\o\\AppData\\Roaming\\transparentty\\settings.json",
+    );
+    expect(settingsFileOf({ ...env, XDG_CONFIG_HOME: "D:\\x" }, "win32")).toBe(
+      "D:\\x\\transparentty\\settings.json",
+    );
   });
 });
 
@@ -150,7 +164,7 @@ describe("writeSettingsFile", () => {
     expect(await readFile(inside, "utf8")).toBe(
       '{\n  "ANTHROPIC_API_KEY": "k",\n  "TRANSPARENTTY_MAX_ROUNDS": "5"\n}\n',
     );
-    expect((await stat(inside)).mode & 0o777).toBe(0o600);
+    await expectMode(inside, 0o600);
     await writeSettingsFile(inside, { OPENAI_BASE_URL: "m" });
     expect(await readSettingsFile(inside)).toEqual({ OPENAI_BASE_URL: "m" });
     expect(await readdir(join(base, "transparentty"))).toEqual(["settings.json"]);
@@ -182,7 +196,7 @@ describe("withSettingsFile", () => {
 });
 
 describe("a named pipe where the settings file should be", () => {
-  test("is refused, naming the file, as its read would wait for good", async () => {
+  posixTest("is refused, naming the file, as its read would wait for good", async () => {
     execFileSync("mkfifo", [file]);
 
     const error = await readSettingsFile(file).catch((thrown: unknown) => thrown);

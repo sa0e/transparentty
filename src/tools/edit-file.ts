@@ -12,7 +12,7 @@ import { readFile, stat, writeFile } from "node:fs/promises";
 import type { FileChange, RunContext, Tool } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
 import { linesChanged, unifiedDiff } from "./diff.ts";
-import { notAFile, notAsSeen, sha256Of, textOf } from "./file-check.ts";
+import { inEndingsOf, notAFile, notAsSeen, sha256Of, textOf } from "./file-check.ts";
 import { type Folder, targetOf } from "./folder.ts";
 import { MAX_FILE_BYTES } from "./read-file.ts";
 import { s } from "./schema.ts";
@@ -66,20 +66,24 @@ export function createEditFile(folder: Folder): Tool {
     if (stale !== undefined) return { failed: stale };
     const text = textOf(bytes);
     if (text === undefined) return { failed: `${shown} is not a text file.` };
-    const places = text.split(old).length - 1;
-    if (places === 0)
-      return { failed: `The text to replace is not in ${shown}.${hintFor(text, old)}` };
+    // In a file that ends its lines with \r\n, the model's \n means the file's ending; a file of both may hold it as given.
+    const converted = { find: inEndingsOf(text, old), put: inEndingsOf(text, replacement) };
+    const { find, put } = text.includes(converted.find)
+      ? converted
+      : { find: old, put: replacement };
+    const kept =
+      find !== old || put !== replacement ? " It keeps the file's \\r\\n line endings." : "";
+    const places = text.split(find).length - 1;
+    if (places === 0) return { failed: `The text to replace is not in ${shown}.${hintFor(old)}` };
     if (places > 1 && !replace_all) {
       return {
         failed: `The text to replace appears ${places} times in ${shown}. Give more of the text around it, so that it appears once, or set replace_all.`,
       };
     }
-    const edited = replace_all
-      ? text.split(old).join(replacement)
-      : text.replace(old, () => replacement);
+    const edited = replace_all ? text.split(find).join(put) : text.replace(find, () => put);
     const after = sha256Of(new TextEncoder().encode(edited));
     const diff = unifiedDiff(canonical, text, edited);
-    const line = text.slice(0, text.indexOf(old)).split("\n").length;
+    const line = text.slice(0, text.indexOf(find)).split("\n").length;
     const { added, removed } = linesChanged(diff);
     const place =
       replace_all && places > 1
@@ -89,7 +93,7 @@ export function createEditFile(folder: Folder): Tool {
       real,
       edited,
       change: { path: canonical, before, after, diff },
-      said: `${shown} ${place}: ${count(removed, "line")} removed, ${added.toLocaleString("en")} added.`,
+      said: `${shown} ${place}: ${count(removed, "line")} removed, ${added.toLocaleString("en")} added.${kept}`,
     };
   }
 
@@ -129,13 +133,9 @@ export function createEditFile(folder: Folder): Tool {
   });
 }
 
-/** Why a text the model gave may not be found: line numbers copied from a read, or line endings. */
-function hintFor(text: string, old: string): string {
-  if (/^\s*\d+\t/m.test(old)) return " Leave out the line numbers read_file shows.";
-  if (text.includes("\r\n") && !old.includes("\r")) {
-    return " The file ends its lines with \\r\\n, and the text to replace does not.";
-  }
-  return "";
+/** Why a text the model gave may not be found: line numbers copied from a read. */
+function hintFor(old: string): string {
+  return /^\s*\d+\t/m.test(old) ? " Leave out the line numbers read_file shows." : "";
 }
 
 function count(n: number, noun: string): string {

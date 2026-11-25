@@ -13,7 +13,7 @@ import { dirname } from "node:path";
 import type { FileChange, RunContext, Tool } from "../core/tool.ts";
 import { defineTool } from "./define.ts";
 import { linesOf, unifiedDiff } from "./diff.ts";
-import { notAFile, notAsSeen, sha256Of, textOf } from "./file-check.ts";
+import { inEndingsOf, notAFile, notAsSeen, sha256Of, textOf } from "./file-check.ts";
 import { type Folder, targetOf } from "./folder.ts";
 import { s } from "./schema.ts";
 
@@ -21,6 +21,8 @@ import { s } from "./schema.ts";
 type Plan = {
   readonly real: string;
   readonly exists: boolean;
+  /** What is written: the model's text, in the file's own line endings when it is there (ADR-0058). */
+  readonly text: string;
   readonly change: FileChange;
   /** What it does, as "notes.txt: 1 line, where there were 3 lines". */
   readonly said: string;
@@ -29,7 +31,7 @@ type Plan = {
 export function createWriteFile(folder: Folder): Tool {
   /** Every check of a write, and the change it would make, without writing: the preview, and the run's first half. */
   async function plan(
-    { path, text }: { readonly path: string; readonly text: string },
+    { path, text: given }: { readonly path: string; readonly text: string },
     signal: AbortSignal,
     context: RunContext,
   ): Promise<Plan | { readonly failed: string }> {
@@ -46,10 +48,13 @@ export function createWriteFile(folder: Folder): Tool {
       if (stale !== undefined) return { failed: stale };
       before = { sha256, text: textOf(bytes) };
     }
+    const text = before?.text === undefined ? given : inEndingsOf(before.text, given);
+    const kept = text === given ? "" : " It keeps the file's \\r\\n line endings.";
     const lines = count(linesOf(text).length, "line");
     return {
       real,
       exists,
+      text,
       change: {
         path: canonical,
         ...(before === undefined ? {} : { before: before.sha256 }),
@@ -59,7 +64,7 @@ export function createWriteFile(folder: Folder): Tool {
       said:
         before === undefined
           ? `${shown}: a new file of ${lines}.`
-          : `${shown}: ${lines}, where there were ${count(linesOf(before.text ?? "").length, "line")}.`,
+          : `${shown}: ${lines}, where there were ${count(linesOf(before.text ?? "").length, "line")}.${kept}`,
     };
   }
 
@@ -86,7 +91,7 @@ export function createWriteFile(folder: Folder): Tool {
       if ("failed" in planned) return { text: planned.failed, failed: true };
       signal.throwIfAborted();
       if (!planned.exists) await mkdir(dirname(planned.real), { recursive: true });
-      await writeFile(planned.real, input.text);
+      await writeFile(planned.real, planned.text);
       const { path, after } = planned.change;
       return {
         text: `Wrote ${planned.said}`,

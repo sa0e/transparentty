@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { expectMode, posixTest } from "../../test/fixtures/system.ts";
 import { createRemember, NOTE_CHARS } from "./remember.ts";
 
 let base: string;
@@ -39,8 +40,8 @@ describe("createRemember", () => {
       failed: false,
     });
     expect(await readFile(memory, "utf8")).toBe("The user writes C#.\n\nRun bun run check.\n\n");
-    expect((await stat(memory)).mode & 0o777).toBe(0o600);
-    expect((await stat(join(base, "projects"))).mode & 0o777).toBe(0o700);
+    await expectMode(memory, 0o600);
+    await expectMode(join(base, "projects"), 0o700);
   });
 
   test("adds nothing outside an agent's conversation, nor an empty note or a long one", async () => {
@@ -60,7 +61,7 @@ describe("createRemember", () => {
 });
 
 describe("a named pipe or a folder where the memory should be", () => {
-  test("gets no note, as a write to a pipe would wait for good", async () => {
+  posixTest("gets no note, as a write to a pipe would wait for good", async () => {
     const memory = join(base, "reviewer.md");
     execFileSync("mkfifo", [memory]);
 

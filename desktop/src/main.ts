@@ -26,8 +26,10 @@ const LOOPBACK = "127.0.0.1";
 const PRELOAD = join(dirname(fileURLToPath(import.meta.url)), "preload.cjs");
 
 app.setPath("userData", join(app.getPath("appData"), "transparentty"));
-// The window's application ID on Wayland, which the desktop matches to the app-menu entry (increment 4).
-app.setDesktopName(APP_ID);
+// The window's application ID, which the desktop matches to the app-menu entry (increment 4): on Wayland its
+// desktop name, on Windows the ID the taskbar groups by (ADR-0058). Each call is the one system's alone.
+if (process.platform === "linux") app.setDesktopName(APP_ID);
+if (process.platform === "win32") app.setAppUserModelId(APP_ID);
 const SETTINGS = join(app.getPath("userData"), "desktop.json");
 
 let agent: RunningAgent | undefined;
@@ -155,7 +157,8 @@ async function run(): Promise<void> {
 
   const bun = findBun(process.env);
   if (bun === undefined) {
-    await shown.loadURL(stoppedPage("Bun was not found on the PATH or in ~/.bun/bin.", []));
+    const where = process.platform === "win32" ? "%USERPROFILE%\\.bun\\bin" : "~/.bun/bin";
+    await shown.loadURL(stoppedPage(`Bun was not found on the PATH or in ${where}.`, []));
     return;
   }
   const token = randomBytes(32).toString("base64url");

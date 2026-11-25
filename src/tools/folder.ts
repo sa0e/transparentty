@@ -45,10 +45,7 @@ export type WriteTarget =
 /** @throws the system's error if `root` does not exist. */
 export async function openFolder(root: string): Promise<Folder> {
   const real = await realpath(root);
-  const within = (path: string): string | undefined => {
-    if (path !== real && !path.startsWith(real + sep)) return undefined;
-    return relative(real, path) || ".";
-  };
+  const within = (path: string): string | undefined => withinRoot(real, path);
 
   return {
     root: real,
@@ -122,6 +119,28 @@ export async function openFolder(root: string): Promise<Folder> {
       return { ok: true, real: followed, shown, canonical: leadsTo, exists: toMake.length === 0 };
     },
   };
+}
+
+/** The parts of `node:path` that `withinRoot` uses, so a test can hand it Windows' (`path.win32`). */
+export type PathRules = { readonly relative: typeof relative; readonly sep: string };
+
+/**
+ * `path` relative to `root`, when it lies there, with `/` between its names
+ * on every system: the model reads it so, and the rules and globs match it
+ * so (ADR-0058). Where the system's paths are Windows', the check ignores
+ * case, as its file systems do, so `c:\proj` lies in `C:\Proj`.
+ */
+export function withinRoot(
+  root: string,
+  path: string,
+  paths: PathRules = { relative, sep },
+): string | undefined {
+  const caseless = paths.sep === "\\";
+  const [top, given] = caseless ? [root.toLowerCase(), path.toLowerCase()] : [root, path];
+  // A drive or the system's root already ends in the separator.
+  const below = top.endsWith(paths.sep) ? top : top + paths.sep;
+  if (given !== top && !given.startsWith(below)) return undefined;
+  return paths.relative(root, path).split(paths.sep).join("/") || ".";
 }
 
 /** How many links a path to write may pass through, as the system allows, before it is refused as a loop. */
