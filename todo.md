@@ -6,7 +6,7 @@ The Windows build (W1, ADR-0058) keeps its own section on its branch, `claude/ap
 
 ## Done subagents, titled tabs, prompts by type (2026-11-25)
 
-What it is: [ADR-0059](docs/adr/0059-finished-subagents-leave-the-lists-a-session-is-titled-by-its-first-turn-and-prompts-show-their-type.md). It was tried offline in the built-in browser, against a stand-in model, not in the window.
+What it is: [ADR-0059](docs/adr/0059-finished-subagents-leave-the-lists-a-session-is-titled-by-its-first-turn-and-prompts-show-their-type.md). It was tried offline in the built-in browser, against a stand-in model, not in the window. The tag was checked live on Opus 5.5 on 2026-11-26 ([the note](docs/research/2026-11-26-session-title-live-check.md)): Opus kept it in both first replies.
 
 It is on `main`. Run `./update.fish` in your own folder, then open transparentty from the app menu.
 

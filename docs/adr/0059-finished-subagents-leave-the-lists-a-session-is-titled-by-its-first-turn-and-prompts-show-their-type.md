@@ -102,10 +102,11 @@ Hiding a finished subagent on the page keeps the harness's model of a subagent a
 - The Session panel and the Monitor show a boss's subagents only while they work. A boss that delegates often no longer fills them.
 - The Prompts panel shows eight stock prompts whether or not their files exist, and Reset in place of Delete on your file of any of them.
 - `delete_prompt` of a shipped prompt is refused where it was taken before: `code.md` and `chat.md` came back from their templates at the next start, and a harness prompt when it was next needed.
+- **Checked live on 2026-11-26** ([the note](../research/2026-11-26-session-title-live-check.md)), on Anthropic's Opus 5.5 only. The harness side held. Opus ended both first replies with a valid tag, in a Code session after three tool rounds and in a chat, and repeated it in neither second reply. Gemini and the endpoint's model were not set up that day.
 
 ## Not covered
 
-- A live check that each provider's model keeps the tag. It is offered after this build, briefed with its cost, as ADR-0055's was.
+- A live check that Gemini's model and the endpoint's keep the tag. Opus 5.5's was checked on 2026-11-26 (see Consequences).
 - A title for a session reopened from before this change. Its tab keeps its first prompt.
 - A way to see the finished subagents in the Session panel, other than their boss's card.
 
