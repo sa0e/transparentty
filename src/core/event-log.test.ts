@@ -58,6 +58,17 @@ describe("append", () => {
   });
 });
 
+describe("lastId", () => {
+  test("is 0 for an empty log and the newest event's id after that", () => {
+    const log = createEventLog(() => 0);
+    expect(log.lastId()).toBe(0);
+
+    for (const text of ["a", "b"]) log.append(chunk(text));
+
+    expect(log.lastId()).toBe(2);
+  });
+});
+
 describe("since", () => {
   test("returns everything when no id is given, and only later events after an id", () => {
     const log = createEventLog(() => 0);

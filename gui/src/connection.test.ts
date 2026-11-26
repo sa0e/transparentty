@@ -16,6 +16,11 @@ const record = (event: AgentEvent, session?: string): string =>
 
 /** A response whose body delivers `pieces` and then ends, as a dropped connection would. */
 function stream(...pieces: string[]): Response {
+  return streamFrom(undefined, ...pieces);
+}
+
+/** The same, from an agent whose log went as far as `head` when the stream opened. */
+function streamFrom(head: number | undefined, ...pieces: string[]): Response {
   const encoder = new TextEncoder();
   return new Response(
     new ReadableStream<Uint8Array>({
@@ -24,7 +29,12 @@ function stream(...pieces: string[]): Response {
         controller.close();
       },
     }),
-    { headers: { "content-type": "text/event-stream" } },
+    {
+      headers: {
+        "content-type": "text/event-stream",
+        ...(head === undefined ? {} : { "x-log-head": `${head}` }),
+      },
+    },
   );
 }
 
@@ -36,6 +46,8 @@ async function follow(answers: Array<Response | Error>, after = 0) {
   const leaving = new AbortController();
   const requests: Array<Record<string, string>> = [];
   const events: number[] = [];
+  /** The ids of each call's events: what arrived together. */
+  const together: number[][] = [];
   const statuses: ConnectionStatus[] = [];
   const waits: number[] = [];
   let newSessions = 0;
@@ -43,7 +55,10 @@ async function follow(answers: Array<Response | Error>, after = 0) {
   await followEvents({
     token: "the-token",
     after,
-    onEvent: (event) => events.push(event.id),
+    onEvents: (arrived) => {
+      together.push(arrived.map((event) => event.id));
+      for (const event of arrived) events.push(event.id);
+    },
     onStatus: (status) => statuses.push(status),
     onNewSession: () => {
       newSessions += 1;
@@ -60,10 +75,37 @@ async function follow(answers: Array<Response | Error>, after = 0) {
       if (requests.length >= answers.length) leaving.abort();
     },
   });
-  return { requests, events, statuses, waits, newSessions };
+  return { requests, events, together, statuses, waits, newSessions };
 }
 
 describe("followEvents", () => {
+  test("hands on what the log already held in one piece, then each piece as it arrives", async () => {
+    const { together } = await follow([
+      streamFrom(3, record(chunk(1)), record(chunk(2)), record(chunk(3)), record(chunk(4))),
+    ]);
+
+    expect(together).toEqual([[1, 2, 3], [4]]);
+  });
+
+  test("keeps what a stream gave before it ended short of the log's head", async () => {
+    const { requests, together } = await follow([
+      streamFrom(5, record(chunk(1)), record(chunk(2))),
+      streamFrom(5, record(chunk(3)), record(chunk(4)), record(chunk(5))),
+    ]);
+
+    expect(together).toEqual([
+      [1, 2],
+      [3, 4, 5],
+    ]);
+    expect(requests[1]?.["last-event-id"]).toBe("2");
+  });
+
+  test("hands on each piece as it arrives when the agent names no head", async () => {
+    const { together } = await follow([stream(record(chunk(1)), record(chunk(2)))]);
+
+    expect(together).toEqual([[1], [2]]);
+  });
+
   test("names the session it follows when it asks again, and stops when the agent runs another", async () => {
     const { requests, events, newSessions } = await follow([
       stream(record(chunk(1), "s1"), record(chunk(2), "s1")),

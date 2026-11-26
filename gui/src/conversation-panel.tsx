@@ -4,8 +4,8 @@ import {
   type Ref,
   useCallback,
   useContext,
-  useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -752,7 +752,8 @@ function ResultView({ text }: { text: string }) {
 /** A run's output as it arrives, kept scrolled to its newest line. */
 function LiveOutput({ text }: { text: string }) {
   const ref = useRef<HTMLPreElement>(null);
-  useEffect(() => {
+  // Before the box is painted, so it is never seen at its top first.
+  useLayoutEffect(() => {
     const shown = ref.current;
     if (shown !== null && text !== "") shown.scrollTop = shown.scrollHeight;
   }, [text]);

@@ -29,6 +29,22 @@ describe("createEventStore", () => {
     expect(told).toBe(3);
   });
 
+  test("adds several events and tells its listeners once", () => {
+    const store = createEventStore();
+    store.add(chunk(1));
+    let told = 0;
+    store.subscribe(() => {
+      told += 1;
+    });
+
+    store.addAll([chunk(1), chunk(2), chunk(3)]);
+    store.addAll([chunk(2), chunk(3)]);
+    store.addAll([]);
+
+    expect(store.events().map((event) => event.id)).toEqual([1, 2, 3]);
+    expect(told).toBe(1);
+  });
+
   test("stops telling a listener that has unsubscribed", () => {
     const store = createEventStore();
     let told = 0;

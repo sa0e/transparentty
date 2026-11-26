@@ -28,6 +28,8 @@ export interface EventLog {
    * take the log a piece at a time.
    */
   since(after?: EventId, limit?: number): readonly AgentEvent[];
+  /** The id of the last event in the log, or 0 when it is empty. */
+  lastId(): EventId;
   /**
    * Calls `listener` for every event appended from now on, and returns a
    * function that stops it. A listener must not throw and must not append:
@@ -77,6 +79,7 @@ export function createEventLog(clock: Clock, past: readonly AgentEvent[] = []): 
     },
     since: (after = 0, limit) =>
       events.slice(after, limit === undefined ? undefined : after + limit),
+    lastId: () => events.length,
     subscribe(listener) {
       const subscription = { listener };
       subscriptions.add(subscription);
