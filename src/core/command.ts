@@ -316,6 +316,7 @@ export type Refusal =
   | "no_provider"
   | "unknown_prompt"
   | "unwritable_prompt"
+  | "stock_prompt"
   | "unusable_settings"
   | "unwritable_settings"
   | "provider_in_use"

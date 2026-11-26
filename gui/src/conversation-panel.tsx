@@ -11,10 +11,10 @@ import {
 } from "react";
 import type { ErrorDescription, EventId, UsageReport } from "../../src/core/agent-event.ts";
 import { applyHistoryEvent, EMPTY_HISTORY, lineOf } from "../../src/core/history.ts";
-import { nextPromptOf } from "../../src/core/next-prompt.ts";
 import type { PlanItem, PlanState } from "../../src/core/plan.ts";
 import type { AssistantBlock } from "../../src/core/reply.ts";
 import type { Argument } from "../../src/core/rules.ts";
+import { type ReplyTags, replyEndOf } from "../../src/core/session-title.ts";
 import {
   type ActivityStatus,
   activityOf,
@@ -430,16 +430,18 @@ function RoundView(props: {
   const take = useContext(TakeSuggestionContext);
   const blocks = blocksOf(round);
   const { suggested } = round;
-  // A reply that suggested a next prompt is drawn without the tag; the log keeps it as written (ADR-0055).
+  // A reply is drawn without the tags the log recorded for it, a next prompt and a title; the log keeps
+  // the reply as written (ADR-0055, ADR-0059).
+  const tags = { suggested: suggested !== undefined, title: round.titled === true };
   const cutAt =
-    suggested === undefined ? -1 : blocks.findLastIndex((block) => block.type === "text");
+    tags.suggested || tags.title ? blocks.findLastIndex((block) => block.type === "text") : -1;
   return (
     <>
       {blocks.map((block, index) => {
         const start = round.starts.get(index);
         return (
           <BlockView
-            cut={index === cutAt}
+            cut={index === cutAt ? tags : undefined}
             // biome-ignore lint/suspicious/noArrayIndexKey: a reply's blocks never change places, so their position identifies them.
             key={index}
             block={block}
@@ -532,8 +534,8 @@ function factsLine(outcome: Extract<Outcome, { status: "completed" }>): string {
  */
 function BlockView(props: {
   block: AssistantBlock;
-  /** Whether a suggested next prompt is cut from the end of this text (ADR-0055). */
-  cut: boolean;
+  /** The tags cut from the end of this text, a next prompt and a title, as the log recorded them (ADR-0055, ADR-0059). */
+  cut: ReplyTags | undefined;
   writing: boolean;
   /** The block's id, and whether it is the call chosen in the Calls panel. */
   item: EventId | undefined;
@@ -548,7 +550,7 @@ function BlockView(props: {
     case "text":
       return (
         <Part label="Model">
-          <ModelText text={cut ? (nextPromptOf(block.text)?.said ?? block.text) : block.text} />
+          <ModelText text={cut === undefined ? block.text : replyEndOf(block.text, cut).said} />
         </Part>
       );
     case "thinking":

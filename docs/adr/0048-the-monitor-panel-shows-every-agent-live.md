@@ -26,6 +26,8 @@ The owner's, from two mockups:
 
 1. **The panel is called Monitor** (over Live and Overview), like a system monitor, with agents in place of processes. It replaces the Context panel of ADR-0047, whose counting it keeps; Context-old stays.
 2. **Each agent has a section,** in the Session panel's order, with a subagent indented under the agent that started it. Each section has:
+
+   _Note, 2026-11-25 ([ADR-0059](0059-finished-subagents-leave-the-lists-a-session-is-titled-by-its-first-turn-and-prompts-show-their-type.md)):_ at the owner's word, against my recommendation, a subagent that is done leaves the Monitor as it leaves the Session panel, by the same rule; Usage keeps it.
    - **Context:** its bar and its share of the window, which hold across turns;
    - **Current turn:** "Last turn" while it is idle, with its numbers kept;
    - **Tool calls:** its own, newest first.

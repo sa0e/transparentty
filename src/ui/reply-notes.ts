@@ -211,6 +211,11 @@ export function formatPromptSuggested(text: string): string {
   return `[suggests: ${text}]\n`;
 }
 
+/** The title the reply that ended a session's first turn gave the session (ADR-0059). */
+export function formatSessionTitled(title: string): string {
+  return `[session title: ${title}]\n`;
+}
+
 /** Says that a prompt made as many model calls as it may, and the turn ended there. */
 export function formatRoundLimit(rounds: number): string {
   return `[this prompt reached its limit of ${rounds} rounds, so the turn ends here]\n`;

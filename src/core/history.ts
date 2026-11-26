@@ -183,6 +183,8 @@ export type History = {
   readonly names: ReadonlyMap<EventId, string>;
   /** The conversations closed for good, which take no more prompts. */
   readonly closed: ReadonlySet<EventId>;
+  /** The title the session's first turn gave it, the first recorded (ADR-0059). */
+  readonly sessionTitle?: string;
   /** The cache lifetime each conversation was given, by its id, where one was (ADR-0031); see `lifetimeOf`. */
   readonly lifetimes: ReadonlyMap<EventId, CacheLifetime>;
   /** The effort each conversation was given, by its id, where one was (ADR-0037); see `effortOf`. */
@@ -449,6 +451,10 @@ export function applyHistoryEvent(history: History, event: AgentEvent): History 
       if (conversation === undefined || history.closed.has(conversation)) return history;
       return { ...history, closed: new Set(history.closed).add(conversation) };
     }
+    case "session_titled":
+      return history.sessionTitle === undefined
+        ? { ...history, sessionTitle: event.title }
+        : history;
     case "tools_available": {
       // Every session's start lists the tools again; only a different list is news.
       const tools = toolsKey(event.tools);

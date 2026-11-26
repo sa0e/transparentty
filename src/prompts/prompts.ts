@@ -41,6 +41,8 @@ import {
   RELIEF_START_PROMPT,
   RELIEF_START_TEMPLATE,
   RELIEF_TEMPLATE,
+  SESSION_TITLE_PROMPT,
+  SESSION_TITLE_TEMPLATE,
   STOCK_TEMPLATE,
   SUMMARY_PROMPT,
   SUMMARY_TEMPLATE,
@@ -130,6 +132,11 @@ export function ensureReliefPrompt(userRoot: string): string | undefined {
 /** Writes the user's `relief-start.md` from its stock template when it is missing (ADR-0044); never over one there. */
 export function ensureReliefStartPrompt(userRoot: string): string | undefined {
   return ensurePrompt(userRoot, RELIEF_START_PROMPT, RELIEF_START_TEMPLATE);
+}
+
+/** Writes the user's `session-title.md` from its stock template when it is missing (ADR-0059); never over one there. */
+export function ensureSessionTitlePrompt(userRoot: string): string | undefined {
+  return ensurePrompt(userRoot, SESSION_TITLE_PROMPT, SESSION_TITLE_TEMPLATE);
 }
 
 /** Writes one of the user's prompts from its template when it is missing, and returns the file it wrote. */

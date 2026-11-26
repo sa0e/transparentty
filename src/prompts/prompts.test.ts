@@ -7,6 +7,7 @@ import {
   CHAT_TEMPLATE,
   OUTPUT_LIMIT_TEMPLATE,
   RATION_TEMPLATE,
+  SESSION_TITLE_TEMPLATE,
   STOCK_TEMPLATE,
 } from "../core/system-prompt.ts";
 import {
@@ -15,6 +16,7 @@ import {
   ensureCodePrompt,
   ensureOutputLimitPrompt,
   ensureRationPrompt,
+  ensureSessionTitlePrompt,
   listPrompts,
   moveOldDefaultPrompt,
   type ProjectFence,
@@ -58,6 +60,17 @@ describe("ensureCodePrompt", () => {
 
     await writeFile(file, "My own words.");
     expect(ensureCodePrompt(user)).toBeUndefined();
+    expect(await readFile(file, "utf8")).toBe("My own words.");
+  });
+});
+
+describe("ensureSessionTitlePrompt (ADR-0059)", () => {
+  test("writes session-title.md from its stock template when it is missing, and never over an edit", async () => {
+    const file = join(user, "session-title.md");
+    expect(ensureSessionTitlePrompt(user)).toBe(file);
+    expect(await readFile(file, "utf8")).toBe(SESSION_TITLE_TEMPLATE);
+    await writeFile(file, "My own words.");
+    expect(ensureSessionTitlePrompt(user)).toBeUndefined();
     expect(await readFile(file, "utf8")).toBe("My own words.");
   });
 });

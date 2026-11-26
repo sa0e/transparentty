@@ -2021,7 +2021,7 @@ details.section:not([open]) > .sectionname {
   align-items: center;
 }
 
-/* The Prompts panel: the prompts by where they live, then the one chosen, written in place when it is yours. */
+/* The Prompts panel: the prompts by type and by where they live, then the one chosen, written in place when it is yours. */
 .prompts {
   display: flex;
   flex-direction: column;
@@ -2074,6 +2074,22 @@ details.section:not([open]) > .sectionname {
 
 .promptlist button.hidden {
   color: var(--text-muted);
+}
+
+/* Each type of prompt under its heading, the harness's after a line (ADR-0059). */
+.prompttype > .heading {
+  font-weight: 600;
+}
+
+.prompttype + .prompttype {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+/* A prompt the program ships, read only: slanted, under its group's "stock, read only". */
+.promptlist button.stock span:first-child {
+  font-style: italic;
 }
 
 /* The prompt or profile chosen takes the panel's height that is left, never less than it needs. */

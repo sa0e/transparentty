@@ -79,7 +79,9 @@ import {
   RELIEF_PROMPT,
   RELIEF_START_PROMPT,
   renamedPrompt,
+  SESSION_TITLE_PROMPT,
   SUMMARY_PROMPT,
+  stockTemplateOf,
 } from "./core/system-prompt.ts";
 import { listingOf, type Tool } from "./core/tool.ts";
 import { createTurns, providersAvailable, type TurnEnd, type Turns } from "./core/turn.ts";
@@ -93,10 +95,12 @@ import {
   ensureRationPrompt,
   ensureReliefPrompt,
   ensureReliefStartPrompt,
+  ensureSessionTitlePrompt,
   ensureSummaryPrompt,
   listPrompts,
   moveOldDefaultPrompt,
   type ProjectFence,
+  type PromptFile,
   readAgentsFile,
   readPrompt,
   savePrompt,
@@ -472,7 +476,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
    */
   const harnessPrompt =
     (log: EventLog, workspace: Workspace | undefined, chat: boolean) =>
-    (ensure: (userRoot: string) => string | undefined, name: string): string | undefined => {
+    (ensure: (userRoot: string) => string | undefined, name: string): PromptFile | undefined => {
       try {
         const written = ensure(promptsRoot);
         if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
@@ -482,8 +486,7 @@ async function main(argv: string[], env: Environment): Promise<number> {
       if (workspace === undefined && !chat) return undefined;
       // A refused one of the project's is recorded at once: these prompts belong to no conversation's start.
       const tell = (part: RefusedPart) => log.append({ kind: "prompt_file_refused", ...part });
-      return readPrompt(promptsRoot, workspace?.folder.root, name, fenceFor(tell, "prompt", name))
-        ?.text;
+      return readPrompt(promptsRoot, workspace?.folder.root, name, fenceFor(tell, "prompt", name));
     };
 
   /**
@@ -492,7 +495,9 @@ async function main(argv: string[], env: Environment): Promise<number> {
    * folder, tools or rules and runs (ADR-0054).
    */
   const turnsOf = (log: EventLog, workspace: Workspace | undefined, chat = false): Turns => {
-    const prompt = harnessPrompt(log, workspace, chat);
+    const promptFile = harnessPrompt(log, workspace, chat);
+    const prompt = (ensure: (userRoot: string) => string | undefined, name: string) =>
+      promptFile(ensure, name)?.text;
     return createTurns({
       log,
       // Asked each time, as they stand: a save puts providers, tools and the round limit into effect at once.
@@ -522,6 +527,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
       reliefPrompt: () => prompt(ensureReliefPrompt, RELIEF_PROMPT),
       // What a turn already past its ceiling at its start asks with: the user's relief-start.md (ADR-0044).
       reliefStartPrompt: () => prompt(ensureReliefStartPrompt, RELIEF_START_PROMPT),
+      // What asks a new session's first agent for the session's title: the user's session-title.md (ADR-0059).
+      titlePrompt: () => promptFile(ensureSessionTitlePrompt, SESSION_TITLE_PROMPT),
       // A provider whose windows change is read again before each request, under its prompt (ADR-0044).
       rereadModels: (provider, under) =>
         askModelsOf(log, provider, "request", REREAD_SECONDS, under).answered,
@@ -1006,6 +1013,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
           accepted: open.log.append({ kind: "prompt_saved", name, file, text: command.text }).id,
         };
       }
+      // A prompt the program ships is reset to its template, never deleted (ADR-0059).
+      if (stockTemplateOf(name) !== undefined) return { refused: "stock_prompt" };
       const file = deletePrompt(promptsRoot, name);
       if (file === undefined) return { refused: "unknown_prompt" };
       return { accepted: open.log.append({ kind: "prompt_deleted", name, file }).id };

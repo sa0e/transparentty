@@ -3,10 +3,10 @@ import type { AgentEvent, EventBody } from "../../src/core/agent-event.ts";
 import { historyOf } from "../../src/core/history.ts";
 import { numbered, toolRoundBodies } from "../../test/fixtures/tool-round.ts";
 import { applyActivityEvent, NO_ACTIVITY } from "./activity.ts";
-import { agentStatusOf, applySideCallsEvent, NO_SIDE_CALLS } from "./agent-status.ts";
+import { agentStatusOf, applySideCallsEvent, listedAgent, NO_SIDE_CALLS } from "./agent-status.ts";
 import { callRowsOf } from "./call-feed.ts";
 import { applyCallsEvent, NO_CALLS } from "./calls.ts";
-import { rowsOf } from "./conversations.ts";
+import { listedRowsOf, openSubagentsOf, rowsOf } from "./conversations.ts";
 import { subagentsOf } from "./subagents.ts";
 
 type Linked = EventBody & { readonly parent?: number };
@@ -72,8 +72,56 @@ function viewOf(events: readonly AgentEvent[]) {
   const activity = events.reduce(applyActivityEvent, NO_ACTIVITY);
   const side = events.reduce(applySideCallsEvent, NO_SIDE_CALLS);
   const statusOf = (id: number) => agentStatusOf(id, history, activity, rows, side);
-  return { history, calls, rows, statusOf };
+  // The rows the Session panel and the Monitor draw, with `shown` the agent the page shows (ADR-0059).
+  const listed = (shown?: number) =>
+    listedRowsOf(history, (id) => listedAgent(id, history, activity, rows, side, shown)).map(
+      ({ id }) => id,
+    );
+  return { history, calls, rows, statusOf, listed };
 }
+
+/**
+ * The subagent's list_files run ends at 28; its second model call, 29, answers with no
+ * tool and ends at 35; then the boss's delegate run, 13, ends at 36 with that answer.
+ */
+const answered: Linked[] = [
+  { kind: "tool_run_finished", outcome: { kind: "done", text: "a.ts\nb.ts\nc.ts" }, parent: 27 },
+  {
+    kind: "model_call_started",
+    model: "qwen3",
+    maxTokens: 1,
+    provider: "local",
+    settings: {},
+    reasoning: "never",
+    parent: 15,
+  },
+  {
+    kind: "reply",
+    event: { type: "message_start", id: "msg_t", model: "qwen3", usage: {} },
+    parent: 29,
+  },
+  {
+    kind: "reply",
+    event: { type: "block_start", index: 0, block: { type: "text", text: "" } },
+    parent: 29,
+  },
+  { kind: "reply", event: { type: "text_delta", index: 0, text: "Three files." }, parent: 29 },
+  { kind: "reply", event: { type: "block_stop", index: 0 }, parent: 29 },
+  { kind: "reply", event: { type: "message_end" }, parent: 29 },
+  {
+    kind: "reply_completed",
+    stop: "end",
+    stopReason: "end_turn",
+    model: "qwen3",
+    usage: {},
+    parent: 29,
+  },
+];
+const delegated: Linked = {
+  kind: "tool_run_finished",
+  outcome: { kind: "done", text: "Subagent 14 (qwen3):\nThree files." },
+  parent: 13,
+};
 
 describe("a boss's subagents on the page (ADR-0039)", () => {
   test("ties a call to the subagent its run started, names the call by its task, and puts the subagent under its boss", () => {
@@ -152,5 +200,51 @@ describe("a boss's subagents on the page (ADR-0039)", () => {
     expect(subagentsOf(viewOf(events).history, calls, 1, statusOf).get(14)).not.toHaveProperty(
       "closed",
     );
+  });
+});
+
+describe("a subagent that is done leaves the Session panel and the Monitor (ADR-0059)", () => {
+  test("lists a subagent while it works, and while its boss's call still waits on it", () => {
+    expect(viewOf(numbered(bodies)).listed()).toEqual([1, 14]);
+    // Its turn has ended; the boss's call has not taken the answer yet.
+    expect(viewOf(numbered([...bodies, ...answered])).listed()).toEqual([1, 14]);
+  });
+
+  test("leaves out a subagent that is done, but not its boss, and not while it is the one shown", () => {
+    const done = viewOf(numbered([...bodies, ...answered, delegated]));
+    expect(done.statusOf(14)).toMatchObject({ kind: "idle" });
+    expect(done.listed()).toEqual([1]);
+    expect(done.listed(1)).toEqual([1]);
+    expect(done.listed(14)).toEqual([1, 14]);
+  });
+
+  test("lists it again while the boss speaks to it, or while it asks the user", () => {
+    const spoken: Linked[] = [
+      ...bodies,
+      ...answered,
+      delegated,
+      { kind: "tool_run_started", item: 8, name: "message_subagent", parent: 3 },
+      { kind: "prompt_submitted", text: "Now the biggest.", source: "agent", run: 37, parent: 14 },
+    ];
+    expect(viewOf(numbered(spoken)).listed()).toEqual([1, 14]);
+
+    const asking: Linked[] = [
+      ...bodies.slice(0, -1),
+      { kind: "permission_asked", item: 21, name: "list_files", parent: 16 },
+    ];
+    const view = viewOf(numbered(asking));
+    expect(view.statusOf(14)).toMatchObject({ kind: "waiting" });
+    expect(view.listed()).toEqual([1, 14]);
+  });
+
+  test("counts every open subagent of a boss, listed or not, and none that is closed", () => {
+    const events = numbered([...bodies, ...answered, delegated]);
+    const { history, listed } = viewOf(events);
+    expect(listed()).toEqual([1]);
+    expect(openSubagentsOf(history, 1)).toBe(1);
+    expect(openSubagentsOf(history, 14)).toBe(0);
+
+    const closed: AgentEvent = { id: 99, time: 0, kind: "agent_closed", parent: 14 };
+    expect(openSubagentsOf(viewOf([...events, closed]).history, 1)).toBe(0);
   });
 });

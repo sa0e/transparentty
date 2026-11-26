@@ -101,7 +101,31 @@ export function rowsOf(history: History): readonly ConversationRow[] {
  * at the top, as it does when its origin is not in the log.
  */
 export function openRowsOf(history: History): readonly ConversationRow[] {
-  return layOut(history, (id) => !history.closed.has(id));
+  return listedRowsOf(history, () => true);
+}
+
+/**
+ * The rows of the conversations not closed that `keep` takes, as the Session
+ * panel and the Monitor draw them (ADR-0059): a split or a subagent whose
+ * own row is left out stands at the top.
+ */
+export function listedRowsOf(
+  history: History,
+  keep: (id: EventId) => boolean,
+): readonly ConversationRow[] {
+  return layOut(history, (id) => !history.closed.has(id) && keep(id));
+}
+
+/**
+ * How many subagents of `boss` are open, listed or not: the ones closing it
+ * closes with it (ADR-0057, decision 2).
+ */
+export function openSubagentsOf(history: History, boss: EventId): number {
+  let open = 0;
+  for (const [subagent, of] of history.bosses) {
+    if (of === boss && !history.closed.has(subagent)) open += 1;
+  }
+  return open;
 }
 
 function layOut(history: History, listed: (id: EventId) => boolean): readonly ConversationRow[] {

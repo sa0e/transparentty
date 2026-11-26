@@ -143,6 +143,23 @@ describe("a session's name (ADR-0057)", () => {
   });
 });
 
+describe("a session's title from its first turn (ADR-0059)", () => {
+  const titled = (title: string): EventBody => ({ kind: "session_titled", title });
+
+  test("names the open session in place of its first prompt, the first title only", () => {
+    expect(openOf(BEGUN, prompt("Fix the parser"), titled("Parser Fix")).title).toBe("Parser Fix");
+    expect(
+      openOf(BEGUN, prompt("Fix the parser"), titled("Parser Fix"), prompt("More")).title,
+    ).toBe("Parser Fix");
+  });
+
+  test("gives way to a name the user gives the tab", () => {
+    const open = openOf({ ...BEGUN, name: "Mine" }, prompt("Fix the parser"), titled("Parser Fix"));
+    const [tab] = tabsOf([], open);
+    expect(tab?.kind === "saved" ? [tab.name, tab.title] : []).toEqual(["Mine", "Parser Fix"]);
+  });
+});
+
 describe("each tab's folder (ADR-0034)", () => {
   const tools = (folder: string): EventBody => ({
     kind: "tools_available",

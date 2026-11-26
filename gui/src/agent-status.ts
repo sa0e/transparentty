@@ -142,6 +142,25 @@ export function agentStatusOf(
   return ended === undefined ? { kind: "idle" } : { kind: "idle", last: ended };
 }
 
+/**
+ * Whether an agent has a row in the Session panel and the Monitor (ADR-0059):
+ * an agent always, and a subagent while it works, while a call of its boss
+ * waits on it, or while it is the one `shown`. A subagent that is done leaves
+ * them; its boss's card still opens it, and a new prompt brings it back.
+ */
+export function listedAgent(
+  conversation: EventId,
+  history: History,
+  activity: Activity,
+  rows: readonly CallRow[],
+  side: SideCalls,
+  shown: EventId | undefined,
+): boolean {
+  if (!history.bosses.has(conversation) || conversation === shown) return true;
+  if (rows.some((row) => row.subagent === conversation && row.end === "running")) return true;
+  return agentStatusOf(conversation, history, activity, rows, side).kind !== "idle";
+}
+
 function lastReplyOf({ blocks, outcome }: AssistantMessage): LastReply | undefined {
   switch (outcome.status) {
     case "failed":

@@ -31,6 +31,8 @@ Decided by the owner, from the brief of 2026-11-22, the first increment's questi
 Mine, shown in the brief:
 
 9. **One function reads the tag, `nextPromptOf` in core** (`src/core/next-prompt.ts`), and the page draws with the same one, so the two never disagree. The reply's text, its trailing space trimmed, must end with `</next-prompt>`; the suggestion is what follows the last `<next-prompt>` before it, trimmed. One line of 1 to 300 characters; anything else is no suggestion, and the tag stays in the reply as written.
+
+   _Note, 2026-11-25 ([ADR-0059](0059-finished-subagents-leave-the-lists-a-session-is-titled-by-its-first-turn-and-prompts-show-their-type.md)):_ the session's title is a second tag, `<session-title>`. Both are read by one function, `replyEndOf` in `src/core/session-title.ts`, each at most once and in either order, so a title after a next prompt does not hide the suggestion. `nextPromptOf` reads one tag as before. The page cuts only the tags the log recorded for a round, and a boss reads its subagent's reply with both cut.
 10. **The event is recorded under the model call of the reply that ended the turn,** right after its `reply_completed` and before rationing. The core reads the reply's last text block.
 11. **The history is not changed.** The reply keeps its tag, so later requests send it back and the model sees what it suggested; the Context panel and the Inspector show it as sent.
 12. **The page cuts the tag only from a reply the harness recorded a suggestion for,** and draws a "Suggested … Use" line in its place. The newest turn's suggestion is the prompt box's placeholder until the next prompt.

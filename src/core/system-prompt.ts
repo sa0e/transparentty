@@ -1,8 +1,9 @@
 /**
- * The system prompt (ADR-0030): the stock template the program writes as the
- * user's `code.md` when it is missing, and how a prompt's
- * placeholders are filled when a conversation starts. Pure: the files are an
- * adapter's.
+ * The system prompt (ADR-0030): the stock templates the program writes as the
+ * user's prompts when they are missing, `code.md` first, which of them an
+ * agent starts with and which the harness sends (ADR-0059), and how a
+ * prompt's placeholders are filled when a conversation starts. Pure: the
+ * files are an adapter's.
  */
 
 import type { Agent, FileRefusal, SystemPart } from "./agent-event.ts";
@@ -123,19 +124,6 @@ Write the summary so that you can go on from it alone:
 Answer with the summary as text only, and ask for no tool.
 `;
 
-/**
- * The prompts the harness itself sends, not a conversation's system prompt:
- * the picker leaves them out, and the Prompts panel is where they are edited
- * (ADR-0054, decision 19).
- */
-export const HARNESS_PROMPTS: readonly string[] = [
-  RATION_PROMPT,
-  SUMMARY_PROMPT,
-  OUTPUT_LIMIT_PROMPT,
-  RELIEF_PROMPT,
-  RELIEF_START_PROMPT,
-];
-
 /** What a rationing call is asked about: the task, the call and its result (ADR-0032, decision 6). */
 export function rationInput(task: string, tool: string, input: string, result: string): string {
   return `The task:\n${task}\n\nThe call: ${tool} ${input}\n\nIts result:\n${result}`;
@@ -195,6 +183,68 @@ When the user's next step is clear, end your reply with it, as they would type i
 
 Keep it to one short line. Leave it out when there is no clear next step, or when you have just asked the user a question.
 `;
+
+/**
+ * What asks a new session's first agent for the session's title (ADR-0059):
+ * a file in the user's prompts folder, added to that agent's system prompt
+ * after its own prompt.
+ */
+export const SESSION_TITLE_PROMPT = "session-title";
+
+/** The text of the user's `session-title.md` when the program writes it, as the owner took it on 2026-11-25. */
+export const SESSION_TITLE_TEMPLATE = `# This session's title
+
+When you answer the user's first message, end that reply with a title for the session: two to four words naming what the user set out to do, alone on its own line, before a next prompt if you give one:
+
+<session-title>Implement Widget</session-title>
+
+Give it only in that first reply.
+`;
+
+/** Whom a prompt is for: an agent starts with it, or the harness sends it on its own (ADR-0059). */
+export type PromptType = "agent" | "harness";
+
+/** A prompt the program ships: its name, its stock template, and whom it is for. */
+export type StockPrompt = {
+  readonly name: string;
+  readonly template: string;
+  readonly type: PromptType;
+};
+
+/**
+ * Every prompt the program ships (ADR-0059), each written as the user's file
+ * of its name when missing. The Prompts panel lists each as shipped, read
+ * only, and the user's file of its name is reset to it, never deleted.
+ */
+export const STOCK_PROMPTS: readonly StockPrompt[] = [
+  { name: DEFAULT_PROMPT, template: STOCK_TEMPLATE, type: "agent" },
+  { name: CHAT_PROMPT, template: CHAT_TEMPLATE, type: "agent" },
+  { name: RATION_PROMPT, template: RATION_TEMPLATE, type: "harness" },
+  { name: SUMMARY_PROMPT, template: SUMMARY_TEMPLATE, type: "harness" },
+  { name: OUTPUT_LIMIT_PROMPT, template: OUTPUT_LIMIT_TEMPLATE, type: "harness" },
+  { name: RELIEF_PROMPT, template: RELIEF_TEMPLATE, type: "harness" },
+  { name: RELIEF_START_PROMPT, template: RELIEF_START_TEMPLATE, type: "harness" },
+  { name: SESSION_TITLE_PROMPT, template: SESSION_TITLE_TEMPLATE, type: "harness" },
+];
+
+/**
+ * The prompts the harness itself sends, not a conversation's own: the picker
+ * leaves them out (ADR-0054, decision 19), and the Prompts panel lists them
+ * as harness prompts (ADR-0059).
+ */
+export const HARNESS_PROMPTS: readonly string[] = STOCK_PROMPTS.flatMap(({ name, type }) =>
+  type === "harness" ? [name] : [],
+);
+
+/** The stock template of a prompt the program ships; none for a prompt of the user's own. */
+export function stockTemplateOf(name: string): string | undefined {
+  return STOCK_PROMPTS.find((stock) => stock.name === name)?.template;
+}
+
+/** Whom a prompt is for, by its name: the harness's are its own fixed names, every other is an agent's. */
+export function promptTypeOf(name: string): PromptType {
+  return HARNESS_PROMPTS.includes(name) ? "harness" : "agent";
+}
 
 /** A prompt as the page lists it (ADR-0030). */
 export type ListedPrompt = {

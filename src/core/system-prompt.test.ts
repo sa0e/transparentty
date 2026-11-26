@@ -3,10 +3,46 @@ import {
   CHAT_TEMPLATE,
   dateText,
   fillPlaceholders,
+  HARNESS_PROMPTS,
   PROMPT_NAME,
+  promptTypeOf,
   renamedPrompt,
+  SESSION_TITLE_TEMPLATE,
+  STOCK_PROMPTS,
   STOCK_TEMPLATE,
+  stockTemplateOf,
 } from "./system-prompt.ts";
+
+describe("the prompts the program ships (ADR-0059)", () => {
+  test("are two of an agent's and six of the harness's, each its type by its name", () => {
+    expect(STOCK_PROMPTS.map(({ name, type }) => `${type} ${name}`)).toEqual([
+      "agent code",
+      "agent chat",
+      "harness ration",
+      "harness summary",
+      "harness output-limit",
+      "harness relief",
+      "harness relief-start",
+      "harness session-title",
+    ]);
+    expect(HARNESS_PROMPTS).toEqual(
+      STOCK_PROMPTS.flatMap(({ name, type }) => (type === "harness" ? [name] : [])),
+    );
+    for (const { name, type, template } of STOCK_PROMPTS) {
+      expect(promptTypeOf(name)).toBe(type);
+      expect(stockTemplateOf(name)).toBe(template);
+      expect(PROMPT_NAME.test(name)).toBe(true);
+    }
+    expect(promptTypeOf("notes")).toBe("agent");
+    expect(stockTemplateOf("notes")).toBeUndefined();
+  });
+
+  test("ask a new session's first agent for its title in the tag the harness reads", () => {
+    expect(SESSION_TITLE_TEMPLATE).toContain("<session-title>Implement Widget</session-title>");
+    expect(stockTemplateOf("code")).toBe(STOCK_TEMPLATE);
+    expect(stockTemplateOf("chat")).toBe(CHAT_TEMPLATE);
+  });
+});
 
 describe("fillPlaceholders", () => {
   test("fills the folder, the date and the platform, and leaves any other brace as written", () => {

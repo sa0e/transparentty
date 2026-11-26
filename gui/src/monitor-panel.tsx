@@ -4,7 +4,7 @@ import { applyModelsEvent, listedModel, NO_MODEL_LISTS } from "../../src/core/mo
 import { applyRateLimitEvent, NO_RATE_LIMITS } from "../../src/core/rate-limits.ts";
 import { type CostTotals, costsOf } from "../../src/core/totals.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
-import { agentStatusOf, applySideCallsEvent, NO_SIDE_CALLS } from "./agent-status.ts";
+import { agentStatusOf, applySideCallsEvent, listedAgent, NO_SIDE_CALLS } from "./agent-status.ts";
 import { type CallRow, callRowsOf } from "./call-feed.ts";
 import { applyCallsEvent, NO_CALLS } from "./calls.ts";
 import type { ContentsPart } from "./contents.ts";
@@ -13,7 +13,8 @@ import {
   applyNoProviderEvent,
   type ConversationRow,
   inConversation,
-  openRowsOf,
+  listedRowsOf,
+  shownConversation,
 } from "./conversations.ts";
 import { agentContextOf, type Fill, type Part, type Rate } from "./fill.ts";
 import {
@@ -96,7 +97,7 @@ type AgentView = {
  * above them all says so.
  */
 export function MonitorPanel() {
-  const { store, choosePart, chooseConversation } = useSession();
+  const { store, choosePart, chooseConversation, chosenConversation } = useSession();
   const showPanel = useContext(ShowPanelContext);
   const { recording, toggle } = useRecording<never>("monitor");
   // When recording was switched off here; absent when it was off from the start.
@@ -133,7 +134,12 @@ export function MonitorPanel() {
   );
 
   const { history } = view;
-  const rows = openRowsOf(history);
+  const callRows = callRowsOf(history, calls);
+  // A subagent that is done leaves the Monitor too, unless it is the one shown (ADR-0059).
+  const shown = shownConversation(history, chosenConversation);
+  const rows = listedRowsOf(history, (id) =>
+    listedAgent(id, history, activity, callRows, side, shown),
+  );
   if (rows.length === 0) {
     return (
       <section className="panel" aria-label={MONITOR_LABEL}>
@@ -143,7 +149,6 @@ export function MonitorPanel() {
       </section>
     );
   }
-  const callRows = callRowsOf(history, calls);
   const agentOf = (row: ConversationRow): AgentView => {
     const inIt = inConversation(history, row.id);
     const working = statusOf(activityOf(activity, inIt)) !== "idle";

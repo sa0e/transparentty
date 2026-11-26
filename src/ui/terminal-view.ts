@@ -26,6 +26,7 @@ import {
   formatRoundLimit,
   formatRuleAdded,
   formatRulesInForce,
+  formatSessionTitled,
   formatStopReason,
   formatToolRun,
   formatToolSkipped,
@@ -372,6 +373,9 @@ export function createTerminalView(given: TerminalViewOptions): (event: AgentEve
           return;
         case "harness_message_sent":
           notes(formatHarnessMessage(event.prompt, event.count));
+          return;
+        case "session_titled":
+          notes(formatSessionTitled(event.title));
           return;
         case "prompt_suggested":
           notes(formatPromptSuggested(event.text));

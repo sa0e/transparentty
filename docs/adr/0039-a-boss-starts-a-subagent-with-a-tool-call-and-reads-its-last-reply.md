@@ -28,6 +28,8 @@ The owner's, from the brief:
 3. **A subagent has every tool an agent has** (the recommended option); whatever asks, asks the user, and the rules apply as to any agent.
 4. **A subagent shows under its boss** in the Session panel's tree, with its status line; the boss's `delegate` card names it, and a click shows it in the Agent panel (the recommended option). In the owner's words for a subagent expanded on the page: "I would add a maximum height for the window of about 5-6 lines and then it needs a scrollbar", which increment 2's brief draws.
 
+   _Note, 2026-11-25 ([ADR-0059](0059-finished-subagents-leave-the-lists-a-session-is-titled-by-its-first-turn-and-prompts-show-their-type.md)):_ at the owner's word, a subagent has its row under its boss only while it works, while a call of its boss waits on it, or while it is the agent shown. A subagent that is done leaves the Session panel and the Monitor; its boss's card still opens it, and a new prompt to it brings its row back.
+
 Mine, shown in the brief or since:
 
 5. **The run waits for the subagent's turn to end,** and the subagent's last reply text is the call's result. A reply that failed, or a turn that reached its limit of rounds, is a result that says so; nothing is thrown at the boss.

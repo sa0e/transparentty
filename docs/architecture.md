@@ -272,7 +272,7 @@ type EventBody =
       fittedFrom?: number; // the output limit before it was fitted to the room the window had left (ADR-0044)
     }
   | { kind: "reply_completed"; stop: StopKind; stopReason: string; model: string; usage: UsageReport }
-  | ...; // 89 kinds in all
+  | ...; // 97 kinds in all
 ```
 
 Each kind holds the facts of what happened and no display text. By what they record:
@@ -282,8 +282,8 @@ Each kind holds the facts of what happened and no display text. By what they rec
 - **The providers' lists of models:** `models_asked`, `models_listed`, `models_unlisted`.
 - **Anthropic's account, read with the Admin key (ADR-0056):** `account_read_asked`, `account_read`, `account_not_read`.
 - **What the page asked the harness to do:** `file_show_asked`, `file_shown`, `file_not_shown`, `link_open_asked`, `link_opened`, `link_not_opened`, `folder_open_asked`, `folder_opened`, `folder_not_opened`.
-- **A conversation and its settings:** `conversation_started`, `system_prompt_set`, `agent_set`, `agent_renamed`, `agent_closed`, `cache_lifetime_set`, `effort_set`, `rationing_set`.
-- **A prompt and its model calls:** `prompt_submitted`, `harness_message_sent`, `prompt_suggested`, `context_selected`, `model_call_started`, `context_sent`, `reply`, `reply_completed`, `reply_failed`, `reply_cancelled`, `retry_scheduled`, `cancel_requested`, `round_limit_reached`.
+- **A conversation and its settings:** `conversation_started`, `system_prompt_set`, `prompt_file_refused`, `agent_set`, `agent_renamed`, `agent_closed`, `cache_lifetime_set`, `effort_set`, `rationing_set`.
+- **A prompt and its model calls:** `prompt_submitted`, `harness_message_sent`, `prompt_suggested`, `session_titled`, `context_selected`, `model_call_started`, `context_sent`, `reply`, `reply_completed`, `reply_failed`, `reply_cancelled`, `retry_scheduled`, `cancel_requested`, `round_limit_reached`.
 - **The wire:** `wire_request_sent`, `wire_response_started`, `wire_response_chunk`, `wire_response_ended`, `wire_request_failed`.
 - **A tool call:** `call_target`, `permission_asked`, `permission_answered`, `rule_added`, `tool_run_started`, `tool_run_output`, `tool_run_finished`, `tool_run_skipped`, `question_asked`, `question_answered`, `subagent_waiting`.
 - **The context, edited:** `context_item_removed`, `context_item_restored`, `context_item_edited`, `context_item_reverted`, `item_pinned`, `item_unpinned`, `ration_started`, `ration_finished`, `ration_failed`, `summary_started`, `summary_proposed`, `summary_failed`, `summary_accepted`, `summary_undone`, `relief_started`, `relief_applied`, `relief_failed`, `relief_edited`, `relief_undone`.
@@ -1195,6 +1195,29 @@ On 2026-11-24 the owner sent eight notes from using the window; three asked for 
 - **Closing an agent is for good,** `agent_closed` by `close_agent`: it takes no more prompts, its subagents close with it, and any turn among them stops with the cancel source `closed`. What it did stays in the log. `firstConversation` passes over closed agents.
 - **A session's name is a file beside it,** `<session>.name`, which moves and goes with it, and each rename is `session_renamed` in the open log, by `rename_session`.
 - **On the page,** a row of the Session panel offers Rename… and Close agent (a subagent, Close only), and a tab offers Rename…. The Session panel and the Monitor leave closed agents out; Usage keeps them, greyed and marked.
+
+## Finished subagents, the session's title, and prompts by type
+
+On 2026-11-25 the owner sent two more notes, and added a third on seeing the plan. Decided in [ADR-0059](adr/0059-finished-subagents-leave-the-lists-a-session-is-titled-by-its-first-turn-and-prompts-show-their-type.md):
+
+- **A subagent that is done leaves the Session panel and the Monitor.** Nothing in the harness changes: a subagent stays open, and its boss can speak to it again. The page lists a subagent only while one of these holds, which `listedAgent` in `gui/src/agent-status.ts` decides and `listedRowsOf` in `gui/src/conversations.ts` lays out:
+  - it is not idle;
+  - a running call of its boss names it;
+  - it is the agent shown.
+
+  Usage keeps every agent, and the boss's card still opens a finished subagent.
+- **A new session's first agent is asked for the session's title** by the harness's own prompt file, `session-title.md`. The file is written when missing and is added after that agent's own parts, as a `prompt` part.
+  - Its first reply ends with `<session-title>…</session-title>`.
+  - Core records `session_titled {title}` once a session, under the model call, just before `prompt_suggested`.
+  - `replyEndOf` in `src/core/session-title.ts` reads both tags, for core and the page.
+  - The title names the tab in place of the first prompt (`summaryOf`, `applyOpenSessionEvent`). A name the user gives still comes first.
+  - The terminal prints `[session title: …]`.
+- **The Prompts panel shows each prompt's type,** Agent prompts and then Harness prompts, worked out from its name.
+  - Each type holds the project's files, yours, and a stock group of the prompts the program ships, read only, listed even before your file is written.
+  - `STOCK_PROMPTS` in `src/core/system-prompt.ts` is their one table.
+  - A stock agent prompt can be copied into a new prompt.
+  - Your file of a shipped prompt is reset, never deleted, and the harness refuses such a `delete_prompt` as `stock_prompt`.
+  - New prompt refuses a name you already have.
 
 ## Known weak spots to revisit
 

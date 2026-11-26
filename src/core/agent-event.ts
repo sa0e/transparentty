@@ -732,6 +732,15 @@ export type EventBody =
    */
   | { readonly kind: "prompt_suggested"; readonly text: string }
   /**
+   * The reply that ended a turn gave the session its title (ADR-0059): its
+   * last text ended with `<session-title>…</session-title>`, and `title` is
+   * what the tag held, cleaned up as a name is. Its parent is that reply's
+   * model call. Recorded once a session, for a turn the user prompted of an
+   * agent that is not a subagent; the reply stays in the history as written.
+   * A name the user gives the session comes before it.
+   */
+  | { readonly kind: "session_titled"; readonly title: string }
+  /**
    * A prompt was taken for a model call, from the command line or from a
    * protocol client, or from a boss to its subagent. Its parent is the
    * conversation it was said in. `run` is the boss's call that sent it, the

@@ -1,57 +1,85 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Command } from "../../src/core/command.ts";
-import { DEFAULT_PROMPT, type ListedPrompt, PROMPT_NAME } from "../../src/core/system-prompt.ts";
+import {
+  DEFAULT_PROMPT,
+  PROMPT_NAME,
+  promptTypeOf,
+  stockTemplateOf,
+} from "../../src/core/system-prompt.ts";
 import { sendCommand } from "./connection.ts";
-import { promptGroupsOf, removeCommandOf, stockTemplateOf, usePrompts } from "./prompts.ts";
+import {
+  newPromptProblemOf,
+  promptSectionsOf,
+  removeCommandOf,
+  type ShownPrompt,
+  usePrompts,
+} from "./prompts.ts";
 import { useSession } from "./session.ts";
 import {
   BAD_PROMPT_NAME_TEXT,
   CHAT_PROMPT_NOTE,
+  COPY_PROMPT_TEXT,
   DEFAULT_PROMPT_NOTE,
   deleteConfirmText,
   folderOf,
   HIDDEN_PROMPT_NOTE,
+  harnessPromptNote,
   NEW_PROMPT_PLACEHOLDER,
-  NO_PROMPTS_NOTE,
-  NO_PROMPTS_TEXT,
+  NEW_PROMPT_TEXT,
   NOT_USED_TEXT,
+  newPromptFromText,
+  newPromptProblemText,
   PROMPTS_NOTE,
   projectPromptNote,
   promptFromText,
+  promptTypeHeading,
+  promptTypeNote,
+  promptTypeText,
   RESET_CONFIRM_TEXT,
   refusedPromptNote,
   sizeText,
+  stockPromptNote,
 } from "./text.ts";
 
 /**
- * Every prompt (ADR-0030): the project's, shown and edited as files, and the
- * user's, written here, the only files the page writes (decision 14). Each
- * write is a command the log records whole; a conversation keeps the prompt
- * it started with, so what is saved here reaches new conversations.
+ * Every prompt (ADR-0030), by whom it is for (ADR-0059): an agent's, then
+ * the harness's. Each type lists the project's, shown and edited as files;
+ * yours, written here, the only files the page writes (decision 14); and the
+ * ones the program ships, read only, an agent's to copy from. Your file of a
+ * shipped prompt is reset, never deleted. Each write is a command the log
+ * records whole; a conversation keeps the prompt it started with, so what is
+ * saved here reaches new conversations.
  */
 export function PromptsPanel() {
   const { token } = useSession();
   const { prompts, problem: unlisted } = usePrompts();
-  const [chosen, setChosen] = useState<{ from: ListedPrompt["from"]; name: string }>();
+  const [chosen, setChosen] = useState<{ from: ShownPrompt["from"]; name: string }>();
   // The text being written, until it is saved or put back; `undefined` shows what is saved.
   const [draft, setDraft] = useState<string>();
   const [confirming, setConfirming] = useState(false);
   const [naming, setNaming] = useState("");
+  // The stock prompt a new prompt is made from, after Copy into a new prompt.
+  const [copying, setCopying] = useState<{ name: string; text: string }>();
   const [problem, setProblem] = useState<string>();
+  const nameBox = useRef<HTMLInputElement>(null);
 
+  const sections = promptSectionsOf(prompts);
+  const every = sections.flatMap(({ groups }) => groups.flatMap((group) => group.prompts));
   const shown =
-    prompts.find(({ from, name }) => from === chosen?.from && name === chosen?.name) ??
-    prompts.find(({ from, name }) => from === "yours" && name === DEFAULT_PROMPT) ??
-    prompts[0];
+    every.find(({ from, name }) => from === chosen?.from && name === chosen?.name) ??
+    every.find(({ from, name }) => from === "yours" && name === DEFAULT_PROMPT) ??
+    every[0];
   const yours = shown?.from === "yours";
-  // `code` and `chat`, a side's default each, are reset rather than deleted (ADR-0054, decision 20).
+  // A prompt the program ships is reset rather than deleted (ADR-0054, decision 20; ADR-0059).
   const resets = shown !== undefined && stockTemplateOf(shown.name) !== undefined;
+  const type = shown === undefined ? "agent" : promptTypeOf(shown.name);
   const text = draft ?? shown?.text ?? "";
 
-  function choose(prompt: { from: ListedPrompt["from"]; name: string }): void {
+  function choose(prompt: { from: ShownPrompt["from"]; name: string }): void {
     setChosen(prompt);
     setDraft(undefined);
     setConfirming(false);
+    setCopying(undefined);
     setProblem(undefined);
   }
 
@@ -80,10 +108,22 @@ export function PromptsPanel() {
       setProblem(BAD_PROMPT_NAME_TEXT);
       return;
     }
-    if (await send({ kind: "save_prompt", name, text: "" })) {
+    // A name you have would be emptied, and one of the program's own is reset, not made.
+    const taken = newPromptProblemOf(prompts, name);
+    if (taken !== undefined) {
+      setProblem(newPromptProblemText(name, taken));
+      return;
+    }
+    if (await send({ kind: "save_prompt", name, text: copying?.text ?? "" })) {
       setNaming("");
       choose({ from: "yours", name });
     }
+  }
+
+  function copy(prompt: ShownPrompt): void {
+    setCopying({ name: prompt.name, text: prompt.text });
+    setProblem(undefined);
+    nameBox.current?.focus();
   }
 
   return (
@@ -92,55 +132,62 @@ export function PromptsPanel() {
         {unlisted !== undefined && <p className="problem">{unlisted}</p>}
         {/* A fixed height of about six prompts, scrolling past them, so the editor below never moves. */}
         <div className="promptgroups">
-          {prompts.length === 0 && unlisted === undefined && (
-            <div className="emptylist">
-              <p>{NO_PROMPTS_TEXT}</p>
-              <p className="note">{NO_PROMPTS_NOTE}</p>
-            </div>
-          )}
-          {promptGroupsOf(prompts).map(({ from, prompts: inIt }) => (
-            <div key={from}>
-              <p
-                className="note"
-                title={inIt[0] === undefined ? undefined : folderOf(inIt[0].file)}
-              >
-                {promptFromText(from)}
+          {sections.map((section) => (
+            <div key={section.type} className="prompttype">
+              <p className="heading">
+                {promptTypeHeading(section.type)}{" "}
+                <span className="note">· {promptTypeNote(section.type)}</span>
               </p>
-              <ul className="promptlist">
-                {inIt.map((prompt) => (
-                  <li key={prompt.file}>
-                    <button
-                      type="button"
-                      aria-pressed={prompt === shown}
-                      className={
-                        prompt.hidden === true || prompt.refused !== undefined ? "hidden" : ""
-                      }
-                      onClick={() => choose(prompt)}
-                    >
-                      <span>{prompt.name}</span>
-                      <span className="note">
-                        {prompt.refused !== undefined
-                          ? NOT_USED_TEXT
-                          : prompt.hidden === true
-                            ? "hidden"
-                            : sizeText(prompt.text.length)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              {section.groups.map(({ from, prompts: inIt }) => (
+                <div key={from}>
+                  <p
+                    className="note"
+                    title={inIt[0]?.file === undefined ? undefined : folderOf(inIt[0].file)}
+                  >
+                    {promptFromText(from)}
+                  </p>
+                  <ul className="promptlist">
+                    {inIt.map((prompt) => (
+                      <li key={`${prompt.from} ${prompt.name}`}>
+                        <button
+                          type="button"
+                          aria-pressed={prompt === shown}
+                          className={
+                            prompt.hidden === true || prompt.refused !== undefined
+                              ? "hidden"
+                              : prompt.from === "stock"
+                                ? "stock"
+                                : ""
+                          }
+                          onClick={() => choose(prompt)}
+                        >
+                          <span>{prompt.name}</span>
+                          <span className="note">
+                            {prompt.refused !== undefined
+                              ? NOT_USED_TEXT
+                              : prompt.hidden === true
+                                ? "hidden"
+                                : sizeText(prompt.text.length)}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           ))}
         </div>
         <div className="keeprow">
           <input
+            ref={nameBox}
             aria-label="New prompt's name"
             placeholder={NEW_PROMPT_PLACEHOLDER}
             value={naming}
             onChange={(event) => setNaming(event.target.value)}
           />
           <button type="button" onClick={() => void create()} disabled={naming.trim() === ""}>
-            New prompt
+            {copying === undefined ? NEW_PROMPT_TEXT : newPromptFromText(copying.name)}
           </button>
         </div>
         {shown !== undefined && (
@@ -148,15 +195,23 @@ export function PromptsPanel() {
             <p className="heading">
               {shown.name}{" "}
               <span className="note">
-                · {promptFromText(shown.from)} · {shown.file}
+                · {promptTypeText(type)} · {promptFromText(shown.from)}
+                {shown.file === undefined ? "" : ` · ${shown.file}`}
               </span>
             </p>
+            {shown.from === "stock" && <p className="note">{stockPromptNote(type)}</p>}
             {yours && resets && (
               <p className="note">
-                {shown.name === DEFAULT_PROMPT ? DEFAULT_PROMPT_NOTE : CHAT_PROMPT_NOTE}
+                {type === "harness"
+                  ? harnessPromptNote(shown.name)
+                  : shown.name === DEFAULT_PROMPT
+                    ? DEFAULT_PROMPT_NOTE
+                    : CHAT_PROMPT_NOTE}
               </p>
             )}
-            {!yours && <p className="note">{projectPromptNote(shown.file)}</p>}
+            {shown.from === "project" && shown.file !== undefined && (
+              <p className="note">{projectPromptNote(shown.file)}</p>
+            )}
             {shown.hidden === true && <p className="note">{HIDDEN_PROMPT_NOTE}</p>}
             {shown.refused !== undefined ? (
               <p className="note">{refusedPromptNote(shown.name, shown.refused)}</p>
@@ -168,6 +223,13 @@ export function PromptsPanel() {
                 value={text}
                 onChange={(event) => setDraft(event.target.value)}
               />
+            )}
+            {shown.from === "stock" && type === "agent" && (
+              <div className="keeprow">
+                <button type="button" onClick={() => copy(shown)}>
+                  {COPY_PROMPT_TEXT}
+                </button>
+              </div>
             )}
             {yours && (
               <div className="keeprow">

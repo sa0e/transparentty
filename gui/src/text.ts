@@ -1366,9 +1366,57 @@ export function ownPromptText(prompt: string | undefined): string {
   return prompt === undefined ? "none (this agent's)" : `${prompt} (this agent's)`;
 }
 
-/** Where a prompt lives, as its group is headed. */
-export function promptFromText(from: "project" | "yours"): string {
-  return from === "project" ? "the project's" : "yours";
+/** Where a prompt lives, as its group is headed; `stock` for the ones the program ships (ADR-0059). */
+export function promptFromText(from: "project" | "yours" | "stock"): string {
+  return from === "project" ? "the project's" : from === "yours" ? "yours" : "stock, read only";
+}
+
+/** A type of prompt's heading in the Prompts panel, and what it is for (ADR-0059). */
+export function promptTypeHeading(type: "agent" | "harness"): string {
+  return type === "agent" ? "Agent prompts" : "Harness prompts";
+}
+export function promptTypeNote(type: "agent" | "harness"): string {
+  return type === "agent" ? "an agent starts with one" : "the harness sends them on its own";
+}
+/** A prompt's type, beside its name in the Prompts panel. */
+export function promptTypeText(type: "agent" | "harness"): string {
+  return type === "agent" ? "agent prompt" : "harness prompt";
+}
+
+/** When the harness sends each of its own prompts, for the Prompts panel (ADR-0059). */
+const HARNESS_PROMPT_USES: Readonly<Record<string, string>> = {
+  ration: "Sent with each tool result the harness rations, while rationing is on.",
+  summary: "Sent when you ask for earlier turns to be summarized.",
+  "output-limit": "Sent when a reply reaches its output limit, so the model goes on.",
+  relief: "Sent when an agent's context nears its window during a turn.",
+  "relief-start": "Sent when a turn starts with the context already past its ceiling.",
+  "session-title":
+    "Added to the system prompt of a new session's first agent, whose first reply then names the session's tab.",
+};
+
+/** What one of the harness's prompts is for, and that Reset puts it back; for your copy of it. */
+export function harnessPromptNote(name: string): string {
+  const use = HARNESS_PROMPT_USES[name] ?? "Sent by the harness on its own.";
+  return `${use} Reset puts the stock template back.`;
+}
+
+/** What a stock prompt is, chosen in the list: an agent's can be copied, the harness's only read. */
+export function stockPromptNote(type: "agent" | "harness"): string {
+  return type === "agent"
+    ? "As the program ships it, read only. Copy it into a new prompt to start one of yours from it."
+    : "As the program ships it, read only. Your file of this name is written from it when the harness first needs it, and Reset puts it back.";
+}
+export const COPY_PROMPT_TEXT = "Copy into a new prompt";
+export const NEW_PROMPT_TEXT = "New prompt";
+/** The button that makes a new prompt from a stock one. */
+export function newPromptFromText(name: string): string {
+  return `New prompt from ${name}`;
+}
+/** Why a new prompt of this name is not made: you have one, or it is one of the program's own. */
+export function newPromptProblemText(name: string, problem: "taken" | "stock"): string {
+  return problem === "taken"
+    ? `You already have a prompt called ${name}; choose it in the list to edit it.`
+    : `${name} is one of the program's own prompts; choose yours in the list to edit it.`;
 }
 
 /** A prompt as the picker offers it: its name, its size, and whether the project's hides it. */
@@ -1488,9 +1536,6 @@ export function projectAgentNote(file: string): string {
 
 export const RESET_CONFIRM_TEXT = "Put the stock template back, losing your edits?";
 export const NEW_PROMPT_PLACEHOLDER = "A new prompt's name, such as code-review";
-/** What an empty list of prompts says; the stock `code` or `chat` arrives with the first agent. */
-export const NO_PROMPTS_TEXT = "No prompts yet";
-export const NO_PROMPTS_NOTE = "Name one below to make it, or start an agent to get the stock one.";
 export const BAD_PROMPT_NAME_TEXT =
   "A prompt's name is letters, digits, dots, dashes and underscores, and starts with a letter or digit.";
 

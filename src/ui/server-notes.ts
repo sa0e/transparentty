@@ -137,14 +137,20 @@ export function formatRationed(
 
 /** Says that the program wrote one of the user's prompts from its stock template, and what it is for. */
 export function formatPromptFileWritten(file: string): string {
-  // The other files the program writes when missing (ADR-0032, ADR-0043).
+  // The other files the program writes when missing (ADR-0032, ADR-0043, ADR-0044, ADR-0059).
   const told = file.endsWith("/ration.md")
     ? "what each rationing of a tool result is told"
     : file.endsWith("/summary.md")
       ? "what each summary of old turns is told"
       : file.endsWith("/output-limit.md")
         ? "what a model is told when its reply reaches its output limit"
-        : "what every new conversation is told";
+        : file.endsWith("/relief.md")
+          ? "what a model is asked when its context nears its window"
+          : file.endsWith("/relief-start.md")
+            ? "what a model is asked when a turn starts past its context's ceiling"
+            : file.endsWith("/session-title.md")
+              ? "how a new session's first agent is asked for the session's title"
+              : "what every new conversation is told";
   return `[wrote ${file} from the stock template; edit it to change ${told}]\n`;
 }
 

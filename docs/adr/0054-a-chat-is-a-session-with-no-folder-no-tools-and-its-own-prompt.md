@@ -51,7 +51,11 @@ Increment 4's, the rename and the picker. Decided by the owner before ADR-0054 w
 
 18. **Code's default prompt is `code.md`, no longer `system-prompt.md`.** When the harness starts, the user's `system-prompt.md` is moved to `code.md`, the user's edits with it, only while `code.md` is missing; the move is recorded in the first log as `prompt_moved {from, to}`, as `profiles_moved` records the move of the profiles folder. The old name, where no prompt is called it, is read as `code`, so a profile or a client naming `system-prompt` gets `code`, and `system_prompt_set` records `code` and its file. Profile files are not rewritten, and a project's `.transparentty/prompts/system-prompt.md` is left alone, an ordinary prompt there; a profile naming `system-prompt` still finds it.
 19. **The picker offers no prompt the harness itself sends:** `ration`, `summary`, `output-limit`, `relief` and `relief-start`, the project's as well as yours. The Prompts panel lists them as before, the place they are edited; setting them apart under a heading of their own was offered and not taken.
+
+    _Note, 2026-11-25 ([ADR-0059](0059-finished-subagents-leave-the-lists-a-session-is-titled-by-its-first-turn-and-prompts-show-their-type.md)):_ the owner asked for it this time. The Prompts panel lists Agent prompts and Harness prompts under headings of their own, each with a stock group, read only, of the prompts the program ships. `session-title` joins the harness's prompts.
 20. **`chat` is reset, not deleted, in the Prompts panel,** as `code` is: Reset saves its stock template over it, so it never leaves the list.
+
+    _Note, 2026-11-25 ([ADR-0059](0059-finished-subagents-leave-the-lists-a-session-is-titled-by-its-first-turn-and-prompts-show-their-type.md)):_ every prompt the program ships is now reset, not deleted, the harness's too, and the harness refuses a `delete_prompt` naming one as `stock_prompt`.
 
 _Built in increment 4 (2026-11-22). An older build run after the move finds no `system-prompt.md` and writes the stock one again, so its conversations start from the stock text until this reaches `main`; the edits stay in `code.md`._
 

@@ -360,6 +360,8 @@ const REFUSALS: Record<Refusal, string> = {
   already_new: "The open session is new: it holds no agent yet",
   unknown_prompt: "No prompt of that name can be read, in the project's prompts or yours",
   unwritable_prompt: "Your prompts folder cannot be written",
+  stock_prompt:
+    "That prompt is one the program ships, so it is reset to its stock template, not deleted: save the template over it",
   unusable_settings: "The settings were not saved",
   provider_in_use:
     "An agent is answering, and the save would take away the provider it asks; stop it or wait, then save. The provider",
