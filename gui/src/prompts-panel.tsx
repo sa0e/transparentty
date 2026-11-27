@@ -241,7 +241,7 @@ export function PromptsPanel() {
                   onClick={() => setDraft(undefined)}
                   disabled={draft === undefined}
                 >
-                  Back to what is saved
+                  Discard changes
                 </button>
                 {!confirming ? (
                   <button type="button" onClick={() => setConfirming(true)}>

@@ -258,7 +258,7 @@ export function AgentsPanel() {
                   onClick={() => setDraft(undefined)}
                   disabled={draft === undefined}
                 >
-                  Back to what is saved
+                  Discard changes
                 </button>
                 {shown !== undefined &&
                   (!confirming ? (
@@ -303,7 +303,7 @@ export function AgentsPanel() {
                     onClick={() => setMemory(undefined)}
                     disabled={memory === undefined}
                   >
-                    Back to what is saved
+                    Discard changes
                   </button>
                 </div>
               </>
