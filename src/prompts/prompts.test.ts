@@ -3,20 +3,9 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
-import {
-  CHAT_TEMPLATE,
-  OUTPUT_LIMIT_TEMPLATE,
-  RATION_TEMPLATE,
-  SESSION_TITLE_TEMPLATE,
-  STOCK_TEMPLATE,
-} from "../core/system-prompt.ts";
+import { STOCK_PROMPTS, STOCK_TEMPLATE } from "../core/system-prompt.ts";
 import {
   deletePrompt,
-  ensureChatPrompt,
-  ensureCodePrompt,
-  ensureOutputLimitPrompt,
-  ensureRationPrompt,
-  ensureSessionTitlePrompt,
   listPrompts,
   moveOldDefaultPrompt,
   type ProjectFence,
@@ -48,31 +37,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await rm(base, { recursive: true, force: true });
-});
-
-describe("ensureCodePrompt", () => {
-  test("writes code.md from the stock template when it is missing, the user's alone, and never over an edit", async () => {
-    const file = join(user, "code.md");
-    expect(ensureCodePrompt(user)).toBe(file);
-    expect(await readFile(file, "utf8")).toBe(STOCK_TEMPLATE);
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
-    expect((await stat(user)).mode & 0o777).toBe(0o700);
-
-    await writeFile(file, "My own words.");
-    expect(ensureCodePrompt(user)).toBeUndefined();
-    expect(await readFile(file, "utf8")).toBe("My own words.");
-  });
-});
-
-describe("ensureSessionTitlePrompt (ADR-0059)", () => {
-  test("writes session-title.md from its stock template when it is missing, and never over an edit", async () => {
-    const file = join(user, "session-title.md");
-    expect(ensureSessionTitlePrompt(user)).toBe(file);
-    expect(await readFile(file, "utf8")).toBe(SESSION_TITLE_TEMPLATE);
-    await writeFile(file, "My own words.");
-    expect(ensureSessionTitlePrompt(user)).toBeUndefined();
-    expect(await readFile(file, "utf8")).toBe("My own words.");
-  });
 });
 
 describe("moveOldDefaultPrompt (ADR-0054, decision 18)", () => {
@@ -139,18 +103,6 @@ describe("readPrompt", () => {
   });
 });
 
-describe("ensureChatPrompt", () => {
-  test("writes chat.md from its template when it is missing, and never over an edit (ADR-0054)", async () => {
-    const file = join(user, "chat.md");
-    expect(ensureChatPrompt(user)).toBe(file);
-    expect(await readFile(file, "utf8")).toBe(CHAT_TEMPLATE);
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
-    await writeFile(file, "Answer briefly.");
-    expect(ensureChatPrompt(user)).toBeUndefined();
-    expect(await readFile(file, "utf8")).toBe("Answer briefly.");
-  });
-});
-
 describe("readAgentsFile", () => {
   test("reads AGENTS.md at the project's root, when there is one", async () => {
     expect(readAgentsFile(project, fence)).toBeUndefined();
@@ -158,6 +110,37 @@ describe("readAgentsFile", () => {
     expect(readAgentsFile(project, fence)).toEqual({
       file: join(project, "AGENTS.md"),
       text: "Run bun run check.",
+    });
+  });
+});
+
+describe("a prompt the program ships (ADR-0060)", () => {
+  test("is read from the program, with no file, while neither folder holds one, and nothing is written", async () => {
+    for (const { name, template } of STOCK_PROMPTS) {
+      expect(readPrompt(user, project, name, fence)).toEqual({ text: template });
+      expect(readPrompt(user, undefined, name, fence)).toEqual({ text: template });
+    }
+    expect(listPrompts(user, project, fence)).toEqual([]);
+    expect(await stat(user).catch(() => undefined)).toBeUndefined();
+  });
+
+  test("gives way to your file of its name, which is the user's alone, and is read again once that is deleted", async () => {
+    const file = savePrompt(user, "code", "My own words.");
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    expect((await stat(user)).mode & 0o777).toBe(0o700);
+    expect(readPrompt(user, project, "code", fence)).toEqual({ file, text: "My own words." });
+
+    expect(deletePrompt(user, "code")).toBe(file);
+    expect(readPrompt(user, project, "code", fence)).toEqual({ text: STOCK_TEMPLATE });
+  });
+
+  test("gives way to the project's of its name", async () => {
+    const folder = join(project, ".transparentty", "prompts");
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, "ration.md"), "Keep the paths.");
+    expect(readPrompt(user, project, "ration", fence)).toEqual({
+      file: join(folder, "ration.md"),
+      text: "Keep the paths.",
     });
   });
 });
@@ -198,30 +181,6 @@ describe("listPrompts, savePrompt and deletePrompt", () => {
   });
 });
 
-describe("ensureRationPrompt", () => {
-  test("writes ration.md from its template when it is missing, and never over an edit (ADR-0032)", async () => {
-    const file = join(user, "ration.md");
-    expect(ensureRationPrompt(user)).toBe(file);
-    expect(await readFile(file, "utf8")).toBe(RATION_TEMPLATE);
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
-    await writeFile(file, "Keep the paths.");
-    expect(ensureRationPrompt(user)).toBeUndefined();
-    expect(await readFile(file, "utf8")).toBe("Keep the paths.");
-  });
-});
-
-describe("ensureOutputLimitPrompt", () => {
-  test("writes output-limit.md from its template when it is missing, and never over an edit (ADR-0043)", async () => {
-    const file = join(user, "output-limit.md");
-    expect(ensureOutputLimitPrompt(user)).toBe(file);
-    expect(await readFile(file, "utf8")).toBe(OUTPUT_LIMIT_TEMPLATE);
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
-    await writeFile(file, "Go on.");
-    expect(ensureOutputLimitPrompt(user)).toBeUndefined();
-    expect(await readFile(file, "utf8")).toBe("Go on.");
-  });
-});
-
 describe("a named pipe where a prompt file should be", () => {
   test("is read as no file, and a save over one is refused, as either would wait for good", async () => {
     await mkdir(join(project, ".transparentty", "prompts"), { recursive: true });
@@ -232,7 +191,8 @@ describe("a named pipe where a prompt file should be", () => {
 
     const code = join(project, ".transparentty", "prompts", "code.md");
     expect(readAgentsFile(project, fence)).toBeUndefined();
-    expect(readPrompt(user, project, "code", fence)).toBeUndefined();
+    // With no file that can be read, the program's own prompt of that name is (ADR-0060).
+    expect(readPrompt(user, project, "code", fence)).toEqual({ text: STOCK_TEMPLATE });
     expect(listPrompts(user, project, fence)).toEqual([
       { name: "code", from: "project", file: code, text: "", refused: { why: "not_a_file" } },
     ]);

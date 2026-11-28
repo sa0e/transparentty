@@ -1368,7 +1368,7 @@ export function ownPromptText(prompt: string | undefined): string {
 
 /** Where a prompt lives, as its group is headed; `stock` for the ones the program ships (ADR-0059). */
 export function promptFromText(from: "project" | "yours" | "stock"): string {
-  return from === "project" ? "the project's" : from === "yours" ? "yours" : "stock, read only";
+  return from === "project" ? "the project's" : from === "yours" ? "yours" : "stock";
 }
 
 /** A type of prompt's heading in the Prompts panel, and what it is for (ADR-0059). */
@@ -1394,18 +1394,29 @@ const HARNESS_PROMPT_USES: Readonly<Record<string, string>> = {
     "Added to the system prompt of a new session's first agent, whose first reply then names the session's tab.",
 };
 
-/** What one of the harness's prompts is for, and that Reset puts it back; for your copy of it. */
+/** What one of the harness's prompts is for; for your file of it and for the stock one. */
 export function harnessPromptNote(name: string): string {
-  const use = HARNESS_PROMPT_USES[name] ?? "Sent by the harness on its own.";
-  return `${use} Reset puts the stock template back.`;
+  return HARNESS_PROMPT_USES[name] ?? "Sent by the harness on its own.";
 }
 
-/** What a stock prompt is, chosen in the list: an agent's can be copied, the harness's only read. */
-export function stockPromptNote(type: "agent" | "harness"): string {
-  return type === "agent"
-    ? "As the program ships it, read only. Copy it into a new prompt to start one of yours from it."
-    : "As the program ships it, read only. Your file of this name is written from it when the harness first needs it, and Reset puts it back.";
+/**
+ * What a stock prompt is, chosen in the list (ADR-0060): used as it is, with
+ * no file, until it is edited and saved, or what stands in its place.
+ */
+export function stockPromptNote(replaced: "project" | "yours" | undefined): string {
+  return replaced === undefined
+    ? "As the program ships it, and used as it is: there is no file of it. Edit it and save to make it yours."
+    : replaced === "yours"
+      ? "As the program ships it, read only: yours of this name is used in its place. Delete yours to use this one again."
+      : "As the program ships it, read only: the project's of this name is used in its place.";
 }
+/** Under a prompt of yours that carries one of the program's own names. */
+export const REPLACES_STOCK_NOTE =
+  "Yours is used in place of the stock prompt of this name. Delete it to use the stock prompt again.";
+/** Under a prompt of yours that says what the stock prompt of its name says. */
+export const SAME_AS_STOCK_NOTE =
+  "It says the same as the stock prompt, so deleting it changes nothing an agent is sent.";
+export const DISCARD_TEXT = "Discard changes";
 export const COPY_PROMPT_TEXT = "Copy into a new prompt";
 export const NEW_PROMPT_TEXT = "New prompt";
 /** The button that makes a new prompt from a stock one. */
@@ -1416,7 +1427,7 @@ export function newPromptFromText(name: string): string {
 export function newPromptProblemText(name: string, problem: "taken" | "stock"): string {
   return problem === "taken"
     ? `You already have a prompt called ${name}; choose it in the list to edit it.`
-    : `${name} is one of the program's own prompts; choose yours in the list to edit it.`;
+    : `${name} is one of the program's own prompts; choose it in the list and edit it to make it yours.`;
 }
 
 /** A prompt as the picker offers it: its name, its size, and whether the project's hides it. */
@@ -1430,14 +1441,15 @@ export function promptOptionText(prompt: {
     : `${prompt.name} · ${sizeText(prompt.text.length)}`;
 }
 
+/** Where a part of a system prompt is from when it has no file: a prompt the program ships (ADR-0060). */
+export const STOCK_PART_NOTE = "the program's stock prompt, no file";
+
 /** The Prompts panel's words (ADR-0030). */
 export const PROMPTS_NOTE =
   "An agent keeps the prompt it started with; what you save here reaches new agents.";
-export const DEFAULT_PROMPT_NOTE =
-  "Used by every new agent that names no prompt. Reset puts the stock template back.";
+export const DEFAULT_PROMPT_NOTE = "Used by every new agent that names no prompt.";
 /** The same note for `chat`, the Chat side's default (ADR-0054, decision 20). */
-export const CHAT_PROMPT_NOTE =
-  "Used by every new agent of a chat that names no prompt. Reset puts the stock template back.";
+export const CHAT_PROMPT_NOTE = "Used by every new agent of a chat that names no prompt.";
 export const HIDDEN_PROMPT_NOTE =
   "The project has a prompt of this name, which wins: no agent can start with this one while the project's is there.";
 export const AGENTS_NOTE =
@@ -1534,14 +1546,15 @@ export function projectAgentNote(file: string): string {
   return `The project's profiles are edited as files: ${file}`;
 }
 
-export const RESET_CONFIRM_TEXT = "Put the stock template back, losing your edits?";
 export const NEW_PROMPT_PLACEHOLDER = "A new prompt's name, such as code-review";
 export const BAD_PROMPT_NAME_TEXT =
   "A prompt's name is letters, digits, dots, dashes and underscores, and starts with a letter or digit.";
 
-/** Asks before one of your prompts is deleted. */
-export function deleteConfirmText(name: string): string {
-  return `Delete ${name} for good?`;
+/** Asks before one of your prompts is deleted; one of the program's own names gives way to the stock prompt. */
+export function deleteConfirmText(name: string, stock = false): string {
+  return stock
+    ? `Delete your ${name} for good, and use the stock prompt again?`
+    : `Delete ${name} for good?`;
 }
 
 /** Says where a project's prompt is changed: in its file, not here. */

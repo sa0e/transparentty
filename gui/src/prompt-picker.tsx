@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { Field } from "./field.tsx";
-import { offeredPromptsOf, promptGroupsOf, usePrompts } from "./prompts.ts";
+import { offeredPromptsOf, offeredStockOf, promptGroupsOf, usePrompts } from "./prompts.ts";
 import { PROMPT_LABEL, promptFromText, promptOptionText } from "./text.ts";
 
 /**
@@ -8,7 +8,8 @@ import { PROMPT_LABEL, promptFromText, promptOptionText } from "./text.ts";
  * beside its model: the first choice is what happens when none is named,
  * `code` for a new conversation, `chat` in a chat, or a split's own; then
  * every prompt, the project's first, but the harness's own (ADR-0054,
- * decision 19). One of yours that the project's hides cannot be chosen.
+ * decision 19), and last the stock ones no file replaces (ADR-0060). One of
+ * yours that the project's hides cannot be chosen.
  * `undefined` names none.
  */
 export function PromptPicker({
@@ -23,6 +24,7 @@ export function PromptPicker({
 }) {
   const { prompts } = usePrompts();
   const id = useId();
+  const stock = offeredStockOf(prompts);
   return (
     <Field name={PROMPT_LABEL} id={id}>
       <select
@@ -44,6 +46,15 @@ export function PromptPicker({
             ))}
           </optgroup>
         ))}
+        {stock.length > 0 && (
+          <optgroup label={promptFromText("stock")}>
+            {stock.map((prompt) => (
+              <option key={`stock ${prompt.name}`} value={prompt.name}>
+                {promptOptionText({ name: prompt.name, text: prompt.text })}
+              </option>
+            ))}
+          </optgroup>
+        )}
       </select>
     </Field>
   );

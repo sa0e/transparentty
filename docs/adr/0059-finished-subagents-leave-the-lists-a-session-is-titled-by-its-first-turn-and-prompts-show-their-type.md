@@ -28,7 +28,7 @@ Decided by the owner, from the plan's two rounds of questions:
 2. **A subagent being viewed in the Agent panel keeps its row until another agent is chosen** (recommended).
 3. **The request for a title is a harness prompt file of its own, `session-title.md`** (recommended). It is added to the system prompt of a new session's first agent, whatever that agent's prompt or profile, chats included.
 4. **A prompt's type, agent or harness, is shown and worked out from its name** (recommended). The harness reads its prompts by fixed names, so New prompt always makes an agent prompt.
-5. **The defaults are listed as a stock group under each type, read only** (recommended). They are listed even before the harness has written your file. A stock agent prompt can be copied into a new prompt. Your file of a default is reset, never deleted, which is the owner's own rule.
+5. **The defaults are listed as a stock group under each type, read only** (recommended). They are listed even before the harness has written your file. A stock agent prompt can be copied into a new prompt. Your file of a default is reset, never deleted, which is the owner's own rule. _Changed on 2026-11-27 by [ADR-0060](0060-a-shipped-prompt-is-read-from-the-program-until-you-save-your-own.md): a stock prompt is edited in place and saved as yours, and your file of a default is deleted like any other._
 
 Mine, in the plan:
 

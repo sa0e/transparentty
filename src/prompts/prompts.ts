@@ -1,9 +1,9 @@
 /**
  * The prompts folders (ADR-0030): the user's, for every project, and the
  * project's `.transparentty/prompts`, the project's winning on a shared name;
- * and the project's `AGENTS.md`. The program writes the user's `code.md`
- * here unasked, from the stock template, when it is missing, and its other
- * stock prompts when one is first needed.
+ * and the project's `AGENTS.md`. A prompt the program ships, such as `code`, is read
+ * from the program while neither folder holds a file of its name: the program
+ * writes a prompt's file only when the user saves one (ADR-0060).
  *
  * A project's files pass a fence before they are read, as a path from the
  * model does before a file tool opens it (the owner's answer to the nightly
@@ -27,25 +27,11 @@ import {
 import { isAbsolute, join, relative, sep } from "node:path";
 import type { FileRefusal } from "../core/agent-event.ts";
 import {
-  CHAT_PROMPT,
-  CHAT_TEMPLATE,
   DEFAULT_PROMPT,
   type ListedPrompt,
   OLD_DEFAULT_PROMPT,
-  OUTPUT_LIMIT_PROMPT,
-  OUTPUT_LIMIT_TEMPLATE,
   PROMPT_NAME,
-  RATION_PROMPT,
-  RATION_TEMPLATE,
-  RELIEF_PROMPT,
-  RELIEF_START_PROMPT,
-  RELIEF_START_TEMPLATE,
-  RELIEF_TEMPLATE,
-  SESSION_TITLE_PROMPT,
-  SESSION_TITLE_TEMPLATE,
-  STOCK_TEMPLATE,
-  SUMMARY_PROMPT,
-  SUMMARY_TEMPLATE,
+  stockTemplateOf,
 } from "../core/system-prompt.ts";
 
 /** The project's prompts folder, relative to the project. */
@@ -53,8 +39,11 @@ export const PROJECT_PROMPTS = ".transparentty/prompts";
 /** The project's instructions, at its root. */
 export const AGENTS_FILE = "AGENTS.md";
 
-/** A file read for the system prompt: where it is, and its text as written. */
-export type PromptFile = { readonly file: string; readonly text: string };
+/**
+ * A prompt read for the system prompt: its text as written, and the file it
+ * is in; no file for one the program ships, read from the program (ADR-0060).
+ */
+export type PromptFile = { readonly file?: string; readonly text: string };
 
 /** What a project's files are checked against before they are read. */
 export type ProjectFence = {
@@ -70,15 +59,6 @@ export type RefusedFile = {
   readonly why: FileRefusal;
   readonly code?: string;
 };
-
-/**
- * Writes the user's `code.md` from the stock template when it is missing,
- * and returns the file it wrote; never writes over one that is there, so the
- * user's edits stand. The folder is the user's alone (700), as the sessions' is.
- */
-export function ensureCodePrompt(userRoot: string): string | undefined {
-  return ensurePrompt(userRoot, DEFAULT_PROMPT, STOCK_TEMPLATE);
-}
 
 /**
  * Moves the user's `system-prompt.md` to `code.md`, the default's new name
@@ -100,62 +80,11 @@ export function moveOldDefaultPrompt(
   }
 }
 
-/** Writes the user's `chat.md` from its stock template when it is missing (ADR-0054); never over one there. */
-export function ensureChatPrompt(userRoot: string): string | undefined {
-  return ensurePrompt(userRoot, CHAT_PROMPT, CHAT_TEMPLATE);
-}
-
 /**
- * Writes the user's `ration.md` from its stock template when it is missing
- * (ADR-0032, decision 6), and returns the file it wrote; never over one that
- * is there.
- */
-export function ensureRationPrompt(userRoot: string): string | undefined {
-  return ensurePrompt(userRoot, RATION_PROMPT, RATION_TEMPLATE);
-}
-
-/** Writes the user's `summary.md` from its stock template when it is missing (ADR-0032); never over one there. */
-export function ensureSummaryPrompt(userRoot: string): string | undefined {
-  return ensurePrompt(userRoot, SUMMARY_PROMPT, SUMMARY_TEMPLATE);
-}
-
-/** Writes the user's `output-limit.md` from its stock template when it is missing (ADR-0043); never over one there. */
-export function ensureOutputLimitPrompt(userRoot: string): string | undefined {
-  return ensurePrompt(userRoot, OUTPUT_LIMIT_PROMPT, OUTPUT_LIMIT_TEMPLATE);
-}
-
-/** Writes the user's `relief.md` from its stock template when it is missing (ADR-0044); never over one there. */
-export function ensureReliefPrompt(userRoot: string): string | undefined {
-  return ensurePrompt(userRoot, RELIEF_PROMPT, RELIEF_TEMPLATE);
-}
-
-/** Writes the user's `relief-start.md` from its stock template when it is missing (ADR-0044); never over one there. */
-export function ensureReliefStartPrompt(userRoot: string): string | undefined {
-  return ensurePrompt(userRoot, RELIEF_START_PROMPT, RELIEF_START_TEMPLATE);
-}
-
-/** Writes the user's `session-title.md` from its stock template when it is missing (ADR-0059); never over one there. */
-export function ensureSessionTitlePrompt(userRoot: string): string | undefined {
-  return ensurePrompt(userRoot, SESSION_TITLE_PROMPT, SESSION_TITLE_TEMPLATE);
-}
-
-/** Writes one of the user's prompts from its template when it is missing, and returns the file it wrote. */
-function ensurePrompt(userRoot: string, name: string, template: string): string | undefined {
-  const file = join(userRoot, `${name}.md`);
-  mkdirSync(userRoot, { recursive: true, mode: 0o700 });
-  try {
-    writeFileSync(file, template, { flag: "wx", mode: 0o600 });
-    return file;
-  } catch (error) {
-    if (codeOf(error) === "EEXIST") return undefined;
-    throw error;
-  }
-}
-
-/**
- * A prompt by name: the project's, if it passes the fence, else the user's;
- * `undefined` when neither folder holds one that can be read. A chat has no
- * project (ADR-0054).
+ * A prompt by name: the project's, if it passes the fence, else the user's,
+ * else the program's own stock template of that name, which has no file
+ * (ADR-0060); `undefined` when there is none of these. A chat has no project
+ * (ADR-0054).
  */
 export function readPrompt(
   userRoot: string,
@@ -171,11 +100,16 @@ export function readPrompt(
   }
   const file = join(userRoot, `${name}.md`);
   const text = readText(file);
-  return text === undefined ? undefined : { file, text };
+  if (text !== undefined) return { file, text };
+  const stock = stockTemplateOf(name);
+  return stock === undefined ? undefined : { text: stock };
 }
 
 /** The project's `AGENTS.md` at its root, when it has one that passes the fence. */
-export function readAgentsFile(projectRoot: string, fence: ProjectFence): PromptFile | undefined {
+export function readAgentsFile(
+  projectRoot: string,
+  fence: ProjectFence,
+): { readonly file: string; readonly text: string } | undefined {
   const file = join(projectRoot, AGENTS_FILE);
   const text = readProjectText(projectRoot, file, fence);
   return text === undefined ? undefined : { file, text };
@@ -223,8 +157,8 @@ export function savePrompt(userRoot: string, name: string, text: string): string
 
 /**
  * Deletes one of the user's prompts, and returns its file; `undefined` when
- * there is none of that name. A deleted `code.md` or `chat.md` is written
- * again from its stock template when the next conversation of its side starts.
+ * there is none of that name. Once a `code.md` or another of the program's own
+ * names is deleted, the stock prompt is read in its place (ADR-0060).
  *
  * @throws {RangeError} for a name that could lead outside the folder.
  */

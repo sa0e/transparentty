@@ -585,10 +585,11 @@ export type TurnsOptions = {
   readonly reliefStartPrompt?: () => string | undefined;
   /**
    * What asks a new session's first agent for the session's title (ADR-0059):
-   * the file it was read from and its text, read when such an agent starts;
-   * without it, or when it gives none, no agent is asked.
+   * its text and the file it was read from, if it is not the program's own,
+   * read when such an agent starts; without it, or when it gives none, no
+   * agent is asked.
    */
-  readonly titlePrompt?: () => { readonly file: string; readonly text: string } | undefined;
+  readonly titlePrompt?: () => { readonly file?: string; readonly text: string } | undefined;
   /**
    * Reads a provider's list of models again, recorded as `models_asked`
    * with `request` under the event given, and settles once its answer is in
@@ -760,7 +761,7 @@ export function createTurns(options: TurnsOptions): Turns {
   /** The memory file a conversation's system prompt recorded, for its memory tool to write. */
   function memoryOf(conversation: EventId): { readonly memory?: string } {
     const part = history.systems.get(conversation)?.parts.find(({ kind }) => kind === "memory");
-    return part === undefined ? {} : { memory: part.file };
+    return part?.file === undefined ? {} : { memory: part.file };
   }
 
   /**

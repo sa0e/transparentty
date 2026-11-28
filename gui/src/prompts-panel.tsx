@@ -10,8 +10,8 @@ import { sendCommand } from "./connection.ts";
 import {
   newPromptProblemOf,
   promptSectionsOf,
-  removeCommandOf,
   type ShownPrompt,
+  sameAsStock,
   usePrompts,
 } from "./prompts.ts";
 import { useSession } from "./session.ts";
@@ -20,6 +20,7 @@ import {
   CHAT_PROMPT_NOTE,
   COPY_PROMPT_TEXT,
   DEFAULT_PROMPT_NOTE,
+  DISCARD_TEXT,
   deleteConfirmText,
   folderOf,
   HIDDEN_PROMPT_NOTE,
@@ -35,8 +36,9 @@ import {
   promptTypeHeading,
   promptTypeNote,
   promptTypeText,
-  RESET_CONFIRM_TEXT,
+  REPLACES_STOCK_NOTE,
   refusedPromptNote,
+  SAME_AS_STOCK_NOTE,
   sizeText,
   stockPromptNote,
 } from "./text.ts";
@@ -45,8 +47,9 @@ import {
  * Every prompt (ADR-0030), by whom it is for (ADR-0059): an agent's, then
  * the harness's. Each type lists the project's, shown and edited as files;
  * yours, written here, the only files the page writes (decision 14); and the
- * ones the program ships, read only, an agent's to copy from. Your file of a
- * shipped prompt is reset, never deleted. Each write is a command the log
+ * ones the program ships, which have no file and are used as they are. One
+ * of those is written in place, and saving it makes it yours; deleting yours
+ * brings the stock one back (ADR-0060). Each write is a command the log
  * records whole; a conversation keeps the prompt it started with, so what is
  * saved here reaches new conversations.
  */
@@ -68,10 +71,13 @@ export function PromptsPanel() {
   const shown =
     every.find(({ from, name }) => from === chosen?.from && name === chosen?.name) ??
     every.find(({ from, name }) => from === "yours" && name === DEFAULT_PROMPT) ??
+    every.find(({ from, name }) => from === "stock" && name === DEFAULT_PROMPT) ??
     every[0];
   const yours = shown?.from === "yours";
-  // A prompt the program ships is reset rather than deleted (ADR-0054, decision 20; ADR-0059).
-  const resets = shown !== undefined && stockTemplateOf(shown.name) !== undefined;
+  // A stock prompt is written in place until a file of its name replaces it; saving makes it yours (ADR-0060).
+  const writable = yours || (shown?.from === "stock" && shown.replaced === undefined);
+  // One of the program's own names: deleting yours brings the stock prompt back.
+  const shipped = shown !== undefined && stockTemplateOf(shown.name) !== undefined;
   const type = shown === undefined ? "agent" : promptTypeOf(shown.name);
   const text = draft ?? shown?.text ?? "";
 
@@ -91,14 +97,19 @@ export function PromptsPanel() {
 
   async function save(): Promise<void> {
     if (shown === undefined) return;
-    if (await send({ kind: "save_prompt", name: shown.name, text })) setDraft(undefined);
+    // A stock prompt saved is yours from then on, and shown as yours.
+    if (await send({ kind: "save_prompt", name: shown.name, text })) {
+      choose({ from: "yours", name: shown.name });
+    }
   }
 
   async function remove(): Promise<void> {
     if (shown === undefined) return;
-    // A reset prompt stays shown; a deleted one gives way to the default.
-    if (await send(removeCommandOf(shown.name))) {
-      choose({ from: "yours", name: resets ? shown.name : DEFAULT_PROMPT });
+    // One of the program's own names gives way to its stock prompt; another to the default.
+    if (await send({ kind: "delete_prompt", name: shown.name })) {
+      choose(
+        shipped ? { from: "stock", name: shown.name } : { from: "yours", name: DEFAULT_PROMPT },
+      );
     }
   }
 
@@ -199,14 +210,19 @@ export function PromptsPanel() {
                 {shown.file === undefined ? "" : ` · ${shown.file}`}
               </span>
             </p>
-            {shown.from === "stock" && <p className="note">{stockPromptNote(type)}</p>}
-            {yours && resets && (
+            {shipped && (
               <p className="note">
                 {type === "harness"
                   ? harnessPromptNote(shown.name)
                   : shown.name === DEFAULT_PROMPT
                     ? DEFAULT_PROMPT_NOTE
                     : CHAT_PROMPT_NOTE}
+              </p>
+            )}
+            {shown.from === "stock" && <p className="note">{stockPromptNote(shown.replaced)}</p>}
+            {yours && shipped && (
+              <p className="note">
+                {sameAsStock(shown) ? SAME_AS_STOCK_NOTE : REPLACES_STOCK_NOTE}
               </p>
             )}
             {shown.from === "project" && shown.file !== undefined && (
@@ -219,7 +235,7 @@ export function PromptsPanel() {
               <textarea
                 aria-label={`The prompt ${shown.name}`}
                 spellCheck={false}
-                readOnly={!yours}
+                readOnly={!writable}
                 value={text}
                 onChange={(event) => setDraft(event.target.value)}
               />
@@ -231,7 +247,7 @@ export function PromptsPanel() {
                 </button>
               </div>
             )}
-            {yours && (
+            {writable && (
               <div className="keeprow">
                 <button type="button" onClick={() => void save()} disabled={draft === undefined}>
                   Save
@@ -241,17 +257,17 @@ export function PromptsPanel() {
                   onClick={() => setDraft(undefined)}
                   disabled={draft === undefined}
                 >
-                  Discard changes
+                  {DISCARD_TEXT}
                 </button>
-                {!confirming ? (
+                {!yours ? null : !confirming ? (
                   <button type="button" onClick={() => setConfirming(true)}>
-                    {resets ? "Reset to the stock template" : "Delete"}
+                    Delete
                   </button>
                 ) : (
                   <span className="confirm">
-                    {resets ? RESET_CONFIRM_TEXT : deleteConfirmText(shown.name)}
+                    {deleteConfirmText(shown.name, shipped)}
                     <button type="button" onClick={() => void remove()}>
-                      {resets ? "Reset" : "Delete"}
+                      Delete
                     </button>
                     <button type="button" onClick={() => setConfirming(false)}>
                       Keep it

@@ -4,25 +4,27 @@ import {
   CHAT_TEMPLATE,
   HARNESS_PROMPTS,
   type ListedPrompt,
-  RATION_TEMPLATE,
-  SESSION_TITLE_TEMPLATE,
   STOCK_TEMPLATE,
 } from "../../src/core/system-prompt.ts";
 import {
   applyPromptWriteEvent,
   newPromptProblemOf,
   offeredPromptsOf,
+  offeredStockOf,
   promptGroupsOf,
   promptSectionsOf,
-  removeCommandOf,
+  replacedBy,
+  sameAsStock,
 } from "./prompts.ts";
 import {
+  deleteConfirmText,
   folderOf,
   harnessPromptNote,
   newPromptProblemText,
   ownPromptText,
   promptFromText,
   promptOptionText,
+  stockPromptNote,
 } from "./text.ts";
 
 const listed = (name: string, from: ListedPrompt["from"], more: Partial<ListedPrompt> = {}) => ({
@@ -33,39 +35,33 @@ const listed = (name: string, from: ListedPrompt["from"], more: Partial<ListedPr
   ...more,
 });
 
-describe("removeCommandOf", () => {
-  test("resets the harness's prompts too, never deleting one the program ships (ADR-0059)", () => {
-    expect(removeCommandOf("ration")).toEqual({
-      kind: "save_prompt",
-      name: "ration",
-      text: RATION_TEMPLATE,
-    });
-    expect(removeCommandOf("session-title")).toEqual({
-      kind: "save_prompt",
-      name: "session-title",
-      text: SESSION_TITLE_TEMPLATE,
-    });
-    for (const name of HARNESS_PROMPTS) {
-      expect(removeCommandOf(name).kind).toBe("save_prompt");
-    }
+describe("a stock prompt and the files of its name (ADR-0060)", () => {
+  test("is replaced by the project's that passes the fence, else by yours, and by neither of another name", () => {
+    expect(replacedBy([], "code")).toBeUndefined();
+    expect(replacedBy([listed("notes", "yours")], "code")).toBeUndefined();
+    expect(replacedBy([listed("code", "yours")], "code")).toBe("yours");
+    expect(replacedBy([listed("code", "project"), listed("code", "yours")], "code")).toBe(
+      "project",
+    );
+    // A project's prompt the fence refuses is not read, so yours, or the stock one, is.
+    const refused = listed("code", "project", { refused: { why: "outside" } });
+    expect(replacedBy([refused], "code")).toBeUndefined();
+    expect(replacedBy([refused, listed("code", "yours")], "code")).toBe("yours");
   });
 
-  test("deletes a prompt of yours, but resets code and chat by saving their stock templates over them", () => {
-    expect(removeCommandOf("notes")).toEqual({ kind: "delete_prompt", name: "notes" });
-    expect(removeCommandOf("system-prompt")).toEqual({
-      kind: "delete_prompt",
-      name: "system-prompt",
-    });
-    expect(removeCommandOf("code")).toEqual({
-      kind: "save_prompt",
-      name: "code",
-      text: STOCK_TEMPLATE,
-    });
-    expect(removeCommandOf("chat")).toEqual({
-      kind: "save_prompt",
-      name: "chat",
-      text: CHAT_TEMPLATE,
-    });
+  test("is offered to a conversation while no file replaces it, an agent's only", () => {
+    expect(offeredStockOf([]).map(({ name }) => name)).toEqual(["code", "chat"]);
+    expect(offeredStockOf([]).some(({ name }) => HARNESS_PROMPTS.includes(name))).toBe(false);
+    expect(offeredStockOf([listed("code", "yours")]).map(({ name }) => name)).toEqual(["chat"]);
+    expect(offeredStockOf([])[0]?.text).toBe(STOCK_TEMPLATE);
+  });
+
+  test("says when yours of its name says the same, so that deleting it changes nothing", () => {
+    expect(sameAsStock(listed("code", "yours", { text: STOCK_TEMPLATE }))).toBe(true);
+    expect(sameAsStock(listed("chat", "yours", { text: CHAT_TEMPLATE }))).toBe(true);
+    expect(sameAsStock(listed("code", "yours", { text: "My own words." }))).toBe(false);
+    expect(sameAsStock(listed("code", "project", { text: STOCK_TEMPLATE }))).toBe(false);
+    expect(sameAsStock(listed("notes", "yours", { text: STOCK_TEMPLATE }))).toBe(false);
   });
 });
 
@@ -150,7 +146,12 @@ describe("promptSectionsOf (ADR-0059)", () => {
     ]);
   });
 
-  test("lists every stock prompt before any file of yours is written, each with its text as shipped", () => {
+  test("lists every stock prompt with no file of yours, each with its text as shipped, and marks one a file replaces", () => {
+    const [replaced] = promptSectionsOf([listed("code", "yours")]);
+    expect(replaced?.groups.at(-1)?.prompts).toEqual([
+      { from: "stock", name: "code", text: STOCK_TEMPLATE, replaced: "yours" },
+      { from: "stock", name: "chat", text: CHAT_TEMPLATE },
+    ]);
     expect(shape([])).toEqual([
       ["agent", [["stock", ["code", "chat"]]]],
       [
@@ -209,11 +210,18 @@ describe("the prompts' words", () => {
     expect([promptFromText("project"), promptFromText("yours"), promptFromText("stock")]).toEqual([
       "the project's",
       "yours",
-      "stock, read only",
+      "stock",
     ]);
     expect(harnessPromptNote("session-title")).toBe(
-      "Added to the system prompt of a new session's first agent, whose first reply then names the session's tab. Reset puts the stock template back.",
+      "Added to the system prompt of a new session's first agent, whose first reply then names the session's tab.",
     );
+    expect(deleteConfirmText("notes")).toBe("Delete notes for good?");
+    expect(deleteConfirmText("code", true)).toBe(
+      "Delete your code for good, and use the stock prompt again?",
+    );
+    expect(stockPromptNote(undefined)).toContain("there is no file of it");
+    expect(stockPromptNote("yours")).toContain("yours of this name is used in its place");
+    expect(stockPromptNote("project")).toContain("the project's of this name");
     expect(folderOf("/home/u/.local/share/transparentty/prompts/notes.md")).toBe(
       "/home/u/.local/share/transparentty/prompts",
     );

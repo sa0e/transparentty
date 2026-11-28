@@ -28,9 +28,9 @@
     - `summaryOf` and the open session's fold use the title in place of the first prompt. The user's name still wins, and no file is written.
     - The terminal prints `[session title: …]`.
   - **Prompts:** `STOCK_PROMPTS` in `src/core/system-prompt.ts` lists the eight shipped prompts with their type.
-    - The panel shows Agent prompts, then Harness prompts, each with a "stock, read only" group listed before any file is written.
+    - The panel shows Agent prompts, then Harness prompts, each with a "stock" group.
     - Copy into a new prompt works from a stock agent prompt.
-    - Every shipped prompt is reset, not deleted, and the harness refuses such a `delete_prompt` as `stock_prompt`.
+    - Since [ADR-0060](../adr/0060-a-shipped-prompt-is-read-from-the-program-until-you-save-your-own.md) (2026-11-27, on `main`): no prompt file is written unasked. A shipped prompt is read from the program while no file of its name is, and its system-prompt part has no `file`. A stock entry is edited in place and Save makes it yours; yours of a shipped name is deleted like any other, and `stock_prompt` is gone. "Back to what is saved" is "Discard changes". Tried in the built-in browser against a stand-in, every folder in the scratchpad: an agent started on `code` left no prompts folder; edit, Save and Delete worked. Not tried in the window, nor on the owner's folder, whose old files stay until they delete them.
     - New prompt refuses a name you have; it used to empty that prompt.
   - **Fixes in passing:** the terminal called `relief.md` and `relief-start.md` "what every new conversation is told". `docs/architecture.md`'s event count read 89 where the code has 97, and missed `prompt_file_refused`; a script compared the two.
 

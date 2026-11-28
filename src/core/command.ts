@@ -127,7 +127,7 @@ export type Command =
   | { readonly kind: "read_account" }
   /** Write one of the user's prompts, whole (ADR-0030, decision 14). */
   | { readonly kind: "save_prompt"; readonly name: string; readonly text: string }
-  /** Delete one of the user's prompts; `code` or `chat` comes back from its stock template. */
+  /** Delete one of the user's prompts; under one of the program's own names, the stock prompt is read again (ADR-0060). */
   | { readonly kind: "delete_prompt"; readonly name: string }
   /**
    * Change the settings file (ADR-0049): values to set, settings to take out,
@@ -316,7 +316,6 @@ export type Refusal =
   | "no_provider"
   | "unknown_prompt"
   | "unwritable_prompt"
-  | "stock_prompt"
   | "unusable_settings"
   | "unwritable_settings"
   | "provider_in_use"

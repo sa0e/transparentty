@@ -446,7 +446,8 @@ export type EventBody =
     }
   /**
    * One of the user's stock prompts, such as `code.md`, was missing, so the
-   * program wrote it from its stock template (ADR-0030, decision 2).
+   * program wrote it from its stock template (ADR-0030, decision 2). Only
+   * logs written before ADR-0060 hold one: the program no longer writes them.
    */
   | { readonly kind: "prompt_file_written"; readonly file: string }
   /**
@@ -848,8 +849,8 @@ export type SystemPart = {
   readonly kind: "prompt" | "agents_md" | "memory";
   /** The prompt's name, `AGENTS.md`, or `memory`. */
   readonly name: string;
-  /** The file it was read from. */
-  readonly file: string;
+  /** The file it was read from; none for a prompt the program ships, read from the program (ADR-0060). */
+  readonly file?: string;
   /** Its text as sent, its placeholders filled. */
   readonly text: string;
 };
