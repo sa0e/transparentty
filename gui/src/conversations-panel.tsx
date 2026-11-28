@@ -173,7 +173,9 @@ export function ConversationsPanel() {
           onClose={() => setMenu((current) => (current === menu ? undefined : current))}
         />
       )}
-      {providers.length > 0 && <NewConversation chat={where.chat} />}
+      {providers.length > 0 && (
+        <NewConversation chat={where.chat} first={history.conversations.size === 0} />
+      )}
       {none && <p className="note pad">{NO_PROVIDER_TEXT}</p>}
       {opened.session !== undefined && <SessionActions session={opened.session} token={token} />}
     </section>
@@ -293,10 +295,11 @@ function SessionActions({ session, token }: { session: string; token: string }) 
  * A new agent, from nothing or from a profile (ADR-0030, decision 6): a
  * profile's prompt is its own, and its preferred model is chosen first, or
  * the first provider's when the run does not offer it, which is said. It
- * starts open and folds to its name. A chat starts from no profile, so it
- * offers none, and its default prompt is `chat` (ADR-0054).
+ * is open while the session has no agent, folds to its name once the `first`
+ * has started, and opens again on a click. A chat starts from no profile, so
+ * it offers none, and its default prompt is `chat` (ADR-0054).
  */
-function NewConversation({ chat }: { chat: boolean }) {
+function NewConversation({ chat, first }: { chat: boolean; first: boolean }) {
   const { token, chooseConversation, preferences } = useSession();
   const { agents } = useAgents();
   const groups = useModelGroups();
@@ -361,7 +364,7 @@ function NewConversation({ chat }: { chat: boolean }) {
     );
 
   return (
-    <FoldingSection name={NEW_AGENT_HEADING} className="newagent">
+    <FoldingSection name={NEW_AGENT_HEADING} className="newagent" open={first}>
       <Fields>
         {!chat && (
           <ProfilePicker profiles={agents} value={profile?.name} onChange={chooseProfile} />
