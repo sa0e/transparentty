@@ -2021,7 +2021,7 @@ details.section:not([open]) > .sectionname {
   align-items: center;
 }
 
-/* The Prompts panel: the prompts by where they live, then the one chosen, written in place when it is yours. */
+/* The Prompts panel: the prompts by type and by where they live, then the one chosen, written in place when it is yours. */
 .prompts {
   display: flex;
   flex-direction: column;
@@ -2074,6 +2074,22 @@ details.section:not([open]) > .sectionname {
 
 .promptlist button.hidden {
   color: var(--text-muted);
+}
+
+/* Each type of prompt under its heading, the harness's after a line (ADR-0059). */
+.prompttype > .heading {
+  font-weight: 600;
+}
+
+.prompttype + .prompttype {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+/* A prompt the program ships, read only: slanted, under its group's "stock, read only". */
+.promptlist button.stock span:first-child {
+  font-style: italic;
 }
 
 /* The prompt or profile chosen takes the panel's height that is left, never less than it needs. */
@@ -3116,12 +3132,61 @@ details.section:not([open]) > .sectionname {
   font-size: inherit;
 }
 
-/* The Monitor panel (ADR-0048): a section for each agent, a subagent under its boss; numbers in figures that keep their width. */
+/*
+ * The Monitor panel (ADR-0048): a section for each agent, a subagent under
+ * its boss; numbers in figures that keep their width. The sections scroll
+ * under the panel's head, and react to the list's own width, not the
+ * window's: below 640px the turn's numbers take two rows, below 560px an
+ * agent's status takes a line of its own, and below 300px the numbers take
+ * two columns and a call's input is left to its hover text.
+ */
 .monitor {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
   padding: 10px 12px;
+  container-type: inline-size;
+}
+
+/* A line for each thing wrong with the account, drawn only while it is; each opens Usage (ADR-0056). */
+.alerts {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px 0;
+}
+
+.alerts .alert {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1ch;
+  min-width: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--waiting-text);
+  border-radius: 6px;
+  background: var(--waiting-surface);
+  color: var(--waiting-text);
+  font-size: 13px;
+  text-align: left;
+}
+
+.alerts .alert:hover {
+  background: var(--waiting-surface);
+  filter: brightness(1.1);
+}
+
+/* An alert is rare and matters: it wraps rather than being cut. */
+.alerts .alert .text {
+  min-width: 0;
+}
+
+.alerts .alert .go {
+  flex: none;
 }
 
 .monitor .figure {
@@ -3139,14 +3204,6 @@ details.section:not([open]) > .sectionname {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface-raised);
-}
-
-.monitor .agenthead {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1ch;
-  min-width: 0;
 }
 
 .monitor .clip {
@@ -3168,6 +3225,61 @@ details.section:not([open]) > .sectionname {
 
 .monitor .dot.on {
   background: var(--ok-text);
+}
+
+/*
+ * An agent's head: who it is, what it is doing, what it has cost. A
+ * max-content column gets its room before a 1fr one gets the rest, so the
+ * name and its id are whole before the status gets any.
+ */
+.monitor .agenthead {
+  display: grid;
+  grid-template-areas: "who status cost";
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
+  gap: 0 1ch;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.monitor .agenthead .who {
+  display: flex;
+  grid-area: who;
+  gap: 1ch;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.monitor .agenthead .who .dot {
+  flex: none;
+  align-self: center;
+  margin-right: 0;
+}
+
+/* The id and the model take only the room the whole name leaves: from nothing, up to their own width. */
+.monitor .agenthead .agentid {
+  flex: 1 1 0;
+  max-width: max-content;
+}
+
+.monitor .agenthead .status {
+  grid-area: status;
+  text-align: right;
+}
+
+/* What the agent has cost, its row in Usage: a click opens it there. */
+.monitor .agenthead .cost {
+  grid-area: cost;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.monitor .agenthead .cost:hover {
+  background: var(--hover-surface);
+  text-decoration: underline;
 }
 
 .monitor .label {
@@ -3236,7 +3348,7 @@ details.section:not([open]) > .sectionname {
 
 .monitor .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9ch, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px 1ch;
   margin: 0;
 }
@@ -3257,10 +3369,17 @@ details.section:not([open]) > .sectionname {
   list-style: none;
 }
 
+/* The newest calls as one table: each row takes the list's columns (subgrid), so they line up. */
+.monitor .calls {
+  display: grid;
+  grid-template-columns: 4ch fit-content(12em) minmax(0, 1fr) auto;
+  gap: 0 1ch;
+}
+
 .monitor .calls li {
   display: grid;
-  grid-template-columns: 4ch minmax(0, 9em) minmax(0, 1fr) auto;
-  gap: 1ch;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: baseline;
 }
 
@@ -3284,6 +3403,39 @@ details.section:not([open]) > .sectionname {
 
 .monitor .calls :is(.failed, .denied) .end {
   color: var(--problem-text);
+}
+
+@container (max-width: 640px) {
+  .monitor .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 560px) {
+  .monitor .agenthead {
+    grid-template-areas:
+      "who cost"
+      "status status";
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .monitor .agenthead .status {
+    text-align: left;
+  }
+}
+
+@container (max-width: 300px) {
+  .monitor .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .monitor .calls {
+    grid-template-columns: 4ch minmax(0, 1fr) auto;
+  }
+
+  .monitor .calls .what {
+    display: none;
+  }
 }
 
 /* A part's row: its colour, or the messages' toggle, then a link to its text in Context. */

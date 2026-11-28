@@ -19,7 +19,7 @@ import { type SessionSummary, titleOf } from "../../src/core/session.ts";
 export type OpenSession = {
   /** Its name once it has begun; `undefined` while it holds no conversation and has no file. */
   readonly session: string | undefined;
-  /** Its first prompt, made into a title as the agent makes it; empty until there is one. */
+  /** The title its first turn gave it (ADR-0059), else its first prompt made into a title as the agent makes it; empty until there is one. */
   readonly title: string;
   readonly conversations: number;
   /** When the log's first event was recorded; `undefined` before there is one. */
@@ -57,6 +57,9 @@ export function applyOpenSessionEvent(open: OpenSession, event: AgentEvent): Ope
       return { ...open, started, chat: true };
     case "prompt_submitted":
       return { ...open, started, title: open.title === "" ? titleOf(event.text) : open.title };
+    // The title the first turn gave the session names it in place of its first prompt (ADR-0059).
+    case "session_titled":
+      return { ...open, started, title: event.title };
     default:
       return started === open.started ? open : { ...open, started };
   }

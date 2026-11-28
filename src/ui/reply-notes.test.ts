@@ -9,6 +9,7 @@ import {
   formatReliefFailed,
   formatReliefStarted,
   formatRetry,
+  formatSessionTitled,
   formatStopReason,
   formatTotals,
   formatUnrecognizedBlock,
@@ -265,6 +266,12 @@ describe("formatQuestionAsked", () => {
       "[ask_user asks: Which framework? React · Plain HTML · or in your own words]\n" +
         "[ask_user asks: Which checks? Types · Tests · or in your own words]\n",
     );
+  });
+});
+
+describe("formatSessionTitled", () => {
+  test("names the title the first turn gave the session, on a line of its own (ADR-0059)", () => {
+    expect(formatSessionTitled("Implement Widget")).toBe("[session title: Implement Widget]\n");
   });
 });
 

@@ -54,6 +54,15 @@ describe("createEventLog with a past", () => {
 });
 
 describe("summaryOf", () => {
+  test("gives the title the first turn gave the session in place of its first prompt (ADR-0059)", () => {
+    const { log, add } = logWith();
+    const one = add({ kind: "conversation_started", provider: "p", model: "m" });
+    const prompt = add({ kind: "prompt_submitted", text: "Fix the parser", source: "client" }, one);
+    add({ kind: "session_titled", title: "Parser Fix" }, prompt);
+    add({ kind: "session_titled", title: "Later" }, prompt);
+    expect(summaryOf(log.since()).title).toBe("Parser Fix");
+  });
+
   test("gives the first prompt as the title, cut short, and counts conversations and prompts", () => {
     const { log, add } = logWith();
     const one = add({ kind: "conversation_started", provider: "p", model: "m" });

@@ -16,7 +16,7 @@ import { historyOf } from "./history.ts";
 /** One saved session as the page lists it. */
 export type SessionSummary = {
   readonly session: string;
-  /** Its first prompt, cut short; empty when it has none. */
+  /** The title its first turn gave it (ADR-0059), else its first prompt, cut short; empty when it has none. */
   readonly title: string;
   readonly conversations: number;
   readonly prompts: number;
@@ -48,6 +48,8 @@ export function summaryOf(
   "title" | "conversations" | "prompts" | "started" | "lastUsed" | "folder" | "chat"
 > {
   let title = "";
+  // The title its first turn gave it, which names it in place of its first prompt (ADR-0059).
+  let titled: string | undefined;
   let conversations = 0;
   let prompts = 0;
   let folder: string | undefined;
@@ -56,12 +58,13 @@ export function summaryOf(
     if (event.kind === "tools_available") folder = event.folder;
     if (event.kind === "chat_opened") chat = true;
     if (event.kind === "conversation_started") conversations += 1;
+    if (event.kind === "session_titled") titled ??= event.title;
     if (event.kind !== "prompt_submitted") continue;
     prompts += 1;
     if (title === "") title = titleOf(event.text);
   }
   return {
-    title,
+    title: titled ?? title,
     conversations,
     prompts,
     started: events[0]?.time ?? 0,

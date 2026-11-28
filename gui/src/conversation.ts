@@ -54,6 +54,8 @@ export type Round = {
   readonly sent?: HarnessMessage;
   /** The next prompt this round's reply suggested, when it ended its turn with one (ADR-0055). */
   readonly suggested?: string;
+  /** Whether this round's reply gave the session its title (ADR-0059). */
+  readonly titled?: true;
   /** Relief after this round's results, when the context neared the window (ADR-0044). */
   readonly relief?: ReliefNote;
 };
@@ -107,6 +109,8 @@ export type Turn = {
   readonly sent: HarnessMessage | undefined;
   /** The next prompt the newest round's reply suggested, if it did (ADR-0055). */
   readonly suggested: string | undefined;
+  /** Whether the newest round's reply gave the session its title (ADR-0059). */
+  readonly titled: boolean;
   /** Relief after the newest round's results, if any. */
   readonly relief: ReliefNote | undefined;
   /** Relief made before the turn's first request, shown at its top (ADR-0044, increment 7). */
@@ -146,6 +150,7 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
               starts: new Map(),
               sent: undefined,
               suggested: undefined,
+              titled: false,
               relief: undefined,
               waiting: false,
             };
@@ -177,6 +182,8 @@ export function applyAgentEvent(conversation: Conversation, event: AgentEvent): 
     }
     case "prompt_suggested":
       return onTurn(conversation, event, (turn) => ({ ...turn, suggested: event.text }));
+    case "session_titled":
+      return onTurn(conversation, event, (turn) => ({ ...turn, titled: true }));
     // Relief hangs under the turn's prompt, before its next call: the round it follows is the newest.
     case "relief_started": {
       const at = conversation.turns.findIndex((turn) => turn.id === event.parent);
@@ -267,7 +274,7 @@ export function roundsOf(turn: Turn): readonly Round[] {
   return [...turn.earlier, roundOf(turn)];
 }
 
-function roundOf({ call, draft, outcome, starts, sent, suggested, relief }: Turn): Round {
+function roundOf({ call, draft, outcome, starts, sent, suggested, titled, relief }: Turn): Round {
   return {
     call,
     draft,
@@ -275,6 +282,7 @@ function roundOf({ call, draft, outcome, starts, sent, suggested, relief }: Turn
     starts,
     ...(sent === undefined ? {} : { sent }),
     ...(suggested === undefined ? {} : { suggested }),
+    ...(titled ? { titled: true as const } : {}),
     ...(relief === undefined ? {} : { relief }),
   };
 }
@@ -314,6 +322,7 @@ function openTurn(id: EventId, prompt: string | undefined): Turn {
     starts: new Map(),
     sent: undefined,
     suggested: undefined,
+    titled: false,
     relief: undefined,
     opening: undefined,
     earlier: [],

@@ -272,7 +272,7 @@ type EventBody =
       fittedFrom?: number; // the output limit before it was fitted to the room the window had left (ADR-0044)
     }
   | { kind: "reply_completed"; stop: StopKind; stopReason: string; model: string; usage: UsageReport }
-  | ...; // 89 kinds in all
+  | ...; // 97 kinds in all
 ```
 
 Each kind holds the facts of what happened and no display text. By what they record:
@@ -282,8 +282,8 @@ Each kind holds the facts of what happened and no display text. By what they rec
 - **The providers' lists of models:** `models_asked`, `models_listed`, `models_unlisted`.
 - **Anthropic's account, read with the Admin key (ADR-0056):** `account_read_asked`, `account_read`, `account_not_read`.
 - **What the page asked the harness to do:** `file_show_asked`, `file_shown`, `file_not_shown`, `link_open_asked`, `link_opened`, `link_not_opened`, `folder_open_asked`, `folder_opened`, `folder_not_opened`.
-- **A conversation and its settings:** `conversation_started`, `system_prompt_set`, `agent_set`, `agent_renamed`, `agent_closed`, `cache_lifetime_set`, `effort_set`, `rationing_set`.
-- **A prompt and its model calls:** `prompt_submitted`, `harness_message_sent`, `prompt_suggested`, `context_selected`, `model_call_started`, `context_sent`, `reply`, `reply_completed`, `reply_failed`, `reply_cancelled`, `retry_scheduled`, `cancel_requested`, `round_limit_reached`.
+- **A conversation and its settings:** `conversation_started`, `system_prompt_set`, `prompt_file_refused`, `agent_set`, `agent_renamed`, `agent_closed`, `cache_lifetime_set`, `effort_set`, `rationing_set`.
+- **A prompt and its model calls:** `prompt_submitted`, `harness_message_sent`, `prompt_suggested`, `session_titled`, `context_selected`, `model_call_started`, `context_sent`, `reply`, `reply_completed`, `reply_failed`, `reply_cancelled`, `retry_scheduled`, `cancel_requested`, `round_limit_reached`.
 - **The wire:** `wire_request_sent`, `wire_response_started`, `wire_response_chunk`, `wire_response_ended`, `wire_request_failed`.
 - **A tool call:** `call_target`, `permission_asked`, `permission_answered`, `rule_added`, `tool_run_started`, `tool_run_output`, `tool_run_finished`, `tool_run_skipped`, `question_asked`, `question_answered`, `subagent_waiting`.
 - **The context, edited:** `context_item_removed`, `context_item_restored`, `context_item_edited`, `context_item_reverted`, `item_pinned`, `item_unpinned`, `ration_started`, `ration_finished`, `ration_failed`, `summary_started`, `summary_proposed`, `summary_failed`, `summary_accepted`, `summary_undone`, `relief_started`, `relief_applied`, `relief_failed`, `relief_edited`, `relief_undone`.
@@ -705,7 +705,7 @@ After the milestone, on 2026-11-16, at the owner's asking: a session tab's close
 **Milestone 9, the system prompt, project instructions and agent definitions, has every increment built: 1 to 5, and 6, the live check, run on Anthropic alone, the owner's endpoint being out of reach from here. It is complete: the owner closed it on 2026-11-20, with seven others, in the words "Close all eight". Its design discussion was held on 2026-11-15** ([ADR-0030](adr/0030-the-system-prompt-is-a-chosen-prompt-file-and-an-agent-names-one.md)), with the owner's own design for prompts.
 
 - **A prompt is a whole system prompt,** a Markdown file in a `prompts` folder: the user's, in their data folder, and the project's, `.transparentty/prompts/`, the project's winning on a shared name.
-- **`system-prompt.md` is required:** written from a stock template when missing, the user's edits standing once made. The program's facts (the folder, the date) are placeholders in it, filled when a conversation starts; nothing of the program's is hidden.
+- **`system-prompt.md` is required:** written from a stock template when missing, the user's edits standing once made. The program's facts (the folder, the date) are placeholders in it, filled when a conversation starts; nothing of the program's is hidden. Since [ADR-0060](adr/0060-a-shipped-prompt-is-read-from-the-program-until-you-save-your-own.md) no file is written: a shipped prompt is read from the program until the user saves their own.
 - **A conversation is started with a prompt, chosen beside its model;** the prompt chosen replaces `system-prompt.md`. A project's `AGENTS.md` follows it.
 - **The system prompt is recorded when a conversation starts and fixed for it,** part by part, each a pile on the desk; a changed one is a change before every reasoning block (`system_changed`), as the tools are since increment 2c of Milestone 8.
 - **An agent names a prompt, a provider and model, and a memory,** in the user's agents folder or the project's. It adds to its memory with a tool of its own, without asking, every addition an event.
@@ -1103,6 +1103,12 @@ On 2026-11-20 the owner asked for the Context panel to be redone from scratch, a
 - **The same day it became Monitor** ([ADR-0048](adr/0048-the-monitor-panel-shows-every-agent-live.md)): a section for every agent of the session, a subagent under its boss. Each section has its context bar, which opens into the parts; its current turn's In, Out, Speed, Rounds and Time, moving while a reply arrives; and its 4 newest tool calls, with how long ago each was taken up.
 - **The old panel** is kept as "Context-old", and its pieces move over as the owner chooses.
 - **On 2026-11-22, a new Context panel** ([ADR-0053](adr/0053-the-context-panel-shows-each-parts-text-opened-from-the-monitors-chart.md)): a click on a piece of the Monitor's bar, or on one of its rows, opens it at that part. It shows the bar, the parts as a list, and the chosen part's text as the harness hands it over: the system prompt's parts with their lines numbered, each tool's JSON as the agent's newest request sent it, and the messages in the order sent, turn by turn, with a chip for each kind. The desk now counts the summaries sent in place of turns, and leaves out a tool a subagent is not offered.
+- **On 2026-11-25, money from the Usage panel** ([ADR-0056](adr/0056-the-usage-panel-shows-money-each-agents-cost-and-the-accounts-month.md), a note on ADR-0048):
+  - each agent's head line ends with what it has cost, a link to its row in Usage;
+  - each turn has a sixth number, Cost;
+  - a line above the sections appears only while the account is paused at a spend limit or a model is nearly out of a rate limit.
+
+  The same day the panel learned to scroll, and to react to its own width: the whole name, the status on its own line when narrow, the numbers in rows of three or two, and the calls as one table.
 
 ## Settings, set from the page
 
@@ -1217,6 +1223,29 @@ Its builds:
    - PowerShell as a choice in Settings, with a PowerShell reading of a simple command for the rules.
    - Names NTFS reads as another (a trailing dot or space, a stream) refused.
    - What the first try turns up.
+
+## Finished subagents, the session's title, and prompts by type
+
+On 2026-11-25 the owner sent two more notes, and added a third on seeing the plan. Decided in [ADR-0059](adr/0059-finished-subagents-leave-the-lists-a-session-is-titled-by-its-first-turn-and-prompts-show-their-type.md):
+
+- **A subagent that is done leaves the Session panel and the Monitor.** Nothing in the harness changes: a subagent stays open, and its boss can speak to it again. The page lists a subagent only while one of these holds, which `listedAgent` in `gui/src/agent-status.ts` decides and `listedRowsOf` in `gui/src/conversations.ts` lays out:
+  - it is not idle;
+  - a running call of its boss names it;
+  - it is the agent shown.
+
+  Usage keeps every agent, and the boss's card still opens a finished subagent.
+- **A new session's first agent is asked for the session's title** by the harness's own prompt file, `session-title.md`. The file is written when missing and is added after that agent's own parts, as a `prompt` part.
+  - Its first reply ends with `<session-title>…</session-title>`.
+  - Core records `session_titled {title}` once a session, under the model call, just before `prompt_suggested`.
+  - `replyEndOf` in `src/core/session-title.ts` reads both tags, for core and the page.
+  - The title names the tab in place of the first prompt (`summaryOf`, `applyOpenSessionEvent`). A name the user gives still comes first.
+  - The terminal prints `[session title: …]`.
+- **The Prompts panel shows each prompt's type,** Agent prompts and then Harness prompts, worked out from its name.
+  - Each type holds the project's files, yours, and a stock group of the prompts the program ships, read only, listed even before your file is written.
+  - `STOCK_PROMPTS` in `src/core/system-prompt.ts` is their one table.
+  - A stock agent prompt can be copied into a new prompt.
+  - Your file of a shipped prompt is reset, never deleted, and the harness refuses such a `delete_prompt` as `stock_prompt`.
+  - New prompt refuses a name you already have.
 
 ## Known weak spots to revisit
 

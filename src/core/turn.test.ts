@@ -3417,6 +3417,69 @@ describe("createTurns, with tools", () => {
     });
   });
 
+  describe("a session's title (ADR-0059)", () => {
+    const CODE = { kind: "prompt", name: "code", file: "/code.md", text: "Be brief." } as const;
+    const ASKING = { file: "/session-title.md", text: "Title it." };
+    function titled(scripts: ReadonlyArray<readonly StreamEvent[]>) {
+      const log = createEventLog(() => 0);
+      const { provider, asked } = standIn(scripts);
+      const turns = createTurns({
+        log,
+        providers: only(provider),
+        settings: SETTINGS,
+        systemPrompt: (prompt) => ({ prompt: prompt ?? "code", parts: [CODE] }),
+        titlePrompt: () => ASKING,
+      });
+      return { log, asked, turns };
+    }
+    const systemsOf = (log: ReturnType<typeof createEventLog>) =>
+      log.since().flatMap((event) => (event.kind === "system_prompt_set" ? [event.parts] : []));
+
+    test("asks a new session's first agent, after its own prompt, and no agent started once a prompt was sent", async () => {
+      const { log, turns } = titled([REPLY]);
+      await accepted(turns.submit("Do it", "client")).finished;
+      if (!("accepted" in turns.start())) throw new Error("expected the start");
+
+      expect(systemsOf(log)).toEqual([
+        [CODE, { kind: "prompt", name: "session-title", ...ASKING }],
+        [CODE],
+      ]);
+    });
+
+    test("asks every agent started before the session's first prompt", () => {
+      const { log, turns } = titled([]);
+      turns.start();
+      turns.start();
+      expect(systemsOf(log).map((parts) => parts.length)).toEqual([2, 2]);
+    });
+
+    test("records the title once, under the call, before the suggestion, and keeps the reply as written", async () => {
+      const first = "Done.\n<session-title>Fix It</session-title>\n<next-prompt>Go</next-prompt>";
+      const { log, asked, turns } = titled([
+        saying(first),
+        saying("Again.\n<session-title>Other</session-title>"),
+      ]);
+
+      await accepted(turns.submit("Do it", "client")).finished;
+      await accepted(turns.submit("And more", "client")).finished;
+
+      const events = log.since();
+      const completed = events.findIndex(({ kind }) => kind === "reply_completed");
+      expect(events.slice(completed + 1, completed + 3)).toMatchObject([
+        { kind: "session_titled", title: "Fix It", parent: events[completed]?.parent },
+        { kind: "prompt_suggested", text: "Go", parent: events[completed]?.parent },
+      ]);
+      expect(events.filter(({ kind }) => kind === "session_titled")).toHaveLength(1);
+      expect(said(asked[1]?.request)?.flat()).toContain(first);
+    });
+
+    test("records no title for a reply without the tag", async () => {
+      const { log, turns } = titled([REPLY]);
+      await accepted(turns.submit("Do it", "client")).finished;
+      expect(log.since().map(({ kind }) => kind)).not.toContain("session_titled");
+    });
+  });
+
   describe("with subagents (ADR-0039)", () => {
     /** Starts a subagent on the task it is given, and gives back what came of it, as JSON. */
     const delegating: Tool = {
@@ -3464,6 +3527,7 @@ describe("createTurns, with tools", () => {
       calls: ReadonlyArray<readonly [string, string]>,
       held: Promise<void> = Promise.resolve(),
       more: readonly Tool[] = [],
+      titled = false,
     ) {
       const asked: ModelRequest[] = [];
       const provider: Provider = {
@@ -3488,6 +3552,9 @@ describe("createTurns, with tools", () => {
           if (said === "Task: write") return yield* asking(["write", "{}"]);
           if (said === "Task: suggest") {
             return yield* saying("Done.\n\n<next-prompt>Ask again</next-prompt>");
+          }
+          if (said === "Task: title") {
+            return yield* saying("Done.\n\n<session-title>Sub Title</session-title>");
           }
           if (said.startsWith("Task:")) {
             await Promise.race([held, stopped(options?.signal)]);
@@ -3522,6 +3589,9 @@ describe("createTurns, with tools", () => {
           prompt: prompt ?? "code",
           parts: [{ kind: "prompt", name: prompt ?? "code", file: "/p.md", text: "Be brief." }],
         }),
+        ...(titled
+          ? { titlePrompt: () => ({ file: "/session-title.md", text: "Title it." }) }
+          : {}),
       });
       return { log, asked, turns };
     }
@@ -3571,6 +3641,29 @@ describe("createTurns, with tools", () => {
       await accepted(turns.submit("Do it", "client")).finished;
 
       expect(kinds(log, "prompt_suggested")).toEqual([]);
+      const result = asked.at(-1)?.messages.at(-1)?.blocks[0];
+      expect(JSON.parse(result?.type === "tool_result" ? result.text : "")).toMatchObject({
+        ended: "answered",
+        text: "Done.",
+      });
+    });
+
+    test("asks the boss for the session's title and not its subagent, records none for the subagent's, and the boss reads its reply without the tag (ADR-0059)", async () => {
+      const { log, asked, turns } = boss([["delegate", task("Task: title")]], undefined, [], true);
+
+      await accepted(turns.submit("Do it", "client")).finished;
+
+      const [first, subagent] = kinds(log, "conversation_started");
+      const systems = kinds(log, "system_prompt_set");
+      const namesOf = (conversation: number | undefined) =>
+        systems.flatMap((event) =>
+          event.kind === "system_prompt_set" && event.parent === conversation
+            ? event.parts.map(({ name }) => name)
+            : [],
+        );
+      expect(namesOf(first?.id)).toEqual(["code", "session-title"]);
+      expect(namesOf(subagent?.id)).toEqual(["code"]);
+      expect(kinds(log, "session_titled")).toEqual([]);
       const result = asked.at(-1)?.messages.at(-1)?.blocks[0];
       expect(JSON.parse(result?.type === "tool_result" ? result.text : "")).toMatchObject({
         ended: "answered",

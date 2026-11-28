@@ -420,6 +420,9 @@ describe("createTerminalView and the protocol server", () => {
     log.append({ kind: "prompt_file_written", file: "/p/code.md" });
     log.append({ kind: "prompt_file_written", file: "/p/ration.md" });
     log.append({ kind: "prompt_file_written", file: "/p/output-limit.md" });
+    log.append({ kind: "prompt_file_written", file: "/p/relief.md" });
+    log.append({ kind: "prompt_file_written", file: "/p/relief-start.md" });
+    log.append({ kind: "prompt_file_written", file: "/p/session-title.md" });
     log.append({ kind: "agent_deleted", name: "old", file: "/a/old.json" });
     log.append({ kind: "cache_lifetime_set", lifetime: "1h" }, 2);
     log.append({ kind: "effort_set", effort: "xhigh" }, 2);
@@ -448,6 +451,9 @@ describe("createTerminalView and the protocol server", () => {
       "[wrote /p/code.md from the stock template; edit it to change what every new conversation is told]\n" +
         "[wrote /p/ration.md from the stock template; edit it to change what each rationing of a tool result is told]\n" +
         "[wrote /p/output-limit.md from the stock template; edit it to change what a model is told when its reply reaches its output limit]\n" +
+        "[wrote /p/relief.md from the stock template; edit it to change what a model is asked when its context nears its window]\n" +
+        "[wrote /p/relief-start.md from the stock template; edit it to change what a model is asked when a turn starts past its context's ceiling]\n" +
+        "[wrote /p/session-title.md from the stock template; edit it to change how a new session's first agent is asked for the session's title]\n" +
         "[deleted your agent old, /a/old.json; its memory is kept]\n" +
         "[conversation 2: the provider is asked to keep its start for an hour, from its next request]\n" +
         "[conversation 2: the model is asked to work at xhigh effort, from its next request]\n" +

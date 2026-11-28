@@ -5,6 +5,7 @@ import {
   applyTotalsEvent,
   contextOf,
   costsOf,
+  costsOfCalls,
   EMPTY_TOTALS_STATE,
   lastCostOf,
   NO_COSTS,
@@ -241,7 +242,8 @@ describe("costsOf", () => {
 
     // Asked for an alias the table lacks, answered by the model it prices: the answer is what is billed.
     const asked = prompt(one);
-    answered(add(callOn("p", "m-latest"), asked), "m", {
+    const first = add(callOn("p", "m-latest"), asked);
+    answered(first, "m", {
       inputTokens: MILLION,
       cacheReadTokens: MILLION,
       outputTokens: MILLION / 2,
@@ -257,13 +259,13 @@ describe("costsOf", () => {
       },
       ration,
     );
-    add(callOn("p", "m"), prompt(one));
+    const pending = add(callOn("p", "m"), prompt(one));
 
-    answered(add(callOn("local", "q"), prompt(two)), "q", {
-      outputTokens: 9,
-    });
+    const free = add(callOn("local", "q"), prompt(two));
+    answered(free, "q", { outputTokens: 9 });
     answered(add(callOn("bare", "x"), prompt(two)), "x", { outputTokens: 9 });
-    return { state: log.since().reduce(applyTotalsEvent, EMPTY_TOTALS_STATE), one, two };
+    const state = log.since().reduce(applyTotalsEvent, EMPTY_TOTALS_STATE);
+    return { state, one, two, first, pending, free, ration };
   }
 
   test("prices a conversation's calls by the model that answered, side work included or apart", () => {
@@ -287,6 +289,21 @@ describe("costsOf", () => {
 
     expect(costsOf(state)).toMatchObject({ priced: 2, free: 1, unpriced: 1, uncounted: 1 });
     expect(costsOf(EMPTY_TOTALS_STATE)).toEqual(NO_COSTS);
+  });
+
+  test("prices only the calls named, across conversations, and leaves out a call it never saw", () => {
+    const { state, first, pending, free, ration } = session();
+
+    expect(costsOfCalls(state, [first]).total).toBeCloseTo(2.1, 9);
+    expect(costsOfCalls(state, [first]).priced).toBe(1);
+    expect(costsOfCalls(state, [first, pending, free, 999])).toMatchObject({
+      priced: 1,
+      free: 1,
+      uncounted: 1,
+      unpriced: 0,
+    });
+    expect(costsOfCalls(state, [ration]).total).toBe(1);
+    expect(costsOfCalls(state, [])).toEqual(NO_COSTS);
   });
 
   test("gives a conversation's newest counted call of its own", () => {

@@ -24,7 +24,12 @@ export type FollowOptions = {
   token: string;
   /** The last event already held, so only later ones are asked for. */
   after: EventId;
-  onEvent(event: AgentEvent): void;
+  /**
+   * The events that arrived together, in order. What the log already held
+   * when the stream opened comes in one call, however many pieces it took;
+   * after that, one call for each piece read.
+   */
+  onEvents(events: readonly AgentEvent[]): void;
   onStatus(status: ConnectionStatus): void;
   /**
    * The agent now runs another session than the one this page followed: it
@@ -48,9 +53,13 @@ const RETRY_DELAYS_MS = [500, 1000, 2000, 5000];
  * resumes after the last event this page received, or starts it over. A
  * stream the agent ended after its session's last event, as it does when
  * another session opens, is no failure: it asks again at once, still connected.
+ *
+ * The agent says in `x-log-head` how far its log went when the stream opened.
+ * Events up to there are held and handed on together, so the page draws a
+ * session's history once, at its end, and not as a replay.
  */
 export async function followEvents(options: FollowOptions): Promise<void> {
-  const { token, onEvent, onStatus, onNewSession, signal } = options;
+  const { token, onEvents, onStatus, onNewSession, signal } = options;
   const fetcher = options.fetch ?? fetch;
   const wait = options.wait ?? sleep;
   let lastId = options.after;
@@ -59,6 +68,15 @@ export async function followEvents(options: FollowOptions): Promise<void> {
   let failures = 0;
   // The last event held closed its session: the next session's stream follows at once.
   let switching = false;
+
+  /** Events received and not yet handed on. */
+  let held: AgentEvent[] = [];
+  const handOn = (): void => {
+    if (held.length === 0) return;
+    const events = held;
+    held = [];
+    onEvents(events);
+  };
 
   while (!signal.aborted) {
     if (!switching) onStatus(failures === 0 ? "connecting" : "reconnecting");
@@ -80,6 +98,7 @@ export async function followEvents(options: FollowOptions): Promise<void> {
       if (!response.ok || response.body === null) throw new Error(`HTTP ${response.status}`);
       onStatus("connected");
       failures = 0;
+      const head = Number(response.headers.get("x-log-head") ?? 0) || 0;
 
       const parser = createSseParser();
       const decoder = new TextDecoder();
@@ -90,6 +109,7 @@ export async function followEvents(options: FollowOptions): Promise<void> {
         for (const record of parser.push(decoder.decode(value, { stream: true }))) {
           const its = sessionOf(record.id);
           if (session !== undefined && its !== undefined && its !== session) {
+            handOn();
             onNewSession();
             return;
           }
@@ -97,14 +117,17 @@ export async function followEvents(options: FollowOptions): Promise<void> {
           const event = JSON.parse(record.data) as AgentEvent;
           if (event.id <= lastId) continue; // already held
           lastId = event.id;
-          onEvent(event);
+          held.push(event);
           switching = event.kind === "session_closed";
         }
+        if (lastId >= head) handOn();
       }
+      handOn();
       if (switching) continue;
     } catch {
       // A broken stream, a refused connection, an abort: all end this attempt.
       switching = false;
+      handOn(); // what a stream gave before it broke is kept
     }
     if (signal.aborted) return;
     failures += 1;

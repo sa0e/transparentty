@@ -79,6 +79,7 @@ import {
   RELIEF_PROMPT,
   RELIEF_START_PROMPT,
   renamedPrompt,
+  SESSION_TITLE_PROMPT,
   SUMMARY_PROMPT,
 } from "./core/system-prompt.ts";
 import { listingOf, type Tool } from "./core/tool.ts";
@@ -87,16 +88,10 @@ import { createWireRecorder } from "./core/wire-recorder.ts";
 import {
   AGENTS_FILE,
   deletePrompt,
-  ensureChatPrompt,
-  ensureCodePrompt,
-  ensureOutputLimitPrompt,
-  ensureRationPrompt,
-  ensureReliefPrompt,
-  ensureReliefStartPrompt,
-  ensureSummaryPrompt,
   listPrompts,
   moveOldDefaultPrompt,
   type ProjectFence,
+  type PromptFile,
   readAgentsFile,
   readPrompt,
   savePrompt,
@@ -413,22 +408,16 @@ async function main(argv: string[], env: Environment): Promise<number> {
   /**
    * A conversation's system prompt (ADR-0030), put together as it starts:
    * the prompt named, or `code`, its placeholders filled, then the project's
-   * `AGENTS.md` as written. The user's `code.md` is written from the stock
-   * template whenever it is missing, and that is recorded in the session's
-   * log. A chat, with no folder, starts from `chat` and has no `AGENTS.md`
+   * `AGENTS.md` as written. With no file of that name, the project's or the
+   * user's, a prompt the program ships is read from the program, and its
+   * part names no file (ADR-0060). A chat, with no folder, starts from `chat` and has no `AGENTS.md`
    * (ADR-0054). The default's old name, `system-prompt`, where no prompt is
    * called it, is read as `code`, and recorded so (decision 18).
    */
   const systemPromptOf =
-    (log: EventLog, folder: string | undefined) =>
+    (folder: string | undefined) =>
     (prompt: string | undefined, agent?: Agent): SystemPrompt | undefined => {
       const asked = prompt ?? (folder === undefined ? CHAT_PROMPT : DEFAULT_PROMPT);
-      try {
-        const written = (folder === undefined ? ensureChatPrompt : ensureCodePrompt)(promptsRoot);
-        if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
-      } catch {
-        // A folder that cannot be written leaves the prompt to be found, or refused, as it is.
-      }
       // The project's files that are there but not read go with it, to be recorded under the conversation.
       const refused: RefusedPart[] = [];
       const tell = (part: RefusedPart) => refused.push(part);
@@ -456,7 +445,12 @@ async function main(argv: string[], env: Environment): Promise<number> {
       return {
         prompt: name,
         parts: [
-          { kind: "prompt", name, file: found.file, text: fillPlaceholders(found.text, values) },
+          {
+            kind: "prompt",
+            name,
+            ...(found.file === undefined ? {} : { file: found.file }),
+            text: fillPlaceholders(found.text, values),
+          },
           ...(agents === undefined
             ? []
             : [
@@ -478,24 +472,17 @@ async function main(argv: string[], env: Environment): Promise<number> {
     };
 
   /**
-   * One of the harness's own prompts, the user's file written from its
-   * template when missing and recorded; read from the folder's prompts and
-   * yours, or yours alone in a chat. None when the folder is gone.
+   * One of the harness's own prompts: read from the folder's prompts and
+   * yours, or yours alone in a chat, and from the program when neither holds
+   * a file of its name (ADR-0060). None when the folder is gone.
    */
   const harnessPrompt =
     (log: EventLog, workspace: Workspace | undefined, chat: boolean) =>
-    (ensure: (userRoot: string) => string | undefined, name: string): string | undefined => {
-      try {
-        const written = ensure(promptsRoot);
-        if (written !== undefined) log.append({ kind: "prompt_file_written", file: written });
-      } catch {
-        // A folder that cannot be written leaves the prompt to be found, or not, as it is.
-      }
+    (name: string): PromptFile | undefined => {
       if (workspace === undefined && !chat) return undefined;
       // A refused one of the project's is recorded at once: these prompts belong to no conversation's start.
       const tell = (part: RefusedPart) => log.append({ kind: "prompt_file_refused", ...part });
-      return readPrompt(promptsRoot, workspace?.folder.root, name, fenceFor(tell, "prompt", name))
-        ?.text;
+      return readPrompt(promptsRoot, workspace?.folder.root, name, fenceFor(tell, "prompt", name));
     };
 
   /**
@@ -504,7 +491,8 @@ async function main(argv: string[], env: Environment): Promise<number> {
    * folder, tools or rules and runs (ADR-0054).
    */
   const turnsOf = (log: EventLog, workspace: Workspace | undefined, chat = false): Turns => {
-    const prompt = harnessPrompt(log, workspace, chat);
+    const promptFile = harnessPrompt(log, workspace, chat);
+    const prompt = (name: string) => promptFile(name)?.text;
     return createTurns({
       log,
       // Asked each time, as they stand: a save puts providers, tools and the round limit into effect at once.
@@ -520,20 +508,22 @@ async function main(argv: string[], env: Environment): Promise<number> {
       // Offered every call before it waits; a deny rule first, then an allow rule, then the user.
       rules: workspace?.rules ?? [],
       systemPrompt: chat
-        ? systemPromptOf(log, undefined)
+        ? systemPromptOf(undefined)
         : workspace === undefined
           ? () => undefined
-          : systemPromptOf(log, workspace.folder.root),
+          : systemPromptOf(workspace.folder.root),
       // What a rationing call is told: the user's ration.md (ADR-0032).
-      rationPrompt: () => prompt(ensureRationPrompt, RATION_PROMPT),
+      rationPrompt: () => prompt(RATION_PROMPT),
       // What a summarizing call is told: the user's summary.md.
-      summaryPrompt: () => prompt(ensureSummaryPrompt, SUMMARY_PROMPT),
+      summaryPrompt: () => prompt(SUMMARY_PROMPT),
       // What a model whose reply reached its output limit is told: the user's output-limit.md (ADR-0043).
-      outputLimitPrompt: () => prompt(ensureOutputLimitPrompt, OUTPUT_LIMIT_PROMPT),
+      outputLimitPrompt: () => prompt(OUTPUT_LIMIT_PROMPT),
       // What a turn whose context nears the window asks for a summary with: the user's relief.md (ADR-0044).
-      reliefPrompt: () => prompt(ensureReliefPrompt, RELIEF_PROMPT),
+      reliefPrompt: () => prompt(RELIEF_PROMPT),
       // What a turn already past its ceiling at its start asks with: the user's relief-start.md (ADR-0044).
-      reliefStartPrompt: () => prompt(ensureReliefStartPrompt, RELIEF_START_PROMPT),
+      reliefStartPrompt: () => prompt(RELIEF_START_PROMPT),
+      // What asks a new session's first agent for the session's title: the user's session-title.md (ADR-0059).
+      titlePrompt: () => promptFile(SESSION_TITLE_PROMPT),
       // A provider whose windows change is read again before each request, under its prompt (ADR-0044).
       rereadModels: (provider, under) =>
         askModelsOf(log, provider, "request", REREAD_SECONDS, under).answered,

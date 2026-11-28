@@ -61,6 +61,7 @@ import {
   readerFiguresText,
   refusedPartNote,
   roomText,
+  STOCK_PART_NOTE,
   showAllText,
   TOOLS_MODEL_TEXT,
   tailOf,
@@ -240,8 +241,15 @@ function Reader(props: {
               {refusal.file}
             </p>
           ))}
-          {parts.map(({ name, file, text }) => (
-            <TextCard key={file} title={name} path={file} text={text} characters={text.length} />
+          {parts.map(({ kind, name, file, text }) => (
+            // A part with no file is a prompt the program ships, read from the program (ADR-0060).
+            <TextCard
+              key={`${kind} ${name}`}
+              title={name}
+              path={file ?? STOCK_PART_NOTE}
+              text={text}
+              characters={text.length}
+            />
           ))}
         </>
       );

@@ -1,8 +1,9 @@
 /**
- * The system prompt (ADR-0030): the stock template the program writes as the
- * user's `code.md` when it is missing, and how a prompt's
- * placeholders are filled when a conversation starts. Pure: the files are an
- * adapter's.
+ * The system prompt (ADR-0030): the stock prompts the program ships, each read
+ * while no file of its name is, `code` first (ADR-0060), which of them an
+ * agent starts with and which the harness sends (ADR-0059), and how a
+ * prompt's placeholders are filled when a conversation starts. Pure: the
+ * files are an adapter's.
  */
 
 import type { Agent, FileRefusal, SystemPart } from "./agent-event.ts";
@@ -22,10 +23,10 @@ export function renamedPrompt(name: string): string | undefined {
   return name === OLD_DEFAULT_PROMPT ? DEFAULT_PROMPT : undefined;
 }
 
-/** The prompt a chat's conversation starts with when it names none (ADR-0054), a file in the user's prompts folder. */
+/** The prompt a chat's conversation starts with when it names none (ADR-0054). */
 export const CHAT_PROMPT = "chat";
 
-/** The text of the user's `chat.md` when the program writes it. A draft, as the stock template is. */
+/** The stock `chat` prompt, read while no file of its name is. A draft, as the stock template is. */
 export const CHAT_TEMPLATE = `You answer the user's questions in a conversation. Today is {date}; the user is on {platform}.
 
 You have no tools and no files: you answer from what you know. Everything you are sent and everything you write is shown to the user.
@@ -44,7 +45,7 @@ export const RATION_PROMPT = "ration";
 /** A tool result shorter than this, in characters, is not rationed: the call would cost more than it saves. */
 export const RATION_FLOOR = 1_000;
 
-/** The text of the user's `ration.md` when the program writes it. A draft, as the stock template is. */
+/** The stock `ration` prompt, read while no file of its name is. A draft, as the stock template is. */
 export const RATION_TEMPLATE = `You ration the result of one tool call made by a coding agent, so that the agent's later requests carry only what its work still needs.
 
 You are given the task the user set, the call the agent made, and the call's result. Answer with the result cut down to what the task, and the work likely to follow from it, still needs. Keep exact names, paths, numbers, error messages and lines of code that may be used again, as they are written. Drop everything else. Add nothing that is not in the result, do not explain what you dropped, and do not do the task. If all of it is needed, give the result back whole.
@@ -53,7 +54,7 @@ You are given the task the user set, the call the agent made, and the call's res
 /** The prompt a summarizing call is told (ADR-0032, decision 9), a file in the user's prompts folder. */
 export const SUMMARY_PROMPT = "summary";
 
-/** The text of the user's `summary.md` when the program writes it. A draft. */
+/** The stock `summary` prompt, read while no file of its name is. A draft. */
 export const SUMMARY_TEMPLATE = `You summarize earlier turns of a conversation between a user and a coding agent, so that the agent's later requests carry the summary in place of the turns.
 
 You are given the turns: what the user asked, what the agent answered, the tools it called and what they gave. Write what the rest of the work needs to know: the goals the user set, what was found, what was changed and where, decisions made and why, and anything still open. Keep exact names, paths, numbers and error messages. Write it as notes the agent can act on, in the order things happened, and add nothing that is not in the turns.
@@ -66,7 +67,7 @@ You are given the turns: what the user asked, what the agent answered, the tools
  */
 export const OUTPUT_LIMIT_PROMPT = "output-limit";
 
-/** The text of the user's `output-limit.md` when the program writes it. A draft, the owner's choice of 2026-11-19. */
+/** The stock `output-limit` prompt, read while no file of its name is. A draft, the owner's choice of 2026-11-19. */
 export const OUTPUT_LIMIT_TEMPLATE = `Your last reply was cut off: it reached the most it may write at once, and the tool calls in it were not run. Go on from where it stopped, without repeating what you already wrote. If you were writing a large file or a long edit, do the rest in smaller pieces: several edits, or a file built in parts.
 `;
 
@@ -77,7 +78,7 @@ export const OUTPUT_LIMIT_TEMPLATE = `Your last reply was cut off: it reached th
  */
 export const RELIEF_PROMPT = "relief";
 
-/** The text of the user's `relief.md` when the program writes it. As drafted, the owner's choice of 2026-11-19. */
+/** The stock `relief` prompt, read while no file of its name is. As drafted, the owner's choice of 2026-11-19. */
 export const RELIEF_TEMPLATE = `Your context is nearly full. The harness will now put a summary in place of the
 earlier part of this conversation, and you write that summary.
 
@@ -103,7 +104,7 @@ Answer with the summary as text only, and ask for no tool.
  */
 export const RELIEF_START_PROMPT = "relief-start";
 
-/** The text of the user's `relief-start.md` when the program writes it. As drafted, the owner's choice of 2026-11-19. */
+/** The stock `relief-start` prompt, read while no file of its name is. As drafted, the owner's choice of 2026-11-19. */
 export const RELIEF_START_TEMPLATE = `Your context is nearly full. Before you answer the user's new message, the
 harness will put a summary in place of everything that came before it, and
 you write that summary now.
@@ -123,19 +124,6 @@ Write the summary so that you can go on from it alone:
 Answer with the summary as text only, and ask for no tool.
 `;
 
-/**
- * The prompts the harness itself sends, not a conversation's system prompt:
- * the picker leaves them out, and the Prompts panel is where they are edited
- * (ADR-0054, decision 19).
- */
-export const HARNESS_PROMPTS: readonly string[] = [
-  RATION_PROMPT,
-  SUMMARY_PROMPT,
-  OUTPUT_LIMIT_PROMPT,
-  RELIEF_PROMPT,
-  RELIEF_START_PROMPT,
-];
-
 /** What a rationing call is asked about: the task, the call and its result (ADR-0032, decision 6). */
 export function rationInput(task: string, tool: string, input: string, result: string): string {
   return `The task:\n${task}\n\nThe call: ${tool} ${input}\n\nIts result:\n${result}`;
@@ -145,8 +133,8 @@ export function rationInput(task: string, tool: string, input: string, result: s
 export const PROMPT_NAME = /^[0-9A-Za-z][0-9A-Za-z._-]{0,99}$/;
 
 /**
- * The text of the user's `code.md` when the program writes it, and
- * what Reset writes over it. Rewritten in A1 (ADR-0043, decision 5) to give
+ * The stock `code` prompt, read while no file of its name is (ADR-0060).
+ * Rewritten in A1 (ADR-0043, decision 5) to give
  * the model a working habit: understand first, plan, finish the task, check
  * by running something, say what was checked. The draft of Milestone 9 is
  * kept in `scripts/recorded-template.ts` for the probes that ran with it.
@@ -195,6 +183,68 @@ When the user's next step is clear, end your reply with it, as they would type i
 
 Keep it to one short line. Leave it out when there is no clear next step, or when you have just asked the user a question.
 `;
+
+/**
+ * What asks a new session's first agent for the session's title (ADR-0059):
+ * a file in the user's prompts folder, added to that agent's system prompt
+ * after its own prompt.
+ */
+export const SESSION_TITLE_PROMPT = "session-title";
+
+/** The stock `session-title` prompt, read while no file of its name is, as the owner took it on 2026-11-25. */
+export const SESSION_TITLE_TEMPLATE = `# This session's title
+
+When you answer the user's first message, end that reply with a title for the session: two to four words naming what the user set out to do, alone on its own line, before a next prompt if you give one:
+
+<session-title>Implement Widget</session-title>
+
+Give it only in that first reply.
+`;
+
+/** Whom a prompt is for: an agent starts with it, or the harness sends it on its own (ADR-0059). */
+export type PromptType = "agent" | "harness";
+
+/** A prompt the program ships: its name, its stock template, and whom it is for. */
+export type StockPrompt = {
+  readonly name: string;
+  readonly template: string;
+  readonly type: PromptType;
+};
+
+/**
+ * Every prompt the program ships (ADR-0059). Each is read from here while
+ * neither prompts folder holds a file of its name, and no file is written
+ * until the user saves one; deleting that file brings this back (ADR-0060).
+ */
+export const STOCK_PROMPTS: readonly StockPrompt[] = [
+  { name: DEFAULT_PROMPT, template: STOCK_TEMPLATE, type: "agent" },
+  { name: CHAT_PROMPT, template: CHAT_TEMPLATE, type: "agent" },
+  { name: RATION_PROMPT, template: RATION_TEMPLATE, type: "harness" },
+  { name: SUMMARY_PROMPT, template: SUMMARY_TEMPLATE, type: "harness" },
+  { name: OUTPUT_LIMIT_PROMPT, template: OUTPUT_LIMIT_TEMPLATE, type: "harness" },
+  { name: RELIEF_PROMPT, template: RELIEF_TEMPLATE, type: "harness" },
+  { name: RELIEF_START_PROMPT, template: RELIEF_START_TEMPLATE, type: "harness" },
+  { name: SESSION_TITLE_PROMPT, template: SESSION_TITLE_TEMPLATE, type: "harness" },
+];
+
+/**
+ * The prompts the harness itself sends, not a conversation's own: the picker
+ * leaves them out (ADR-0054, decision 19), and the Prompts panel lists them
+ * as harness prompts (ADR-0059).
+ */
+export const HARNESS_PROMPTS: readonly string[] = STOCK_PROMPTS.flatMap(({ name, type }) =>
+  type === "harness" ? [name] : [],
+);
+
+/** The stock template of a prompt the program ships; none for a prompt of the user's own. */
+export function stockTemplateOf(name: string): string | undefined {
+  return STOCK_PROMPTS.find((stock) => stock.name === name)?.template;
+}
+
+/** Whom a prompt is for, by its name: the harness's are its own fixed names, every other is an agent's. */
+export function promptTypeOf(name: string): PromptType {
+  return HARNESS_PROMPTS.includes(name) ? "harness" : "agent";
+}
 
 /** A prompt as the page lists it (ADR-0030). */
 export type ListedPrompt = {

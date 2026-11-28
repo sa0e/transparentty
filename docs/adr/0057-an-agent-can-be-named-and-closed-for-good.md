@@ -31,6 +31,8 @@ Mine, in the plan:
 8. **A stop for a close is recorded as `cancel_requested {source: "closed"}`,** after every `agent_closed` event, and each request before any switch is thrown, as a stop always was.
 9. **The first agent is the first open one:** `firstConversation` passes over closed agents. A command or prompt that names none goes there, and every panel that falls back to the first does too. An agent chosen and then closed gives way to it.
 10. **On the page,** the Session panel and the Monitor leave closed agents out. A split of a closed agent stands at the top, named by its origin's number. A closed subagent shows "Closed" on its boss's `delegate` card, in Open's place. Usage keeps a closed agent, since what it cost is in the session's sum, greyed and marked "closed" after its number, and it cannot be chosen there. Calls, Events and the Inspector are unchanged, since they show what happened.
+
+    _Note, 2026-11-25 ([ADR-0059](0059-finished-subagents-leave-the-lists-a-session-is-titled-by-its-first-turn-and-prompts-show-their-type.md)):_ the two panels now also leave out a subagent that is done, unless it is the agent shown. The close confirm counts every open subagent, listed or not.
 11. **The Session panel's right-click menu** offers Rename… and Close agent for an agent, and Close agent alone for a subagent. Rename… edits the name in the row's place: Enter or leaving the box keeps it, Escape gives it up, and the empty name takes it away. Close agent asks once, in the row's place, since nothing brings it back. It says how many subagents close with it, and the focus starts on Keep it.
 12. **The page names an agent by the user's name first,** then its profile, then its first prompt. In the view models the user's name is the row's `title`, since a call's row already has a `name`, its tool's.
 
@@ -40,6 +42,8 @@ Session names, built in increments 9 and 10, every answer of the owner's the rec
 14. **A session's name is kept in a file beside its own, `<session>.name`,** as its lock is: one line, the user's alone (mode 600). It is written whole to `<session>.name.new` first, then put in place. It moves into `archived/` and back with its session, and is deleted with it. The listing reads only `.jsonl` files, so neither file is taken for a session. A name read back goes through `nameOf` as a sent one does. A pipe, a file over 1 KB or a broken name reads as none, and the next rename writes over it.
 15. **The rename is an event in the open session's log,** `session_renamed {session, name?, file}`, whichever session it names, since the log of a closed session is not open to add to. The command is `rename_session {session, name}`. A session another run has open is refused as `in_use`, and a name file that cannot be written as `unwritable_name`, its detail saying why.
 16. **A session opened again carries its name on `session_started`,** and the listing carries it as `name` beside `session`, its file's name.
+
+    _Note, 2026-11-25 ([ADR-0059](0059-finished-subagents-leave-the-lists-a-session-is-titled-by-its-first-turn-and-prompts-show-their-type.md)):_ a session's first turn may give it a title, `session_titled {title}` in its log. The title names its tab in place of the first prompt. It is not a name: a name the user gives still comes first, and no file is written for the title.
 
 ## Options considered
 

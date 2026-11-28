@@ -221,6 +221,10 @@ export const STREAM_HIGH_WATER_BYTES = 1 << 20;
  * The stream is a cursor into the log. An event is read and encoded only when
  * the client has room for it, so a client that stops reading costs a place in
  * the log and no more (the review of 2026-11-14, a note on ADR-0009).
+ *
+ * The `x-log-head` header is the id of the log's last event as the stream
+ * opens: a client knows from it when it has caught up, and can draw what was
+ * already there once instead of event by event (a note on ADR-0009).
  */
 function streamEvents(log: EventLog, request: Request, session?: string): Response {
   const lastSeen = request.headers.get("last-event-id") ?? "0";
@@ -231,6 +235,7 @@ function streamEvents(log: EventLog, request: Request, session?: string): Respon
   // One that names no session is taken at its word, as before sessions.
   const ours = itsSession === undefined || itsSession === session;
 
+  const head = log.lastId();
   const encoder = new TextEncoder();
   /** The id of the last event this client was given. */
   let cursor = ours ? Number(itsId) : 0;
@@ -275,7 +280,11 @@ function streamEvents(log: EventLog, request: Request, session?: string): Respon
     new ByteLengthQueuingStrategy({ highWaterMark: STREAM_HIGH_WATER_BYTES }),
   );
   return new Response(body, {
-    headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
+    headers: {
+      "content-type": "text/event-stream",
+      "cache-control": "no-store",
+      "x-log-head": `${head}`,
+    },
   });
 }
 

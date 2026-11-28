@@ -23,6 +23,7 @@ import {
   BAD_AGENT_NAME_TEXT,
   DEFAULT_PROMPT_TEXT,
   DESCRIPTION_FIELD,
+  DISCARD_TEXT,
   deleteAgentConfirmText,
   folderOf,
   HIDDEN_AGENT_NOTE,
@@ -258,7 +259,7 @@ export function AgentsPanel() {
                   onClick={() => setDraft(undefined)}
                   disabled={draft === undefined}
                 >
-                  Back to what is saved
+                  {DISCARD_TEXT}
                 </button>
                 {shown !== undefined &&
                   (!confirming ? (
@@ -303,7 +304,7 @@ export function AgentsPanel() {
                     onClick={() => setMemory(undefined)}
                     disabled={memory === undefined}
                   >
-                    Back to what is saved
+                    {DISCARD_TEXT}
                   </button>
                 </div>
               </>

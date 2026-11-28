@@ -43,8 +43,10 @@ export function formatSessionClosed(session: string, next: string): string {
 }
 
 /** Says what a conversation's system prompt is made of, part by part, and where each came from (ADR-0030). */
-export function formatSystemPrompt(parts: readonly { name: string; file: string }[]): string {
-  return `[system prompt: ${parts.map(({ name, file }) => `${name} from ${file}`).join("; ")}]\n`;
+export function formatSystemPrompt(parts: readonly { name: string; file?: string }[]): string {
+  // A part with no file is a prompt the program ships, read from the program (ADR-0060).
+  const from = (file: string | undefined) => file ?? "the program's stock prompts";
+  return `[system prompt: ${parts.map(({ name, file }) => `${name} from ${from(file)}`).join("; ")}]\n`;
 }
 
 /** Says which agent a conversation is answered as, from which file, and what it is for (ADR-0030). */
@@ -135,16 +137,22 @@ export function formatRationed(
     : `[item ${item} left whole: the rationing gave nothing shorter]\n`;
 }
 
-/** Says that the program wrote one of the user's prompts from its stock template, and what it is for. */
+/** Says that the program wrote one of the user's prompts from its stock template, and what it is for; in logs from before ADR-0060. */
 export function formatPromptFileWritten(file: string): string {
-  // The other files the program writes when missing (ADR-0032, ADR-0043).
+  // The other files the program writes when missing (ADR-0032, ADR-0043, ADR-0044, ADR-0059).
   const told = file.endsWith("/ration.md")
     ? "what each rationing of a tool result is told"
     : file.endsWith("/summary.md")
       ? "what each summary of old turns is told"
       : file.endsWith("/output-limit.md")
         ? "what a model is told when its reply reaches its output limit"
-        : "what every new conversation is told";
+        : file.endsWith("/relief.md")
+          ? "what a model is asked when its context nears its window"
+          : file.endsWith("/relief-start.md")
+            ? "what a model is asked when a turn starts past its context's ceiling"
+            : file.endsWith("/session-title.md")
+              ? "how a new session's first agent is asked for the session's title"
+              : "what every new conversation is told";
   return `[wrote ${file} from the stock template; edit it to change ${told}]\n`;
 }
 

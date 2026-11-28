@@ -71,6 +71,7 @@ import {
   RATIONING_LABEL,
   RATIONING_OFF_TEXT,
   RATIONING_ON_TEXT,
+  STOCK_PART_NOTE,
   sizeText,
   tileText,
   toldText,
@@ -462,8 +463,8 @@ function ToldPile({ parts }: { parts: readonly SystemPart[] }) {
           return (
             <div
               className="tile offered"
-              key={part.file}
-              title={part.file}
+              key={`${part.kind} ${part.name}`}
+              title={part.file ?? STOCK_PART_NOTE}
               style={{ flexBasis: `${basis}px`, flexGrow: fills ? 1 : 0 }}
             >
               <p className="tilehead">

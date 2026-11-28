@@ -238,6 +238,17 @@ export function costsOf(
   return costs;
 }
 
+/**
+ * What the named calls cost, at list prices, as estimates: a turn's rounds,
+ * say. A call the fold has not seen is left out, as `costsOf` would.
+ */
+export function costsOfCalls(state: TotalsState, calls: readonly EventId[]): CostTotals {
+  let costs = NO_COSTS;
+  for (const call of calls)
+    if (state.counts.has(call)) costs = addCost(costs, pricingOf(state, call));
+  return costs;
+}
+
 /** What one call cost: by its provider's table when it started, for the model that answered. */
 export function pricingOf(state: TotalsState, call: EventId): CallPricing {
   const known = state.prices.get(call);

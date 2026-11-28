@@ -70,7 +70,6 @@ import {
 } from "./history.ts";
 import { mask, maskable, type Secret } from "./mask.ts";
 import { applyModelsEvent, listedModel, NO_MODEL_LISTS } from "./models.ts";
-import { nextPromptOf } from "./next-prompt.ts";
 import type { ModelRequest, Provider } from "./provider.ts";
 import {
   type Answered,
@@ -108,6 +107,7 @@ import {
   selectContext,
   textInForce,
 } from "./selection.ts";
+import { replyEndOf } from "./session-title.ts";
 import { type SilenceOptions, watchForSilence } from "./silence.ts";
 import {
   applySummaryEvent,
@@ -124,6 +124,7 @@ import {
   RELIEF_PROMPT,
   RELIEF_START_PROMPT,
   rationInput,
+  SESSION_TITLE_PROMPT,
 } from "./system-prompt.ts";
 import {
   type Delegated,
@@ -583,6 +584,13 @@ export type TurnsOptions = {
   /** What it asks with at a turn's start, when there is no newest round to keep (increment 7). */
   readonly reliefStartPrompt?: () => string | undefined;
   /**
+   * What asks a new session's first agent for the session's title (ADR-0059):
+   * its text and the file it was read from, if it is not the program's own,
+   * read when such an agent starts; without it, or when it gives none, no
+   * agent is asked.
+   */
+  readonly titlePrompt?: () => { readonly file?: string; readonly text: string } | undefined;
+  /**
    * Reads a provider's list of models again, recorded as `models_asked`
    * with `request` under the event given, and settles once its answer is in
    * the log (ADR-0044). Asked before each request to a provider whose
@@ -707,6 +715,21 @@ export function createTurns(options: TurnsOptions): Turns {
     return options.systemPrompt(prompt, agent) ?? "unknown_prompt";
   }
 
+  /**
+   * A new session's first agent's system prompt, with the harness's request
+   * for the session's title after its parts (ADR-0059): only while the
+   * session has neither a title nor a prompt yet, so an agent started later,
+   * a split and a subagent are never asked.
+   */
+  function withTitle(system: SystemPrompt | undefined): SystemPrompt | undefined {
+    if (system === undefined || history.sessionTitle !== undefined) return system;
+    if (history.messages.some(({ role }) => role === "user")) return system;
+    const asking = options.titlePrompt?.();
+    if (asking === undefined || asking.text.trim() === "") return system;
+    const part = { kind: "prompt", name: SESSION_TITLE_PROMPT, ...asking } as const;
+    return { ...system, parts: [...system.parts, part] };
+  }
+
   /** Starts a conversation, and records its system prompt under it, which it keeps (ADR-0030, decision 9). */
   function begin(
     started: Extract<EventBody, { kind: "conversation_started" }>,
@@ -738,7 +761,7 @@ export function createTurns(options: TurnsOptions): Turns {
   /** The memory file a conversation's system prompt recorded, for its memory tool to write. */
   function memoryOf(conversation: EventId): { readonly memory?: string } {
     const part = history.systems.get(conversation)?.parts.find(({ kind }) => kind === "memory");
-    return part === undefined ? {} : { memory: part.file };
+    return part?.file === undefined ? {} : { memory: part.file };
   }
 
   /**
@@ -799,12 +822,29 @@ export function createTurns(options: TurnsOptions): Turns {
    */
   function suggest(turn: RunningTurn, call: EventId): void {
     if (turn.source === "agent") return;
+    const { suggested } = endOf(call);
+    if (suggested !== undefined) log.append({ kind: "prompt_suggested", text: suggested }, call);
+  }
+
+  /**
+   * Records the title the reply that ended a turn gave the session
+   * (ADR-0059): once a session, for a turn the user prompted of an agent
+   * that is not a subagent. The reply stays in the history as written.
+   */
+  function title(turn: RunningTurn, call: EventId): void {
+    if (turn.source === "agent" || history.bosses.has(turn.conversation)) return;
+    if (history.sessionTitle !== undefined) return;
+    const { title: given } = endOf(call);
+    if (given !== undefined) log.append({ kind: "session_titled", title: given }, call);
+  }
+
+  /** What a model call's reply ends with, read from its last text: a next prompt and a title. */
+  function endOf(call: EventId): ReturnType<typeof replyEndOf> {
     const reply = history.messages.findLast(
       (message) => message.role === "assistant" && message.call === call,
     );
     const last = reply?.blocks.findLast((block) => block.type === "text");
-    const next = last?.type === "text" ? nextPromptOf(last.text) : undefined;
-    if (next !== undefined) log.append({ kind: "prompt_suggested", text: next.suggested }, call);
+    return last?.type === "text" ? replyEndOf(last.text) : { said: "" };
   }
 
   async function answer(turn: RunningTurn): Promise<TurnEnd> {
@@ -844,6 +884,7 @@ export function createTurns(options: TurnsOptions): Turns {
           continue;
         }
         if (end.completed && turn.stop === undefined) {
+          title(turn, call);
           suggest(turn, call);
           await ration(turn, asked);
         }
@@ -1218,8 +1259,8 @@ export function createTurns(options: TurnsOptions): Turns {
     );
     const written =
       reply?.blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("") ?? "";
-    // A next prompt it suggested was meant for a user, so its boss reads the reply without it (ADR-0055).
-    const said = nextPromptOf(written)?.said ?? written;
+    // A next prompt or a title it gave was meant for a user, so its boss reads the reply without them (ADR-0055, ADR-0059).
+    const { said } = replyEndOf(written);
     const asking =
       reply?.role === "assistant" &&
       reply.outcome.status === "completed" &&
@@ -1245,8 +1286,9 @@ export function createTurns(options: TurnsOptions): Turns {
     // A prompt that names none, with no conversation yet, starts one with the first provider (ADR-0028).
     let conversation = named ?? firstConversation(history);
     if (conversation === undefined) {
-      const system = systemFor(undefined);
-      if (system === "unknown_prompt") return { refused: "unknown_prompt" };
+      const found = systemFor(undefined);
+      if (found === "unknown_prompt") return { refused: "unknown_prompt" };
+      const system = withTitle(found);
       beforeRecord?.();
       conversation = begin({ kind: "conversation_started", ...answererOf(firstChoice) }, system);
     } else {
@@ -1898,8 +1940,9 @@ export function createTurns(options: TurnsOptions): Turns {
       if (effort !== undefined && !levelsOf(answerer)?.includes(effort)) {
         return { refused: "unknown_effort" };
       }
-      const system = systemFor(prompt, agent);
-      if (system === "unknown_prompt") return { refused: "unknown_prompt" };
+      const found = systemFor(prompt, agent);
+      if (found === "unknown_prompt") return { refused: "unknown_prompt" };
+      const system = withTitle(found);
       beforeRecord?.();
       const started = { kind: "conversation_started", ...answererOf(answerer) } as const;
       return { accepted: begin(started, system, agent, effort) };

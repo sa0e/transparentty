@@ -479,6 +479,32 @@ describe("a turn that used tools", () => {
     expect(suggestionOf(shown(next))).toBeUndefined();
   });
 
+  test("marks the round whose reply gave the session its title (ADR-0059)", () => {
+    const call: EventBody = {
+      kind: "model_call_started",
+      model: "m",
+      maxTokens: 1,
+      provider: "test",
+      settings: {},
+      reasoning: "while_unchanged",
+    };
+    const bodies: Array<EventBody & { parent?: number }> = [
+      prompt("Write it"),
+      { ...call, parent: 1 },
+      { ...COMPLETED, parent: 2 },
+      { kind: "session_titled", title: "Write It", parent: 2 },
+      prompt("Again"),
+      { ...call, parent: 5 },
+      { ...COMPLETED, parent: 6 },
+    ];
+    const events = bodies.map((body, index): AgentEvent => ({ ...body, id: index + 1, time: 0 }));
+    const [first, second] = events.reduce(applyAgentEvent, EMPTY_CONVERSATION).turns;
+    if (first === undefined || second === undefined) throw new Error("expected two turns");
+
+    expect(roundsOf(first).map((round) => round.titled)).toEqual([true]);
+    expect(roundsOf(second).map((round) => round.titled)).toEqual([undefined]);
+  });
+
   test("keeps relief under the round whose results set it off, from writing to in force (ADR-0044)", () => {
     const call: EventBody = {
       kind: "model_call_started",

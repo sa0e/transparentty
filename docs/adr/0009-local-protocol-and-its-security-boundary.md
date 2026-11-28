@@ -85,6 +85,7 @@ Printing the token contradicts a literal reading of "always redact credentials".
 - The path and origin of a refused request are chosen by the sender. They are stored cut to 200 characters, and the terminal spells out any control character in them.
 - There are no keep-alive records, no protocol version, and no TLS.
 - `listener.ts` has no unit test, because tests may not open sockets. It was checked by hand with curl against an offline stand-in for the API.
+- _2026-11-26: the stream's response carries `x-log-head`, the id of the log's last event as the stream opens (0 for an empty log). A client knows from it when it has caught up. The page holds the events up to there and takes them in one piece, so a session's history is drawn once, at its end, where before it was drawn as it replayed, piece by piece. The records are unchanged, and a client that ignores the header behaves as before._
 - Not re-verified: the five advisories in the landscape report were read through a summarizing tool. This design rests on how browsers treat `Host`, `Origin`, preflights and request headers, not on those reports.
 
 ## Revisit when

@@ -400,6 +400,19 @@ describe("GET /events", () => {
     await stream.cancel();
   });
 
+  test("says in x-log-head how far the log went when the stream opened", async () => {
+    const { handle, log } = setup();
+    const empty = await handle(request("/events"));
+    for (const text of ["a", "b", "c"]) log.append(chunk(text));
+    const resumed = await handle(request("/events", { headers: { "last-event-id": "2" } }));
+    log.append(chunk("d"));
+
+    expect(empty.headers.get("x-log-head")).toBe("0");
+    expect(resumed.headers.get("x-log-head")).toBe("3");
+    await reading(empty).cancel();
+    await reading(resumed).cancel();
+  });
+
   test("sends only what follows Last-Event-ID, so a client that reconnects misses nothing", async () => {
     const { handle, log } = setup();
     for (const text of ["a", "b", "c"]) log.append(chunk(text));

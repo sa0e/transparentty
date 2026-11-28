@@ -175,7 +175,7 @@ function Session({ token, preferences, desktop, places, onRefused, onNewSession 
     void followEvents({
       token,
       after: store.lastId(),
-      onEvent: store.add,
+      onEvents: store.addAll,
       onStatus: (next) => (next === "refused" ? onRefused() : setStatus(next)),
       onNewSession,
       signal: leaving.signal,

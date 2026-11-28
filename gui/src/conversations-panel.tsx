@@ -15,6 +15,7 @@ import {
   type AgentStatus,
   agentStatusOf,
   applySideCallsEvent,
+  listedAgent,
   NO_SIDE_CALLS,
 } from "./agent-status.ts";
 import { canStartAs, useAgents } from "./agents.ts";
@@ -27,8 +28,9 @@ import {
   applyNoProviderEvent,
   applyProvidersEvent,
   type ConversationRow,
+  listedRowsOf,
   NO_PROVIDERS,
-  openRowsOf,
+  openSubagentsOf,
   shownConversation,
 } from "./conversations.ts";
 import type { DesktopBridge } from "./desktop.ts";
@@ -107,7 +109,6 @@ export function ConversationsPanel() {
   const side = useFold(store, applySideCallsEvent, NO_SIDE_CALLS);
   const providers = useFold(store, applyProvidersEvent, NO_PROVIDERS);
   const none = useFold(store, applyNoProviderEvent, false);
-  const rows = openRowsOf(history);
   // What each agent is doing, worked out from its calls as the Calls panel lists them.
   const callRows = callRowsOf(history, calls);
   const statusOf = (conversation: EventId): AgentStatus =>
@@ -115,6 +116,10 @@ export function ConversationsPanel() {
   // What each conversation was counted for, in tokens (ADR-0031).
   const totals = useFold(store, applyTotalsEvent, EMPTY_TOTALS_STATE);
   const shown = shownConversation(history, chosenConversation);
+  // A subagent that is done leaves the list, unless it is the one shown (ADR-0059).
+  const rows = listedRowsOf(history, (id) =>
+    listedAgent(id, history, activity, callRows, side, shown),
+  );
   const [menu, setMenu] = useState<OpenMenu>();
   const [problem, setProblem] = useState<string>();
 
@@ -152,7 +157,7 @@ export function ConversationsPanel() {
                 choose={() => chooseConversation(row.id)}
                 status={statusOf(row.id)}
                 totals={totalsOf(totals, row.id)}
-                subagents={rows.filter(({ boss }) => boss === row.id).length}
+                subagents={openSubagentsOf(history, row.id)}
                 onMenu={openMenu}
                 send={send}
               />

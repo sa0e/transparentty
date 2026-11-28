@@ -1,7 +1,10 @@
 import { type CSSProperties, Fragment, useContext, useEffect, useState } from "react";
 import type { EventId } from "../../src/core/agent-event.ts";
+import { applyModelsEvent, listedModel, NO_MODEL_LISTS } from "../../src/core/models.ts";
+import { applyRateLimitEvent, NO_RATE_LIMITS } from "../../src/core/rate-limits.ts";
+import { type CostTotals, costsOf } from "../../src/core/totals.ts";
 import { activityOf, applyActivityEvent, NO_ACTIVITY, statusOf } from "./activity.ts";
-import { agentStatusOf, applySideCallsEvent, NO_SIDE_CALLS } from "./agent-status.ts";
+import { agentStatusOf, applySideCallsEvent, listedAgent, NO_SIDE_CALLS } from "./agent-status.ts";
 import { type CallRow, callRowsOf } from "./call-feed.ts";
 import { applyCallsEvent, NO_CALLS } from "./calls.ts";
 import type { ContentsPart } from "./contents.ts";
@@ -10,19 +13,29 @@ import {
   applyNoProviderEvent,
   type ConversationRow,
   inConversation,
-  openRowsOf,
+  listedRowsOf,
+  shownConversation,
 } from "./conversations.ts";
 import { agentContextOf, type Fill, type Part, type Rate } from "./fill.ts";
-import { applyTurnEvent, NO_TURNS, type TurnCounts, turnCountsOf } from "./monitor.ts";
+import {
+  type AccountAlert,
+  accountAlertsOf,
+  applyTurnEvent,
+  NO_TURNS,
+  type TurnCounts,
+  turnCountsOf,
+} from "./monitor.ts";
 import { RecordingSwitch, useRecording } from "./panel-head.tsx";
 import { PanelShownContext } from "./panel-shown.ts";
 import { useSession } from "./session.ts";
 import { ShowPanelContext } from "./show-panel.ts";
 import {
+  agentCostTitle,
   agentIdText,
   agentNameText,
   agentStatusText,
   agoText,
+  alertTitle,
   CONTEXT_HEADING,
   clockText,
   contextShareText,
@@ -30,6 +43,8 @@ import {
   FREE_TEXT,
   KEPT_TEXT,
   kindsToggleTitle,
+  limitNoteText,
+  lowLimitAlertText,
   MONITOR_LABEL,
   monitorOffText,
   NO_AGENTS_TEXT,
@@ -37,17 +52,22 @@ import {
   NO_PROMPT_YET_TEXT,
   NO_PROVIDER_TEXT,
   numberText,
+  OPEN_USAGE_TEXT,
   partLabelText,
   partLinkTitle,
   partShareText,
   partsToggleTitle,
+  pausedAlertText,
   rateText,
   speedText,
+  spendText,
+  spendTitle,
   TOOL_CALLS_HEADING,
   TURN_FIELDS,
   turnHeading,
   turnInputText,
 } from "./text.ts";
+import { anyCalls } from "./usage.ts";
 import { useFold } from "./use-fold.ts";
 
 /** How many of an agent's tool calls its section lists, newest first. */
@@ -63,6 +83,8 @@ type AgentView = {
   readonly rate: Rate;
   readonly turn: TurnCounts | undefined;
   readonly calls: readonly CallRow[];
+  /** Everything it has cost, its side work included: its row in Usage (ADR-0056). */
+  readonly spent: CostTotals;
 };
 
 /**
@@ -70,10 +92,12 @@ type AgentView = {
  * section each, a subagent under the agent that started it. Each shows how
  * full its context is, as a bar that opens into its parts; its current turn,
  * or its last, with numbers that move while a reply arrives; and its newest
- * tool calls, with how long ago each was taken up.
+ * tool calls, with how long ago each was taken up. Its cost opens Usage, as
+ * its bar opens Context; and while the account has something wrong, a line
+ * above them all says so.
  */
 export function MonitorPanel() {
-  const { store, choosePart } = useSession();
+  const { store, choosePart, chooseConversation, chosenConversation } = useSession();
   const showPanel = useContext(ShowPanelContext);
   const { recording, toggle } = useRecording<never>("monitor");
   // When recording was switched off here; absent when it was off from the start.
@@ -86,6 +110,7 @@ export function MonitorPanel() {
   const calls = useFold(store, applyCallsEvent, NO_CALLS, live);
   const side = useFold(store, applySideCallsEvent, NO_SIDE_CALLS, live);
   const none = useFold(store, applyNoProviderEvent, false, live);
+  const limits = useFold(store, applyRateLimitEvent, NO_RATE_LIMITS, live);
   const [open, setOpen] = useState<ReadonlySet<EventId>>(new Set());
   useTick(1000, recording.on);
   const flipRecording = (): void => {
@@ -101,20 +126,29 @@ export function MonitorPanel() {
     </header>
   );
 
+  // Read on each draw, which a new event or the tick brings: the clocks need no event to move.
+  // Off, they stand where they stood when recording stopped.
+  const now = recording.on ? Date.now() : (stoppedAt ?? Date.now());
+  const alerts = (
+    <AccountAlerts alerts={accountAlertsOf(limits, now)} onOpen={() => showPanel("usage")} />
+  );
+
   const { history } = view;
-  const rows = openRowsOf(history);
+  const callRows = callRowsOf(history, calls);
+  // A subagent that is done leaves the Monitor too, unless it is the one shown (ADR-0059).
+  const shown = shownConversation(history, chosenConversation);
+  const rows = listedRowsOf(history, (id) =>
+    listedAgent(id, history, activity, callRows, side, shown),
+  );
   if (rows.length === 0) {
     return (
       <section className="panel" aria-label={MONITOR_LABEL}>
         {head}
+        {alerts}
         {recording.on && <p className="empty pad">{none ? NO_PROVIDER_TEXT : NO_AGENTS_TEXT}</p>}
       </section>
     );
   }
-  // Read on each draw, which a new event or the tick brings: the clocks need no event to move.
-  // Off, they stand where they stood when recording stopped.
-  const now = recording.on ? Date.now() : (stoppedAt ?? Date.now());
-  const callRows = callRowsOf(history, calls);
   const agentOf = (row: ConversationRow): AgentView => {
     const inIt = inConversation(history, row.id);
     const working = statusOf(activityOf(activity, inIt)) !== "idle";
@@ -129,6 +163,7 @@ export function MonitorPanel() {
       rate,
       turn: turn === undefined ? undefined : turnCountsOf(turn, totals, arriving, working, now),
       calls: callRows.filter((call) => call.conversation === row.id).slice(0, NEWEST_CALLS),
+      spent: costsOf(totals, row.id),
     };
   };
   const flip = (id: EventId): void => {
@@ -140,6 +175,7 @@ export function MonitorPanel() {
   return (
     <section className="panel" aria-label={MONITOR_LABEL}>
       {head}
+      {alerts}
       <div className="monitor">
         {rows.map((row) => (
           <AgentSection
@@ -151,6 +187,11 @@ export function MonitorPanel() {
               // The part of this agent's context, in the Context panel (ADR-0053).
               choosePart(part, row.id);
               showPanel("contents");
+            }}
+            onUsage={() => {
+              // What this agent cost, in its row of the Usage panel (ADR-0056).
+              chooseConversation(row.id);
+              showPanel("usage");
             }}
             now={now}
           />
@@ -179,10 +220,11 @@ function AgentSection(props: {
   open: boolean;
   onToggle: () => void;
   onChoose: (part: ContentsPart) => void;
+  onUsage: () => void;
   now: number;
 }) {
-  const { agent, open, onToggle, onChoose, now } = props;
-  const { row, fill, turn } = agent;
+  const { agent, open, onToggle, onChoose, onUsage, now } = props;
+  const { row, fill, turn, spent } = agent;
   const name = agentNameText(row);
   return (
     <section
@@ -191,17 +233,32 @@ function AgentSection(props: {
       // How deep it stands in the Session panel's tree: a subagent under its boss.
       style={{ "--depth": row.depth } as CSSProperties}
     >
-      <p className="agenthead">
-        <span className="clip">
+      <div className="agenthead">
+        {/* The name gives way last: the id and model first, then the status, which has a line of its own when narrow. */}
+        <p className="who">
           <span className={agent.working ? "dot on" : "dot"} />
-          <strong>{name}</strong>
-          <span className="note">
-            {` ${agentIdText(row.id)}`}
+          <strong className="clip" title={name}>
+            {name}
+          </strong>
+          <span className="agentid note clip">
+            {agentIdText(row.id)}
             {agent.model === undefined ? "" : ` · ${agent.model}`}
           </span>
-        </span>
-        <span className="note clip">{agent.status}</span>
-      </p>
+        </p>
+        <p className="status note clip" title={agent.status}>
+          {agent.status}
+        </p>
+        {anyCalls(spent) && (
+          <button
+            type="button"
+            className="cost figure"
+            title={agentCostTitle(spent)}
+            onClick={onUsage}
+          >
+            {spendText(spent)}
+          </button>
+        )}
+      </div>
       <p className="label">
         {fill === undefined ? (
           <span>{CONTEXT_HEADING}</span>
@@ -230,6 +287,11 @@ function AgentSection(props: {
         <dl className="stats">
           <Stat name={TURN_FIELDS.input} value={turnInputText(turn.input, turn.uncounted)} />
           <Stat name={TURN_FIELDS.output} value={numberText(Math.round(turn.output))} />
+          <Stat
+            name={TURN_FIELDS.cost}
+            value={spendText(turn.cost)}
+            title={spendTitle(turn.cost)}
+          />
           <Stat name={TURN_FIELDS.speed} value={speedText(turn.speed)} />
           <Stat name={TURN_FIELDS.rounds} value={numberText(turn.rounds)} />
           <Stat name={TURN_FIELDS.took} value={clockText(turn.took)} />
@@ -241,14 +303,13 @@ function AgentSection(props: {
       ) : (
         <ul className="calls">
           {agent.calls.map((call) => (
-            <li key={call.item} className={call.end}>
+            // The row's hover text is what the call was given, kept when a narrow panel hides it.
+            <li key={call.item} className={call.end} title={call.input}>
               <span className="figure">
                 {agoText(call.at === undefined ? undefined : now - call.at)}
               </span>
               <span className="figure clip">{call.name}</span>
-              <span className="clip note" title={call.input}>
-                {call.what}
-              </span>
+              <span className="what clip note">{call.what}</span>
               <span className="end clip">{endedText(call)}</span>
             </li>
           ))}
@@ -258,11 +319,48 @@ function AgentSection(props: {
   );
 }
 
-function Stat({ name, value }: { name: string; value: string }) {
+function Stat({ name, value, title }: { name: string; value: string; title?: string }) {
   return (
-    <div>
+    <div title={title}>
       <dt>{name}</dt>
       <dd className="figure">{value}</dd>
+    </div>
+  );
+}
+
+/**
+ * What is wrong with the account, a line each, drawn only while it is: a
+ * pause at a spend limit, a model nearly out of a rate limit. Each opens
+ * Usage, where the account is (ADR-0056).
+ */
+function AccountAlerts(props: { alerts: readonly AccountAlert[]; onOpen: () => void }) {
+  const { alerts, onOpen } = props;
+  const { store } = useSession();
+  const lists = useFold(store, applyModelsEvent, NO_MODEL_LISTS);
+  if (alerts.length === 0) return null;
+  const line = (alert: AccountAlert): readonly [text: string, detail: string] => {
+    if (alert.kind === "paused") return [pausedAlertText(alert.reached), alert.reached.message];
+    const { provider, model } = alert.card.limits;
+    const name = listedModel(lists, provider, model)?.name ?? model;
+    return [lowLimitAlertText(name, alert.card), limitNoteText(alert.card)];
+  };
+  return (
+    <div className="alerts">
+      {alerts.map((alert) => {
+        const [text, detail] = line(alert);
+        return (
+          <button
+            key={text}
+            type="button"
+            className="alert"
+            title={alertTitle(detail)}
+            onClick={onOpen}
+          >
+            <span className="text">{text}</span>
+            <span className="go">{OPEN_USAGE_TEXT}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -446,7 +446,8 @@ export type EventBody =
     }
   /**
    * One of the user's stock prompts, such as `code.md`, was missing, so the
-   * program wrote it from its stock template (ADR-0030, decision 2).
+   * program wrote it from its stock template (ADR-0030, decision 2). Only
+   * logs written before ADR-0060 hold one: the program no longer writes them.
    */
   | { readonly kind: "prompt_file_written"; readonly file: string }
   /**
@@ -732,6 +733,15 @@ export type EventBody =
    */
   | { readonly kind: "prompt_suggested"; readonly text: string }
   /**
+   * The reply that ended a turn gave the session its title (ADR-0059): its
+   * last text ended with `<session-title>…</session-title>`, and `title` is
+   * what the tag held, cleaned up as a name is. Its parent is that reply's
+   * model call. Recorded once a session, for a turn the user prompted of an
+   * agent that is not a subagent; the reply stays in the history as written.
+   * A name the user gives the session comes before it.
+   */
+  | { readonly kind: "session_titled"; readonly title: string }
+  /**
    * A prompt was taken for a model call, from the command line or from a
    * protocol client, or from a boss to its subagent. Its parent is the
    * conversation it was said in. `run` is the boss's call that sent it, the
@@ -839,8 +849,8 @@ export type SystemPart = {
   readonly kind: "prompt" | "agents_md" | "memory";
   /** The prompt's name, `AGENTS.md`, or `memory`. */
   readonly name: string;
-  /** The file it was read from. */
-  readonly file: string;
+  /** The file it was read from; none for a prompt the program ships, read from the program (ADR-0060). */
+  readonly file?: string;
   /** Its text as sent, its placeholders filled. */
   readonly text: string;
 };
