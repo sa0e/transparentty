@@ -557,7 +557,7 @@ Unit tests sit next to their source as `*.test.ts`. Tests never touch the networ
 | W1    | Windows, natively                                         | The system's assumptions, made explicit       |
 | 13–16 | Slash commands and skills, hooks, MCP client              | Extension points                              |
 
-Milestones 0 to 12, G1 to G4, C1 to C3, O1, A1 and A2 are complete. W1 is under way: its first build is built and waits for the owner's try on Windows. 13 to 16 are not started. Each milestone begins with a short design discussion and may add ADRs.
+Milestones 0 to 12, G1 to G4, C1 to C3, O1, A1 and A2 are complete. W1 is under way: its first build is built, its tests pass on the owner's Windows PC, and the window's checks wait for their try. 13 to 16 are not started. Each milestone begins with a short design discussion and may add ADRs.
 
 The graphical interface has its own milestones, lettered so the numbered ones keep their numbers. G1 comes before Milestone 3 so that prompts and cancellation are built once, as commands from the GUI. Its increments, proposed and to be confirmed in its design discussion:
 
@@ -1208,7 +1208,7 @@ On 2026-11-25 the owner asked how to run the app on Windows, where it had never 
 
 Its builds:
 
-1. **It works on Windows, started with `bun run desktop`.** Built on 2026-11-25; not yet tried on Windows.
+1. **It works on Windows, started with `bun run desktop`.** Built on 2026-11-25. Its tests pass on the owner's Windows PC (2026-11-27); the window is not yet tried there.
    - The paths the model and the rules see use `/` on every system (`withinRoot`, `belowStart`), and on Windows the folder's check ignores case.
    - The folders fall back to `LOCALAPPDATA` and `APPDATA` on Windows.
    - `run_command` finds Git Bash (`src/system/shell.ts`), never WSL's `bash.exe`, names it in its description, and ends a command's Git Bash process group with Git Bash's `kill`, then its tree with `taskkill`, so what it started in the background ends with it.

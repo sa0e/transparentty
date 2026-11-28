@@ -79,7 +79,7 @@ How a command is ended on Windows:
   - The folders are joined with `node:path`, which gives the same strings.
   - `run_command`'s description is unchanged ("with bash").
 - **Rules match paths case-sensitively,** on the path every link leads to. On Windows that path comes from `realpath`, which I expect to give each name's case as it is on disk, so a path the model writes in other case still meets a rule written in the disk's case. This is a guess, not checked. The owner's try checks it: a denied file named in other case must still be refused.
-- **Tried on Windows by the suite, on the owner's PC (2026-11-25):** Bun's stdin end, destroying a child's pipes, `taskkill /T` on a command bash runs itself, Git Bash found, and the deny rules and `/` paths. Not tried there yet: ending a command's Git Bash group, which the suite's third run tries; and the window itself. Here, Windows is injected: `path.win32`, the platform, and stand-ins for `taskkill`, the Git Bash group and the disk.
+- **Tried on Windows by the suite, on the owner's PC (2026-11-25 and 2026-11-27):** Bun's stdin end, destroying a child's pipes, `taskkill /T` on a command bash runs itself, Git Bash found, and the deny rules and `/` paths; and, in the third run, the Git Bash group: each command's bash leads one, and its kill ends what bash started with `&`. The whole suite passed there. Not tried there yet: the window itself. Here, Windows is injected: `path.win32`, the platform, and stand-ins for `taskkill`, the Git Bash group and the disk.
 - **Known debts, not fixed in W1:**
   - Windows reuses process IDs quickly, so a stale session lock can name a live process.
   - File modes do not apply on Windows; privacy rests on the profile folder's ACL.

@@ -6,7 +6,7 @@ What each build leaves for you to try, kept up to date with every build (`CLAUDE
 
 What it is: [ADR-0058](docs/adr/0058-transparentty-runs-on-windows-itself.md). Everything below was tested on Linux only, with Windows imitated in the tests.
 
-Build 1 is on GitHub on the branch `claude/app-windows-setup-c04aec`, not on `main`; the clone below checks that branch out.
+Build 1 is on GitHub on the branch `claude/app-windows-setup-c04aec`, not on `main`; the clone below checks that branch out. Since 2026-11-27 the branch also holds what `main` had then (`4c37ce5`: the two sections after this one), so the window's checks below cover it too.
 
 ### Set up the PC
 
@@ -18,10 +18,11 @@ Build 1 is on GitHub on the branch `claude/app-windows-setup-c04aec`, not on `ma
   - `bun install`
 - [x] **Run the checks:** `bun run check`. Your first run, 2026-11-25: typecheck and lint were clean, and 8 of 2,379 tests failed. Each failure was in a test written for Linux alone, and they are fixed.
 - [x] **Run the checks again**, once the fixes are on GitHub: `git pull`, then `bun run check`. Your second run: 2,331 passed, 53 skipped, and 1 failed. At the time limit, `taskkill /T` ended bash but not a `sleep 30 &` it had started. You chose Git Bash's own `kill`, and it is built.
-- [ ] **Run the checks a third time**, once the fix is on GitHub: `git pull`, then `bun run check`.
-  - Expect: 2,390 tests, none failing, about 56 skipped.
-  - The six `run_command on Windows itself` tests now end a command through Git Bash's own `kill` of its process group. The first of them checks that each command's bash leads a group of its own. If it fails, the others will too: paste it in full.
-  - Paste me the last lines.
+- [x] **Run the checks a third time**, once the fix is on GitHub: `git pull`, then `bun run check`. Your third run, 2026-11-27: 2,334 passed and 56 skipped, none failed. Git Bash's own `kill` ends what `taskkill /T` missed.
+- [ ] **Run the checks a fourth time**, once the merge of `main` is on GitHub: `git pull`, then `bun run check`.
+  - Expect: 2,430 tests: 2,374 passed and 56 skipped, none failing.
+  - `main`'s new tests, 40 more in all, run on Windows for the first time: subagents that leave the lists, a session's title, prompts read from the program, a session drawn once. None of them needs a skip there.
+  - Paste me the last lines, and any failure in full.
 
 ### The window
 
