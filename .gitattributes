@@ -2,3 +2,5 @@
 # Git for Windows would check them out with CRLF by default; Biome formats to LF,
 # and the recorded streams in test/fixtures are read as they were recorded.
 * text=auto eol=lf
+# The window's icon on Windows is an image, never a text file (ADR-0058).
+*.ico binary

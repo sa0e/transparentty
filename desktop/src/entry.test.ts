@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { posixTest } from "../../test/fixtures/system.ts";
-import { APP_ID, dataHomeOf, entryFiles, entryText, installEntry } from "./entry.ts";
+import { APP_ID, dataHomeOf, entryFiles, entryText, installEntry, windowIconOf } from "./entry.ts";
 
 describe("entryText", () => {
   test("starts the window from the checkout, by Bun's whole path, under the app's ID", () => {
@@ -95,5 +95,25 @@ describe("installEntry", () => {
     const iconSource = join(base, "missing.svg");
     expect(() => installEntry(base, { repo: "/r", bun: "/usr/bin/bun", iconSource })).toThrow();
     expect(existsSync(entryFiles(base).entry)).toBe(false);
+  });
+});
+
+describe("windowIconOf (ADR-0058)", () => {
+  test("names the checkout's .ico on Windows, and none on Linux, where the entry gives the icon", () => {
+    expect(windowIconOf("win32", join("/r"))).toBe(join("/r", "desktop", "icon.ico"));
+    expect(windowIconOf("linux", "/r")).toBeUndefined();
+  });
+
+  test("its .ico holds every size Windows draws, from 16 to 256 pixels, the largest as PNG", async () => {
+    const ico = await readFile(join(import.meta.dir, "..", "icon.ico"));
+    expect([ico.readUInt16LE(0), ico.readUInt16LE(2)]).toEqual([0, 1]);
+    const images = Array.from({ length: ico.readUInt16LE(4) }, (_, n) => {
+      const entry = 6 + 16 * n;
+      const offset = ico.readUInt32LE(entry + 12);
+      // A width of 0 means 256.
+      return { size: ico[entry] || 256, png: ico.subarray(offset, offset + 4).toString("latin1") };
+    });
+    expect(images.map(({ size }) => size)).toEqual([16, 20, 24, 32, 40, 48, 64, 256]);
+    expect(images.at(-1)?.png).toBe("\x89PNG");
   });
 });

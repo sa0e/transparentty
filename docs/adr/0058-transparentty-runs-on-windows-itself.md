@@ -40,6 +40,11 @@ Mine, built in build 1:
    - Both are at once, with no grace. What escapes both still holds the output, which is let go of after `GRACE_MS`, so the call ends.
 10. **The window asks the harness to end by closing its stdin, on every system.** It starts the harness with `--until-stdin-ends`, and the harness treats the end of stdin as it treats SIGTERM: it gives the lock back and exits with 143. A window that crashes closes the pipe too, so the harness no longer outlives it. SIGKILL after 3 seconds stays as the fallback. A harness started without the flag, from a terminal, is unaffected.
 11. **The window's application ID is set by each system's own call:** `setDesktopName` on Linux, and `setAppUserModelId` on Windows, which the taskbar groups by and build 2's shortcut will carry.
+
+- On Windows the window is also given its own icon, `desktop/icon.ico`. Without it, the taskbar showed Electron's (the owner's try, 2026-12-08). Linux takes the icon from the app-menu entry, and Electron reads no `.ico` there.
+- The `.ico` is `icon.svg` drawn by `rsvg-convert` at 16, 20, 24, 32, 40, 48, 64 and 256 pixels, the 256 kept as PNG. It is committed and made again by hand when the SVG changes.
+- A pin of the running window is not ours yet: build 2's shortcut gives one the ID, the icon and the command.
+
 12. **`edit_file` and `write_file` keep a file's CRLF endings.** Where a file ends its lines with `\r\n` and the model wrote `\n` alone, its text is read in the file's endings (`inEndingsOf`). The result says "It keeps the file's \r\n line endings." In a file of both, text found as given is used as given. The old hint, "The file ends its lines with \r\n, and the text to replace does not", is gone, since such a text is now found.
 13. **Every text file is checked out with LF, on Windows too** (`.gitattributes`, `* text=auto eol=lf`). Git for Windows checks files out with CRLF by default. Biome formats to LF and would flag every file, and the recorded streams in `test/fixtures` would change. Found while writing build 1's checklist.
 14. **What the owner should check is a file, `todo.md`, at the repository's root,** asked for on 2026-11-25: one box a check, with its steps and what to expect, kept up to date with every build (`CLAUDE.md`).

@@ -20,15 +20,16 @@ Build 1 is on GitHub on the branch `claude/app-windows-setup-c04aec`, not on `ma
 - [x] **Run the checks again**, once the fixes are on GitHub: `git pull`, then `bun run check`. Your second run: 2,331 passed, 53 skipped, and 1 failed. At the time limit, `taskkill /T` ended bash but not a `sleep 30 &` it had started. You chose Git Bash's own `kill`, and it is built.
 - [x] **Run the checks a third time**, once the fix is on GitHub: `git pull`, then `bun run check`. Your third run, 2026-11-27: 2,334 passed and 56 skipped, none failed. Git Bash's own `kill` ends what `taskkill /T` missed.
 - [ ] **Run the checks a fourth time**, once the merge of `main` is on GitHub: `git pull`, then `bun run check`.
-  - Expect: 2,430 tests: 2,374 passed and 56 skipped, none failing.
+  - Expect: 2,432 tests: 2,376 passed and 56 skipped, none failing. Before the icon's fix below, 2,430 and 2,374.
   - `main`'s new tests, 40 more in all, run on Windows for the first time: subagents that leave the lists, a session's title, prompts read from the program, a session drawn once. None of them needs a skip there.
   - Paste me the last lines, and any failure in full.
 
 ### The window
 
-- [ ] **Open it:** `bun run desktop`.
-  - Expect: the window opens. The first time, Electron's download takes a while.
-  - If the window says Bun was not found, tell me where `bun.exe` is (`where.exe bun` in PowerShell).
+- [x] **Open it:** `bun run desktop`. Your try, 2026-12-08: it opened, and performance seemed fine. The taskbar showed Electron's icon, fixed below.
+- [ ] **The taskbar's icon.** `git pull`, then `bun run desktop` again.
+  - Expect: the taskbar and Alt+Tab show our icon, a dark rounded square with `tt` and a green bar, not Electron's.
+  - Do not pin it to the taskbar yet. A pin would probably start Electron by itself; build 2's Start-menu shortcut is for that.
 - [ ] **Set up a provider** in Settings (the gear at the rail's foot).
   - Expect: `%APPDATA%\transparentty\settings.json` exists afterwards.
   - Do not paste its contents: it holds your keys.

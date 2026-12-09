@@ -2,7 +2,8 @@
  * The app-menu entry (ADR-0033, increment 4): a desktop entry, the plain text
  * file a Linux desktop's launcher reads, and the icon it names. Both go in the
  * user's own data folder. The entry starts the window from the checkout it
- * was written for, building the page and the shell first.
+ * was written for, building the page and the shell first. Windows has no
+ * entry yet, so there the window is given its icon itself (ADR-0058).
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -15,6 +16,15 @@ import { mustBeAFile } from "./files.ts";
  * matches to the entry to show its icon and group its windows.
  */
 export const APP_ID = "io.github.sa0e.transparentty";
+
+/**
+ * The window's own icon on Windows, `desktop/icon.ico`, made from `icon.svg`
+ * (ADR-0058): without it the taskbar shows Electron's. Elsewhere none, since
+ * Linux shows the entry's icon, and Electron reads no `.ico` there.
+ */
+export function windowIconOf(platform: string, repo: string): string | undefined {
+  return platform === "win32" ? join(repo, "desktop", "icon.ico") : undefined;
+}
 
 /** Where the entry and its icon go under a data folder, `$XDG_DATA_HOME` or `~/.local/share`. */
 export function entryFiles(dataHome: string): { readonly entry: string; readonly icon: string } {

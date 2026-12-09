@@ -1212,7 +1212,7 @@ Its builds:
    - The paths the model and the rules see use `/` on every system (`withinRoot`, `belowStart`), and on Windows the folder's check ignores case.
    - The folders fall back to `LOCALAPPDATA` and `APPDATA` on Windows.
    - `run_command` finds Git Bash (`src/system/shell.ts`), never WSL's `bash.exe`, names it in its description, and ends a command's Git Bash process group with Git Bash's `kill`, then its tree with `taskkill`, so what it started in the background ends with it.
-   - The window finds `bun.exe`, sets the taskbar's application ID, and stops the harness by closing its stdin (`--until-stdin-ends`), on every system.
+   - The window finds `bun.exe`, sets the taskbar's application ID and, on Windows, its own icon (`desktop/icon.ico`), and stops the harness by closing its stdin (`--until-stdin-ends`), on every system.
    - `edit_file` and `write_file` keep a file's CRLF endings.
    - The tests skip named pipes and bash on Windows, and links where the system refuses them (`test/fixtures/system.ts`). On Windows alone, `run_command` is tried with the system's Git Bash and `taskkill`.
    - `.gitattributes` keeps every text file LF on Windows, so Biome and the recorded streams see what they see here.

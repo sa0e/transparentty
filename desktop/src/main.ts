@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, Menu, session, type WebContents } from "electron";
 import { agentSpec, failureOf, findBun, type RunningAgent, startAgent } from "./agent.ts";
-import { APP_ID } from "./entry.ts";
+import { APP_ID, windowIconOf } from "./entry.ts";
 import { staysOnAgent } from "./navigation.ts";
 import { startingPage, stoppedPage, stoppedText } from "./pages.ts";
 import { readSettings, writeSettings } from "./settings.ts";
@@ -24,6 +24,8 @@ const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const LOOPBACK = "127.0.0.1";
 /** The bridge the page gets, built beside this file; Electron runs a sandboxed one only as CommonJS. */
 const PRELOAD = join(dirname(fileURLToPath(import.meta.url)), "preload.cjs");
+/** The window's icon on Windows, whose taskbar shows Electron's without it; Linux takes the entry's. */
+const ICON = windowIconOf(process.platform, REPO);
 
 app.setPath("userData", join(app.getPath("appData"), "transparentty"));
 // The window's application ID, which the desktop matches to the app-menu entry (increment 4): on Wayland its
@@ -77,6 +79,7 @@ function openWindow(address: string): BrowserWindow {
     height: 900,
     frame: false,
     autoHideMenuBar: true,
+    ...(ICON === undefined ? {} : { icon: ICON }),
     webPreferences: {
       contextIsolation: true,
       sandbox: true,
